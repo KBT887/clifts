@@ -1,0 +1,93 @@
+import { EQUIPMENT } from '../../data/equipment'
+import { GYM_PRESETS } from '../../data/gymPresets'
+import { LIFTS } from '../../data/lifts'
+import type { RoutineSlot } from '../../db'
+import { DAY_OPTIONS, GOALS, type DaysPerWeek, type GoalId, type Swap } from '../../lib/matcher'
+
+export interface OnboardingAnswers {
+  days: DaysPerWeek | null
+  goal: GoalId | null
+  gymId: string | null
+}
+
+export type StepId = 'days' | 'goal' | 'gym'
+
+export interface SurveyStep {
+  id: StepId
+  question: string
+  isComplete: (answers: OnboardingAnswers, resolvedGymId: string | null) => boolean
+}
+
+/** Ordered matcher steps; add future questions (work schedule, session length, experience) here. */
+export const SURVEY_STEPS: readonly SurveyStep[] = [
+  { id: 'days', question: 'How many days a week?', isComplete: (a) => a.days !== null },
+  { id: 'goal', question: 'What is the priority?', isComplete: (a) => a.goal !== null },
+  { id: 'gym', question: 'Where do you train?', isComplete: (_a, resolvedGymId) => resolvedGymId !== null },
+]
+
+export const GOAL_DESCRIPTIONS: Record<GoalId, string> = {
+  balanced: 'Even weekly work across upper and lower body, with heavy compounds first.',
+  upper: 'More weekly sets for chest, back, shoulders, and arms while keeping legs steady.',
+  lower: 'More weekly sets for quads, hamstrings, and glutes alongside steady upper-body work.',
+  strength: 'Heavy lower-rep barbell compounds first, with focused accessory work to support them.',
+}
+
+export interface GymOption {
+  id: string
+  name: string
+  equipmentIds: readonly string[]
+  fromFallback: boolean
+}
+
+export const FALLBACK_GYMS: readonly GymOption[] = GYM_PRESETS.map((p) => ({
+  id: p.id,
+  name: p.name,
+  equipmentIds: p.equipmentIds,
+  fromFallback: true,
+}))
+
+const LIFT_NAMES: ReadonlyMap<string, string> = new Map(LIFTS.map((l) => [l.id, l.name]))
+
+export function sameEquipmentSet(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false
+  const setA = new Set(a)
+  if (setA.size !== b.length) return false
+  return b.every((id) => setA.has(id))
+}
+
+export function gymSubtitle(gym: { id: string; equipmentIds: readonly string[] }): string {
+  const preset = GYM_PRESETS.find((p) => p.id === gym.id)
+  if (preset && sameEquipmentSet(gym.equipmentIds, preset.equipmentIds)) return preset.blurb
+  return `${gym.equipmentIds.length} of ${EQUIPMENT.length} items`
+}
+
+export function parseDays(value: number): DaysPerWeek | null {
+  return (DAY_OPTIONS as readonly number[]).includes(value) ? (value as DaysPerWeek) : null
+}
+
+export function parseGoal(value: string): GoalId | null {
+  return GOALS.some((g) => g.id === value) ? (value as GoalId) : null
+}
+
+export function findMatchingGymId(equipment: readonly string[], gyms: readonly GymOption[]): string | null {
+  return gyms.find((g) => sameEquipmentSet(g.equipmentIds, equipment))?.id ?? null
+}
+
+export function liftName(id: string): string {
+  return LIFT_NAMES.get(id) ?? id
+}
+
+export function formatScheme(slot: Pick<RoutineSlot, 'targetSets' | 'repMin' | 'repMax'>): string {
+  const reps = slot.repMin === slot.repMax ? String(slot.repMin) : `${slot.repMin}\u2013${slot.repMax}`
+  return `${slot.targetSets} \u00d7 ${reps}`
+}
+
+export function formatSwap(swap: Swap): string {
+  const wanted = liftName(swap.wantedId)
+  return swap.gotId ? `${wanted}, swapped for ${liftName(swap.gotId)}` : `${wanted}, left out`
+}
+
+export function replacePlanNotice(routineCount: number): string | null {
+  if (routineCount <= 0) return null
+  return `This replaces your current plan (${routineCount} ${routineCount === 1 ? 'routine' : 'routines'}).`
+}
