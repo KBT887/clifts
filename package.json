@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:proof": "vitest run src/lib/matcher.proof.test.ts",
     "test:e2e": "playwright test",
     "icons": "node scripts/make-icons.mjs"
   },
