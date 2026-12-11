@@ -120,6 +120,7 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
   const [gymTouched, setGymTouched] = useState(false)
   const [skipOpen, setSkipOpen] = useState(false)
   const [importOpen, setImportOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
+  const [importLeaves, setImportLeaves] = useState(true) // Skip menu: Done leaves the builder. Step-1 offer: Done returns to it.
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -271,8 +272,9 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
     onBuildOwn()
   }
 
-  const handleImport = () => {
+  const handleImport = (leaves: boolean) => {
     setSkipOpen(false)
+    setImportLeaves(leaves)
     requireLegal(() => setImportOpen(true))
   }
 
@@ -409,9 +411,14 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
         <div className="sticky bottom-0 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] border-t border-line bg-canvas px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]">
           {view === 'survey' ? (
             stepIndex === 0 ? (
-              <Button disabled={!canAdvance} onClick={handleNext}>
-                Next
-              </Button>
+              <div className="flex flex-col gap-1">
+                <Button disabled={!canAdvance} onClick={handleNext}>
+                  Next
+                </Button>
+                <Button variant="quiet" onClick={() => handleImport(false)}>
+                  Coming from Strong or Hevy? Import your log
+                </Button>
+              </div>
             ) : (
               <div className="flex gap-3">
                 <Button variant="small" className="h-14 min-w-[104px] shrink-0" onClick={handleBack}>
@@ -452,14 +459,14 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
           <Button variant="primary" onClick={handleBuildOwn}>
             Build my own routine
           </Button>
-          <Button variant="secondary" onClick={handleImport}>
+          <Button variant="secondary" onClick={() => handleImport(true)}>
             Import a Strong or Hevy CSV
           </Button>
         </div>
       </Sheet>
       {importOpen !== null && (
         <Suspense fallback={null}>
-          <ImportSheet open={importOpen} onClose={() => setImportOpen(false)} onDone={onSaved} />
+          <ImportSheet open={importOpen} onClose={() => setImportOpen(false)} onDone={importLeaves ? onSaved : () => setImportOpen(false)} />
         </Suspense>
       )}
     </>
