@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { loadPreviews, syncDemos } from './scripts/make-demos.mjs'
 
 // `vite preview` serves the same headers as Cloudflare Pages (public/_headers), so e2e runs under the real CSP.
 const pagesHeaders = Object.fromEntries(
@@ -15,8 +17,27 @@ const pagesHeaders = Object.fromEntries(
     }),
 )
 
+const root = fileURLToPath(new URL('.', import.meta.url))
+
+// Syncs public/demos from the local movekit/ import and tells the app which lifts have a clip.
+// Remote preview URLs exist only for `vite --mode previews` (dev server), never in a build.
+const liftDemos: Plugin = {
+  name: 'lift-demos',
+  config(_config, env) {
+    const previewing = env.command === 'serve' && !env.isPreview && env.mode === 'previews'
+    const previews = previewing ? loadPreviews(loadEnv('previews', root, 'CLIFTS_').CLIFTS_PREVIEW_COVERAGE) : {}
+    return {
+      define: {
+        __LIFT_DEMOS__: JSON.stringify(syncDemos(root)),
+        __LIFT_DEMO_PREVIEWS__: JSON.stringify(previews),
+      },
+    }
+  },
+}
+
 export default defineConfig({
   plugins: [
+    liftDemos,
     react(),
     tailwindcss(),
     VitePWA({
@@ -42,7 +63,8 @@ export default defineConfig({
       },
       workbox: {
         // Manifest and its icons are added by the plugin; listing png here would precache them twice.
-        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+        // Posters of the clips in use are precached; the videos are not.
+        globPatterns: ['**/*.{js,css,html,svg,woff2}', 'demos/*.webp'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
       },

@@ -363,6 +363,7 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
         onClose={() => setDetailId(null)}
         onEdit={openEdit}
         requireLegal={requireLegal}
+        figure={figure}
       />
 
       <LiftForm
