@@ -6,6 +6,7 @@ import {
   dismissResetConfirm,
   evaluateProgression,
   generateWarmups,
+  HISTORY_REASON,
   isStarterBeginner,
   nextDumbbellWeight,
   nextProgressionWeight,
@@ -15,6 +16,7 @@ import {
   STARTER_REASON,
   starterWeight,
   stepWeight,
+  weightFromHistory,
   weightStepHint,
 } from './progression'
 import { makeStoredWeight, type Unit } from './units'
@@ -817,5 +819,53 @@ describe('starterWeight — light first-exposure start', () => {
   it('reason is one short plain sentence', () => {
     expect(STARTER_REASON).toMatch(/^[^.!]+\.$/)
     expect(STARTER_REASON.length).toBeLessThanOrEqual(60)
+  })
+})
+
+describe('weightFromHistory - switching in with logged history', () => {
+  type Row = Parameters<typeof weightFromHistory>[0][number]
+  const set = (weight: number, unit: Unit, reps: number, setType: Row['setType'] = 'working'): Row => ({ ...makeStoredWeight(weight, unit), reps, setType })
+  const BW: Pick<Exercise, 'equipment' | 'loadMode' | 'progressionCategory'> = { equipment: 'bodyweight', loadMode: 'bodyweight_plus_extra', progressionCategory: 'upper_compound' }
+
+  it('155 lb x 8 into a 6-8 slot starts at 155, not the empty bar', () => {
+    // e1RM 155 x (1 + 8/30) = 196.3; / (1 + 8/30) at the top rep = 155; cap 155 (8 >= 6); loadable.
+    expect(weightFromHistory([set(155, 'lb', 8), set(155, 'lb', 7)], BARBELL_BENCH, { repMin: 6, repMax: 8 }, GYM, 'lb')).toBe(155)
+  })
+
+  it('kg history into an lb gym converts, then rounds down to the plates', () => {
+    // 70 kg = 154.5 lb; inverted at 8 reps = 154.5; 154.5 is not loadable with 2.5 lb plates -> 150.
+    expect(weightFromHistory([set(70, 'kg', 8), set(70, 'kg', 8)], BARBELL_BENCH, { repMin: 6, repMax: 8 }, GYM, 'lb')).toBe(150)
+  })
+
+  it('a rep range above 12 inverts Epley at its top rep (conservative)', () => {
+    // 135 x 8 -> e1RM 171; / (1 + 20/30) = 102.6 -> 100. No set reached 15 reps, so no cap applies.
+    expect(weightFromHistory([set(135, 'lb', 8)], BARBELL_BENCH, { repMin: 15, repMax: 20 }, GYM, 'lb')).toBe(100)
+  })
+
+  it('never above the heaviest weight lifted for at least the slot minimum reps', () => {
+    // A 150 single makes e1RM 150 -> 128.6 at 5 reps, but only 100 was done for >= 3 reps.
+    expect(weightFromHistory([set(100, 'lb', 12), set(150, 'lb', 1, 'failure')], BARBELL_SQUAT, { repMin: 3, repMax: 5 }, GYM, 'lb')).toBe(100)
+  })
+
+  it('dumbbells round down in the rack', () => {
+    // 30 x 10 -> e1RM 40; / 1.4 = 28.6 -> 25 (per hand).
+    expect(weightFromHistory([set(30, 'lb', 10)], DB_PRESS, { repMin: 8, repMax: 12 }, GYM, 'lb')).toBe(25)
+  })
+
+  it('no counting sets (warm-ups, drops, 0 load, over 12 reps) or no history -> null (light start stays)', () => {
+    expect(weightFromHistory([], BARBELL_BENCH, { repMin: 6, repMax: 8 }, GYM, 'lb')).toBeNull()
+    expect(
+      weightFromHistory([set(95, 'lb', 5, 'warmup'), set(135, 'lb', 10, 'drop'), set(0, 'lb', 8), set(100, 'lb', 15)], BARBELL_BENCH, { repMin: 6, repMax: 8 }, GYM, 'lb'),
+    ).toBeNull()
+  })
+
+  it('bodyweight and assisted lifts keep their existing first-time start', () => {
+    expect(weightFromHistory([set(25, 'lb', 8)], BW, { repMin: 6, repMax: 8 }, GYM, 'lb')).toBeNull()
+    expect(weightFromHistory([set(50, 'lb', 8)], { ...BW, equipment: 'machine', loadMode: 'assisted' }, { repMin: 6, repMax: 8 }, GYM, 'lb')).toBeNull()
+  })
+
+  it('reason is one short plain sentence', () => {
+    expect(HISTORY_REASON).toMatch(/^[^.!]+\.$/)
+    expect(HISTORY_REASON.length).toBeLessThanOrEqual(60)
   })
 })

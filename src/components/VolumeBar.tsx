@@ -1,3 +1,5 @@
+import { formatSets } from '../lib/formatSets'
+
 /** Weekly working sets, done / target. Grey ramp only: colour is reserved for plates. */
 export function VolumeBar({ done, target }: { done: number; target: number }) {
   const ratio = target > 0 ? Math.min(done / target, 1) : 0
@@ -13,8 +15,8 @@ export function MuscleRow({ muscle, done, target }: { muscle: string; done: numb
     <li className="flex h-[52px] items-center gap-3 border-b border-line">
       <span className="min-w-0 flex-1 t-strong">{muscle}</span>
       <VolumeBar done={done} target={target} />
-      <span className="w-11 text-right t-num-m" aria-label={`${done} of ${target} sets`}>
-        {done}/{target}
+      <span className="w-11 text-right t-num-m" aria-label={`${formatSets(done)} of ${formatSets(target)} sets`}>
+        {formatSets(done)}/{formatSets(target)}
       </span>
     </li>
   )

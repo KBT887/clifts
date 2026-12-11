@@ -24,6 +24,7 @@ export {
   getActiveSession,
   listProgressionStates,
   listExerciseHistory,
+  lastSessionSets,
   startActiveSession,
   saveActiveSession,
   updateDraftSet,
