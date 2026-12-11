@@ -1,0 +1,108 @@
+import type { Exercise, LoggedSet, Routine } from '../db/schema'
+import { displayWeightIn, type Unit } from './units'
+import { weekStart } from './week'
+
+export type SetRow = Pick<LoggedSet, 'sessionId' | 'setType' | 'reps' | 'weightKg' | 'displayWeight' | 'loggedUnit' | 'completedAt'>
+
+/** Working and failure sets are the ones that measure strength; warm-ups and drop sets do not. */
+const counts = (s: SetRow) => (s.setType === 'working' || s.setType === 'failure') && s.reps >= 1
+const round1 = (n: number) => Math.round(n * 10) / 10
+const weightOf = (s: SetRow, unit: Unit) => displayWeightIn(s, unit)
+
+/** Epley: weight x (1 + reps / 30). Only 1 to 12 reps with a real load; a single is the exact weight. */
+export function epley(weight: number, reps: number): number | null {
+  if (!(weight > 0) || !Number.isInteger(reps) || reps < 1 || reps > 12) return null
+  return reps === 1 ? weight : weight * (1 + reps / 30)
+}
+
+/** Lifts with a bodyweight component chart reps, never an e1RM. */
+export const metricFor = (lift: Pick<Exercise, 'loadMode'>): 'e1rm' | 'reps' => (lift.loadMode === 'external' ? 'e1rm' : 'reps')
+
+export interface Point {
+  t: number
+  value: number
+}
+
+/** Best value per session, oldest first: e1RM in `unit`, or most reps for bodyweight lifts. */
+export function liftSeries(sets: readonly SetRow[], lift: Pick<Exercise, 'loadMode'>, unit: Unit): Point[] {
+  const metric = metricFor(lift)
+  const best = new Map<string, Point>()
+  for (const s of sets) {
+    if (!counts(s)) continue
+    const value = metric === 'reps' ? s.reps : epley(weightOf(s, unit), s.reps)
+    if (value === null) continue
+    const t = new Date(s.completedAt).getTime()
+    const cur = best.get(s.sessionId)
+    best.set(s.sessionId, { t: Math.max(t, cur?.t ?? 0), value: Math.max(value, cur?.value ?? 0) })
+  }
+  return [...best.values()].map((p) => ({ t: p.t, value: round1(p.value) })).sort((a, b) => a.t - b.t)
+}
+
+export interface Pr {
+  label: string
+  value: number
+  suffix: string
+  at: number
+  detail: string
+}
+
+/** All-time bests, each dated by the first time it was reached. */
+export function liftPrs(sets: readonly SetRow[], lift: Pick<Exercise, 'loadMode'>, unit: Unit): Pr[] {
+  const rows = sets.filter(counts).sort((a, b) => a.completedAt.localeCompare(b.completedAt))
+  const prs: Pr[] = []
+  // `better` is strict so a tie keeps the earlier date.
+  const track = (label: string, suffix: string, score: (s: SetRow) => number | null, better: (a: number, b: number) => boolean) => {
+    let top: { v: number; s: SetRow } | null = null
+    for (const s of rows) {
+      const v = score(s)
+      if (v !== null && (!top || better(v, top.v))) top = { v, s }
+    }
+    if (top) prs.push({ label, value: round1(top.v), suffix, at: new Date(top.s.completedAt).getTime(), detail: `${weightOf(top.s, unit)} ${unit} x ${top.s.reps}` })
+  }
+  const more = (a: number, b: number) => a > b
+  const load = (s: SetRow) => (weightOf(s, unit) > 0 ? weightOf(s, unit) : null)
+  if (lift.loadMode === 'external') {
+    track('Heaviest set', unit, (s) => load(s), more)
+    track('Best e1RM', unit, (s) => epley(weightOf(s, unit), s.reps), more)
+    track('Best set volume', unit, (s) => (load(s) === null ? null : weightOf(s, unit) * s.reps), more)
+  } else {
+    track('Most reps', 'reps', (s) => s.reps, more)
+    if (lift.loadMode === 'assisted') track('Least assistance', unit, (s) => weightOf(s, unit), (a, b) => a < b)
+    else track('Heaviest added load', unit, (s) => load(s), more)
+  }
+  return prs
+}
+
+export interface Streak {
+  /** Consecutive finished weeks that met the target, plus this week once it is met. */
+  weeks: number
+  thisWeek: number
+  /** Workouts a week needs to count. */
+  target: number
+  /** False when no routine has a day assigned: the target is then 1 workout a week. */
+  hasPlan: boolean
+}
+
+/** Distinct days assigned across the user's routines. */
+export const plannedPerWeek = (routines: readonly Routine[]): number => new Set(routines.flatMap((r) => r.scheduleDays)).size
+
+/** Weekly Consistency Streak: weeks (Mon-Sun, local time) with at least the planned number of workouts. Never daily. */
+export function weeklyStreak(workoutDates: readonly string[], routines: readonly Routine[], now: Date = new Date()): Streak {
+  const planned = plannedPerWeek(routines)
+  const target = Math.max(planned, 1)
+  const perWeek = new Map<number, number>()
+  for (const iso of workoutDates) {
+    const k = weekStart(new Date(iso)).getTime()
+    perWeek.set(k, (perWeek.get(k) ?? 0) + 1)
+  }
+  let cursor = weekStart(now)
+  const thisWeek = perWeek.get(cursor.getTime()) ?? 0
+  // An unfinished current week never breaks the streak; it adds one only once met.
+  let weeks = thisWeek >= target ? 1 : 0
+  for (;;) {
+    cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 7)
+    if ((perWeek.get(cursor.getTime()) ?? 0) < target) break
+    weeks++
+  }
+  return { weeks, thisWeek, target, hasPlan: planned > 0 }
+}

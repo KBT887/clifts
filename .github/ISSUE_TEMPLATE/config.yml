@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/KBT887/clifts/discussions
+    about: Ask a question or talk an idea through with other lifters.
+  - name: Security problem
+    url: https://github.com/KBT887/clifts/security/policy
+    about: Please report security problems privately, not as an issue.
+  - name: Privacy request
+    url: mailto:privacy@ghostaistudio.dev
+    about: Questions about your data under PIPEDA.

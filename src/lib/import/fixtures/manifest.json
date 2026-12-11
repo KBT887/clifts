@@ -1,0 +1,59 @@
+{
+  "custom": [
+    "Zercher Squat (Barbell)",
+    "Landmine Press",
+    "Kettlebell Swing"
+  ],
+  "files": {
+    "strong-comma-lb.csv": {
+      "rows": 2559,
+      "workouts": 100,
+      "sets": 2016,
+      "cardio": 25,
+      "noReps": 18,
+      "restTimer": 500,
+      "unreadable": 0,
+      "customSets": 113
+    },
+    "strong-semicolon-kg.csv": {
+      "rows": 2552,
+      "workouts": 100,
+      "sets": 2013,
+      "cardio": 25,
+      "noReps": 14,
+      "restTimer": 500,
+      "unreadable": 0,
+      "customSets": 115
+    },
+    "strong-unitless.csv": {
+      "rows": 2569,
+      "workouts": 101,
+      "sets": 2018,
+      "cardio": 26,
+      "noReps": 20,
+      "restTimer": 505,
+      "unreadable": 0,
+      "customSets": 115
+    },
+    "hevy-lbs.csv": {
+      "rows": 2066,
+      "workouts": 100,
+      "sets": 2015,
+      "cardio": 25,
+      "noReps": 26,
+      "restTimer": 0,
+      "unreadable": 0,
+      "customSets": 110
+    },
+    "hevy-kg.csv": {
+      "rows": 2071,
+      "workouts": 101,
+      "sets": 2019,
+      "cardio": 26,
+      "noReps": 26,
+      "restTimer": 0,
+      "unreadable": 0,
+      "customSets": 114
+    }
+  }
+}

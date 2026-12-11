@@ -1,0 +1,144 @@
+import { EquipmentIcon } from '../../components/EquipmentIcon'
+import { primaryEquipmentId } from '../../lib/liftEquipment'
+import { TUNING_OPTIONS, type DaysPerWeek, type MatchedPlan, type ScheduleTuning, type TuningKey } from '../../lib/matcher'
+import { DAY_NAMES } from '../../lib/week'
+import { formatScheme, formatSwap, liftById, liftName } from './steps'
+
+export interface PlanPreviewProps {
+  plan: MatchedPlan | null
+  daysPerWeek: DaysPerWeek
+  gymName: string
+  tuning: ScheduleTuning
+  onToggleTuning: (key: TuningKey) => void
+}
+
+export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning }: PlanPreviewProps) {
+  if (!plan) {
+    return (
+      <div className="pt-4">
+        <h3 className="t-num-l">Could not build plan</h3>
+        <p role="alert" className="mt-3 t-body text-muted">
+          The plan could not be built. Try again.
+        </p>
+      </div>
+    )
+  }
+
+  const activeHints = TUNING_OPTIONS.filter((opt) => Boolean(tuning[opt.id]))
+
+  return (
+    <div className="pt-2">
+      <h3 className="t-num-l">{plan.templateName}</h3>
+      <p className="mt-1 t-body text-muted">
+        {daysPerWeek} days a week{gymName ? ` \u00b7 ${gymName}` : ''}{' \u00b7 '}
+        {plan.advice.sessionMinutes}
+      </p>
+
+      <section className="mt-4" aria-labelledby="onboarding-tune-title">
+        <h4 id="onboarding-tune-title" className="t-small font-semibold text-muted">
+          Tune for your schedule (optional)
+        </h4>
+        <div role="group" aria-labelledby="onboarding-tune-title" className="mt-2 flex flex-wrap gap-2">
+          {TUNING_OPTIONS.map((opt) => {
+            const active = Boolean(tuning[opt.id])
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                aria-describedby={active ? `tune-hint-${opt.id}` : 'onboarding-tune-help'}
+                onClick={() => onToggleTuning(opt.id)}
+                className={`press min-h-12 rounded-full border-[1.5px] px-4 py-2.5 t-small font-semibold ${
+                  active ? 'border-ink bg-ink text-on-ink' : 'border-line bg-surface text-ink hover-surface'
+                }`}
+              >
+                {opt.label}
+              </button>
+            )
+          })}
+        </div>
+        {activeHints.length > 0 ? (
+          <ul className="mt-2 space-y-1">
+            {activeHints.map((opt) => (
+              <li key={opt.id} id={`tune-hint-${opt.id}`} className="t-small text-muted">
+                {opt.hint}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p id="onboarding-tune-help" className="mt-2 t-small text-muted">
+            Tap any option to adjust sets, rest, or split before saving.
+          </p>
+        )}
+      </section>
+
+      <section className="mt-4 rounded-xl border border-line bg-surface px-4 py-3.5" aria-labelledby="onboarding-why-title">
+        <h4 id="onboarding-why-title" className="t-title">
+          Why this plan
+        </h4>
+        <p className="mt-1.5 t-body">{plan.advice.why}</p>
+        <ul className="mt-2.5 space-y-1.5 border-t border-line pt-2.5">
+          {plan.advice.notes.map((note) => (
+            <li key={note} className="t-small text-muted">
+              {note}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="mt-5 flex flex-col gap-3">
+        {plan.days.map((day) => {
+          const weekday = DAY_NAMES[day.scheduleDay] ?? ''
+          const slots = [...day.slots].sort((a, b) => a.order - b.order)
+          const dayHasEquipment = slots.some((slot) => primaryEquipmentId(liftById(slot.exerciseId)) !== null)
+          return (
+            <section key={`${day.scheduleDay}-${day.name}`} className="rounded-xl border border-line bg-surface px-4 py-3.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <h4 className="t-title">{day.name}</h4>
+                {weekday && <span className="shrink-0 t-small font-semibold text-muted">{weekday}</span>}
+              </div>
+              <ol className="mt-2.5 divide-y divide-line border-t border-line">
+                {slots.map((slot) => {
+                  const equipId = primaryEquipmentId(liftById(slot.exerciseId))
+                  return (
+                    <li key={`${slot.order}-${slot.exerciseId}`} className="flex items-center justify-between gap-2.5 py-2.5 last:pb-0">
+                      <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                        {dayHasEquipment && (
+                          <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center">
+                            {equipId ? (
+                              <EquipmentIcon id={equipId} size={28} />
+                            ) : (
+                              <span className="h-[2px] w-3 rounded-full bg-line-strong" />
+                            )}
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1 t-body">{liftName(slot.exerciseId)}</span>
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap t-strong text-muted">{formatScheme(slot)}</span>
+                    </li>
+                  )
+                })}
+              </ol>
+            </section>
+          )
+        })}
+      </div>
+
+      {plan.swaps.length > 0 && (
+        <section className="mt-5 rounded-xl border border-line bg-surface px-4 py-3.5" aria-labelledby="onboarding-swaps-title">
+          <h4 id="onboarding-swaps-title" className="t-title">
+            Changed for this gym
+          </h4>
+          <ul className="mt-2.5 divide-y divide-line border-t border-line">
+            {plan.swaps.map((swap, index) => (
+              <li key={`${swap.dayName}-${swap.wantedId}-${swap.gotId ?? 'out'}-${index}`} className="py-2.5 last:pb-0">
+                <p className="t-body">{formatSwap(swap)}</p>
+                {swap.dayName && <p className="t-small text-muted">{swap.dayName}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
