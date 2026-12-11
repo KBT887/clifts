@@ -301,9 +301,9 @@ export function GymEditor({
                         const isDumbbells = item.id === 'dumbbells'
                         return (
                           <li key={item.id} className="py-1">
-                            <label className="hover-surface flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-2 py-2">
+                            <label className="hover-surface flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-2 py-1">
                               <span className={`shrink-0 ${checked ? 'text-ink' : 'text-muted'}`}>
-                                <EquipmentIcon id={item.id} size={24} />
+                                <EquipmentIcon id={item.id} size={40} />
                               </span>
                               <span className={`min-w-0 flex-1 t-body ${checked ? 'font-semibold text-ink' : 'text-ink'}`}>
                                 {item.name}
