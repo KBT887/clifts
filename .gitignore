@@ -31,3 +31,6 @@ playwright-report
 movekit/
 public/movekit/
 public/demos/
+
+# Cloudflare wrangler local state
+.wrangler/

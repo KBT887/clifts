@@ -1,0 +1,21 @@
+# Cloudflare Pages config for C' Lifts (project "clifts"). Source of truth for bindings and plain variables.
+# Secrets (FEEDBACK_WEBHOOK_URL, IP_SALT) are set with `wrangler pages secret put`, never here.
+name = "clifts"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+# Production (branch main, served at https://clifts.ghostaistudio.dev)
+[vars]
+SITE_ORIGIN = "https://clifts.ghostaistudio.dev"
+
+[[kv_namespaces]]
+binding = "FEEDBACK_KV"
+id = "2f776c9686d6459d85246eda3ed74b0e"
+
+# Preview deployments. Only the staging branch alias may post feedback.
+[env.preview.vars]
+SITE_ORIGIN = "https://staging.clifts.pages.dev"
+
+[[env.preview.kv_namespaces]]
+binding = "FEEDBACK_KV"
+id = "2f776c9686d6459d85246eda3ed74b0e"

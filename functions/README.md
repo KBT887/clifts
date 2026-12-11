@@ -2,22 +2,22 @@
 
 A Cloudflare Pages Function (`api/feedback.ts`). It takes the app's anonymous feedback and forwards it to a private Discord-compatible webhook. Tests: `npx vitest run test/functions` (kept outside `functions/`, which Pages turns into routes). Types: `npx tsc --noEmit -p functions/tsconfig.json`.
 
-## Set in Cloudflare Pages (Settings > Variables and Secrets, Production)
+## Configuration
 
-Names only. Never commit a value.
+`wrangler.toml` at the repo root holds `SITE_ORIGIN` and the `FEEDBACK_KV` binding for production and preview (dashboard editing of these is off while that file exists). The two secrets are set per environment with `npx wrangler pages secret put <NAME> --project-name clifts` (add `--env preview` for previews). Names only here. Never commit a value.
 
 | Name | Kind | What it is |
 | :--- | :--- | :--- |
 | `FEEDBACK_WEBHOOK_URL` | Secret | The Discord (or compatible) webhook URL. |
 | `IP_SALT` | Secret | A long random string. Mixed with the date and the visitor IP before hashing, so the rate-limit key never holds a raw IP. |
-| `SITE_ORIGIN` | Variable | The exact site origin, no trailing slash. Must equal `SITE_ORIGIN` in `src/config/links.ts`. Preview deployments on `*.pages.dev` are refused by design. |
+| `SITE_ORIGIN` | Variable | The exact site origin, no trailing slash. Must equal `SITE_ORIGIN` in `src/config/links.ts`. Preview deployments are refused except the staging alias `https://staging.clifts.pages.dev`. |
 | `FEEDBACK_KV` | KV namespace binding | Settings > Bindings > KV namespace. Holds only rate-limit counters (expire after 10 minutes). |
 
 If any of the four is missing, the relay answers `503` and the app says feedback is not reaching the developer.
 
-## Add by hand: WAF burst rule (Cloudflare dashboard, free plan)
+## WAF burst rule: not available yet
 
-Security > WAF > Rate limiting rules: when the URI path equals `/api/feedback`, count by IP, 2 requests per 10 seconds, action Block. The KV counter covers the slower limit (3 per 10 minutes).
+A rate-limiting rule (2 requests per 10 seconds per IP on `/api/feedback`) needs the domain's DNS on Cloudflare. `ghostaistudio.dev` is on Vercel DNS, so only the KV counter applies (3 per 10 minutes). Add the rule under Security > WAF > Rate limiting rules if the domain ever moves to Cloudflare.
 
 ## Contract
 
