@@ -15,10 +15,11 @@ test('first open: logo flies in and vanishes, step 1 shows with no tap, closing 
   const anims = await recordAnimations(page)
   await page.goto('/')
   await expect(build(page)).toBeVisible()
-  await expect(build(page).locator('.logo-mark img')).toBeVisible()
+  await expect(build(page).locator('.logo-mark svg')).toBeVisible()
   // No tap needed: step 1 appears by itself and the first tap is an answer, not a "continue".
   await expect(build(page).getByText('Step 1 of 4')).toBeVisible()
-  expect(await anims()).toContain('logo-settle')
+  // Step 1 counts as visible while still at opacity 0, so wait for the intro to actually start.
+  await expect.poll(anims).toContain('logo-settle')
   // Nothing stays in the header (Dynamic Island): the mark is gone once the intro ends.
   await expect(build(page).locator('.logo-mark')).toHaveCount(0)
   const days = build(page).getByRole('button', { name: /days a week/ }).first()
@@ -46,9 +47,8 @@ test('first open with reduced motion: a short fade, no transform animation', asy
   const anims = await recordAnimations(page)
   await page.goto('/')
   await expect(build(page).getByText('Step 1 of 4')).toBeVisible()
-  const names = await anims()
-  expect(names).toContain('intro-fade')
-  expect(names).not.toContain('logo-settle')
+  await expect.poll(anims).toContain('intro-fade')
+  expect(await anims()).not.toContain('logo-settle')
   await context.close()
 })
 

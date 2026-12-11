@@ -493,9 +493,13 @@ export function Onboarding({ open, intro = false, onClose, requireLegal, onBuild
 
   const phase = playing ? (shift ? 'run' : 'wait') : undefined
   const mark = (
-    // The mark is public/logo.svg: replace that file and nothing here changes.
-    <span ref={markRef} className="logo-mark" data-intro={phase} style={shift ? ({ '--dx': `${shift.dx}px`, '--dy': `${shift.dy}px` } as CSSProperties) : undefined}>
-      <img src="/logo.svg" alt="" />
+    // Inline copy of public/logo.svg with the ink as currentColor, so it reads on both themes.
+    <span ref={markRef} className="logo-mark text-ink" data-intro={phase} style={shift ? ({ '--dx': `${shift.dx}px`, '--dy': `${shift.dy}px` } as CSSProperties) : undefined}>
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M64.78 27.02A30 30 0 1 0 64.78 72.98" fill="none" stroke="currentColor" strokeWidth="16" />
+        <rect x="73.5" y="16" width="11" height="30" rx="3" fill="#d7262e" />
+        <path d="M73.5 54h11v20h8v10H73.5z" fill="#2e8b4f" />
+      </svg>
     </span>
   )
 
