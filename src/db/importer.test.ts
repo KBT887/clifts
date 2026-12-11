@@ -1,0 +1,137 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { nameKey } from '../lib/import/match'
+import { parseImportCsv, type ImportWorkout } from '../lib/import/parse'
+import { importWorkouts, type LiftChoice } from './importer'
+import { ensureGymProfiles, saveRoutine, seedBuiltInLifts } from './index'
+import { db } from './schema'
+import manifestText from '../lib/import/fixtures/manifest.json?raw'
+
+const files = import.meta.glob<string>('../lib/import/fixtures/*.csv', { query: '?raw', import: 'default', eager: true })
+const fixture = (f: string) => files[`../lib/import/fixtures/${f}`]
+const manifest = JSON.parse(manifestText) as {
+  custom: string[]
+  files: Record<string, { workouts: number; sets: number; customSets: number }>
+}
+
+async function parse(text: string) {
+  const r = await parseImportCsv(text)
+  if (!r.ok) throw new Error(r.error)
+  return r
+}
+
+const newCustoms: Record<string, LiftChoice> = Object.fromEntries(manifest.custom.map((n) => [nameKey(n), { kind: 'new', primaryMuscle: 'quads' }]))
+
+const STRONG_HEAD = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE'
+const strongRow = (date: string, ex: string, order: string, weight: number, reps: number) => `${date},"Upper",1h,"${ex}",${order},${weight},${reps},0,0,"","",`
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+  await seedBuiltInLifts()
+  await ensureGymProfiles()
+})
+
+describe('importWorkouts', () => {
+  it('imports a 2,000+ row fixture in one go and a second import adds nothing', async () => {
+    const want = manifest.files['hevy-lbs.csv']
+    const t0 = performance.now()
+    const r = await parse(fixture('hevy-lbs.csv'))
+    const opts = { format: r.format, workouts: r.workouts, unknownUnit: 'lb' as const, halveDumbbells: false, choices: newCustoms }
+    const first = await importWorkouts(opts)
+    const ms = performance.now() - t0
+    console.log(`hevy-lbs.csv parse + import: ${first.setsAdded} sets in ${ms.toFixed(0)} ms`)
+    expect(first).toMatchObject({ workoutsAdded: want.workouts, duplicates: 0, setsAdded: want.sets, liftsCreated: 3 })
+    expect(first.targetsSeeded).toBeGreaterThan(40)
+    expect(ms).toBeLessThan(1500)
+
+    const sessions = await db.sessions.toArray()
+    expect(sessions.every((s) => s.source === 'hevy_csv' && s.completedAt && s.completedAt >= s.startedAt)).toBe(true)
+    expect(await db.loggedSets.count()).toBe(want.sets)
+    expect(await db.exercises.filter((e) => e.isCustom).count()).toBe(3)
+
+    const again = await importWorkouts(opts)
+    expect(again).toMatchObject({ workoutsAdded: 0, duplicates: want.workouts, setsAdded: 0, liftsCreated: 0 })
+    expect(await db.sessions.count()).toBe(want.workouts)
+    expect(await db.loggedSets.count()).toBe(want.sets)
+    expect(await db.exercises.filter((e) => e.isCustom).count()).toBe(3)
+  })
+
+  it('skips unmatched lifts left unmapped or skipped, and maps to an existing lift', async () => {
+    const r = await parse(fixture('strong-semicolon-kg.csv'))
+    const [zercher, landmine] = manifest.custom
+    const res = await importWorkouts({
+      format: r.format,
+      workouts: r.workouts,
+      unknownUnit: 'lb',
+      halveDumbbells: false,
+      choices: { [nameKey(zercher)]: { kind: 'skip' }, [nameKey(landmine)]: { kind: 'lift', exerciseId: 'barbell_overhead_press' } },
+    })
+    const counted = r.workouts.flatMap((w) => w.sets).filter((s) => !manifest.custom.includes(s.exerciseName) || s.exerciseName === landmine).length
+    expect(res.setsAdded).toBe(counted)
+    expect(res.liftsCreated).toBe(0)
+    expect((await db.loggedSets.toArray()).every((s) => s.loggedUnit === 'kg')).toBe(true)
+    expect(await db.sessions.filter((s) => s.source === 'strong_csv').count()).toBe(res.workoutsAdded)
+  })
+
+  it('stores unitless Strong weights in the chosen unit, halves dumbbell rows only, and keeps PR sets', async () => {
+    const csv = [
+      STRONG_HEAD,
+      strongRow('2024-03-01 18:00:00', 'Bench Press (Dumbbell)', '1', 50, 10),
+      strongRow('2024-03-01 18:00:00', 'Bench Press (Barbell)', 'F', 102.5, 3),
+    ].join('\n')
+    const r = await parse(csv)
+    expect(r.unitUnknown).toBe(true)
+    await importWorkouts({ format: r.format, workouts: r.workouts, unknownUnit: 'kg', halveDumbbells: true, choices: {} })
+    const sets = await db.loggedSets.toArray()
+    const byEx = Object.fromEntries(sets.map((s) => [s.exerciseId, s]))
+    expect(byEx.dumbbell_bench_press).toMatchObject({ displayWeight: 25, loggedUnit: 'kg', weightKg: 25, setType: 'working', reps: 10 })
+    expect(byEx.barbell_bench_press).toMatchObject({ displayWeight: 102.5, loggedUnit: 'kg', setType: 'failure', reps: 3 })
+  })
+
+  it("seeds the next target from the newest 2 sessions on the routine's rep range (hand-checked)", async () => {
+    await saveRoutine({ name: 'Push', scheduleDays: [0], slots: [{ exerciseId: 'barbell_bench_press', order: 0, targetSets: 3, repMin: 6, repMax: 8, restSeconds: 120 }] })
+    const csv = [
+      STRONG_HEAD,
+      // Oldest: a missed session that must not count (only the newest 2 are replayed).
+      ...[3, 3, 3].map((reps, i) => strongRow('2024-01-01 18:00:00', 'Bench Press (Barbell)', String(i + 1), 225, reps)),
+      // 185 x 8,8,8 hits the top of 6-8 on all 3 sets: +5 lb (upper compound) -> 190.
+      strongRow('2024-01-08 18:00:00', 'Bench Press (Barbell)', 'W', 95, 5),
+      ...[8, 8, 8].map((reps, i) => strongRow('2024-01-08 18:00:00', 'Bench Press (Barbell)', String(i + 1), 185, reps)),
+      // 190 x 8,8,7 misses the top on one set: hold at 190.
+      ...[8, 8, 7].map((reps, i) => strongRow('2024-01-15 18:00:00', 'Bench Press (Barbell)', String(i + 1), 190, reps)),
+      strongRow('2024-01-15 18:00:00', 'Bench Press (Barbell)', 'D', 135, 12),
+    ].join('\n')
+    const r = await parse(csv)
+    const res = await importWorkouts({ format: r.format, workouts: r.workouts, unknownUnit: 'lb', halveDumbbells: false, choices: {} })
+    expect(res.targetsSeeded).toBe(1)
+    const st = await db.progressionState.get('barbell_bench_press::6-8')
+    expect(st).toMatchObject({ currentTargetDisplayWeight: 190, currentUnit: 'lb', consecutiveMissCount: 0, pendingResetConfirm: false })
+    expect(st!.reasonSummary).toMatch(/Same weight/)
+    expect(new Set((await db.loggedSets.toArray()).map((s) => s.repRangeKey))).toEqual(new Set(['6-8']))
+
+    // Without a routine slot the lift's default range (5-8) is used; 190 x 8,8,8 would then add 5 lb.
+    await db.delete()
+    await db.open()
+    await seedBuiltInLifts()
+    await ensureGymProfiles()
+    const up = await parse([STRONG_HEAD, ...[8, 8, 8].map((reps, i) => strongRow('2024-01-15 18:00:00', 'Bench Press (Barbell)', String(i + 1), 190, reps))].join('\n'))
+    await importWorkouts({ format: up.format, workouts: up.workouts, unknownUnit: 'lb', halveDumbbells: false, choices: {} })
+    expect((await db.progressionState.get('barbell_bench_press::5-8'))?.currentTargetDisplayWeight).toBe(195)
+  })
+
+  it('keeps a target earned live after the newest imported workout', async () => {
+    await db.sessions.add({ id: 'sess_live', startedAt: '2030-01-01T00:00:00.000Z', completedAt: '2030-01-01T01:00:00.000Z', routineId: null, routineSnapshotName: 'Live', isOffDayFrozen: false, notes: '', source: 'live' })
+    const live = {
+      stateKey: 'barbell_bench_press::5-8', exerciseId: 'barbell_bench_press', repRangeKey: '5-8', currentTargetWeightKg: 100, currentTargetDisplayWeight: 225,
+      currentUnit: 'lb' as const, consecutiveMissCount: 0, pendingResetConfirm: false, tempRepMaxBonus: 0, lastEvaluatedSessionId: 'sess_live', reasonSummary: 'live',
+    }
+    await db.progressionState.put(live)
+    const workouts: ImportWorkout[] = [
+      { startedAt: '2024-01-01T18:00:00.000Z', completedAt: '2024-01-01T19:00:00.000Z', name: 'Old', notes: '', sets: [{ exerciseName: 'Bench Press (Barbell)', setType: 'working', weight: 135, unit: 'lb', reps: 8 }] },
+    ]
+    const res = await importWorkouts({ format: 'strong', workouts, unknownUnit: 'lb', halveDumbbells: false, choices: {} })
+    expect(res.targetsSeeded).toBe(0)
+    expect(await db.progressionState.get(live.stateKey)).toEqual(live)
+  })
+})

@@ -14,13 +14,15 @@ import {
 import { Button } from './components/Button'
 import { LegalGate, LegalPage, type RequireLegal } from './components/Legal'
 import { SettingsSheet } from './components/SettingsSheet'
-import { TAB_LABELS, TabBar, type Tab } from './components/TabBar'
+import { TabBar, type Tab } from './components/TabBar'
 import { LEGAL_VERSION, type LegalSlug } from './config/legal'
 import { applyTheme, followSystemTheme } from './lib/theme'
 import { dayIndex } from './lib/week'
 import { Today } from './screens/Today'
 import { safeRead, todayRoutine } from './screens/today/helpers'
 
+const Progress = lazy(() => import('./screens/Progress').then((m) => ({ default: m.Progress })))
+const Log = lazy(() => import('./screens/Log').then((m) => ({ default: m.Log })))
 const Body = lazy(() => import('./screens/Body').then((m) => ({ default: m.Body })))
 const GymSheet = lazy(() => import('./screens/GymSheet').then((m) => ({ default: m.GymSheet })))
 const LiftLibrary = lazy(() => import('./screens/LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
@@ -157,10 +159,7 @@ export default function App() {
             <Body requireLegal={requireLegal} />
           </Suspense>
         ) : (
-          <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-            <h1 className="t-title">{TAB_LABELS[tab]}</h1>
-            <p className="mt-1 t-body text-muted">Arrives in a later update.</p>
-          </div>
+          <Suspense fallback={null}>{tab === 'progress' ? <Progress /> : <Log />}</Suspense>
         )}
       </main>
 

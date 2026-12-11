@@ -1,0 +1,67 @@
+import { useEffect, useRef, useState } from 'react'
+import { getSettings, listLifts, useLive } from '../../db'
+import { deleteSession, getSessionDetail } from '../../db/history'
+import { Button } from '../../components/Button'
+import { Sheet } from '../../components/Sheet'
+import { SetRow } from './SetRow'
+
+const when = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+
+/** One finished workout: sets grouped by lift, each editable, plus delete session. */
+export function SessionSheet({ sessionId, onClose }: { sessionId: string | null; onClose: () => void }) {
+  const [confirming, setConfirming] = useState(false)
+  const detail = useLive(() => (sessionId ? getSessionDetail(sessionId) : Promise.resolve(undefined)), [sessionId])
+  const lifts = useLive(() => listLifts().catch(() => []), [])
+  const unit = useLive(() => getSettings().then((s) => s.unitSystem))
+
+  // Deleting a session's last set removes the session too: close the sheet instead of leaving it empty.
+  const seen = useRef<string | null>(null)
+  useEffect(() => {
+    if (!sessionId) seen.current = null
+    else if (detail) seen.current = sessionId
+    else if (seen.current === sessionId) onClose()
+  }, [detail, sessionId, onClose])
+
+  const close = () => {
+    setConfirming(false)
+    onClose()
+  }
+  // Order lifts by first appearance in the session.
+  const groups = new Map<string, NonNullable<typeof detail>['sets']>()
+  for (const s of detail?.sets ?? []) groups.set(s.exerciseId, [...(groups.get(s.exerciseId) ?? []), s])
+
+  return (
+    <Sheet open={sessionId !== null} onClose={close} title={detail?.session.routineSnapshotName || 'Workout'}>
+      {detail && unit && (
+        <>
+          <p className="t-small text-muted">{when.format(new Date(detail.session.startedAt))}</p>
+          {[...groups].map(([id, sets]) => (
+            <section key={id} className="mt-4" aria-label={lifts?.find((l) => l.id === id)?.name ?? id}>
+              <h3 className="t-strong">{lifts?.find((l) => l.id === id)?.name ?? id}</h3>
+              <ul>
+                {sets.map((s, i) => {
+                  // Same numbering as the live screen: warm-ups are W, the rest count 1, 2, 3.
+                  const n = sets.slice(0, i + 1).filter((x) => x.setType !== 'warmup').length
+                  return <SetRow key={s.id} set={s} label={s.setType === 'warmup' ? 'Warm-up' : `Set ${n}`} unit={unit} />
+                })}
+              </ul>
+            </section>
+          ))}
+          <div className="mt-6">
+            {confirming ? (
+              <div role="alertdialog" aria-label="Delete workout">
+                <p className="t-body">Delete this workout and all {detail.sets.length} sets? This cannot be undone.</p>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <Button variant="small" onClick={() => setConfirming(false)}>Keep</Button>
+                  <Button variant="small" onClick={() => void deleteSession(detail.session.id).then(close)}>Delete workout</Button>
+                </div>
+              </div>
+            ) : (
+              <Button variant="secondary" onClick={() => setConfirming(true)}>Delete workout</Button>
+            )}
+          </div>
+        </>
+      )}
+    </Sheet>
+  )
+}

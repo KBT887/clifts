@@ -137,7 +137,7 @@ test('Delete all data needs DELETE typed before it runs', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 })
 
-test('tabs switch screens and the later ones say so plainly', async ({ page }) => {
+test('tabs switch screens and each shows its own heading', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Body', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Body' })).toBeVisible()
@@ -145,7 +145,6 @@ test('tabs switch screens and the later ones say so plainly', async ({ page }) =
   for (const name of ['Progress', 'Log']) {
     await page.getByRole('button', { name, exact: true }).click()
     await expect(page.getByRole('heading', { name })).toBeVisible()
-    await expect(page.getByText('Arrives in a later update.', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Start workout' })).toBeHidden()
   }
   await page.getByRole('button', { name: 'Workout', exact: true }).click()

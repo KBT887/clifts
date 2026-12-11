@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
 import { exportBackupJson, exportCsv, importBackupJson, wipeAllData, type Settings } from '../db'
 import { THEME_KEY } from '../lib/theme'
 import notices from '../../THIRD_PARTY_NOTICES.md?raw'
@@ -7,6 +7,8 @@ import { InstallGuide } from './InstallGuide'
 import { LegalLinks } from './Legal'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
+
+const ImportSheet = lazy(() => import('../screens/import/ImportSheet').then((m) => ({ default: m.ImportSheet })))
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -48,6 +50,7 @@ export function SettingsSheet({
   const fileRef = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [installOpen, setInstallOpen] = useState(false)
+  const [csvOpen, setCsvOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
   const [deleting, setDeleting] = useState(false)
   const [confirmText, setConfirmText] = useState('')
 
@@ -125,6 +128,9 @@ export function SettingsSheet({
               Import backup
             </Button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden data-testid="import-file" onChange={(e) => onFile(e.target.files?.[0])} />
+            <Button variant="secondary" onClick={() => requireLegal(() => setCsvOpen(true))}>
+              Import Strong or Hevy CSV
+            </Button>
             <Button variant="secondary" onClick={() => void exportSets()}>
               Export CSV
             </Button>
@@ -198,6 +204,11 @@ export function SettingsSheet({
       <Sheet open={installOpen} onClose={() => setInstallOpen(false)} title="Install on your phone">
         <InstallGuide variant="sheet" completedWorkouts={settings.completedWorkoutsCount} />
       </Sheet>
+      {csvOpen !== null && (
+        <Suspense fallback={null}>
+          <ImportSheet open={csvOpen} onClose={() => setCsvOpen(false)} />
+        </Suspense>
+      )}
     </>
   )
 }

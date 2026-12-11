@@ -26,7 +26,8 @@ export function Sheet({ open, onClose, title, children, full = false }: { open: 
       tabIndex={-1}
       className={`sheet outline-none ${full ? 'sheet-full' : ''}`}
       // Escape closes natively; ignore the close event our own effect causes, or onClose runs twice.
-      onClose={() => open && onClose()}
+      // React bubbles a nested sheet's close event up here, so only our own dialog's close counts.
+      onClose={(e) => e.target === e.currentTarget && open && onClose()}
       // A tap on the backdrop lands on the dialog element itself.
       onClick={(e) => e.target === e.currentTarget && !full && onClose()}
     >
