@@ -11,7 +11,7 @@ async function recordAnimations(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __anims: string[] }).__anims)
 }
 
-test('first open: logo settles into the builder, step 1 shows with no tap, closing leaves the sample day for good', async ({ page }) => {
+test('first open: logo flies in and vanishes, step 1 shows with no tap, closing leaves the sample day for good', async ({ page }) => {
   const anims = await recordAnimations(page)
   await page.goto('/')
   await expect(build(page)).toBeVisible()
@@ -19,6 +19,8 @@ test('first open: logo settles into the builder, step 1 shows with no tap, closi
   // No tap needed: step 1 appears by itself and the first tap is an answer, not a "continue".
   await expect(build(page).getByText('Step 1 of 4')).toBeVisible()
   expect(await anims()).toContain('logo-settle')
+  // Nothing stays in the header (Dynamic Island): the mark is gone once the intro ends.
+  await expect(build(page).locator('.logo-mark')).toHaveCount(0)
   const days = build(page).getByRole('button', { name: /days a week/ }).first()
   await days.click()
   await expect(days).toHaveAttribute('aria-pressed', 'true')
@@ -35,6 +37,7 @@ test('first open: logo settles into the builder, step 1 shows with no tap, closi
   await page.getByRole('button', { name: 'Build my plan' }).click()
   await expect(build(page).getByText('Step 1 of 4')).toBeVisible()
   expect(await anims()).not.toContain('logo-settle')
+  await expect(build(page).locator('.logo-mark')).toHaveCount(0)
 })
 
 test('first open with reduced motion: a short fade, no transform animation', async ({ browser }) => {
