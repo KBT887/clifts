@@ -1,12 +1,86 @@
-// CONTRACT STUB (Milestone 2). The signatures and comments are the agreed interface: keep them, replace the bodies.
 import type { Settings } from './index'
-import type { PlanDay, Routine } from './schema'
+import { db, type PlanDay, type Routine, type RoutineSlot } from './schema'
 
-const NOT_BUILT = 'Routines are not built yet.'
+const MAX_NAME = 40
+const MAX_SLOTS = 20
+
+const earliestDay = (r: Routine): number => (r.scheduleDays.length > 0 ? Math.min(...r.scheduleDays) : 7)
+const sortRoutines = (rows: Routine[]): Routine[] =>
+  rows.sort((a, b) => earliestDay(a) - earliestDay(b) || a.name.localeCompare(b.name))
+
+function checkName(raw: unknown): string {
+  if (typeof raw !== 'string') throw new Error('Give the routine a name.')
+  const name = raw.trim()
+  if (name.length < 1) throw new Error('Give the routine a name.')
+  if (name.length > MAX_NAME) throw new Error(`The routine name can be at most ${MAX_NAME} characters.`)
+  return name
+}
+
+function checkDay(day: unknown): number {
+  if (typeof day !== 'number' || !Number.isInteger(day) || day < 0 || day > 6) {
+    throw new Error('Training days must be Monday through Sunday.')
+  }
+  return day
+}
+
+function checkScheduleDays(days: unknown): number[] {
+  if (!Array.isArray(days)) throw new Error('Training days must be a list of days.')
+  const checked = days.map(checkDay)
+  if (new Set(checked).size !== checked.length) throw new Error('Each training day can be picked once.')
+  return checked.sort((a, b) => a - b)
+}
+
+function checkSlots(slots: unknown, validExerciseIds: ReadonlySet<string>): RoutineSlot[] {
+  if (!Array.isArray(slots)) throw new Error('The routine lifts must be a list.')
+  if (slots.length > MAX_SLOTS) throw new Error(`A routine can hold at most ${MAX_SLOTS} lifts.`)
+  return slots.map((raw, index) => {
+    if (typeof raw !== 'object' || raw === null) throw new Error('One of the lifts in this routine is invalid.')
+    const s = raw as RoutineSlot
+    if (typeof s.exerciseId !== 'string' || !validExerciseIds.has(s.exerciseId)) {
+      throw new Error('One of the lifts in this routine no longer exists.')
+    }
+    if (typeof s.targetSets !== 'number' || !Number.isInteger(s.targetSets) || s.targetSets < 1 || s.targetSets > 10) {
+      throw new Error('Working sets must be a whole number from 1 to 10.')
+    }
+    if (
+      typeof s.repMin !== 'number' ||
+      typeof s.repMax !== 'number' ||
+      !Number.isInteger(s.repMin) ||
+      !Number.isInteger(s.repMax) ||
+      s.repMin < 1 ||
+      s.repMin > s.repMax ||
+      s.repMax > 50
+    ) {
+      throw new Error('The rep range must be whole numbers from 1 to 50, with the low end no higher than the high end.')
+    }
+    if (typeof s.restSeconds !== 'number' || !Number.isInteger(s.restSeconds) || s.restSeconds < 0 || s.restSeconds > 600) {
+      throw new Error('Rest must be a whole number from 0 to 600 seconds.')
+    }
+    if (s.incrementOverrideKg !== undefined && (typeof s.incrementOverrideKg !== 'number' || !Number.isFinite(s.incrementOverrideKg) || s.incrementOverrideKg <= 0)) {
+      throw new Error('The weight step override must be a number above 0.')
+    }
+    const slot: RoutineSlot = {
+      exerciseId: s.exerciseId,
+      order: index,
+      targetSets: s.targetSets,
+      repMin: s.repMin,
+      repMax: s.repMax,
+      restSeconds: s.restSeconds,
+    }
+    if (s.incrementOverrideKg !== undefined) slot.incrementOverrideKg = s.incrementOverrideKg
+    return slot
+  })
+}
+
+async function exerciseIdSet(): Promise<Set<string>> {
+  const rows = await db.exercises.toArray()
+  return new Set(rows.map((e) => e.id))
+}
 
 /** The user's routines (isTemplate false), ordered by their earliest schedule day (unscheduled last), then by name. */
 export async function listRoutines(): Promise<Routine[]> {
-  throw new Error(NOT_BUILT)
+  const rows = await db.routines.toArray()
+  return sortRoutines(rows.filter((r) => !r.isTemplate))
 }
 
 /**
@@ -14,25 +88,107 @@ export async function listRoutines(): Promise<Routine[]> {
  * One routine per day: any day in `scheduleDays` is taken away from the routine that had it, in the same transaction.
  */
 export async function saveRoutine(input: Omit<Routine, 'id' | 'isTemplate'> & { id?: string }): Promise<Routine> {
-  void input
-  throw new Error(NOT_BUILT)
+  return db.transaction('rw', db.routines, db.exercises, async () => {
+    const validIds = await exerciseIdSet()
+    const name = checkName(input.name)
+    const scheduleDays = checkScheduleDays(input.scheduleDays)
+    const slots = checkSlots(input.slots, validIds)
+
+    const all = await db.routines.toArray()
+    let id: string
+    if (input.id !== undefined) {
+      const existing = all.find((r) => r.id === input.id)
+      if (!existing || existing.isTemplate) throw new Error('That routine no longer exists.')
+      id = existing.id
+    } else {
+      id = 'routine_' + crypto.randomUUID()
+    }
+
+    const routine: Routine = { id, name, isTemplate: false, scheduleDays, slots }
+
+    // One routine per day: strip claimed days from any other user routine before writing.
+    if (scheduleDays.length > 0) {
+      const claimed = new Set(scheduleDays)
+      const displaced: Routine[] = []
+      for (const other of all) {
+        if (other.id === id || other.isTemplate) continue
+        const nextDays = other.scheduleDays.filter((d) => !claimed.has(d))
+        if (nextDays.length !== other.scheduleDays.length) {
+          displaced.push({ ...other, scheduleDays: nextDays })
+        }
+      }
+      if (displaced.length > 0) await db.routines.bulkPut(displaced)
+    }
+
+    await db.routines.put(routine)
+    return routine
+  })
 }
 
 export async function deleteRoutine(id: string): Promise<void> {
-  void id
-  throw new Error(NOT_BUILT)
+  await db.transaction('rw', db.routines, async () => {
+    const row = await db.routines.get(id)
+    if (!row || row.isTemplate) return
+    await db.routines.delete(id)
+  })
 }
 
 /** Planner strip: put `routineId` on `day` (0 = Monday), or `null` to make it a rest day. One routine per day. */
 export async function assignDay(day: number, routineId: string | null): Promise<void> {
-  void day
-  void routineId
-  throw new Error(NOT_BUILT)
+  const validDay = checkDay(day)
+  await db.transaction('rw', db.routines, async () => {
+    const users = (await db.routines.toArray()).filter((r) => !r.isTemplate)
+    if (routineId !== null && !users.some((r) => r.id === routineId)) {
+      throw new Error('That routine no longer exists.')
+    }
+    const updates: Routine[] = []
+    for (const r of users) {
+      const hasDay = r.scheduleDays.includes(validDay)
+      if (r.id === routineId && !hasDay) {
+        updates.push({ ...r, scheduleDays: [...r.scheduleDays, validDay].sort((a, b) => a - b) })
+      } else if (r.id !== routineId && hasDay) {
+        updates.push({ ...r, scheduleDays: r.scheduleDays.filter((d) => d !== validDay) })
+      }
+    }
+    if (updates.length > 0) await db.routines.bulkPut(updates)
+  })
 }
 
 /** Onboarding save: replaces every user routine with the matched plan and stores settings.onboardingProfile, in one transaction. */
 export async function replacePlan(days: readonly PlanDay[], profile: NonNullable<Settings['onboardingProfile']>): Promise<Routine[]> {
-  void days
-  void profile
-  throw new Error(NOT_BUILT)
+  return db.transaction('rw', db.routines, db.exercises, db.settings, async () => {
+    if (!Array.isArray(days) || days.length === 0) throw new Error('A plan needs at least one training day.')
+    if (!profile || typeof profile.daysPerWeek !== 'number' || typeof profile.focus !== 'string' || !Array.isArray(profile.equipment)) {
+      throw new Error('The plan settings are incomplete.')
+    }
+    const validIds = await exerciseIdSet()
+    const seenDays = new Set<number>()
+    const created: Routine[] = []
+
+    for (const d of days) {
+      const name = checkName(d.name)
+      const scheduleDay = checkDay(d.scheduleDay)
+      if (seenDays.has(scheduleDay)) throw new Error('Each training day in a plan can be used once.')
+      seenDays.add(scheduleDay)
+      const slots = checkSlots(d.slots, validIds)
+      created.push({
+        id: 'routine_' + crypto.randomUUID(),
+        name,
+        isTemplate: false,
+        scheduleDays: [scheduleDay],
+        slots,
+      })
+    }
+
+    const existing = await db.routines.toArray()
+    const userIds = existing.filter((r) => !r.isTemplate).map((r) => r.id)
+    if (userIds.length > 0) await db.routines.bulkDelete(userIds)
+    await db.routines.bulkAdd(created)
+    await db.settings.put({
+      key: 'onboardingProfile',
+      value: { daysPerWeek: profile.daysPerWeek, focus: profile.focus, equipment: [...profile.equipment] },
+    })
+
+    return sortRoutines(created)
+  })
 }
