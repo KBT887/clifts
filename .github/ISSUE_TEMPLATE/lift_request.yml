@@ -1,0 +1,23 @@
+name: Missing lift
+description: Ask for a lift that is not in the library yet.
+labels: [lift-request]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Lift name
+      placeholder: Landmine press
+    validations:
+      required: true
+  - type: input
+    id: equipment
+    attributes:
+      label: Equipment it uses
+      placeholder: Barbell in a landmine attachment
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Other names for it, or a link that shows the movement.
