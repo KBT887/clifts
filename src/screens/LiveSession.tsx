@@ -3,6 +3,7 @@ import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { LoadedBarbell } from '../components/LoadedBarbell'
 import { Sheet } from '../components/Sheet'
+import { StreakCard } from '../components/StreakCard'
 import {
   addDraftSet,
   discardActiveSession,
@@ -12,6 +13,7 @@ import {
   getSettings,
   listLifts,
   listExerciseHistory,
+  listRoutines,
   logDraftSet,
   replaceSessionSlot,
   resolveSessionReset,
@@ -27,12 +29,14 @@ import {
   type Routine,
   type UnitSystem,
 } from '../db'
+import { listWorkoutDates } from '../db/history'
 import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY } from '../data/sample'
 import { cleanFirstName, finishLine, historyFacts, MAX_NAME, restLine } from '../lib/encourage'
-import { newRecord, sessionVolume, type SetRow } from '../lib/analytics'
+import { newRecord, sessionVolume, streakNote, weeklyStreak, type SetRow } from '../lib/analytics'
 import { nextUp } from '../lib/liveExtras'
 import { makeStoredWeight } from '../lib/units'
+import { dayIndex } from '../lib/week'
 import { primeRestAudio } from '../lib/restTimer'
 import { LiftDetailsSheet } from './library/LiftDetailsSheet'
 import { HistorySheet } from './live/HistorySheet'
@@ -185,6 +189,27 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
     }
     return { volume: Math.round(volume), records }
   }, [allDone, draftSets, liftById, priorLoad, sessionUnit])
+
+  // Finish screen: live weekly streak preview including the workout being finished right now.
+  const finishStreakData = useLive(
+    async () =>
+      allDone
+        ? {
+            dates: await listWorkoutDates().catch(() => [] as string[]),
+            routines: await listRoutines().catch(() => [] as Routine[]),
+          }
+        : undefined,
+    [allDone],
+  )
+  const finishStreak = useMemo(() => {
+    const finishedIso = lastDone?.completedAt ?? activeSession?.startedAt
+    if (!allDone || !finishStreakData || !finishedIso) return null
+    const at = new Date(finishedIso)
+    const before = weeklyStreak(finishStreakData.dates, finishStreakData.routines, at)
+    const after = weeklyStreak([...finishStreakData.dates, finishedIso], finishStreakData.routines, at)
+    const previousRatio = before.target > 0 ? Math.min(1, before.thisWeek / before.target) : 0
+    return { before, after, todayIndex: dayIndex(at), previousRatio }
+  }, [allDone, finishStreakData, lastDone?.completedAt, activeSession?.startedAt])
 
   const heroWeight = useMemo(() => {
     if (activeSet) return activeSet.weight
@@ -346,6 +371,18 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                     })}
                   </ul>
                 </div>
+
+                {finishStreak && (
+                  <StreakCard
+                    streak={finishStreak.after}
+                    todayIndex={finishStreak.todayIndex}
+                    highlightDay={finishStreak.todayIndex}
+                    previousRatio={finishStreak.previousRatio}
+                    headingAs="h3"
+                    note={streakNote(finishStreak.after, finishStreak.before)}
+                    testId="finish-streak"
+                  />
+                )}
 
                 <div>
                   <label htmlFor="session-notes" className="block t-strong">

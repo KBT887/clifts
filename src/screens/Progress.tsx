@@ -2,17 +2,17 @@ import { useMemo, useState } from 'react'
 import { getSettings, listLifts, listLoggedSetsSince, listRoutines, useLive } from '../db'
 import { listLiftSets, listLiftsWithHistory, listWorkoutDates } from '../db/history'
 import { Segmented } from '../components/Segmented'
+import { StreakCard } from '../components/StreakCard'
 import { VolumeBar } from '../components/VolumeBar'
 import { formatSets } from '../lib/formatSets'
 import { MUSCLES } from '../data/muscles'
-import { inRange, liftPrs, liftSeries, metricFor, weeklyStreak, type Range } from '../lib/analytics'
+import { inRange, liftPrs, liftSeries, metricFor, streakNote, weeklyStreak, type Range } from '../lib/analytics'
 import { weeklyVolume } from '../lib/volume'
-import { weekStart } from '../lib/week'
+import { dayIndex, weekStart } from '../lib/week'
 import { TrendChart } from './progress/TrendChart'
 
 const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const RANGES: readonly [Range, string][] = [['1M', '1M'], ['3M', '3M'], ['1Y', '1Y'], ['All', 'All']]
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** Progress tab: weekly streak, one lift's trend and records, and this week's sets per muscle. */
 export function Progress() {
@@ -30,7 +30,8 @@ export function Progress() {
   const sets = useLive(() => (exerciseId ? listLiftSets(exerciseId) : Promise.resolve([])), [exerciseId])
 
   const lift = lifts?.find((l) => l.id === exerciseId)
-  const streak = useMemo(() => (dates && routines ? weeklyStreak(dates, routines) : null), [dates, routines])
+  const todayIdx = useMemo(() => dayIndex(new Date(now)), [now])
+  const streak = useMemo(() => (dates && routines ? weeklyStreak(dates, routines, new Date(now)) : null), [dates, routines, now])
   const series = useMemo(() => (lift && sets && unit ? liftSeries(sets, lift, unit) : []), [lift, sets, unit])
   const shown = useMemo(() => inRange(series, range, now), [series, range, now])
   const prs = useMemo(() => (lift && sets && unit ? liftPrs(sets, lift, unit) : []), [lift, sets, unit])
@@ -52,14 +53,7 @@ export function Progress() {
       <h1 className="t-display">Progress</h1>
 
       <section className="mt-4" aria-labelledby="streak-title">
-        <h2 id="streak-title" className="sr-only">Weekly consistency streak</h2>
-        <p className="t-num-l">{plural(streak.weeks, 'week')}</p>
-        <p className="mt-1 t-body text-muted">
-          {streak.hasPlan
-            ? `Weeks with ${plural(streak.target, 'workout')} or more, as planned.`
-            : 'No plan yet, so a week counts with 1 workout.'}{' '}
-          This week: {streak.thisWeek} of {streak.target}.
-        </p>
+        <StreakCard streak={streak} todayIndex={todayIdx} headingId="streak-title" note={streakNote(streak)} testId="progress-streak" />
       </section>
 
       <section className="mt-8" aria-labelledby="lift-title">

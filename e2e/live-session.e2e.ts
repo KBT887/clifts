@@ -102,8 +102,15 @@ test('§11.4 tap budget: 15-set workout (Auto Warm-up Sets OFF) costs exactly 17
     }
   }
 
-  // Final set shows the Finish summary automatically (0 extra taps to navigate).
+  // Final set shows the Finish summary automatically (0 extra taps to navigate), including the live weekly streak card.
   await expect(live.getByRole('heading', { name: 'All sets logged' })).toBeVisible()
+  const finishStreak = live.getByTestId('finish-streak')
+  await expect(finishStreak).toBeVisible()
+  await expect(finishStreak.getByTestId('finish-streak-count')).toHaveText('1 week')
+  await expect(finishStreak.getByRole('list', { name: 'Workouts this week' }).locator('li')).toHaveCount(7)
+  await expect(finishStreak.locator('[data-done="true"]')).toHaveCount(1)
+  await expect(finishStreak.getByRole('progressbar', { name: 'Weekly workout target' })).toHaveAttribute('aria-valuenow', '1')
+  await expect(finishStreak.getByText('Weekly target met. Streak is now 1 week.')).toBeVisible()
   await tap(live.getByRole('button', { name: 'Finish workout' }))
   await expect(live).toBeHidden()
 

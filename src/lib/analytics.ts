@@ -1,6 +1,6 @@
 import type { Exercise, LoggedSet, Routine } from '../db/schema'
 import { displayWeightIn, type Unit } from './units'
-import { weekStart } from './week'
+import { dayIndex, weekStart } from './week'
 
 export type SetRow = Pick<LoggedSet, 'sessionId' | 'setType' | 'reps' | 'weightKg' | 'displayWeight' | 'loggedUnit' | 'completedAt'>
 
@@ -107,22 +107,35 @@ export interface Streak {
   target: number
   /** False when no routine has a day assigned: the target is then 1 workout a week. */
   hasPlan: boolean
+  /** Unique day indices (0 = Mon ... 6 = Sun) with a completed workout in `now`'s local week. */
+  doneDays: readonly number[]
+  /** Distinct scheduled day indices (0 = Mon ... 6 = Sun) across the user's routines. */
+  plannedDays: readonly number[]
 }
 
+/** Distinct scheduled day indices (0 = Mon ... 6 = Sun) across the user's routines, sorted ascending. */
+export const plannedDayIndices = (routines: readonly Routine[]): number[] =>
+  [...new Set(routines.flatMap((r) => r.scheduleDays).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b)
+
 /** Distinct days assigned across the user's routines. */
-export const plannedPerWeek = (routines: readonly Routine[]): number => new Set(routines.flatMap((r) => r.scheduleDays)).size
+export const plannedPerWeek = (routines: readonly Routine[]): number => plannedDayIndices(routines).length
 
 /** Weekly Consistency Streak: weeks (Mon-Sun, local time) with at least the planned number of workouts. Never daily. */
 export function weeklyStreak(workoutDates: readonly string[], routines: readonly Routine[], now: Date = new Date()): Streak {
-  const planned = plannedPerWeek(routines)
+  const plannedDays = plannedDayIndices(routines)
+  const planned = plannedDays.length
   const target = Math.max(planned, 1)
+  const thisWeekStartMs = weekStart(now).getTime()
   const perWeek = new Map<number, number>()
+  const doneDaySet = new Set<number>()
   for (const iso of workoutDates) {
-    const k = weekStart(new Date(iso)).getTime()
+    const d = new Date(iso)
+    const k = weekStart(d).getTime()
     perWeek.set(k, (perWeek.get(k) ?? 0) + 1)
+    if (k === thisWeekStartMs) doneDaySet.add(dayIndex(d))
   }
-  let cursor = weekStart(now)
-  const thisWeek = perWeek.get(cursor.getTime()) ?? 0
+  let cursor = new Date(thisWeekStartMs)
+  const thisWeek = perWeek.get(thisWeekStartMs) ?? 0
   // An unfinished current week never breaks the streak; it adds one only once met.
   let weeks = thisWeek >= target ? 1 : 0
   for (;;) {
@@ -130,5 +143,21 @@ export function weeklyStreak(workoutDates: readonly string[], routines: readonly
     if ((perWeek.get(cursor.getTime()) ?? 0) < target) break
     weeks++
   }
-  return { weeks, thisWeek, target, hasPlan: planned > 0 }
+  const doneDays = [...doneDaySet].sort((a, b) => a - b)
+  return { weeks, thisWeek, target, hasPlan: planned > 0, doneDays, plannedDays }
+}
+
+const pluralWord = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** Calm coach status line for the weekly streak card (Progress tab or Finish summary). */
+export function streakNote(streak: Streak, before?: Streak): string {
+  if (before) {
+    if (streak.weeks > before.weeks) return `Weekly target met. Streak is now ${pluralWord(streak.weeks, 'week')}.`
+    if (streak.thisWeek >= streak.target) return `Weekly target met (${streak.thisWeek} of ${streak.target} this week).`
+    const left = streak.target - streak.thisWeek
+    return `${pluralWord(left, 'more workout')} this week to extend your streak.`
+  }
+  return streak.hasPlan
+    ? `Weeks with ${pluralWord(streak.target, 'workout')} or more, as planned.`
+    : 'No plan yet, so a week counts with 1 workout.'
 }
