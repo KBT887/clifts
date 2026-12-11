@@ -41,7 +41,7 @@ export function MiniLoad({ kind, plates = [], unit }: { kind: LoadKind; plates?:
     x += WIDTH[rank] + 1.94
   }
   return (
-    <svg width="44" height="28" viewBox="0 0 44 28" className="shrink-0" role="img" aria-label={`Per side: ${plates.join(', ')} ${unit}`}>
+    <svg width="44" height="28" viewBox="0 0 44 28" className="shrink-0" role="img" aria-label={plates.length > 0 ? `Per side: ${plates.join(', ')} ${unit}` : 'Barbell'}>
       <defs>
         <linearGradient id={shade} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#fff" stopOpacity="0.28" />
