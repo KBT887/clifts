@@ -29,3 +29,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## MoveKit sample clips
+
+Source: https://movekit.com (licence: https://movekit.com/license)
+
+The lift demo clips and posters shown in C' Lifts by KB are MoveKit sample clips. They are licensed media, not part of this repository, and not covered by the app's AGPL licence. They are added to a build from a local `movekit/` import (`npx movekit@0.2.1 import`); a build without that folder has no demo clips.

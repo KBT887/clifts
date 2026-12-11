@@ -6,7 +6,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     setupFiles: ['./src/db/test-setup.ts'],
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
     exclude: wantsProof ? configDefaults.exclude : [...configDefaults.exclude, 'src/**/*.proof.test.ts'],
   },
 })
