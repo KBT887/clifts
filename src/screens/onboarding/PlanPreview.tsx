@@ -25,6 +25,7 @@ export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning
   }
 
   const activeHints = TUNING_OPTIONS.filter((opt) => Boolean(tuning[opt.id]))
+  const [firstNote, ...moreNotes] = plan.advice.notes
 
   return (
     <div className="pt-2">
@@ -77,13 +78,19 @@ export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning
           Why this plan
         </h4>
         <p className="mt-1.5 t-body">{plan.advice.why}</p>
-        <ul className="mt-2.5 space-y-1.5 border-t border-line pt-2.5">
-          {plan.advice.notes.map((note) => (
-            <li key={note} className="t-small text-muted">
-              {note}
-            </li>
-          ))}
-        </ul>
+        {firstNote && <p className="mt-1.5 t-small text-muted">{firstNote}</p>}
+        {moreNotes.length > 0 && (
+          <details className="mt-1 border-t border-line">
+            <summary className="press hover-dim flex min-h-12 cursor-pointer items-center t-strong">More about this plan</summary>
+            <ul className="space-y-1.5 pb-1">
+              {moreNotes.map((note) => (
+                <li key={note} className="t-small text-muted">
+                  {note}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </section>
 
       <div className="mt-5 flex flex-col gap-3">
@@ -125,19 +132,19 @@ export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning
       </div>
 
       {plan.swaps.length > 0 && (
-        <section className="mt-5 rounded-xl border border-line bg-surface px-4 py-3.5" aria-labelledby="onboarding-swaps-title">
-          <h4 id="onboarding-swaps-title" className="t-title">
-            Changed for this gym
-          </h4>
-          <ul className="mt-2.5 divide-y divide-line border-t border-line">
+        <details className="mt-5 rounded-xl border border-line bg-surface px-4">
+          <summary className="press hover-dim flex min-h-12 cursor-pointer items-center t-title">
+            {plan.swaps.length} {plan.swaps.length === 1 ? 'lift' : 'lifts'} matched to your gym
+          </summary>
+          <ul className="divide-y divide-line border-t border-line">
             {plan.swaps.map((swap, index) => (
-              <li key={`${swap.dayName}-${swap.wantedId}-${swap.gotId ?? 'out'}-${index}`} className="py-2.5 last:pb-0">
+              <li key={`${swap.dayName}-${swap.wantedId}-${swap.gotId ?? 'out'}-${index}`} className="py-2.5">
                 <p className="t-body">{formatSwap(swap)}</p>
                 {swap.dayName && <p className="t-small text-muted">{swap.dayName}</p>}
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
     </div>
   )
