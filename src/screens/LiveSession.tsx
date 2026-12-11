@@ -30,6 +30,7 @@ import {
 import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY } from '../data/sample'
 import { cleanFirstName, finishLine, historyFacts, MAX_NAME, restLine } from '../lib/encourage'
+import { nextUp } from '../lib/liveExtras'
 import { primeRestAudio } from '../lib/restTimer'
 import { LiftDetailsSheet } from './library/LiftDetailsSheet'
 import { HistorySheet } from './live/HistorySheet'
@@ -146,6 +147,11 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
       totalSets: draftSets.length,
     })
   }, [restEndAt, sessionStartedAt, lastDone, historyLoad, encourageSettings, liftById, allCompletedCount, draftSets, sessionUnit])
+
+  const restNext = useMemo(
+    () => (restEndAt ? nextUp(draftSets, lastDone?.slotIndex ?? null, sessionUnit, (id) => liftById.get(id)) : null),
+    [restEndAt, draftSets, lastDone, sessionUnit, liftById],
+  )
 
   const heroWeight = useMemo(() => {
     if (activeSet) return activeSet.weight
@@ -531,6 +537,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                 onAdjust={handleAdjustRest}
                 onSkip={handleSkipRest}
                 line={restEncouragement}
+                next={restNext}
               />
               <Button disabled={busy || (allDone && finishHold)} onClick={allDone || !activeSet ? handleFinish : handleLogActiveSet}>
                 {ctaLabel}
