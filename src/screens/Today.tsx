@@ -10,15 +10,23 @@ import { SAMPLE_TODAY as T } from '../data/sample'
 const dateLabel = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
 /** Figma "01 Today", filled with static sample data until the progression engine lands. */
-export function Today({ settings, onOpenSettings, onDismissInstall }: { settings: Settings; onOpenSettings: () => void; onDismissInstall: () => void }) {
-  const [notice, setNotice] = useState<string | null>(null)
+export interface TodayProps {
+  settings: Settings
+  onOpenSettings: () => void
+  onDismissInstall: () => void
+  onOpenGym: () => void
+  onOpenPlan: () => void
+  onOpenBuild: () => void
+}
+
+export function Today({ settings, onOpenSettings, onDismissInstall, onOpenGym, onOpenPlan, onOpenBuild }: TodayProps) {
   const [date] = useState(() => dateLabel.format(new Date()))
   const unit = settings.unitSystem
 
   return (
     <div className="px-6 pt-3 pb-8">
       <header className="flex h-[22px] items-center justify-between">
-        <button type="button" className="hover-dim -ml-2 flex min-h-12 items-center gap-1 px-2 t-strong" onClick={() => setNotice('Gym profiles arrive in a later update.')}>
+        <button type="button" className="hover-dim -ml-2 flex min-h-12 items-center gap-1 px-2 t-strong" onClick={onOpenGym}>
           {T.gym}
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M4 6L8 10L12 6" />
@@ -44,7 +52,7 @@ export function Today({ settings, onOpenSettings, onDismissInstall }: { settings
             </h1>
             <p className="mt-0.5 t-body text-muted">{T.subtitle}</p>
           </div>
-          <Button variant="small" className="shrink-0" onClick={() => setNotice('Routine swaps arrive in a later update.')}>
+          <Button variant="small" className="shrink-0" onClick={onOpenPlan}>
             Swap
           </Button>
         </div>
@@ -53,9 +61,9 @@ export function Today({ settings, onOpenSettings, onDismissInstall }: { settings
             <Chip key={f}>{f}</Chip>
           ))}
         </ul>
-        <p role="status" className="t-small text-muted empty:hidden">
-          {notice}
-        </p>
+        <Button variant="secondary" onClick={onOpenBuild}>
+          Build my plan
+        </Button>
       </section>
 
       <section className="mt-6" aria-labelledby="volume-title">

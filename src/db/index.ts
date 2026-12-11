@@ -1,8 +1,11 @@
 // Data-layer contract for Milestone 1. UI code imports ONLY from 'src/db'.
 
 export { seedBuiltInLifts, listLifts, createCustomLift, updateCustomLift, deleteCustomLift, type CustomLiftInput } from './lifts'
-export type { Exercise, EquipmentKind, LoadMode, ProgressionCategory } from './schema'
-import { db, PRIMARY_KEYS, TABLE_NAMES, type TableName } from './schema'
+export type { Exercise, EquipmentKind, LoadMode, ProgressionCategory, GymProfile, Routine, RoutineSlot, PlanDay, LoggedSet } from './schema'
+export { ensureGymProfiles, listGymProfiles, getActiveGymProfile, setActiveGymProfile, createGymProfile, updateGymProfile, deleteGymProfile, barAndPlates } from './gym'
+export { listRoutines, saveRoutine, deleteRoutine, assignDay, replacePlan } from './routines'
+export { useLive } from './useLive'
+import { db, PRIMARY_KEYS, TABLE_NAMES, type LoggedSet, type TableName } from './schema'
 
 export type UnitSystem = 'lb' | 'kg'
 export type ThemePref = 'dark' | 'light' | 'system'
@@ -163,4 +166,10 @@ export async function wipeAllData(): Promise<void> {
     }
   }
   if (failure) throw failure
+}
+
+/** Sets completed at or after `iso`, for this week's working-set counts. */
+export async function listLoggedSetsSince(iso: string): Promise<LoggedSet[]> {
+  // shortcut: scans the table because completedAt has no index of its own; add one when a log holds years of sets.
+  return db.loggedSets.filter((s) => s.completedAt >= iso).toArray()
 }

@@ -47,7 +47,13 @@ export interface Routine {
   id: string
   name: string
   isTemplate: boolean
-  scheduleDays: number[]
+  scheduleDays: number[] // 0 = Monday ... 6 = Sunday (see src/lib/week.ts)
+  slots: RoutineSlot[]
+}
+/** One training day of a matched plan, before it is saved as a Routine. */
+export interface PlanDay {
+  name: string
+  scheduleDay: number
   slots: RoutineSlot[]
 }
 export type SetType = 'warmup' | 'working' | 'drop' | 'failure'
