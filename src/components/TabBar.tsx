@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 export type Tab = 'workout' | 'body' | 'progress' | 'log'
 
@@ -36,6 +36,9 @@ const ICONS: Record<Tab, ReactNode> = {
 export const TAB_LABELS: Record<Tab, string> = { workout: 'Workout', body: 'Body', progress: 'Progress', log: 'Log' }
 
 export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
+  // The tab whose icon settles: set by a tap on an inactive tab, cleared when it ends or the tab changes any other way.
+  const [settled, setSettled] = useState<Tab | null>(null)
+  if (settled !== null && settled !== tab) setSettled(null)
   return (
     <nav aria-label="Main" className="bg-canvas px-2 pb-[max(12px,env(safe-area-inset-bottom))]">
       <ul className="grid grid-cols-4">
@@ -46,10 +49,20 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void
               <button
                 type="button"
                 aria-current={active ? 'page' : undefined}
-                onClick={() => onChange(t)}
-                className={`hover-dim flex h-14 w-full flex-col items-center justify-center gap-1 t-tab ${active ? 'font-bold text-ink' : 'text-muted'}`}
+                onClick={() => {
+                  if (!active) setSettled(t)
+                  onChange(t)
+                }}
+                className={`press hover-dim flex h-14 w-full flex-col items-center justify-center gap-1 t-tab ${active ? 'font-bold text-ink' : 'text-muted'}`}
               >
-                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+                <svg
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  className={settled === t ? 'tab-settle' : undefined}
+                  onAnimationEnd={() => setSettled(null)}
+                >
                   {ICONS[t]}
                 </svg>
                 {TAB_LABELS[t]}

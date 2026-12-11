@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { listExerciseHistory, useLive, type DraftSet, type Exercise, type GymProfile, type SessionSlot, type SetType, type UnitSystem } from '../../db'
 import { formatWeightShort, lastTimeLabels } from './lastTime'
+import { nextPopTrack, startPopTrack } from './justLogged'
 import { MAX_LOGGABLE_WEIGHT, stepWeight, weightStepHint } from '../../lib/progression'
 
 const TYPE_CYCLE: readonly SetType[] = ['working', 'failure', 'drop', 'warmup']
@@ -53,6 +54,11 @@ export function SetTimeline({
   const [draftText, setDraftText] = useState('')
   const [editingCompletedId, setEditingCompletedId] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  // Which badge pops: only a set logged since the last render (see justLogged.ts).
+  const [pop, setPop] = useState(() => ({ sets, track: startPopTrack(sets) }))
+  if (pop.sets !== sets) setPop({ sets, track: nextPopTrack(pop.track, sets) })
+  const clearPop = (id: string) =>
+    setPop((p) => ({ ...p, track: { ...p.track, popped: new Set([...p.track.popped].filter((x) => x !== id)) } }))
 
   const prevSets = useLive(
     () => listExerciseHistory(exercise.id, 1).then((h) => h[0]?.sets ?? []).catch(() => []),
@@ -309,9 +315,10 @@ export function SetTimeline({
               <span aria-hidden="true" className="absolute top-7 bottom-0 left-[13px] w-[2px] bg-line" />
               <span
                 aria-label={`${rowTitle}, done`}
+                onAnimationEnd={() => pop.track.popped.has(set.id) && clearPop(set.id)}
                 className={`relative grid size-7 place-items-center rounded-full text-[12px] font-extrabold ${
                   isWarm ? 'bg-surface-2 text-muted' : 'bg-ink text-on-ink'
-                }`}
+                }${pop.track.popped.has(set.id) ? ' set-pop' : ''}`}
               >
                 {isWarm ? (
                   'W'
