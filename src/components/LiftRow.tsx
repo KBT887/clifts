@@ -15,7 +15,7 @@ export function LiftRow({ lift, unit, gym }: { lift: SampleLift; unit: UnitSyste
       <h3 className="t-title">{lift.name}</h3>
       <div className="flex items-center gap-3">
         <span className="min-w-0 flex-1 t-strong text-muted">{lift.scheme}</span>
-        <MiniLoad kind={lift.kind} plates={plates} unit={unit} />
+        <MiniLoad kind={lift.kind} plates={plates} unit={unit} weight={load.weight} />
         <span className="flex items-baseline gap-[3px] whitespace-nowrap">
           <span className="t-num-l">{load.weight}</span>
           <span className="t-small text-muted">{lift.kind === 'dumbbell' ? `${unit} each` : unit}</span>
