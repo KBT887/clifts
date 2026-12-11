@@ -1,10 +1,12 @@
 import { useId } from 'react'
 import type { UnitSystem } from '../db'
 import type { LoadKind } from '../data/sample'
-import { DEFAULT_PLATES } from '../lib/plates'
 
-// Colour and thickness follow the plate's rank. The lb list starts one rank in (the slot above 45 lb is unused), so 45 lb and 20 kg share a rank in both units (spec section 7).
-const FIRST_RANK: Record<UnitSystem, number> = { lb: 1, kg: 0 }
+// Heaviest first. Same index = same colour and thickness in both units (spec section 7).
+const PLATES: Record<UnitSystem, number[]> = {
+  lb: [55, 45, 35, 25, 10, 5, 2.5],
+  kg: [25, 20, 15, 10, 5, 2.5, 1.25],
+}
 const FILL = ['--plate-red', '--plate-blue', '--plate-yellow', '--plate-green', '--plate-white', '--plate-change', '--plate-change']
 const WIDTH = [4.4, 3.96, 3.3, 2.64, 1.9, 1.6, 1.3]
 const HEIGHT = [26.4, 26.4, 26.4, 26.4, 26.4, 16, 12]
@@ -34,7 +36,7 @@ export function MiniLoad({ kind, plates = [], unit }: { kind: LoadKind; plates?:
   const rects: { x: number; y: number; w: number; h: number; fill: string; white: boolean }[] = []
   let x = 10
   for (const p of plates) {
-    const rank = Math.max(DEFAULT_PLATES[unit].indexOf(p), 0) + FIRST_RANK[unit]
+    const rank = Math.max(PLATES[unit].indexOf(p), 0)
     rects.push({ x, y: 14 - HEIGHT[rank] / 2, w: WIDTH[rank], h: HEIGHT[rank], fill: `var(${FILL[rank]})`, white: rank === 4 })
     x += WIDTH[rank] + 1.94
   }

@@ -89,7 +89,7 @@ describe('loadBar, every default plate subset', () => {
       for (const sizes of subsets(DEFAULT_PLATES[unit])) {
         const R = table(sizes, 2400)
         for (const total of totals) {
-          check(sizes, DEFAULT_BAR[unit], total, R)
+          check(sizes, DEFAULT_BAR[unit], total, R, true)
           cases++
         }
       }
@@ -149,6 +149,7 @@ describe('loadBar examples', () => {
     expect(loadBar(45, 45, DEFAULT_PLATES.lb)).toEqual({ loadable: true, perSide: [] })
     expect(loadBar(40, 45, DEFAULT_PLATES.lb)).toEqual({ loadable: false, below: null, above: 45 })
     expect(loadBar(NaN, 45, DEFAULT_PLATES.lb)).toEqual({ loadable: false, below: null, above: 45 })
+    expect(loadBar(100, NaN, DEFAULT_PLATES.lb)).toEqual({ loadable: false, below: null, above: null })
   })
   it('with no usable sizes only the bar loads', () => {
     expect(loadBar(100, 45, [0, -5, NaN])).toEqual({ loadable: false, below: 45, above: null })

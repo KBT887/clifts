@@ -15,6 +15,7 @@ const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
  * heaviest size, then the most of the next, and so on. Not loadable: the nearest loadable totals.
  */
 export function loadBar(total: number, bar: number, sizes: readonly number[]): BarLoad {
+  if (!Number.isFinite(bar)) return { loadable: false, below: null, above: null }
   if (!Number.isFinite(total) || total < bar) return { loadable: false, below: null, above: bar }
   // Integer thousandths; a side holds half the total beyond the bar, so each plate counts twice.
   const barK = Math.round(bar * 1000)
@@ -28,6 +29,7 @@ export function loadBar(total: number, bar: number, sizes: readonly number[]): B
   if (ks.length === 0) return diff === 0 ? { loadable: true, perSide: [] } : { loadable: false, below: bar, above: null }
 
   // Shrink to units of g so the tables stay small.
+  // shortcut: table size grows with total / smallest step, cap typed weights at the input when the live session screen lands.
   const g = ks.reduce((acc, k) => gcd(acc, 2 * k), 0)
   const w = ks.map((k) => (2 * k) / g)
   const want = Math.floor(diff / g)
