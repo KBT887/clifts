@@ -1,9 +1,7 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { BodyMap } from '../components/BodyMap'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
-import { BODY_FIGURE_OPTIONS, FIGURE_PAIR } from '../data/bodyart'
 import {
   getActiveGymProfile,
   getSettings,
@@ -11,9 +9,7 @@ import {
   listRoutines,
   replacePlan,
   setActiveGymProfile,
-  updateSettings,
   useLive,
-  type BodyFigure,
 } from '../db'
 import {
   DAY_OPTIONS,
@@ -27,18 +23,22 @@ import {
 } from '../lib/matcher'
 import { PlanPreview } from './onboarding/PlanPreview'
 import {
+  EXPERIENCE_OPTIONS,
   FALLBACK_GYMS,
   GOAL_DESCRIPTIONS,
+  LENGTH_OPTIONS,
   SURVEY_STEPS,
   buildMatchInput,
   buildOnboardingProfile,
   findMatchingGymId,
   gymSubtitle,
-  parseBodyFigure,
   parseDays,
   parseGoal,
   replacePlanNotice,
+  type ChoiceOption,
+  type ExperienceId,
   type GymOption,
+  type LengthId,
   type OnboardingAnswers,
 } from './onboarding/steps'
 
@@ -63,17 +63,59 @@ function choiceButtonClass(selected: boolean) {
   }`
 }
 
+function ChoiceList<T extends string>({
+  labelId,
+  options,
+  value,
+  onSelect,
+}: {
+  labelId: string
+  options: readonly ChoiceOption<T>[]
+  value: T | null
+  onSelect: (id: T) => void
+}) {
+  return (
+    <div role="group" aria-labelledby={labelId} className="mt-5 flex flex-col gap-2.5">
+      {options.map((opt) => {
+        const selected = value === opt.id
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onSelect(opt.id)}
+            className={`${choiceButtonClass(selected)} min-h-[72px] flex-col justify-center gap-1`}
+          >
+            <span className="t-strong">{opt.name}</span>
+            <span className={`t-small ${selected ? 'text-on-ink opacity-80' : 'text-muted'}`}>{opt.description}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+const GOAL_OPTIONS: readonly ChoiceOption<GoalId>[] = GOALS.map((g) => ({
+  id: g.id,
+  name: g.name,
+  description: GOAL_DESCRIPTIONS[g.id],
+}))
+
 function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<OnboardingProps, 'requireLegal' | 'onBuildOwn' | 'onSaved'>) {
   const topRef = useRef<HTMLDivElement>(null)
   const questionId = useId()
 
   const [stepIndex, setStepIndex] = useState(0)
   const [view, setView] = useState<View>('survey')
-  const [answers, setAnswers] = useState<OnboardingAnswers>({ days: null, goal: null, gymId: null })
+  const [answers, setAnswers] = useState<OnboardingAnswers>({
+    days: null,
+    experience: null,
+    goal: null,
+    length: null,
+    gymId: null,
+  })
   const [tuning, setTuning] = useState<ScheduleTuning>({})
   const tuningTouchedRef = useRef(false)
-  const [bodyFigure, setBodyFigure] = useState<BodyFigure>('mixed')
-  const figureTouchedRef = useRef(false)
   const [storedEquipment, setStoredEquipment] = useState<readonly string[] | null>(null)
   const [gymTouched, setGymTouched] = useState(false)
   const [skipOpen, setSkipOpen] = useState(false)
@@ -112,19 +154,18 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
     void getSettings()
       .then((settings) => {
         if (cancelled) return
-        const savedFigure = parseBodyFigure(settings.bodyFigure)
-        if (savedFigure && !figureTouchedRef.current) {
-          setBodyFigure(savedFigure)
-        }
         if (!settings.onboardingProfile) return
         const { daysPerWeek, focus, equipment, tuning: savedTuning } = settings.onboardingProfile
         const savedDays = parseDays(daysPerWeek)
         const savedGoal = parseGoal(focus)
         setStoredEquipment(equipment)
+        // Only "new" can be told from the saved tuning; a saved plan always records the length choice.
         setAnswers((prev) => ({
+          ...prev,
           days: prev.days ?? savedDays,
+          experience: prev.experience ?? (savedTuning?.beginner ? 'new' : null),
           goal: prev.goal ?? savedGoal,
-          gymId: prev.gymId,
+          length: prev.length ?? (savedTuning?.shortSessions ? 'short' : 'long'),
         }))
         if (savedTuning && !tuningTouchedRef.current) {
           setTuning({ ...savedTuning })
@@ -175,14 +216,20 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
   const replaceNotice = replacePlanNotice(existingRoutines?.length ?? 0)
 
   const selectDays = (days: DaysPerWeek) => setAnswers((a) => ({ ...a, days }))
+  const selectExperience = (experience: ExperienceId) => {
+    tuningTouchedRef.current = true
+    setAnswers((a) => ({ ...a, experience }))
+    setTuning((prev) => ({ ...prev, beginner: experience === 'new' }))
+  }
   const selectGoal = (goal: GoalId) => setAnswers((a) => ({ ...a, goal }))
+  const selectLength = (length: LengthId) => {
+    tuningTouchedRef.current = true
+    setAnswers((a) => ({ ...a, length }))
+    setTuning((prev) => ({ ...prev, shortSessions: length === 'short' }))
+  }
   const selectGym = (gymId: string) => {
     setGymTouched(true)
     setAnswers((a) => ({ ...a, gymId }))
-  }
-  const selectFigure = (figure: BodyFigure) => {
-    figureTouchedRef.current = true
-    setBodyFigure(figure)
   }
   const toggleTuning = (key: TuningKey) => {
     tuningTouchedRef.current = true
@@ -195,9 +242,6 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
       // Lock in the preselected gym so going back preserves it.
       setGymTouched(true)
       setAnswers((a) => ({ ...a, gymId: selectedGym.id }))
-    }
-    if (currentStep.id === 'figure') {
-      void updateSettings({ bodyFigure }).catch(() => {})
     }
     if (stepIndex < SURVEY_STEPS.length - 1) {
       setStepIndex((i) => i + 1)
@@ -314,26 +358,16 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
                 </div>
               )}
 
+              {currentStep.id === 'experience' && (
+                <ChoiceList labelId={questionId} options={EXPERIENCE_OPTIONS} value={answers.experience} onSelect={selectExperience} />
+              )}
+
               {currentStep.id === 'goal' && (
-                <div role="group" aria-labelledby={questionId} className="mt-5 flex flex-col gap-2.5">
-                  {GOALS.map((goal) => {
-                    const selected = answers.goal === goal.id
-                    return (
-                      <button
-                        key={goal.id}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => selectGoal(goal.id)}
-                        className={`${choiceButtonClass(selected)} min-h-[72px] flex-col justify-center gap-1`}
-                      >
-                        <span className="t-strong">{goal.name}</span>
-                        <span className={`t-small ${selected ? 'text-on-ink opacity-80' : 'text-muted'}`}>
-                          {GOAL_DESCRIPTIONS[goal.id]}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
+                <ChoiceList labelId={questionId} options={GOAL_OPTIONS} value={answers.goal} onSelect={selectGoal} />
+              )}
+
+              {currentStep.id === 'length' && (
+                <ChoiceList labelId={questionId} options={LENGTH_OPTIONS} value={answers.length} onSelect={selectLength} />
               )}
 
               {currentStep.id === 'gym' && (
@@ -358,47 +392,6 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
                     })}
                   </div>
                   <p className="mt-4 t-small text-muted">Fine-tune the equipment later under the gym name on Today.</p>
-                </>
-              )}
-
-              {currentStep.id === 'figure' && (
-                <>
-                  <div role="group" aria-labelledby={questionId} className="mt-5 grid grid-cols-3 gap-2">
-                    {BODY_FIGURE_OPTIONS.map(([id, label]) => {
-                      const selected = bodyFigure === id
-                      const [frontFigure, backFigure] = FIGURE_PAIR[id]
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => selectFigure(id)}
-                          className={`press hover-surface flex min-h-12 min-w-12 flex-col items-center gap-2 rounded-xl border-[1.5px] bg-surface p-1 pb-2.5 ${
-                            selected ? 'border-ink' : 'border-line'
-                          }`}
-                          style={selected ? { boxShadow: 'inset 0 0 0 1.5px var(--text-ink)' } : undefined}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="flex h-[164px] w-full items-center justify-center rounded-[9px] bg-canvas md:h-[204px]"
-                          >
-                            {id === 'mixed' ? (
-                              <span className="flex items-center justify-center gap-0.5 md:gap-1">
-                                <BodyMap figure={frontFigure} view="front" className="h-[88px] w-[44px] shrink-0 md:h-[124px] md:w-[62px]" />
-                                <BodyMap figure={backFigure} view="back" className="h-[88px] w-[44px] shrink-0 md:h-[124px] md:w-[62px]" />
-                              </span>
-                            ) : (
-                              <BodyMap figure={frontFigure} view="front" className="h-[144px] w-[72px] shrink-0 md:h-[184px] md:w-[92px]" />
-                            )}
-                          </span>
-                          <span className={`t-body ${selected ? 'font-bold' : ''}`}>{label}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                  <p className="mt-4 t-small text-muted">
-                    This only changes the drawings. Your plan is the same either way, and you can switch on the Body tab.
-                  </p>
                 </>
               )}
             </>
@@ -473,7 +466,7 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
   )
 }
 
-/** 4-step plan builder: days per week, goal, gym, body figure. Previewing is free; saving goes through the legal gate. */
+/** 5-step plan builder: days per week, experience, goal, workout length, gym. Previewing is free; saving goes through the legal gate. */
 export function Onboarding({ open, onClose, requireLegal, onBuildOwn, onSaved }: OnboardingProps) {
   return (
     <Sheet open={open} onClose={onClose} title="Build my plan" full>
