@@ -1,5 +1,7 @@
 // Data-layer contract for Milestone 1. UI code imports ONLY from 'src/db'.
 
+export { seedBuiltInLifts, listLifts, createCustomLift, updateCustomLift, deleteCustomLift, type CustomLiftInput } from './lifts'
+export type { Exercise, EquipmentKind, LoadMode, ProgressionCategory } from './schema'
 import { db, PRIMARY_KEYS, TABLE_NAMES, type TableName } from './schema'
 
 export type UnitSystem = 'lb' | 'kg'
