@@ -1,0 +1,70 @@
+import type { DaysPerWeek, MatchedPlan } from '../../lib/matcher'
+import { DAY_NAMES } from '../../lib/week'
+import { formatScheme, formatSwap, liftName } from './steps'
+
+export interface PlanPreviewProps {
+  plan: MatchedPlan | null
+  daysPerWeek: DaysPerWeek
+  gymName: string
+}
+
+export function PlanPreview({ plan, daysPerWeek, gymName }: PlanPreviewProps) {
+  if (!plan) {
+    return (
+      <div className="pt-4">
+        <h3 className="t-num-l">Could not build plan</h3>
+        <p role="alert" className="mt-3 t-body text-muted">
+          The plan could not be built. Try again.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="pt-2">
+      <h3 className="t-num-l">{plan.templateName}</h3>
+      <p className="mt-1 t-body text-muted">
+        {daysPerWeek} days a week{gymName ? ` \u00b7 ${gymName}` : ''}
+      </p>
+
+      <div className="mt-5 flex flex-col gap-3">
+        {plan.days.map((day) => {
+          const weekday = DAY_NAMES[day.scheduleDay] ?? ''
+          const slots = [...day.slots].sort((a, b) => a.order - b.order)
+          return (
+            <section key={`${day.scheduleDay}-${day.name}`} className="rounded-xl border border-line bg-surface px-4 py-3.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <h4 className="t-title">{day.name}</h4>
+                {weekday && <span className="shrink-0 t-small font-semibold text-muted">{weekday}</span>}
+              </div>
+              <ol className="mt-2.5 divide-y divide-line border-t border-line">
+                {slots.map((slot) => (
+                  <li key={`${slot.order}-${slot.exerciseId}`} className="flex items-baseline justify-between gap-3 py-2.5 last:pb-0">
+                    <span className="min-w-0 flex-1 t-body">{liftName(slot.exerciseId)}</span>
+                    <span className="shrink-0 whitespace-nowrap t-strong text-muted">{formatScheme(slot)}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )
+        })}
+      </div>
+
+      {plan.swaps.length > 0 && (
+        <section className="mt-5 rounded-xl border border-line bg-surface px-4 py-3.5" aria-labelledby="onboarding-swaps-title">
+          <h4 id="onboarding-swaps-title" className="t-title">
+            Changed for this gym
+          </h4>
+          <ul className="mt-2.5 divide-y divide-line border-t border-line">
+            {plan.swaps.map((swap, index) => (
+              <li key={`${swap.dayName}-${swap.wantedId}-${swap.gotId ?? 'out'}-${index}`} className="py-2.5 last:pb-0">
+                <p className="t-body">{formatSwap(swap)}</p>
+                {swap.dayName && <p className="t-small text-muted">{swap.dayName}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
