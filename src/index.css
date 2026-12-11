@@ -262,7 +262,7 @@ dialog.sheet:not([open])::backdrop {
   height: 28px;
   flex-shrink: 0;
 }
-.logo-mark img {
+.logo-mark svg {
   position: absolute;
   top: -34px;
   left: -34px;
@@ -289,11 +289,11 @@ dialog.sheet:not([open])::backdrop {
     opacity: 0;
   }
 }
-.logo-mark[data-intro='wait'] img,
+.logo-mark[data-intro='wait'] svg,
 .intro-content[data-intro='wait'] {
   opacity: 0;
 }
-.logo-mark[data-intro='run'] img {
+.logo-mark[data-intro='run'] svg {
   animation: logo-settle 750ms var(--ease-out) both;
 }
 .intro-content[data-intro='run'] {
