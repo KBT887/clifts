@@ -1,20 +1,16 @@
-// Static preview data for the Today screen until the progression engine lands (Milestone 3).
-import type { UnitSystem } from '../db'
+// First-visit sample day (no plan yet). Weights are never stored here: they come from progression or the light start.
 
 export type LoadKind = 'barbell' | 'dumbbell' | 'cable'
 
-export interface SampleLoad {
-  weight: number
-  /** Plates per side, heaviest first. Barbell only. */
-  plates?: number[]
-  note: string
-}
-
+/** One first-visit sample lift: display name and scheme, plus the slot the sample session builds from it. */
 export interface SampleLift {
   name: string
   scheme: string
-  kind: LoadKind
-  load: Record<UnitSystem, SampleLoad>
+  exerciseId: string
+  targetSets: number
+  repMin: number
+  repMax: number
+  restSeconds: number
 }
 
 export const SAMPLE_TODAY = {
@@ -29,50 +25,10 @@ export const SAMPLE_TODAY = {
     { muscle: 'Upper back', done: 9, target: 12 },
   ],
   lifts: [
-    {
-      name: 'Barbell Bench Press',
-      scheme: '3 × 6–8',
-      kind: 'barbell',
-      load: {
-        lb: { weight: 185, plates: [45, 25], note: 'Hit 8, 8, 8 at 180 last time, so +5 lb' },
-        kg: { weight: 85, plates: [25, 5, 2.5], note: 'Hit 8, 8, 8 at 82.5 last time, so +2.5 kg' },
-      },
-    },
-    {
-      name: 'Dumbbell Incline Press',
-      scheme: '3 × 8–12',
-      kind: 'dumbbell',
-      load: {
-        lb: { weight: 55, note: 'Got 10, 9, 9. Same weight, beat one set by a rep' },
-        kg: { weight: 24, note: 'Got 10, 9, 9. Same weight, beat one set by a rep' },
-      },
-    },
-    {
-      name: 'Seated Cable Row',
-      scheme: '3 × 10–12',
-      kind: 'cable',
-      load: {
-        lb: { weight: 140, note: 'Hit 12, 12, 12, so +5 lb' },
-        kg: { weight: 62.5, note: 'Hit 12, 12, 12, so +2.5 kg' },
-      },
-    },
-    {
-      name: 'Cable Lateral Raise',
-      scheme: '3 × 12–15',
-      kind: 'cable',
-      load: {
-        lb: { weight: 15, note: 'First time at 15. Aim for 12 clean reps' },
-        kg: { weight: 7.5, note: 'First time at 7.5. Aim for 12 clean reps' },
-      },
-    },
-    {
-      name: 'Rope Triceps Pushdown',
-      scheme: '3 × 10–12',
-      kind: 'cable',
-      load: {
-        lb: { weight: 50, note: 'Hold and build: 11, 10, 10 last time' },
-        kg: { weight: 22.5, note: 'Hold and build: 11, 10, 10 last time' },
-      },
-    },
+    { name: 'Barbell Bench Press', scheme: '3 × 6–8', exerciseId: 'barbell_bench_press', targetSets: 3, repMin: 6, repMax: 8, restSeconds: 120 },
+    { name: 'Dumbbell Incline Press', scheme: '3 × 8–12', exerciseId: 'dumbbell_incline_bench_press', targetSets: 3, repMin: 8, repMax: 12, restSeconds: 120 },
+    { name: 'Seated Cable Row', scheme: '3 × 10–12', exerciseId: 'cable_seated_row', targetSets: 3, repMin: 10, repMax: 12, restSeconds: 120 },
+    { name: 'Cable Lateral Raise', scheme: '3 × 12–15', exerciseId: 'cable_lateral_raise', targetSets: 3, repMin: 12, repMax: 15, restSeconds: 75 },
+    { name: 'Rope Triceps Pushdown', scheme: '3 × 10–12', exerciseId: 'cable_triceps_pushdown', targetSets: 3, repMin: 10, repMax: 12, restSeconds: 90 },
   ] satisfies SampleLift[],
 }

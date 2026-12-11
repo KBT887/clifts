@@ -1,0 +1,146 @@
+import type { EquipmentId } from '../../data/equipment'
+import type { RoutineSlot } from '../../db'
+import { EquipmentIcon } from '../../components/EquipmentIcon'
+import { Stepper } from '../../components/Stepper'
+
+export interface DraftSlot extends RoutineSlot {
+  uid: string
+}
+
+const REP_PRESETS: readonly [number, number][] = [
+  [5, 8],
+  [6, 10],
+  [8, 12],
+  [10, 15],
+  [12, 15],
+]
+
+function formatRest(seconds: number): string {
+  const m = Math.floor(seconds / 60)
+  const s = seconds % 60
+  return `${m}:${String(s).padStart(2, '0')}`
+}
+
+export interface SlotCardProps {
+  slot: DraftSlot
+  index: number
+  total: number
+  name: string
+  equipmentId?: EquipmentId | null
+  onChange: (patch: Partial<RoutineSlot>) => void
+  onMoveUp: () => void
+  onMoveDown: () => void
+  onRemove: () => void
+}
+
+/** One lift inside the routine editor: reorder/remove, working sets, rep range and rest. */
+export function SlotCard({ slot, index, total, name, equipmentId, onChange, onMoveUp, onMoveDown, onRemove }: SlotCardProps) {
+  return (
+    <li className="rounded-xl border border-line bg-surface p-3.5" aria-label={name}>
+      <div className="flex items-start gap-1">
+        <div className="flex min-w-0 flex-1 items-center gap-2 pt-1">
+          {equipmentId && <EquipmentIcon id={equipmentId} size={30} />}
+          <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+            <span className="shrink-0 t-small text-muted">{index + 1}.</span>
+            <h4 className="min-w-0 t-title">{name}</h4>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center -mr-1.5">
+          <button
+            type="button"
+            onClick={onMoveUp}
+            disabled={index === 0}
+            aria-label={`Move ${name} up`}
+            className="press hover-surface grid size-12 place-items-center rounded-xl disabled:opacity-30"
+          >
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 14V4M4.5 8.5L9 4L13.5 8.5" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            onClick={onMoveDown}
+            disabled={index === total - 1}
+            aria-label={`Move ${name} down`}
+            className="press hover-surface grid size-12 place-items-center rounded-xl disabled:opacity-30"
+          >
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 4V14M4.5 9.5L9 14L13.5 9.5" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={`Remove ${name}`}
+            className="press hover-surface grid size-12 place-items-center rounded-xl text-muted"
+          >
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M4.5 4.5L13.5 13.5M13.5 4.5L4.5 13.5" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-line pt-3">
+        <span className="t-strong">Working sets</span>
+        <Stepper value={slot.targetSets} min={1} max={10} label="Working sets" onChange={(targetSets) => onChange({ targetSets })} />
+      </div>
+
+      <div className="mt-3 border-t border-line pt-3">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="t-strong">Rep range</span>
+          <span className="t-small text-muted">
+            {slot.repMin === slot.repMax ? `${slot.repMin} reps` : `${slot.repMin}-${slot.repMax} reps`}
+          </span>
+        </div>
+        <div role="group" aria-label="Rep range quick picks" className="mt-2 grid grid-cols-5 gap-1.5">
+          {REP_PRESETS.map(([min, max]) => {
+            const active = slot.repMin === min && slot.repMax === max
+            return (
+              <button
+                key={`${min}-${max}`}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChange({ repMin: min, repMax: max })}
+                className={`press min-h-12 rounded-xl border-[1.5px] px-1 t-small font-semibold whitespace-nowrap ${
+                  active ? 'border-ink bg-ink text-on-ink' : 'border-line bg-canvas text-muted hover-surface'
+                }`}
+              >
+                {min}-{max}
+              </button>
+            )
+          })}
+        </div>
+        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+          <div className="flex flex-col gap-1">
+            <span className="t-small text-muted">Min reps</span>
+            <Stepper
+              value={slot.repMin}
+              min={1}
+              max={50}
+              label="Min reps"
+              className="w-full"
+              onChange={(repMin) => onChange({ repMin, repMax: Math.max(repMin, slot.repMax) })}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="t-small text-muted">Max reps</span>
+            <Stepper
+              value={slot.repMax}
+              min={1}
+              max={50}
+              label="Max reps"
+              className="w-full"
+              onChange={(repMax) => onChange({ repMax, repMin: Math.min(repMax, slot.repMin) })}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
+        <span className="t-strong">Rest</span>
+        <Stepper value={slot.restSeconds} min={0} max={600} step={15} label="Rest" format={formatRest} onChange={(restSeconds) => onChange({ restSeconds })} />
+      </div>
+    </li>
+  )
+}

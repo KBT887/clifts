@@ -26,3 +26,11 @@ dist-ssr
 # Playwright
 test-results
 playwright-report
+
+# MoveKit import and the demo clips copied from it: licensed media, never in git
+movekit/
+public/movekit/
+public/demos/
+
+# Cloudflare wrangler local state
+.wrangler/

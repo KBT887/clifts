@@ -1,30 +1,84 @@
 import { useState } from 'react'
-import type { Settings } from '../db'
+import {
+  getActiveGymProfile,
+  getActiveSession,
+  listLifts,
+  listLoggedSetsSince,
+  listProgressionStates,
+  listRoutines,
+  useLive,
+  type ActiveSession,
+  type Exercise,
+  type LoggedSet,
+  type ProgressionState,
+  type Routine,
+  type Settings,
+} from '../db'
 import { Button } from '../components/Button'
 import { Chip } from '../components/Chip'
 import { InstallGuide } from '../components/InstallGuide'
-import { LiftRow } from '../components/LiftRow'
+import { PlannedLiftRow } from '../components/LiftRow'
 import { MuscleRow } from '../components/VolumeBar'
+import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY as T } from '../data/sample'
+import { isStarterBeginner, progressionStateKey, starterWeight } from '../lib/progression'
+import { dayIndex, weekStart } from '../lib/week'
+import { FULL_DAY_NAMES, estimateMinutes, formatScheme, nextTrainingDay, safeRead, scheduledDays, todayPrimaryVolume, todayRoutine } from './today/helpers'
+import { WeekStrip } from './today/WeekStrip'
 
 const dateLabel = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
-/** Figma "01 Today", filled with static sample data until the progression engine lands. */
-export function Today({ settings, onOpenSettings, onDismissInstall }: { settings: Settings; onOpenSettings: () => void; onDismissInstall: () => void }) {
-  const [notice, setNotice] = useState<string | null>(null)
-  const [date] = useState(() => dateLabel.format(new Date()))
+/** Figma "01 Today": real gym, plan and weekly sets when a plan is saved; sample preview on a first visit. */
+export interface TodayProps {
+  settings: Settings
+  onOpenSettings: () => void
+  onDismissInstall: () => void
+  onBackupSaved?: (iso: string) => void
+  onOpenGym: () => void
+  onOpenPlan: () => void
+  onOpenBuild: () => void
+  onResumeWorkout?: () => void
+}
+
+export function Today({ settings, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onResumeWorkout }: TodayProps) {
+  const [now] = useState(() => new Date())
+  const date = dateLabel.format(now)
+  const todayIdx = dayIndex(now)
+  const sinceIso = weekStart(now).toISOString()
   const unit = settings.unitSystem
+
+  const gym = useLive(() => safeRead(() => getActiveGymProfile(), undefined), [])
+  const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
+  const storedLifts = useLive(() => safeRead(() => listLifts(), [] as Exercise[]), [])
+  const loggedSets = useLive(() => safeRead(() => listLoggedSetsSince(sinceIso), [] as LoggedSet[]), [sinceIso])
+  const progressionStates = useLive(() => safeRead(() => listProgressionStates(), [] as ProgressionState[]), [])
+  const activeSession = useLive(() => safeRead<ActiveSession | undefined>(() => getActiveSession(), undefined), [])
+
+  const gymName = gym?.name ?? T.gym
+  const hasPlan = (routines?.length ?? 0) > 0
+  const lifts: readonly Exercise[] = storedLifts && storedLifts.length > 0 ? storedLifts : LIFTS
+  const liftById = new Map(lifts.map((l) => [l.id, l]))
+  const progByKey = new Map((progressionStates ?? []).map((st) => [st.stateKey, st]))
+  const starterBeginner = isStarterBeginner(settings.onboardingProfile)
+  const activeLoggedCount = activeSession ? activeSession.draftSets.filter((s) => s.completed).length : 0
+
+  const currentRoutine = hasPlan ? todayRoutine(routines!, todayIdx) : null
+  const trainingDays = hasPlan ? scheduledDays(routines!) : null
+  const orderedSlots = currentRoutine ? [...currentRoutine.slots].sort((a, b) => a.order - b.order) : []
+  const minutes = currentRoutine ? estimateMinutes(orderedSlots) : 0
+  const primaryVolume = currentRoutine ? todayPrimaryVolume(routines!, currentRoutine, lifts, loggedSets ?? [], now) : []
+  const next = hasPlan && !currentRoutine ? nextTrainingDay(routines!, todayIdx) : null
 
   return (
     <div className="px-6 pt-3 pb-8">
-      <header className="flex h-[22px] items-center justify-between">
-        <button type="button" className="hover-dim -ml-2 flex min-h-12 items-center gap-1 px-2 t-strong" onClick={() => setNotice('Gym profiles arrive in a later update.')}>
-          {T.gym}
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <header className="flex h-[22px] items-center justify-between gap-2">
+        <button type="button" className="hover-dim -ml-2 flex min-h-12 min-w-0 items-center gap-1 px-2 t-strong" onClick={onOpenGym}>
+          <span className="truncate">{gymName}</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M4 6L8 10L12 6" />
           </svg>
         </button>
-        <div className="flex items-center">
+        <div className="flex shrink-0 items-center">
           <span className="t-body text-muted">{date}</span>
           <button type="button" aria-label="Settings" onClick={onOpenSettings} className="hover-dim -mr-3 grid size-12 place-items-center rounded-xl">
             <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -36,57 +90,179 @@ export function Today({ settings, onOpenSettings, onDismissInstall }: { settings
         </div>
       </header>
 
-      <section className="mt-6 flex flex-col gap-3" aria-labelledby="session-title">
-        <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <h1 id="session-title" className="t-display">
-              {T.title}
-            </h1>
-            <p className="mt-0.5 t-body text-muted">{T.subtitle}</p>
+      {hasPlan && trainingDays && <WeekStrip todayIndex={todayIdx} trainingDays={trainingDays} onOpenPlan={onOpenPlan} />}
+
+      {activeSession && activeLoggedCount > 0 && onResumeWorkout && (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border-[1.5px] border-line-strong bg-surface px-4 py-3">
+          <div className="min-w-0">
+            <p className="truncate t-strong">{activeSession.routineSnapshotName} in progress</p>
+            <p className="t-small text-muted">
+              {activeLoggedCount} of {activeSession.draftSets.length} sets logged
+            </p>
           </div>
-          <Button variant="small" className="shrink-0" onClick={() => setNotice('Routine swaps arrive in a later update.')}>
-            Swap
+          <Button variant="small" className="shrink-0" onClick={onResumeWorkout}>
+            Resume
           </Button>
         </div>
-        <ul className="flex gap-2" aria-label="Session facts">
-          {T.facts.map((f) => (
-            <Chip key={f}>{f}</Chip>
-          ))}
-        </ul>
-        <p role="status" className="t-small text-muted empty:hidden">
-          {notice}
-        </p>
-      </section>
+      )}
 
-      <section className="mt-6" aria-labelledby="volume-title">
-        <div className="flex h-[26px] items-baseline justify-between">
-          <h2 id="volume-title" className="t-title">
-            Working sets this week
-          </h2>
-          <span className="t-small text-muted">Sets / target</span>
-        </div>
-        <ul>
-          {T.volume.map((v) => (
-            <MuscleRow key={v.muscle} {...v} />
-          ))}
-        </ul>
-      </section>
+      {!hasPlan ? (
+        <>
+          <section className="mt-6 flex flex-col gap-3" aria-labelledby="session-title">
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <h1 id="session-title" className="t-display">
+                  {T.title}
+                </h1>
+                <p className="mt-0.5 t-body text-muted">{T.subtitle}</p>
+              </div>
+              <Button variant="small" className="shrink-0" onClick={onOpenPlan}>
+                Swap
+              </Button>
+            </div>
+            <ul className="flex gap-2" aria-label="Session facts">
+              {T.facts.map((f) => (
+                <Chip key={f}>{f}</Chip>
+              ))}
+            </ul>
+            <p className="t-small text-muted">Sample day. Build your own plan in three questions.</p>
+            <Button variant="secondary" onClick={onOpenBuild}>
+              Build my plan
+            </Button>
+          </section>
 
-      <section className="mt-6" aria-labelledby="lifts-title">
-        <div className="flex items-baseline justify-between">
-          <h2 id="lifts-title" className="t-title">
-            Lifts
-          </h2>
-          <span className="t-small text-muted">{T.lifts.length} planned</span>
-        </div>
-        <ol>
-          {T.lifts.map((l) => (
-            <LiftRow key={l.name} lift={l} unit={unit} />
-          ))}
-        </ol>
-      </section>
+          <section className="mt-6" aria-labelledby="volume-title">
+            <div className="flex h-[26px] items-baseline justify-between">
+              <h2 id="volume-title" className="t-title">
+                Working sets this week
+              </h2>
+              <span className="t-small text-muted">Sets / target</span>
+            </div>
+            <ul>
+              {T.volume.map((v) => (
+                <MuscleRow key={v.muscle} {...v} />
+              ))}
+            </ul>
+          </section>
 
-      {!settings.installGuideDismissedAt && <InstallGuide variant="card" onDismiss={onDismissInstall} />}
+          <section className="mt-6" aria-labelledby="lifts-title">
+            <div className="flex items-baseline justify-between">
+              <h2 id="lifts-title" className="t-title">
+                Lifts
+              </h2>
+              <span className="t-small text-muted">{T.lifts.length} planned</span>
+            </div>
+            <ol>
+              {T.lifts.map((l) => {
+                const lift = liftById.get(l.exerciseId)
+                const prog = progByKey.get(progressionStateKey(l.exerciseId, l.repMin, l.repMax))
+                return (
+                  <PlannedLiftRow
+                    key={l.name}
+                    name={l.name}
+                    scheme={l.scheme}
+                    equipment={lift?.equipment ?? 'bodyweight'}
+                    loadMode={lift?.loadMode ?? 'external'}
+                    unit={unit}
+                    gym={gym}
+                    progression={prog}
+                    starter={!prog && lift && gym ? starterWeight(lift, gym, unit, starterBeginner) : undefined}
+                  />
+                )
+              })}
+            </ol>
+          </section>
+        </>
+      ) : currentRoutine ? (
+        <>
+          <section className="mt-6 flex flex-col gap-3" aria-labelledby="session-title">
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <h1 id="session-title" className="t-display">
+                  {currentRoutine.name}
+                </h1>
+                <p className="mt-0.5 t-body text-muted">
+                  {FULL_DAY_NAMES[todayIdx]}, {orderedSlots.length} {orderedSlots.length === 1 ? 'lift' : 'lifts'}
+                </p>
+              </div>
+              <Button variant="small" className="shrink-0" onClick={onOpenPlan}>
+                Swap
+              </Button>
+            </div>
+            <ul className="flex gap-2" aria-label="Session facts">
+              <Chip>{`${minutes} min`}</Chip>
+              <Chip>{`${orderedSlots.length} ${orderedSlots.length === 1 ? 'lift' : 'lifts'}`}</Chip>
+            </ul>
+          </section>
+
+          {primaryVolume.length > 0 && (
+            <section className="mt-6" aria-labelledby="volume-title">
+              <div className="flex h-[26px] items-baseline justify-between">
+                <h2 id="volume-title" className="t-title">
+                  Working sets this week
+                </h2>
+                <span className="t-small text-muted">Sets / target</span>
+              </div>
+              <ul>
+                {primaryVolume.map((v) => (
+                  <MuscleRow key={v.muscleId} muscle={v.muscle} done={v.done} target={v.target} />
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section className="mt-6" aria-labelledby="lifts-title">
+            <div className="flex items-baseline justify-between">
+              <h2 id="lifts-title" className="t-title">
+                Lifts
+              </h2>
+              <span className="t-small text-muted">{orderedSlots.length} planned</span>
+            </div>
+            <ol>
+              {orderedSlots.map((slot) => {
+                const lift = liftById.get(slot.exerciseId)
+                const prog = progByKey.get(progressionStateKey(slot.exerciseId, slot.repMin, slot.repMax))
+                return (
+                  <PlannedLiftRow
+                    key={`${slot.order}-${slot.exerciseId}`}
+                    name={lift?.name ?? slot.exerciseId}
+                    scheme={formatScheme(slot)}
+                    equipment={lift?.equipment ?? 'bodyweight'}
+                    loadMode={lift?.loadMode ?? 'external'}
+                    unit={unit}
+                    gym={gym}
+                    progression={prog}
+                    starter={!prog && lift && gym ? starterWeight(lift, gym, unit, starterBeginner) : undefined}
+                  />
+                )
+              })}
+            </ol>
+          </section>
+        </>
+      ) : (
+        <section className="mt-6 flex flex-col gap-3" aria-labelledby="session-title">
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <h1 id="session-title" className="t-display">
+                Rest day
+              </h1>
+              <p className="mt-0.5 t-body text-muted">{next ? `Next: ${next.routine.name} on ${next.dayName}` : 'No training days scheduled yet.'}</p>
+            </div>
+            <Button variant="small" className="shrink-0" onClick={onOpenPlan}>
+              Swap
+            </Button>
+          </div>
+        </section>
+      )}
+
+      <InstallGuide
+        variant="card"
+        dismissed={Boolean(settings.installGuideDismissedAt)}
+        completedWorkouts={settings.completedWorkoutsCount}
+        lastBackupAt={settings.lastBackupAt}
+        onDismiss={onDismissInstall}
+        onBackupSaved={onBackupSaved}
+      />
     </div>
   )
 }

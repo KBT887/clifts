@@ -16,9 +16,27 @@
   --line-strong: #6a6e73;
   --metal-bar: #8e9298;
   --metal-collar: #62666b;
+  /* Physical hardware material ramp (strictly monochrome; plate colours stay the only colour). */
+  --hw-steel-hi: #f2f4f7;
+  --hw-steel-mid: #9ba0a8;
+  --hw-steel-lo: #3f434a;
+  --hw-steel-rim: #787d86;
+  --hw-rubber-hi: #7c818a;
+  --hw-rubber-mid: #43474e;
+  --hw-rubber-lo: #1d1f23;
+  --hw-rubber-rim: #5d626b;
+  --hw-stack-hi: #949aa4;
+  --hw-stack-mid: #5a5f69;
+  --hw-stack-lo: #2e3238;
+  --hw-stack-rest-hi: #484c53;
+  --hw-stack-rest-mid: #2a2d32;
+  --hw-stack-rest-lo: #1a1c20;
+  --hw-edge: rgb(255 255 255 / 0.22);
+  --hw-groove: rgb(0 0 0 / 0.58);
   --body-base: #303337;
   --plate-white-edge: #8e9298;
   --shadow: rgb(0 0 0 / 0.45);
+  --demo-filter: contrast(1.35) grayscale(1) brightness(0.86);
 }
 
 [data-theme="light"] {
@@ -34,9 +52,26 @@
   --line-strong: #85898d;
   --metal-bar: #9ea2a7;
   --metal-collar: #74787d;
+  --hw-steel-hi: #fafbfc;
+  --hw-steel-mid: #a4a9b1;
+  --hw-steel-lo: #4a4e56;
+  --hw-steel-rim: #878c94;
+  --hw-rubber-hi: #6d727b;
+  --hw-rubber-mid: #36393f;
+  --hw-rubber-lo: #17191c;
+  --hw-rubber-rim: #4b4f57;
+  --hw-stack-hi: #7b808a;
+  --hw-stack-mid: #484c54;
+  --hw-stack-lo: #25282d;
+  --hw-stack-rest-hi: #a0a4ac;
+  --hw-stack-rest-mid: #747880;
+  --hw-stack-rest-lo: #4c5058;
+  --hw-edge: rgb(255 255 255 / 0.34);
+  --hw-groove: rgb(0 0 0 / 0.45);
   --body-base: #d3d5d1;
   --plate-white-edge: #1a1b1d;
   --shadow: rgb(30 32 35 / 0.22);
+  --demo-filter: contrast(1.35) grayscale(1) brightness(0.92);
 }
 
 :root {
@@ -127,6 +162,12 @@
   }
 }
 
+/* Demo clips and posters are colour renders; the app stays monochrome. Contrast runs before
+   grayscale so the red working muscle lands darker than the grey body. */
+.demo-media {
+  filter: var(--demo-filter);
+}
+
 /* Press feedback: transform only, under 300ms. */
 .press {
   transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
@@ -141,6 +182,19 @@
   }
   .hover-surface:hover:not(:disabled) {
     background-color: var(--bg-surface-2);
+  }
+}
+
+/* Muscle map: fills ease to their new strength, a selection ring fades in. Opacity only. */
+.bodyart-fill {
+  transition: fill-opacity 180ms var(--ease-out);
+}
+.bodyart-ring {
+  animation: bodyart-in 180ms var(--ease-out);
+}
+@keyframes bodyart-in {
+  from {
+    opacity: 0;
   }
 }
 
@@ -213,5 +267,14 @@ dialog.sheet:not([open])::backdrop {
     dialog.sheet[open] {
       transform: none;
     }
+  }
+  /* Plain short fades for the muscle map. */
+  .bodyart-fill {
+    transition-duration: 120ms;
+    transition-timing-function: linear;
+  }
+  .bodyart-ring {
+    animation-duration: 120ms;
+    animation-timing-function: linear;
   }
 }

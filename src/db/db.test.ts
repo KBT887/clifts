@@ -7,6 +7,7 @@ const set = (id: string, over: Record<string, unknown> = {}) => ({
   id, sessionId: 's1', exerciseId: 'bench', repRangeKey: '5-8', setOrder: 1, setType: 'working' as const,
   ...makeStoredWeight(135, 'lb'), reps: 5, isOffDayFrozen: false, completedAt: '2026-01-02T10:00:00.000Z', ...over,
 })
+const stub = { aliases: [], equipment: 'dumbbell' as const, requiredEquipment: [], loadMode: 'external' as const, progressionCategory: 'isolation' as const, primaryMuscles: [], secondaryMuscles: [], defaultRepRange: { min: 8, max: 12 }, defaultRestSeconds: 90, cues: null, isCustom: true }
 const text = (b: Blob) => b.text()
 const file = (o: unknown) => new Blob([typeof o === 'string' ? o : JSON.stringify(o)])
 
@@ -34,7 +35,7 @@ describe('persistence', () => {
 describe('backup', () => {
   it('round trips every table', async () => {
     await updateSettings({ theme: 'light' })
-    await db.exercises.add({ id: 'bench', name: 'Bench Press', equipment: 'barbell', loadMode: 'bar', requiredEquipment: ['bench'], primaryMuscles: ['chest'], aliases: [], isCustom: false })
+    await db.exercises.add({ id: 'bench', name: 'Bench Press', aliases: [], equipment: 'barbell', requiredEquipment: ['barbell', 'flat_bench'], loadMode: 'external', progressionCategory: 'upper_compound', primaryMuscles: ['chest'], secondaryMuscles: [], defaultRepRange: { min: 5, max: 8 }, defaultRestSeconds: 180, cues: null, isCustom: false })
     await db.loggedSets.add(set('a'))
     const blob = await exportBackupJson()
     const parsed = JSON.parse(await text(blob))
@@ -79,9 +80,9 @@ describe('backup', () => {
 describe('csv', () => {
   it('writes one row per set, escapes and guards formulas', async () => {
     await db.exercises.bulkAdd([
-      { id: 'e1', name: 'Curl, "EZ"\nbar', equipment: '', loadMode: '', requiredEquipment: [], primaryMuscles: [], aliases: [], isCustom: true },
-      { id: 'e2', name: '=SUM(A1)', equipment: '', loadMode: '', requiredEquipment: [], primaryMuscles: [], aliases: [], isCustom: true },
-      { id: 'e3', name: '-2+3', equipment: '', loadMode: '', requiredEquipment: [], primaryMuscles: [], aliases: [], isCustom: true },
+      { id: 'e1', name: 'Curl, "EZ"\nbar', ...stub },
+      { id: 'e2', name: '=SUM(A1)', ...stub },
+      { id: 'e3', name: '-2+3', ...stub },
     ])
     await db.loggedSets.bulkAdd([
       set('1', { exerciseId: 'e1' }),

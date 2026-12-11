@@ -1,31 +1,16 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
+import { GITHUB_URL, hasLink } from '../config/links'
 import { exportBackupJson, exportCsv, importBackupJson, wipeAllData, type Settings } from '../db'
+import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { THEME_KEY } from '../lib/theme'
+import notices from '../../THIRD_PARTY_NOTICES.md?raw'
 import { Button } from './Button'
 import { InstallGuide } from './InstallGuide'
 import { LegalLinks } from './Legal'
+import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
 
-function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return (
-    <div className="mt-3">
-      <p className="t-strong">{label}</p>
-      <div role="group" aria-label={label} className="mt-2 grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-canvas p-1">
-        {options.map(([v, text]) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={v === value}
-            onClick={() => onChange(v)}
-            className={`press min-h-12 rounded-[9px] t-strong ${v === value ? 'bg-ink text-on-ink' : 'hover-dim text-muted'}`}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
+const ImportSheet = lazy(() => import('../screens/import/ImportSheet').then((m) => ({ default: m.ImportSheet })))
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -44,6 +29,9 @@ function download(blob: Blob, name: string) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+// The licence block of the notice file, so the app shows the same text the repo ships.
+const BODY_ART_LICENSE = notices.split('```')[1].trim()
 
 const today = () => new Date().toISOString().slice(0, 10)
 
@@ -64,6 +52,7 @@ export function SettingsSheet({
   const fileRef = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [installOpen, setInstallOpen] = useState(false)
+  const [csvOpen, setCsvOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
   const [deleting, setDeleting] = useState(false)
   const [confirmText, setConfirmText] = useState('')
 
@@ -131,6 +120,27 @@ export function SettingsSheet({
           onChange={(unitSystem) => onChange({ unitSystem })}
         />
 
+        <div className="mt-5">
+          <label htmlFor="first-name" className="block t-strong">
+            Your first name
+          </label>
+          <input
+            id="first-name"
+            key={settings.firstName ?? ''}
+            defaultValue={settings.firstName ?? ''}
+            maxLength={MAX_NAME}
+            autoComplete="given-name"
+            enterKeyHint="done"
+            onBlur={(e) => {
+              const firstName = cleanFirstName(e.target.value)
+              if (firstName !== (settings.firstName ?? '')) onChange({ firstName })
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            className="mt-1.5 h-12 w-full rounded-xl border-[1.5px] border-line-strong bg-surface px-3 t-body"
+          />
+          <p className="mt-1.5 t-small text-muted">Only used for encouragement. It stays on this phone.</p>
+        </div>
+
         <Section title="Your data">
           <p className="mt-1 t-small text-muted">Everything lives on this device. Keep a backup somewhere safe.</p>
           <div className="mt-3 flex flex-col gap-2">
@@ -141,6 +151,9 @@ export function SettingsSheet({
               Import backup
             </Button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden data-testid="import-file" onChange={(e) => onFile(e.target.files?.[0])} />
+            <Button variant="secondary" onClick={() => requireLegal(() => setCsvOpen(true))}>
+              Import Strong or Hevy CSV
+            </Button>
             <Button variant="secondary" onClick={() => void exportSets()}>
               Export CSV
             </Button>
@@ -201,14 +214,32 @@ export function SettingsSheet({
 
         <Section title="About">
           <p className="mt-1 t-body text-muted">C' Lifts by KB. Free, open source, offline, no account.</p>
+          <p className="mt-2 t-body text-muted">
+            Licensed under the GNU Affero General Public License, version 3 (AGPL-3.0). You may study, share and change the source under that licence; there is no warranty.
+          </p>
+          {hasLink(GITHUB_URL) && (
+            <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="press hover-dim mt-2 flex min-h-12 items-center t-strong underline underline-offset-2">
+              Source code
+            </a>
+          )}
           <p className="mt-2 t-body text-muted">Inspired by GymMane by InlitX.</p>
           <p className="mt-2 t-body text-muted">Typeface: Archivo by Omnibus-Type, licensed under the SIL Open Font License 1.1.</p>
+          <p className="mt-2 t-body text-muted">Body illustrations: react-native-body-highlighter by ELABBASSI Hicham, licensed under the MIT License.</p>
+          <details className="mt-2">
+            <summary className="press hover-dim flex min-h-12 cursor-pointer items-center t-strong">MIT License text</summary>
+            <pre className="mt-1 whitespace-pre-wrap font-sans t-small text-muted">{BODY_ART_LICENSE}</pre>
+          </details>
         </Section>
       </Sheet>
 
       <Sheet open={installOpen} onClose={() => setInstallOpen(false)} title="Install on your phone">
-        <InstallGuide variant="sheet" />
+        <InstallGuide variant="sheet" completedWorkouts={settings.completedWorkoutsCount} />
       </Sheet>
+      {csvOpen !== null && (
+        <Suspense fallback={null}>
+          <ImportSheet open={csvOpen} onClose={() => setCsvOpen(false)} />
+        </Suspense>
+      )}
     </>
   )
 }

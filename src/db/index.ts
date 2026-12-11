@@ -1,9 +1,52 @@
 // Data-layer contract for Milestone 1. UI code imports ONLY from 'src/db'.
 
-import { db, PRIMARY_KEYS, TABLE_NAMES, type TableName } from './schema'
+export { seedBuiltInLifts, listLifts, createCustomLift, updateCustomLift, deleteCustomLift, type CustomLiftInput } from './lifts'
+export type {
+  ActiveSession,
+  DraftSet,
+  Exercise,
+  EquipmentKind,
+  LoadMode,
+  ProgressionCategory,
+  GymProfile,
+  ProgressionState,
+  Routine,
+  RoutineSlot,
+  PlanDay,
+  Session,
+  SessionSlot,
+  SetType,
+  LoggedSet,
+} from './schema'
+export { ensureGymProfiles, listGymProfiles, getActiveGymProfile, setActiveGymProfile, createGymProfile, updateGymProfile, deleteGymProfile, barAndPlates } from './gym'
+export { listRoutines, saveRoutine, deleteRoutine, assignDay, replacePlan } from './routines'
+export {
+  getActiveSession,
+  listProgressionStates,
+  listExerciseHistory,
+  startActiveSession,
+  saveActiveSession,
+  updateDraftSet,
+  logDraftSet,
+  addDraftSet,
+  toggleSessionOffDay,
+  updateRestTimer,
+  setActiveSlot,
+  replaceSessionSlot,
+  resolveSessionReset,
+  finishActiveSession,
+  discardActiveSession,
+  type ExerciseHistoryEntry,
+  type FinishSessionResult,
+} from './sessions'
+export { useLive } from './useLive'
+import { db, PRIMARY_KEYS, TABLE_NAMES, type LoggedSet, type TableName } from './schema'
+import type { ScheduleTuning } from '../lib/matcher'
 
 export type UnitSystem = 'lb' | 'kg'
 export type ThemePref = 'dark' | 'light' | 'system'
+/** Which body the muscle map draws. A drawing choice only: never read by the matcher, templates or advice. */
+export type BodyFigure = 'female' | 'male' | 'mixed'
 
 export interface Settings {
   unitSystem: UnitSystem
@@ -15,7 +58,9 @@ export interface Settings {
   lastBackupAt: string | null
   starPromptDismissedAt: string | null
   installGuideDismissedAt: string | null
-  onboardingProfile: { daysPerWeek: number; focus: string; equipment: string[] } | null
+  onboardingProfile: { daysPerWeek: number; focus: string; equipment: string[]; tuning?: ScheduleTuning } | null
+  bodyFigure?: BodyFigure // missing means 'mixed'
+  firstName?: string // optional, trimmed, max 30 chars; empty or missing means no name
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -29,6 +74,8 @@ export const DEFAULT_SETTINGS: Settings = {
   starPromptDismissedAt: null,
   installGuideDismissedAt: null,
   onboardingProfile: null,
+  bodyFigure: 'mixed', // listed so updateSettings accepts the key
+  firstName: '', // same; '' is how a saved name is cleared
 }
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024
@@ -161,4 +208,10 @@ export async function wipeAllData(): Promise<void> {
     }
   }
   if (failure) throw failure
+}
+
+/** Sets completed at or after `iso`, for this week's working-set counts. */
+export async function listLoggedSetsSince(iso: string): Promise<LoggedSet[]> {
+  // shortcut: scans the table because completedAt has no index of its own; add one when a log holds years of sets.
+  return db.loggedSets.filter((s) => s.completedAt >= iso).toArray()
 }
