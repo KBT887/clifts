@@ -115,7 +115,6 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
       body: JSON.stringify({
         content: webhookContent(category as string, message, appVersion),
         thread_name: threadTitle(category as string, message),
-        username: "C' Lifts feedback",
         allowed_mentions: { parse: [] },
       }),
     })
