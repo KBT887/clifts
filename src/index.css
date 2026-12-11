@@ -254,7 +254,7 @@ dialog.sheet:not([open])::backdrop {
   }
 }
 
-/* Plan-builder mark: a 96px raster shrunk to 28px, so it is sharp settled and mid-flight. Intro on first open only. */
+/* First-open mark: flies from screen centre to the header, then fades out so nothing sits by the Dynamic Island. Intro only. */
 .logo-mark {
   position: relative;
   align-self: center;
@@ -275,8 +275,13 @@ dialog.sheet:not([open])::backdrop {
   from {
     transform: translate(var(--dx), var(--dy)) scale(1);
   }
+  65% {
+    transform: translate(0, 0) scale(0.2917);
+    opacity: 1;
+  }
   to {
     transform: translate(0, 0) scale(0.2917);
+    opacity: 0;
   }
 }
 @keyframes intro-fade {
@@ -289,15 +294,15 @@ dialog.sheet:not([open])::backdrop {
   opacity: 0;
 }
 .logo-mark[data-intro='run'] img {
-  animation: logo-settle 650ms var(--ease-out) both;
+  animation: logo-settle 750ms var(--ease-out) both;
 }
 .intro-content[data-intro='run'] {
   animation: intro-fade 300ms var(--ease-out) 450ms both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .logo-mark[data-intro='run'] img {
-    animation: intro-fade 180ms linear both;
+  .logo-mark {
+    display: none;
   }
   .intro-content[data-intro='run'] {
     animation: intro-fade 180ms linear both;
