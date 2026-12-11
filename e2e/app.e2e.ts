@@ -229,9 +229,15 @@ test('3-step matcher previews cold, gates save behind clickwrap, and updates Tod
   await dialog.getByRole('button', { name: /^Hotel \/ Travel/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
 
-  // Preview works before legal acceptance and shows swaps for the travel gym.
+  // Preview works before legal acceptance, shows advice and swaps, and lets optional schedule chips re-tune live.
   await expect(dialog.getByText('3-Day Full Body')).toBeVisible()
+  await expect(dialog.getByText('Why this plan')).toBeVisible()
   await expect(dialog.getByText('Changed for this gym')).toBeVisible()
+  const shortChip = dialog.getByRole('button', { name: /Short sessions/ })
+  await expect(shortChip).toHaveAttribute('aria-pressed', 'false')
+  await shortChip.click()
+  await expect(shortChip).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialog.getByText(/Pair two non-competing lifts/)).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Before your first workout' })).toBeHidden()
 
   // Saving requires clickwrap.

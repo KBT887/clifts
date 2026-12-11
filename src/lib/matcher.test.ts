@@ -10,10 +10,13 @@ import {
   MAX_LIFTS_PER_DAY,
   MIN_LIFTS_PER_DAY,
   SELECTION_TABLE,
+  TUNING_OPTIONS,
   matchRoutine,
+  normalizeTuning,
   planProblems,
   type MatchInput,
   type MatchedPlan,
+  type ScheduleTuning,
 } from './matcher'
 
 // Independent brute-force checker: shares no code with planProblems, canDo or availableEquipment.
@@ -419,5 +422,113 @@ describe('planProblems catches every class of invalid plan', () => {
     const badRest = base()
     badRest.days[0].slots[0].restSeconds = 20
     expect(planProblems(badRest, input).some((p) => p.includes('restSeconds 20'))).toBe(true)
+  })
+})
+
+describe('schedule tuning and deterministic advice', () => {
+  const commercial = GYM_PRESETS.find((g) => g.id === 'gym_commercial')!.equipmentIds
+
+  it('validates all 16 tuning combinations across every day count, goal, and preset gym plus empty gym', () => {
+    const gyms = [...GYM_PRESETS.map((g) => g.equipmentIds), [] as readonly string[]]
+    const flags: readonly (keyof ScheduleTuning)[] = ['shortSessions', 'backToBackOrShifting', 'beginner', 'cuttingOrBusy']
+    let count = 0
+
+    for (let mask = 0; mask < 16; mask++) {
+      const tuning: ScheduleTuning = {}
+      for (let i = 0; i < flags.length; i++) {
+        if (mask & (1 << i)) tuning[flags[i]] = true
+      }
+      for (const days of DAY_OPTIONS) {
+        for (const { id: goal } of GOALS) {
+          for (const equipment of gyms) {
+            const plan = assertValid({ days, goal, equipment, tuning })
+            expect(plan.advice.why.trim().length).toBeGreaterThan(10)
+            expect(plan.advice.sessionMinutes).toMatch(/^\d+\u2013\d+ min$/)
+            expect(plan.advice.notes.length).toBeGreaterThanOrEqual(2)
+            count++
+          }
+        }
+      }
+    }
+    expect(count).toBe(16 * 5 * 4 * 4)
+  })
+
+  it('switches 2-day back-to-back schedules to Upper/Lower on consecutive weekend days', () => {
+    const spaced = assertValid({ days: 2, goal: 'balanced', equipment: commercial })
+    const backToBack = assertValid({
+      days: 2,
+      goal: 'balanced',
+      equipment: commercial,
+      tuning: { backToBackOrShifting: true },
+    })
+    expect(spaced.templateId).toBe('full_body_3')
+    expect(backToBack.templateId).toBe('upper_lower_4')
+    expect(backToBack.templateName).toBe('2-Day Upper/Lower')
+    expect(backToBack.days.map((d) => d.name)).toEqual(['Upper A', 'Lower A'])
+    expect(backToBack.days.map((d) => d.scheduleDay)).toEqual([5, 6])
+  })
+
+  it('trims sets, lifts per day, and isolation rest in short-session mode', () => {
+    const base = assertValid({ days: 4, goal: 'balanced', equipment: commercial })
+    const short = assertValid({
+      days: 4,
+      goal: 'balanced',
+      equipment: commercial,
+      tuning: { shortSessions: true },
+    })
+    for (const day of short.days) {
+      expect(day.slots.length).toBeLessThanOrEqual(5)
+      for (const slot of day.slots) {
+        const lift = RAW_LIFTS.get(slot.exerciseId)!
+        if (lift.progressionCategory === 'isolation') {
+          expect(slot.restSeconds).toBeLessThanOrEqual(90)
+        } else {
+          expect(slot.restSeconds).toBeLessThanOrEqual(120)
+        }
+      }
+    }
+    const baseSets = base.days.reduce((sum, d) => sum + d.slots.reduce((s, x) => s + x.targetSets, 0), 0)
+    const shortSets = short.days.reduce((sum, d) => sum + d.slots.reduce((s, x) => s + x.targetSets, 0), 0)
+    expect(shortSets).toBeLessThan(baseSets)
+  })
+
+  it('lowers starting volume for beginners and trims sets while preserving rep ranges for cutting/busy weeks', () => {
+    const base = assertValid({ days: 4, goal: 'strength', equipment: commercial })
+    const beginner = assertValid({ days: 4, goal: 'strength', equipment: commercial, tuning: { beginner: true } })
+    const cutting = assertValid({ days: 4, goal: 'strength', equipment: commercial, tuning: { cuttingOrBusy: true } })
+
+    const sumSets = (p: MatchedPlan) => p.days.reduce((a, d) => a + d.slots.reduce((b, s) => b + s.targetSets, 0), 0)
+    expect(sumSets(beginner)).toBeLessThan(sumSets(base))
+    expect(sumSets(cutting)).toBeLessThan(sumSets(base))
+    // Rep ranges stay intact in cutting/busy mode (heavy strength work is not replaced by high-rep circuits).
+    expect(cutting.days[0].slots[0].repMin).toBe(base.days[0].slots[0].repMin)
+    expect(cutting.days[0].slots[0].repMax).toBe(base.days[0].slots[0].repMax)
+  })
+
+  it('keeps tuning normalization and advice deterministic and free of restricted copy', () => {
+    expect(normalizeTuning(undefined)).toBeUndefined()
+    expect(normalizeTuning({})).toBeUndefined()
+    expect(normalizeTuning({ shortSessions: false, beginner: false })).toBeUndefined()
+    expect(normalizeTuning({ shortSessions: true, beginner: false })).toEqual({ shortSessions: true })
+    expect(TUNING_OPTIONS).toHaveLength(4)
+
+    const a = matchRoutine({ days: 3, goal: 'balanced', equipment: commercial, tuning: { shortSessions: true, cuttingOrBusy: true } })
+    const b = matchRoutine({ days: 3, goal: 'balanced', equipment: commercial, tuning: { shortSessions: true, cuttingOrBusy: true } })
+    expect(a).toEqual(b)
+
+    // Legal/spec boundary guard: no medical/injury, calorie/weight-loss target, gender, or mandatory RPE/RIR copy.
+    const forbidden = /\b(injur|pain|physio|doctor|pregnan|medicat|kcal|calories|lose \d|weight loss|guarantee|men|women|male|female|rpe|rir)\b/i
+    for (const days of DAY_OPTIONS) {
+      for (const { id: goal } of GOALS) {
+        const plan = matchRoutine({
+          days,
+          goal,
+          equipment: commercial,
+          tuning: { shortSessions: true, backToBackOrShifting: true, beginner: true, cuttingOrBusy: true },
+        })
+        const allText = [plan.advice.why, ...plan.advice.notes, ...TUNING_OPTIONS.map((o) => `${o.label} ${o.hint}`)].join(' ')
+        expect(allText).not.toMatch(forbidden)
+      }
+    }
   })
 })

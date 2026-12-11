@@ -184,9 +184,22 @@ export async function replacePlan(days: readonly PlanDay[], profile: NonNullable
     const userIds = existing.filter((r) => !r.isTemplate).map((r) => r.id)
     if (userIds.length > 0) await db.routines.bulkDelete(userIds)
     await db.routines.bulkAdd(created)
+    const storedProfile: NonNullable<Settings['onboardingProfile']> = {
+      daysPerWeek: profile.daysPerWeek,
+      focus: profile.focus,
+      equipment: [...profile.equipment],
+    }
+    if (profile.tuning) {
+      const cleanTuning: NonNullable<typeof storedProfile.tuning> = {}
+      if (profile.tuning.shortSessions) cleanTuning.shortSessions = true
+      if (profile.tuning.backToBackOrShifting) cleanTuning.backToBackOrShifting = true
+      if (profile.tuning.beginner) cleanTuning.beginner = true
+      if (profile.tuning.cuttingOrBusy) cleanTuning.cuttingOrBusy = true
+      if (Object.keys(cleanTuning).length > 0) storedProfile.tuning = cleanTuning
+    }
     await db.settings.put({
       key: 'onboardingProfile',
-      value: { daysPerWeek: profile.daysPerWeek, focus: profile.focus, equipment: [...profile.equipment] },
+      value: storedProfile,
     })
 
     return sortRoutines(created)

@@ -15,11 +15,53 @@ export type GoalId = (typeof GOALS)[number]['id']
 export const DAY_OPTIONS = [2, 3, 4, 5, 6] as const
 export type DaysPerWeek = (typeof DAY_OPTIONS)[number]
 
+export interface ScheduleTuning {
+  /** Keep sessions around 30-40 min: 2-3 hard sets per lift and shorter isolation rest. */
+  shortSessions?: boolean
+  /** Training days fall back-to-back (e.g., weekend) or shift across the week. */
+  backToBackOrShifting?: boolean
+  /** Newer to structured lifting: start with lower weekly volume while building control. */
+  beginner?: boolean
+  /** Calorie deficit or busy work week: keep bar weights steady while trimming weekly sets. */
+  cuttingOrBusy?: boolean
+}
+
+export type TuningKey = keyof ScheduleTuning
+
+export interface TuningOption {
+  id: TuningKey
+  label: string
+  hint: string
+}
+
+export const TUNING_OPTIONS: readonly TuningOption[] = [
+  { id: 'shortSessions', label: 'Short sessions (<=40 min)', hint: 'Trims sets and isolation rest for tighter gym windows.' },
+  { id: 'backToBackOrShifting', label: 'Back-to-back or shifting days', hint: 'Separates muscle groups on consecutive days and fits rolling schedules.' },
+  { id: 'beginner', label: 'New to lifting', hint: 'Starts at lower weekly volume while technique and habit settle.' },
+  { id: 'cuttingOrBusy', label: 'Calorie deficit or busy week', hint: 'Keeps working loads steady while trimming weekly sets.' },
+]
+
+export function hasActiveTuning(tuning?: ScheduleTuning): boolean {
+  return Boolean(tuning && (tuning.shortSessions || tuning.backToBackOrShifting || tuning.beginner || tuning.cuttingOrBusy))
+}
+
+export function normalizeTuning(tuning?: ScheduleTuning): ScheduleTuning | undefined {
+  if (!hasActiveTuning(tuning)) return undefined
+  const out: ScheduleTuning = {}
+  if (tuning?.shortSessions) out.shortSessions = true
+  if (tuning?.backToBackOrShifting) out.backToBackOrShifting = true
+  if (tuning?.beginner) out.beginner = true
+  if (tuning?.cuttingOrBusy) out.cuttingOrBusy = true
+  return out
+}
+
 export interface MatchInput {
   days: DaysPerWeek
   goal: GoalId
   /** A Gym Profile's checked equipment ids. Read only through availableEquipment / canDo. */
   equipment: readonly string[]
+  /** Optional schedule adjustments toggled on the plan preview; omitting keeps the base 3-step match. */
+  tuning?: ScheduleTuning
 }
 
 /** A lift the template wanted that this gym cannot do. `gotId` is null when the slot was dropped. */
@@ -29,12 +71,20 @@ export interface Swap {
   gotId: string | null
 }
 
+/** Deterministic coaching notes shown alongside the matched plan. */
+export interface PlanAdvice {
+  why: string
+  sessionMinutes: string
+  notes: readonly string[]
+}
+
 export interface MatchedPlan {
   templateId: string
   templateName: string
   /** One entry per training day, `days.length === input.days`, each on its own `scheduleDay` (0 = Monday). */
   days: PlanDay[]
   swaps: Swap[]
+  advice: PlanAdvice
 }
 
 export const MIN_LIFTS_PER_DAY = 3
@@ -158,6 +208,7 @@ const TEMPLATE_BY_ID: ReadonlyMap<string, WeeklyTemplate> = new Map(TEMPLATES.ma
 
 interface ResolvedSlot {
   wantedId: string
+  isIsolation: boolean
   candidates: readonly Exercise[]
   primaryCatalog: readonly Exercise[]
   targetSets: number
@@ -175,6 +226,8 @@ interface ResolvedDay {
 interface ResolvedPlan {
   templateId: string
   templateName: string
+  reason: string
+  emphasis: Emphasis
   days: readonly ResolvedDay[]
 }
 
@@ -207,38 +260,183 @@ function applyEmphasis(slot: TemplateSlot, slotIndex: number, wanted: Exercise, 
   return { targetSets, repMin, repMax, restSeconds }
 }
 
+function resolvePlanSpec(
+  templateId: string,
+  templateNameOverride: string | null,
+  dayIndices: readonly number[],
+  scheduleDays: readonly number[],
+  emphasis: Emphasis,
+  reason: string,
+): ResolvedPlan {
+  const template = TEMPLATE_BY_ID.get(templateId)
+  if (!template) throw new Error(`Unknown template id: ${templateId}`)
+  const days: ResolvedDay[] = dayIndices.map((dayIdx, i) => {
+    const day = template.days[dayIdx]
+    if (!day) throw new Error(`Invalid day index ${dayIdx} for template ${templateId}`)
+    const slots: ResolvedSlot[] = day.slots.map((s, slotIdx) => {
+      const candidates = s.lifts.map((id) => {
+        const lift = LIFT_BY_ID.get(id)
+        if (!lift) throw new Error(`Unknown lift id ${id} in template ${templateId}`)
+        return lift
+      })
+      const wanted = candidates[0]
+      const primary = wanted.primaryMuscles[0]
+      const adjusted = applyEmphasis(s, slotIdx, wanted, emphasis)
+      return {
+        wantedId: wanted.id,
+        isIsolation: wanted.progressionCategory === 'isolation',
+        candidates,
+        primaryCatalog: LIFTS_BY_PRIMARY.get(primary) ?? [],
+        ...adjusted,
+      }
+    })
+    return { name: day.name, scheduleDay: scheduleDays[i], slots }
+  })
+  return {
+    templateId: template.id,
+    templateName: templateNameOverride ?? template.name,
+    reason,
+    emphasis,
+    days,
+  }
+}
+
 // Pre-resolve the 20 (days, goal) specs once; equipment fitting runs cleanly on top.
 const RESOLVED_BY_DAYS_GOAL: Record<DaysPerWeek, Record<GoalId, ResolvedPlan>> = (() => {
   const table = {} as Record<DaysPerWeek, Record<GoalId, ResolvedPlan>>
   for (const row of SELECTION_TABLE) {
-    const template = TEMPLATE_BY_ID.get(row.templateId)
-    if (!template) throw new Error(`Unknown template id: ${row.templateId}`)
-    const days: ResolvedDay[] = row.dayIndices.map((dayIdx, i) => {
-      const day = template.days[dayIdx]
-      if (!day) throw new Error(`Invalid day index ${dayIdx} for template ${row.templateId}`)
-      const slots: ResolvedSlot[] = day.slots.map((s, slotIdx) => {
-        const candidates = s.lifts.map((id) => {
-          const lift = LIFT_BY_ID.get(id)
-          if (!lift) throw new Error(`Unknown lift id ${id} in template ${row.templateId}`)
-          return lift
-        })
-        const wanted = candidates[0]
-        const primary = wanted.primaryMuscles[0]
-        const adjusted = applyEmphasis(s, slotIdx, wanted, row.emphasis)
-        return {
-          wantedId: wanted.id,
-          candidates,
-          primaryCatalog: LIFTS_BY_PRIMARY.get(primary) ?? [],
-          ...adjusted,
-        }
-      })
-      return { name: day.name, scheduleDay: row.scheduleDays[i], slots }
-    })
     if (!table[row.days]) table[row.days] = {} as Record<GoalId, ResolvedPlan>
-    table[row.days][row.goal] = { templateId: template.id, templateName: template.name, days }
+    table[row.days][row.goal] = resolvePlanSpec(
+      row.templateId,
+      null,
+      row.dayIndices,
+      row.scheduleDays,
+      row.emphasis,
+      row.reason,
+    )
   }
   return table
 })()
+
+// Pre-resolved 2-day Upper/Lower option for consecutive training days (e.g., weekend-only schedules).
+const RESOLVED_2DAY_BACK_TO_BACK: Record<GoalId, ResolvedPlan> = {
+  balanced: resolvePlanSpec(
+    'upper_lower_4',
+    '2-Day Upper/Lower',
+    [0, 1],
+    [5, 6],
+    'none',
+    'Two back-to-back days split upper and lower work so each muscle group stays fresh across consecutive sessions.',
+  ),
+  upper: resolvePlanSpec(
+    'upper_lower_4',
+    '2-Day Upper/Lower',
+    [0, 1],
+    [5, 6],
+    'upper',
+    'Two back-to-back days pair an upper-priority session with a steady lower session without repeating muscles.',
+  ),
+  lower: resolvePlanSpec(
+    'upper_lower_4',
+    '2-Day Upper/Lower',
+    [0, 1],
+    [5, 6],
+    'lower',
+    'Two back-to-back days pair a lower-and-glute priority session with a steady upper session.',
+  ),
+  strength: resolvePlanSpec(
+    'upper_lower_4',
+    '2-Day Upper/Lower',
+    [0, 1],
+    [5, 6],
+    'strength',
+    'Two back-to-back days open each upper and lower session with a heavy 5-8 barbell compound.',
+  ),
+}
+
+function tuneSlot(
+  spec: ResolvedSlot,
+  slotIndex: number,
+  goal: GoalId,
+  tuning: ScheduleTuning,
+): { targetSets: number; restSeconds: number } {
+  let targetSets = spec.targetSets
+  let restSeconds = spec.restSeconds
+
+  if (tuning.beginner) {
+    const cap = slotIndex === 0 ? 3 : 2
+    targetSets = Math.min(cap, Math.max(2, targetSets - 1))
+  }
+  if (tuning.cuttingOrBusy) {
+    targetSets = Math.max(2, Math.round(targetSets * 0.7))
+  }
+  if (tuning.shortSessions) {
+    const cap = slotIndex === 0 && !tuning.beginner && !tuning.cuttingOrBusy ? 3 : 2
+    targetSets = Math.min(cap, targetSets)
+    if (spec.isIsolation) {
+      restSeconds = Math.min(restSeconds, 90)
+    } else if (slotIndex === 0 && goal === 'strength') {
+      restSeconds = Math.min(restSeconds, 150)
+    } else {
+      restSeconds = Math.min(restSeconds, 120)
+    }
+  }
+
+  return { targetSets, restSeconds }
+}
+
+function estimateSessionMinutes(days: readonly PlanDay[], shortSessions: boolean): string {
+  let totalMinutes = 0
+  for (let d = 0; d < days.length; d++) {
+    const slots = days[d].slots
+    let secs = 300 // 5-min lift-specific warm-up
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i]
+      secs += s.targetSets * 40 + Math.max(0, s.targetSets - 1) * s.restSeconds + 45
+    }
+    if (shortSessions) secs *= 0.8
+    totalMinutes += secs / 60
+  }
+  const avg = totalMinutes / Math.max(1, days.length)
+  const low = Math.max(20, Math.round((avg - 5) / 5) * 5)
+  const high = Math.max(low + 10, Math.round((avg + 5) / 5) * 5)
+  return `${low}\u2013${high} min`
+}
+
+function buildPlanAdvice(resolved: ResolvedPlan, days: readonly PlanDay[], tuning?: ScheduleTuning): PlanAdvice {
+  const short = Boolean(tuning?.shortSessions)
+  const rolling = Boolean(tuning?.backToBackOrShifting)
+  const beginner = Boolean(tuning?.beginner)
+  const cuttingOrBusy = Boolean(tuning?.cuttingOrBusy)
+
+  const notes: string[] = [
+    'Finish working sets 1\u20133 reps shy of form breakdown. Once you hit the top of the rep range across your sets, add the smallest weight jump next time.',
+    'Missed a day? Never double up two workouts into one session\u2014skip it or slide the next workout forward.',
+  ]
+
+  if (short) {
+    notes.push('Pair two non-competing lifts (like a press and a row) to trim workout time; keep heavy squats and deadlifts as straight sets.')
+  }
+  if (rolling) {
+    notes.push('When your work week shifts, run these workouts in order whenever you can train rather than locking them to fixed weekdays.')
+  }
+  if (beginner) {
+    notes.push('Keep reps controlled through a full range of motion. Lower starting sets let strength and consistency build before adding volume.')
+  }
+  if (cuttingOrBusy) {
+    notes.push('Keep working weights heavy and effort high while volume stays trimmed. Fewer hard sets support holding strength through a calorie deficit or crunch week.')
+  }
+  if (!short && !rolling && !beginner && !cuttingOrBusy) {
+    notes.push('In a packed work week, 1\u20132 short sessions at your normal weights hold your strength until your routine settles.')
+    notes.push('Skip fixed deload weeks; trim sets by 30\u201350% for one week only if logged lifts drop two weeks running.')
+  }
+
+  return {
+    why: resolved.reason,
+    sessionMinutes: estimateSessionMinutes(days, short),
+    notes,
+  }
+}
 
 function hasLift(slots: readonly RoutineSlot[], id: string): boolean {
   for (let i = 0; i < slots.length; i++) {
@@ -249,18 +447,25 @@ function hasLift(slots: readonly RoutineSlot[], id: string): boolean {
 
 /** Pure and deterministic: the same input always gives the same plan, and no slot needs equipment the gym lacks. */
 export function matchRoutine(input: MatchInput): MatchedPlan {
-  const resolved = RESOLVED_BY_DAYS_GOAL[input.days]?.[input.goal]
+  const tuning = input.tuning
+  const tuned = hasActiveTuning(tuning)
+  const resolved =
+    tuning?.backToBackOrShifting && input.days === 2
+      ? RESOLVED_2DAY_BACK_TO_BACK[input.goal]
+      : RESOLVED_BY_DAYS_GOAL[input.days]?.[input.goal]
   if (!resolved) throw new Error(`Unsupported schedule or goal: ${String(input.days)} days, ${String(input.goal)}.`)
 
   const available = availableEquipment(input.equipment)
   const days: PlanDay[] = []
   const swaps: Swap[] = []
+  const maxSlots = tuning?.shortSessions ? 5 : MAX_LIFTS_PER_DAY
 
   for (let d = 0; d < resolved.days.length; d++) {
     const day = resolved.days[d]
     const slots: RoutineSlot[] = []
+    const slotLimit = Math.min(day.slots.length, maxSlots)
 
-    for (let s = 0; s < day.slots.length; s++) {
+    for (let s = 0; s < slotLimit; s++) {
       const spec = day.slots[s]
       let chosen: Exercise | null = null
 
@@ -283,13 +488,14 @@ export function matchRoutine(input: MatchInput): MatchedPlan {
       }
 
       if (chosen) {
+        const { targetSets, restSeconds } = tuned && tuning ? tuneSlot(spec, s, input.goal, tuning) : spec
         slots.push({
           exerciseId: chosen.id,
           order: slots.length,
-          targetSets: spec.targetSets,
+          targetSets,
           repMin: spec.repMin,
           repMax: spec.repMax,
-          restSeconds: spec.restSeconds,
+          restSeconds,
         })
         if (chosen.id !== spec.wantedId) {
           swaps.push({ dayName: day.name, wantedId: spec.wantedId, gotId: chosen.id })
@@ -307,10 +513,10 @@ export function matchRoutine(input: MatchInput): MatchedPlan {
           slots.push({
             exerciseId: candidate.id,
             order: slots.length,
-            targetSets: 3,
+            targetSets: tuned ? 2 : 3,
             repMin: candidate.defaultRepRange.min,
             repMax: candidate.defaultRepRange.max,
-            restSeconds: candidate.defaultRestSeconds,
+            restSeconds: tuning?.shortSessions ? Math.min(candidate.defaultRestSeconds, 90) : candidate.defaultRestSeconds,
           })
         }
       }
@@ -324,6 +530,7 @@ export function matchRoutine(input: MatchInput): MatchedPlan {
     templateName: resolved.templateName,
     days,
     swaps,
+    advice: buildPlanAdvice(resolved, days, tuning),
   }
 }
 
