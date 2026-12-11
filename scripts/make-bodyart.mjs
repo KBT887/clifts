@@ -141,7 +141,8 @@ for (const [figure, files] of Object.entries(FIGURES)) {
       } else if (DETAIL.has(p.slug)) detail.push(p.d)
       else throw new Error(`${figure} ${view}: unknown slug "${p.slug}"`)
     }
-    art.views[view] = { silhouette: outlines[view], muscles, detail, figureBox: union([outlineBox, ...boxes]), muscleBoxes }
+    const hairBoxes = parts.filter((p) => p.slug === 'hair').map((p) => p.box)
+    art.views[view] = { silhouette: outlines[view], muscles, detail, figureBox: union([outlineBox, ...boxes]), muscleBoxes, hairBox: hairBoxes.length ? union(hairBoxes) : null }
   }
   figures[figure] = art
 }
@@ -170,13 +171,16 @@ for (const [figure, art] of Object.entries(figures)) {
     data[view] = { viewBox: boxStr(viewBox), silhouette, muscles, detail }
   }
   for (const [muscle, view] of Object.entries(TILE_VIEW)) {
-    const { figureBox: fb, muscleBoxes } = art.views[view]
+    const { figureBox: fb, muscleBoxes, hairBox } = art.views[view]
     if (!muscleBoxes[muscle]) throw new Error(`${figure}: ${muscle} has no paths in the ${view} view`)
     const mb = union(muscleBoxes[muscle])
     const width = Math.max(mb.width * CROP_SCALE_X, mb.height * CROP_SCALE_Y * TILE_ASPECT, fb.width * CROP_FLOOR)
     const height = width / TILE_ASPECT
     const x = place(mb.x + mb.width / 2, width, fb.x, fb.x + fb.width)
-    const y = place(mb.y + mb.height / 2, height, fb.y, fb.y + fb.height)
+    let y = place(mb.y + mb.height / 2, height, fb.y, fb.y + fb.height)
+    // A thin strip of hair along the top edge reads as a stray line: start the window just below it when the muscle still fits.
+    const hairEnd = hairBox ? hairBox.y + hairBox.height + 2 : -Infinity
+    if (hairEnd > y && hairEnd - y < height * 0.15 && hairEnd <= mb.y && mb.y + mb.height <= hairEnd + height) y = hairEnd
     data.tiles[muscle] = { view, box: boxStr({ x, y, width, height }) }
   }
   art.data = data

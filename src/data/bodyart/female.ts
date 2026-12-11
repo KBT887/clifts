@@ -221,7 +221,7 @@ const art: FigureArt = {
   "tiles": {
     "chest": {
       "view": "front",
-      "box": "144.23 243.93 352.53 264.4"
+      "box": "144.23 271.76 352.53 264.4"
     },
     "shoulders": {
       "view": "front",
@@ -229,11 +229,11 @@ const art: FigureArt = {
     },
     "biceps": {
       "view": "front",
-      "box": "96.44 262.03 448.05 336.04"
+      "box": "96.44 271.76 448.05 336.04"
     },
     "triceps": {
       "view": "back",
-      "box": "917.82 254.5 449.78 337.33"
+      "box": "917.82 271.48 449.78 337.33"
     },
     "forearms": {
       "view": "front",

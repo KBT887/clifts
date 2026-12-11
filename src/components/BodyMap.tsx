@@ -139,7 +139,7 @@ export function BodyMap({ figure, view = 'front', levels, selected, only, onTogg
           {muscles
             .filter(([id]) => selected?.includes(id))
             .map(([id, paths]) => (
-              <g key={id} className="bodyart-ring" fill="none" stroke={INK} strokeWidth={3} strokeLinejoin="round">
+              <g key={id} className="bodyart-ring" fill="none" stroke={INK} strokeWidth={2} strokeLinejoin="round">
                 {paths.map((d) => (
                   <path key={d} d={d} vectorEffect="non-scaling-stroke" />
                 ))}

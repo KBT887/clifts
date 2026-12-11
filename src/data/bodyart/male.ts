@@ -226,7 +226,7 @@ const art: FigureArt = {
     },
     "shoulders": {
       "view": "front",
-      "box": "135.34 178.54 457.39 343.05"
+      "box": "135.34 195.13 457.39 343.05"
     },
     "biceps": {
       "view": "front",
