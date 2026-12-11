@@ -12,6 +12,8 @@ External pull requests are closed during solo v1, until a Contributor License Ag
 - Feature ideas.
 - Lift requests: the lift's name and the equipment it uses.
 
+Questions and longer ideas go in [Discussions](https://github.com/KBT887/clifts/discussions). Security problems: see `SECURITY.md`. Everyone here follows the `CODE_OF_CONDUCT.md`.
+
 ## Run it
 
 ```

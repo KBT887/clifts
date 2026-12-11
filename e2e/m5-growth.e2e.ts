@@ -46,9 +46,10 @@ test('star card after workout 3 only, feedback states, dismissal sticks, backup 
 
   await finishWorkout(page)
   await expect(star).toBeVisible()
+  await expect(star.getByRole('link', { name: "Star C' Lifts on GitHub" })).toHaveAttribute('href', 'https://github.com/KBT887/clifts')
+  await expect(star.getByRole('link', { name: 'Join the community' })).toHaveAttribute('href', 'https://github.com/KBT887/clifts/discussions')
   await expect(star.getByText('Your message, its category and the app version. No name, no email.', { exact: false })).toBeVisible()
-  // Placeholder URLs are hidden, never shown as dead links.
-  await expect(star.getByRole('link')).toHaveCount(0)
+  await expect(star.getByRole('link')).toHaveCount(2)
 
   const send = star.getByRole('button', { name: 'Send' })
   const field = star.getByLabel('Your message')

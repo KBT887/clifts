@@ -1,0 +1,29 @@
+name: Bug report
+description: Something in C' Lifts does not work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: iPhone 15, Safari, installed to Home Screen
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown in the crash log, if you have one. Leave blank if you don't know.
+  - type: textarea
+    id: crash
+    attributes:
+      label: Crash log
+      description: If the app showed its crash screen, paste the copied log here. It holds no workout data.
+      render: text

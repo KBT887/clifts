@@ -1,0 +1,1 @@
+Thanks for wanting to help. External pull requests are closed during solo v1, until a Contributor License Agreement is in place (see `CONTRIBUTING.md`). Please open an issue or a discussion instead, so the idea is not lost.
