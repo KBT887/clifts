@@ -1,8 +1,17 @@
 import { EQUIPMENT } from '../../data/equipment'
 import { GYM_PRESETS } from '../../data/gymPresets'
 import { LIFTS } from '../../data/lifts'
-import type { RoutineSlot } from '../../db'
-import { DAY_OPTIONS, GOALS, type DaysPerWeek, type GoalId, type Swap } from '../../lib/matcher'
+import type { BodyFigure, RoutineSlot, Settings } from '../../db'
+import {
+  DAY_OPTIONS,
+  GOALS,
+  normalizeTuning,
+  type DaysPerWeek,
+  type GoalId,
+  type MatchInput,
+  type ScheduleTuning,
+  type Swap,
+} from '../../lib/matcher'
 
 export interface OnboardingAnswers {
   days: DaysPerWeek | null
@@ -10,7 +19,7 @@ export interface OnboardingAnswers {
   gymId: string | null
 }
 
-export type StepId = 'days' | 'goal' | 'gym'
+export type StepId = 'days' | 'goal' | 'gym' | 'figure'
 
 export interface SurveyStep {
   id: StepId
@@ -18,11 +27,12 @@ export interface SurveyStep {
   isComplete: (answers: OnboardingAnswers, resolvedGymId: string | null) => boolean
 }
 
-/** Ordered matcher steps; add future questions (work schedule, session length, experience) here. */
+/** Ordered survey steps: three training inputs plus the muscle-map drawing preference. */
 export const SURVEY_STEPS: readonly SurveyStep[] = [
   { id: 'days', question: 'How many days a week?', isComplete: (a) => a.days !== null },
   { id: 'goal', question: 'What is the priority?', isComplete: (a) => a.goal !== null },
   { id: 'gym', question: 'Where do you train?', isComplete: (_a, resolvedGymId) => resolvedGymId !== null },
+  { id: 'figure', question: 'Which body should the muscle map show?', isComplete: () => true },
 ]
 
 export const GOAL_DESCRIPTIONS: Record<GoalId, string> = {
@@ -67,6 +77,44 @@ export function parseDays(value: number): DaysPerWeek | null {
 
 export function parseGoal(value: string): GoalId | null {
   return GOALS.some((g) => g.id === value) ? (value as GoalId) : null
+}
+
+const BODY_FIGURES: readonly BodyFigure[] = ['female', 'mixed', 'male']
+
+export function parseBodyFigure(value: unknown): BodyFigure | null {
+  return typeof value === 'string' && (BODY_FIGURES as readonly string[]).includes(value) ? (value as BodyFigure) : null
+}
+
+/** Build the matcher input from training answers only (never includes display preferences such as bodyFigure). */
+export function buildMatchInput(
+  days: DaysPerWeek,
+  goal: GoalId,
+  equipment: readonly string[],
+  tuning: ScheduleTuning,
+): MatchInput {
+  const savedTuning = normalizeTuning(tuning)
+  return {
+    days,
+    goal,
+    equipment,
+    ...(savedTuning ? { tuning: savedTuning } : {}),
+  }
+}
+
+/** Build the saved onboardingProfile from training answers only (never includes display preferences such as bodyFigure). */
+export function buildOnboardingProfile(
+  daysPerWeek: DaysPerWeek,
+  focus: GoalId,
+  equipment: readonly string[],
+  tuning: ScheduleTuning,
+): NonNullable<Settings['onboardingProfile']> {
+  const savedTuning = normalizeTuning(tuning)
+  return {
+    daysPerWeek,
+    focus,
+    equipment: [...equipment],
+    ...(savedTuning ? { tuning: savedTuning } : {}),
+  }
 }
 
 export function findMatchingGymId(equipment: readonly string[], gyms: readonly GymOption[]): string | null {

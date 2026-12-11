@@ -10,7 +10,7 @@ export function Segmented<T extends string>({
 }: {
   label: string
   value: T
-  options: [T, string][]
+  options: readonly [T, string][]
   onChange: (v: T) => void
   hideLabel?: boolean
   className?: string
