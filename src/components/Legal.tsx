@@ -78,3 +78,6 @@ export function LegalPage({ slug, onClose }: { slug: LegalSlug | null; onClose: 
     </Sheet>
   )
 }
+
+/** Runs `action` once the clickwrap is accepted (straight away when it already is). Every save of the user's own data goes through it. */
+export type RequireLegal = (action: () => void) => void

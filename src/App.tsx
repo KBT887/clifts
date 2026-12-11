@@ -1,18 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_SETTINGS, getSettings, requestPersistence, updateSettings, type Settings } from './db'
 import { Button } from './components/Button'
-import { LegalGate, LegalPage } from './components/Legal'
+import { LegalGate, LegalPage, type RequireLegal } from './components/Legal'
 import { SettingsSheet } from './components/SettingsSheet'
 import { Sheet } from './components/Sheet'
 import { TAB_LABELS, TabBar, type Tab } from './components/TabBar'
 import { LEGAL_VERSION, type LegalSlug } from './config/legal'
 import { SAMPLE_TODAY } from './data/sample'
 import { applyTheme, followSystemTheme } from './lib/theme'
+import { Body } from './screens/Body'
+import { GymSheet } from './screens/GymSheet'
+import { LiftLibrary } from './screens/LiftLibrary'
+import { Onboarding } from './screens/Onboarding'
+import { Planner } from './screens/Planner'
+import { RoutineEditor } from './screens/RoutineEditor'
 import { Today } from './screens/Today'
 
 const legalFromHash = (): LegalSlug | null => {
   const m = location.hash.match(/^#\/(terms|privacy|medical)$/)
   return m ? (m[1] as LegalSlug) : null
+}
+
+// Deep links to the Milestone 2 screens: #/gym, #/plan, #/build, #/lifts, #/routine (a new routine).
+type Panel = 'gym' | 'plan' | 'build' | 'lifts' | 'routine'
+const panelFromHash = (): Panel | null => {
+  const m = location.hash.match(/^#\/(gym|plan|build|lifts|routine)$/)
+  return m ? (m[1] as Panel) : null
 }
 
 export default function App() {
@@ -23,6 +36,7 @@ export default function App() {
   const [gateOpen, setGateOpen] = useState(false)
   const [liveOpen, setLiveOpen] = useState(false)
   const [legal, setLegal] = useState(legalFromHash)
+  const [panel, setPanel] = useState(panelFromHash)
   const pending = useRef<(() => void) | null>(null)
   const hashNavigated = useRef(false)
 
@@ -34,6 +48,7 @@ export default function App() {
     const onHash = () => {
       hashNavigated.current = true
       setLegal(legalFromHash())
+      setPanel((p) => panelFromHash() ?? p)
     }
     addEventListener('hashchange', onHash)
     return () => removeEventListener('hashchange', onHash)
@@ -51,7 +66,7 @@ export default function App() {
     void updateSettings(patch)
   }
 
-  const requireLegal = (action: () => void) => {
+  const requireLegal: RequireLegal = (action) => {
     if (settings.legalAcceptedAt && settings.legalVersion === LEGAL_VERSION) return action()
     pending.current = action
     setGateOpen(true)
@@ -67,6 +82,11 @@ export default function App() {
     action?.()
   }
 
+  const closePanel = () => {
+    if (panelFromHash()) history.replaceState(null, '', location.pathname + location.search)
+    setPanel(null)
+  }
+
   const closeLegal = () => {
     if (hashNavigated.current) return history.back()
     history.replaceState(null, '', location.pathname + location.search)
@@ -77,7 +97,16 @@ export default function App() {
     <div className="mx-auto flex h-dvh max-w-[520px] flex-col">
       <main className="flex-1 overflow-y-auto overscroll-contain pt-[env(safe-area-inset-top)]">
         {tab === 'workout' ? (
-          <Today settings={settings} onOpenSettings={() => setSettingsOpen(true)} onDismissInstall={() => change({ installGuideDismissedAt: new Date().toISOString() })} />
+          <Today
+            settings={settings}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onDismissInstall={() => change({ installGuideDismissedAt: new Date().toISOString() })}
+            onOpenGym={() => setPanel('gym')}
+            onOpenPlan={() => setPanel('plan')}
+            onOpenBuild={() => setPanel('build')}
+          />
+        ) : tab === 'body' ? (
+          <Body requireLegal={requireLegal} />
         ) : (
           <div className="flex h-full flex-col items-center justify-center px-6 text-center">
             <h1 className="t-title">{TAB_LABELS[tab]}</h1>
@@ -105,6 +134,11 @@ export default function App() {
       <Sheet open={liveOpen} onClose={() => setLiveOpen(false)} title={SAMPLE_TODAY.title}>
         <p className="mt-1 mb-2 t-body text-muted">Set logging arrives in a later update. Today stays a preview until then.</p>
       </Sheet>
+      <GymSheet open={panel === 'gym'} onClose={closePanel} requireLegal={requireLegal} />
+      <Planner open={panel === 'plan'} onClose={closePanel} requireLegal={requireLegal} onOpenBuild={() => setPanel('build')} />
+      <Onboarding open={panel === 'build'} onClose={closePanel} requireLegal={requireLegal} onBuildOwn={() => setPanel('routine')} onSaved={closePanel} />
+      <LiftLibrary open={panel === 'lifts'} onClose={closePanel} requireLegal={requireLegal} />
+      <RoutineEditor routineId={panel === 'routine' ? 'new' : null} onClose={() => setPanel('plan')} requireLegal={requireLegal} />
       <LegalPage slug={legal} onClose={closeLegal} />
     </div>
   )
