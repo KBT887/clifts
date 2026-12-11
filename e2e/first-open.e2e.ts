@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 const build = (page: Page) => page.getByRole('dialog', { name: 'Build my plan' })
 
+const MARK_KEYFRAMES = ['mark-ring-draw', 'mark-ring-nudge', 'mark-plate-in', 'mark-l-drop', 'mark-lift']
+
 /** Names of every CSS animation that starts, recorded from the first frame. */
 async function recordAnimations(page: Page) {
   await page.addInitScript(() => {
@@ -11,17 +13,18 @@ async function recordAnimations(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __anims: string[] }).__anims)
 }
 
-test('first open: logo flies in and vanishes, step 1 shows with no tap, closing leaves the sample day for good', async ({ page }) => {
+test('first open: the plate loads on at screen centre and lifts away, step 1 shows with no tap, closing leaves the sample day for good', async ({ page }) => {
   const anims = await recordAnimations(page)
   await page.goto('/')
   await expect(build(page)).toBeVisible()
-  await expect(build(page).locator('.logo-mark svg')).toBeVisible()
+  await expect(build(page).locator('.mark-layer svg')).toBeVisible()
   // No tap needed: step 1 appears by itself and the first tap is an answer, not a "continue".
   await expect(build(page).getByText('Step 1 of 4')).toBeVisible()
   // Step 1 counts as visible while still at opacity 0, so wait for the intro to actually start.
-  await expect.poll(anims).toContain('logo-settle')
-  // Nothing stays in the header (Dynamic Island): the mark is gone once the intro ends.
-  await expect(build(page).locator('.logo-mark')).toHaveCount(0)
+  for (const name of MARK_KEYFRAMES) await expect.poll(anims).toContain(name)
+  await expect.poll(anims).toContain('intro-fade')
+  // Nothing parks by the Dynamic Island: the mark layer is gone once the intro ends.
+  await expect(build(page).locator('.mark-layer')).toHaveCount(0)
   const days = build(page).getByRole('button', { name: /days a week/ }).first()
   await days.click()
   await expect(days).toHaveAttribute('aria-pressed', 'true')
@@ -37,8 +40,8 @@ test('first open: logo flies in and vanishes, step 1 shows with no tap, closing 
   // The button on Today still opens it, without the intro.
   await page.getByRole('button', { name: 'Build my plan' }).click()
   await expect(build(page).getByText('Step 1 of 4')).toBeVisible()
-  expect(await anims()).not.toContain('logo-settle')
-  await expect(build(page).locator('.logo-mark')).toHaveCount(0)
+  for (const name of MARK_KEYFRAMES) expect(await anims()).not.toContain(name)
+  await expect(build(page).locator('.mark-layer')).toHaveCount(0)
 })
 
 test('first open with reduced motion: a short fade, no transform animation', async ({ browser }) => {
@@ -48,7 +51,8 @@ test('first open with reduced motion: a short fade, no transform animation', asy
   await page.goto('/')
   await expect(build(page).getByText('Step 1 of 4')).toBeVisible()
   await expect.poll(anims).toContain('intro-fade')
-  expect(await anims()).not.toContain('logo-settle')
+  for (const name of MARK_KEYFRAMES) expect(await anims()).not.toContain(name)
+  await expect(build(page).locator('.mark-layer')).toHaveCount(0)
   await context.close()
 })
 
