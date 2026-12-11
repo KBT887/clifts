@@ -14,17 +14,15 @@ import {
 } from '../../lib/matcher'
 
 export type ExperienceId = 'new' | 'some' | 'experienced'
-export type LengthId = 'short' | 'long'
 
 export interface OnboardingAnswers {
   days: DaysPerWeek | null
   experience: ExperienceId | null
   goal: GoalId | null
-  length: LengthId | null
   gymId: string | null
 }
 
-export type StepId = 'days' | 'experience' | 'goal' | 'length' | 'gym'
+export type StepId = 'days' | 'experience' | 'goal' | 'gym'
 
 export interface SurveyStep {
   id: StepId
@@ -32,12 +30,11 @@ export interface SurveyStep {
   isComplete: (answers: OnboardingAnswers, resolvedGymId: string | null) => boolean
 }
 
-/** Ordered survey steps: five training inputs. */
+/** Ordered survey steps: four training inputs (spec §11.3 allows 4 Routine Matcher taps; workout length stays a preview chip). */
 export const SURVEY_STEPS: readonly SurveyStep[] = [
   { id: 'days', question: 'How many days a week?', isComplete: (a) => a.days !== null },
   { id: 'experience', question: 'How much have you lifted?', isComplete: (a) => a.experience !== null },
   { id: 'goal', question: 'What is the priority?', isComplete: (a) => a.goal !== null },
-  { id: 'length', question: 'How long is a workout?', isComplete: (a) => a.length !== null },
   { id: 'gym', question: 'Where do you train?', isComplete: (_a, resolvedGymId) => resolvedGymId !== null },
 ]
 
@@ -52,12 +49,6 @@ export const EXPERIENCE_OPTIONS: readonly ChoiceOption<ExperienceId>[] = [
   { id: 'new', name: 'New, or coming back after a break', description: 'Lower starting sets while you build up.' },
   { id: 'some', name: 'Some experience', description: 'A year or so of regular lifting.' },
   { id: 'experienced', name: 'Experienced', description: 'Several years of regular lifting.' },
-]
-
-// The matcher knows only short (40 min or less) vs normal, so offer exactly those two.
-export const LENGTH_OPTIONS: readonly ChoiceOption<LengthId>[] = [
-  { id: 'short', name: 'Up to 40 minutes', description: 'Fewer sets and tighter rest.' },
-  { id: 'long', name: 'About an hour or more', description: 'The full plan.' },
 ]
 
 export const GOAL_DESCRIPTIONS: Record<GoalId, string> = {

@@ -7,7 +7,6 @@ import {
   EXPERIENCE_OPTIONS,
   FALLBACK_GYMS,
   GOAL_DESCRIPTIONS,
-  LENGTH_OPTIONS,
   SURVEY_STEPS,
   buildMatchInput,
   buildOnboardingProfile,
@@ -66,16 +65,15 @@ describe('profile parsing and step completion', () => {
     }
   })
 
-  it('lists all 5 survey steps in order with plain questions', () => {
-    expect(SURVEY_STEPS.map((s) => s.id)).toEqual(['days', 'experience', 'goal', 'length', 'gym'])
+  it('lists all 4 survey steps in order with plain questions', () => {
+    expect(SURVEY_STEPS.map((s) => s.id)).toEqual(['days', 'experience', 'goal', 'gym'])
     expect(SURVEY_STEPS.map((s) => s.question)).toEqual([
       'How many days a week?',
       'How much have you lifted?',
       'What is the priority?',
-      'How long is a workout?',
       'Where do you train?',
     ])
-    const empty = { days: null, experience: null, goal: null, length: null, gymId: null }
+    const empty = { days: null, experience: null, goal: null, gymId: null }
     expect(SURVEY_STEPS[0].isComplete(empty, null)).toBe(false)
     expect(SURVEY_STEPS[0].isComplete({ ...empty, days: 3 }, null)).toBe(true)
     expect(SURVEY_STEPS[1].isComplete(empty, null)).toBe(false)
@@ -83,15 +81,12 @@ describe('profile parsing and step completion', () => {
     expect(SURVEY_STEPS[2].isComplete(empty, null)).toBe(false)
     expect(SURVEY_STEPS[2].isComplete({ ...empty, goal: 'balanced' }, null)).toBe(true)
     expect(SURVEY_STEPS[3].isComplete(empty, null)).toBe(false)
-    expect(SURVEY_STEPS[3].isComplete({ ...empty, length: 'long' }, null)).toBe(true)
-    expect(SURVEY_STEPS[4].isComplete(empty, null)).toBe(false)
-    expect(SURVEY_STEPS[4].isComplete(empty, 'gym_home')).toBe(true)
+    expect(SURVEY_STEPS[3].isComplete(empty, 'gym_home')).toBe(true)
   })
 
-  it('offers three experience levels and only the two lengths the matcher supports', () => {
+  it('offers three experience levels', () => {
     expect(EXPERIENCE_OPTIONS.map((o) => o.id)).toEqual(['new', 'some', 'experienced'])
-    expect(LENGTH_OPTIONS.map((o) => o.name)).toEqual(['Up to 40 minutes', 'About an hour or more'])
-    for (const o of [...EXPERIENCE_OPTIONS, ...LENGTH_OPTIONS]) expect(o.description.length).toBeGreaterThan(5)
+    for (const o of EXPERIENCE_OPTIONS) expect(o.description.length).toBeGreaterThan(5)
   })
 
   it('never includes the body figure choice in matcher input or saved onboarding profile', () => {
