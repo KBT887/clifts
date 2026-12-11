@@ -26,7 +26,6 @@ import {
   EXPERIENCE_OPTIONS,
   FALLBACK_GYMS,
   GOAL_DESCRIPTIONS,
-  LENGTH_OPTIONS,
   SURVEY_STEPS,
   buildMatchInput,
   buildOnboardingProfile,
@@ -38,7 +37,6 @@ import {
   type ChoiceOption,
   type ExperienceId,
   type GymOption,
-  type LengthId,
   type OnboardingAnswers,
 } from './onboarding/steps'
 
@@ -111,7 +109,6 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
     days: null,
     experience: null,
     goal: null,
-    length: null,
     gymId: null,
   })
   const [tuning, setTuning] = useState<ScheduleTuning>({})
@@ -160,13 +157,12 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
         const savedDays = parseDays(daysPerWeek)
         const savedGoal = parseGoal(focus)
         setStoredEquipment(equipment)
-        // Only "new" can be told from the saved tuning; a saved plan always records the length choice.
+        // Only "new" can be told from the saved tuning.
         setAnswers((prev) => ({
           ...prev,
           days: prev.days ?? savedDays,
           experience: prev.experience ?? (savedTuning?.beginner ? 'new' : null),
           goal: prev.goal ?? savedGoal,
-          length: prev.length ?? (savedTuning?.shortSessions ? 'short' : 'long'),
         }))
         if (savedTuning && !tuningTouchedRef.current) {
           setTuning({ ...savedTuning })
@@ -223,11 +219,6 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
     setTuning((prev) => ({ ...prev, beginner: experience === 'new' }))
   }
   const selectGoal = (goal: GoalId) => setAnswers((a) => ({ ...a, goal }))
-  const selectLength = (length: LengthId) => {
-    tuningTouchedRef.current = true
-    setAnswers((a) => ({ ...a, length }))
-    setTuning((prev) => ({ ...prev, shortSessions: length === 'short' }))
-  }
   const selectGym = (gymId: string) => {
     setGymTouched(true)
     setAnswers((a) => ({ ...a, gymId }))
@@ -368,10 +359,6 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
                 <ChoiceList labelId={questionId} options={GOAL_OPTIONS} value={answers.goal} onSelect={selectGoal} />
               )}
 
-              {currentStep.id === 'length' && (
-                <ChoiceList labelId={questionId} options={LENGTH_OPTIONS} value={answers.length} onSelect={selectLength} />
-              )}
-
               {currentStep.id === 'gym' && (
                 <>
                   <div role="group" aria-labelledby={questionId} className="mt-5 flex flex-col gap-2.5">
@@ -473,7 +460,7 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
   )
 }
 
-/** 5-step plan builder: days per week, experience, goal, workout length, gym. Previewing is free; saving goes through the legal gate. */
+/** 4-step plan builder: days per week, experience, goal, gym. Previewing is free; saving goes through the legal gate. */
 export function Onboarding({ open, onClose, requireLegal, onBuildOwn, onSaved }: OnboardingProps) {
   return (
     <Sheet open={open} onClose={onClose} title="Build my plan" full>
