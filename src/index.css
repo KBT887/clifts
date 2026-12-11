@@ -343,7 +343,14 @@ dialog.sheet:not([open])::backdrop {
   opacity: 0;
 }
 .intro-content[data-intro='run'] {
-  animation: intro-fade 300ms var(--ease-out) 800ms both;
+  animation: intro-fade 300ms var(--ease-out) 880ms both;
+}
+/* The sheet's title bar waits with the content, so the logo plays on a clear screen. */
+dialog.sheet:has(.intro-content[data-intro='wait']) .sheet-head {
+  opacity: 0;
+}
+dialog.sheet:has(.intro-content[data-intro='run']) .sheet-head {
+  animation: intro-fade 300ms var(--ease-out) 880ms both;
 }
 
 /* Survey step entrance. Transform and opacity only. `backwards` so the end state never pins a transform (press feedback still works). */
@@ -351,7 +358,7 @@ dialog.sheet:not([open])::backdrop {
   --step-base: 0ms;
 }
 .intro-content[data-intro] {
-  --step-base: 800ms; /* step 1 waits for the logo intro */
+  --step-base: 880ms; /* step 1 waits for the logo intro: it comes in as the mark lifts away */
 }
 .step-head {
   animation: step-head-next 200ms var(--ease-out) var(--step-base) backwards;
@@ -457,7 +464,8 @@ dialog.sheet:not([open])::backdrop {
   .mark-layer {
     display: none;
   }
-  .intro-content[data-intro='run'] {
+  .intro-content[data-intro='run'],
+  dialog.sheet:has(.intro-content[data-intro='run']) .sheet-head {
     animation: intro-fade 180ms linear both;
   }
   /* Steps: opacity only, 150 ms, no movement, no stagger, no bar fill. */

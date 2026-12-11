@@ -33,7 +33,7 @@ export function Sheet({ open, onClose, title, titleAside, children, full = false
     >
       <div className={`px-6 pb-[max(24px,env(safe-area-inset-bottom))] ${full ? 'mx-auto max-w-[520px] pt-[max(8px,env(safe-area-inset-top))]' : 'pt-2'}`}>
         {!full && <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-line-strong" aria-hidden="true" />}
-        <div className="flex items-center justify-between gap-3">
+        <div className="sheet-head flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-baseline gap-2.5">
             <h2 id={titleId} className="t-title">
               {title}
