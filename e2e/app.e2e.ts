@@ -169,6 +169,10 @@ test('gym profiles switch in 1 tap and plate edits feed the Today bar load', asy
   await gyms.getByRole('button', { name: 'Edit Home Gym' }).click()
   const editor = page.getByRole('dialog', { name: 'Home Gym' })
   await expect(editor).toBeVisible()
+  // Each equipment row carries a 40 px pictogram; a path appearing means the lazy art chunk arrived.
+  const icon = editor.locator('label', { hasText: 'Barbell' }).first().locator('svg').first()
+  await expect(icon.locator('path').first()).toHaveAttribute('d', /\S/)
+  expect((await icon.boundingBox())?.width).toBe(40)
   await editor.getByRole('button', { name: /Edit weights/ }).first().click()
   await editor.getByRole('button', { name: 'Remove 45 lb' }).click()
 
