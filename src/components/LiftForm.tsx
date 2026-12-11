@@ -11,6 +11,7 @@ import {
   type ProgressionCategory,
 } from '../db'
 import { Button } from './Button'
+import { EquipmentIcon } from './EquipmentIcon'
 import type { RequireLegal } from './Legal'
 import { Sheet } from './Sheet'
 
@@ -299,6 +300,9 @@ export function LiftForm({ open, onClose, requireLegal, lift = null, onSaved }: 
                               onChange={() => toggleEquipment(item.id)}
                               className="size-5 shrink-0 accent-[var(--text-ink)]"
                             />
+                            <span className={`shrink-0 transition-opacity duration-150 ${checked ? 'opacity-100' : 'opacity-70'}`}>
+                              <EquipmentIcon id={item.id} size={28} />
+                            </span>
                             <span className="t-body">{item.name}</span>
                           </label>
                         )

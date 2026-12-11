@@ -1,7 +1,7 @@
 import { EQUIPMENT } from '../../data/equipment'
 import { GYM_PRESETS } from '../../data/gymPresets'
 import { LIFTS } from '../../data/lifts'
-import type { BodyFigure, RoutineSlot, Settings } from '../../db'
+import type { BodyFigure, Exercise, RoutineSlot, Settings } from '../../db'
 import {
   DAY_OPTIONS,
   GOALS,
@@ -56,7 +56,7 @@ export const FALLBACK_GYMS: readonly GymOption[] = GYM_PRESETS.map((p) => ({
   fromFallback: true,
 }))
 
-const LIFT_NAMES: ReadonlyMap<string, string> = new Map(LIFTS.map((l) => [l.id, l.name]))
+const LIFTS_BY_ID: ReadonlyMap<string, Exercise> = new Map(LIFTS.map((l) => [l.id, l]))
 
 export function sameEquipmentSet(a: readonly string[], b: readonly string[]): boolean {
   if (a.length !== b.length) return false
@@ -121,8 +121,12 @@ export function findMatchingGymId(equipment: readonly string[], gyms: readonly G
   return gyms.find((g) => sameEquipmentSet(g.equipmentIds, equipment))?.id ?? null
 }
 
+export function liftById(id: string): Exercise | undefined {
+  return LIFTS_BY_ID.get(id)
+}
+
 export function liftName(id: string): string {
-  return LIFT_NAMES.get(id) ?? id
+  return LIFTS_BY_ID.get(id)?.name ?? id
 }
 
 export function formatScheme(slot: Pick<RoutineSlot, 'targetSets' | 'repMin' | 'repMax'>): string {

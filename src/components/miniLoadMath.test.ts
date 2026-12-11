@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cablePinPlate, dumbbellSize } from './miniLoadMath'
+import { bumperPlateSpec, cablePinPlate, dumbbellSize } from './miniLoadMath'
 
 describe('dumbbellSize', () => {
   it('returns the balanced medium profile when weight is unset or non-positive', () => {
@@ -34,5 +34,31 @@ describe('cablePinPlate', () => {
     expect(cablePinPlate(7.5, 'kg')).toBe(1)
     expect(cablePinPlate(22.5, 'kg')).toBe(2)
     expect(cablePinPlate(62.5, 'kg')).toBe(5)
+  })
+})
+
+describe('bumperPlateSpec', () => {
+  it('maps standard competition bumper weights in lb and kg to their Direction E plate tokens', () => {
+    expect(bumperPlateSpec(55, 'lb').fillVar).toBe('--plate-red')
+    expect(bumperPlateSpec(45, 'lb').fillVar).toBe('--plate-blue')
+    expect(bumperPlateSpec(35, 'lb').fillVar).toBe('--plate-yellow')
+    expect(bumperPlateSpec(25, 'lb').fillVar).toBe('--plate-green')
+    expect(bumperPlateSpec(10, 'lb')).toMatchObject({ fillVar: '--plate-white', white: true })
+    expect(bumperPlateSpec(5, 'lb').fillVar).toBe('--plate-change')
+    expect(bumperPlateSpec(2.5, 'lb').fillVar).toBe('--plate-change')
+
+    expect(bumperPlateSpec(25, 'kg').fillVar).toBe('--plate-red')
+    expect(bumperPlateSpec(20, 'kg').fillVar).toBe('--plate-blue')
+    expect(bumperPlateSpec(15, 'kg').fillVar).toBe('--plate-yellow')
+    expect(bumperPlateSpec(10, 'kg').fillVar).toBe('--plate-green')
+    expect(bumperPlateSpec(5, 'kg')).toMatchObject({ fillVar: '--plate-white', white: true })
+    expect(bumperPlateSpec(2.5, 'kg').fillVar).toBe('--plate-change')
+    expect(bumperPlateSpec(1.25, 'kg').fillVar).toBe('--plate-change')
+  })
+
+  it('keeps custom or fractional plates strictly on neutral --plate-change', () => {
+    expect(bumperPlateSpec(1.25, 'lb').fillVar).toBe('--plate-change')
+    expect(bumperPlateSpec(0.5, 'kg').fillVar).toBe('--plate-change')
+    expect(bumperPlateSpec(45, 'lb').radius).toBeGreaterThan(bumperPlateSpec(2.5, 'lb').radius)
   })
 })

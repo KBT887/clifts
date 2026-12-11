@@ -1,4 +1,6 @@
+import type { EquipmentId } from '../../data/equipment'
 import type { RoutineSlot } from '../../db'
+import { EquipmentIcon } from '../../components/EquipmentIcon'
 import { Stepper } from '../../components/Stepper'
 
 export interface DraftSlot extends RoutineSlot {
@@ -24,6 +26,7 @@ export interface SlotCardProps {
   index: number
   total: number
   name: string
+  equipmentId?: EquipmentId | null
   onChange: (patch: Partial<RoutineSlot>) => void
   onMoveUp: () => void
   onMoveDown: () => void
@@ -31,13 +34,16 @@ export interface SlotCardProps {
 }
 
 /** One lift inside the routine editor: reorder/remove, working sets, rep range and rest. */
-export function SlotCard({ slot, index, total, name, onChange, onMoveUp, onMoveDown, onRemove }: SlotCardProps) {
+export function SlotCard({ slot, index, total, name, equipmentId, onChange, onMoveUp, onMoveDown, onRemove }: SlotCardProps) {
   return (
     <li className="rounded-xl border border-line bg-surface p-3.5" aria-label={name}>
       <div className="flex items-start gap-1">
-        <div className="flex min-w-0 flex-1 items-baseline gap-1.5 pt-2">
-          <span className="shrink-0 t-small text-muted">{index + 1}.</span>
-          <h4 className="min-w-0 t-title">{name}</h4>
+        <div className="flex min-w-0 flex-1 items-center gap-2 pt-1">
+          {equipmentId && <EquipmentIcon id={equipmentId} size={30} />}
+          <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+            <span className="shrink-0 t-small text-muted">{index + 1}.</span>
+            <h4 className="min-w-0 t-title">{name}</h4>
+          </div>
         </div>
         <div className="flex shrink-0 items-center -mr-1.5">
           <button

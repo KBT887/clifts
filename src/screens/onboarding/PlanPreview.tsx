@@ -1,6 +1,8 @@
+import { EquipmentIcon } from '../../components/EquipmentIcon'
+import { primaryEquipmentId } from '../../lib/liftEquipment'
 import { TUNING_OPTIONS, type DaysPerWeek, type MatchedPlan, type ScheduleTuning, type TuningKey } from '../../lib/matcher'
 import { DAY_NAMES } from '../../lib/week'
-import { formatScheme, formatSwap, liftName } from './steps'
+import { formatScheme, formatSwap, liftById, liftName } from './steps'
 
 export interface PlanPreviewProps {
   plan: MatchedPlan | null
@@ -88,6 +90,7 @@ export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning
         {plan.days.map((day) => {
           const weekday = DAY_NAMES[day.scheduleDay] ?? ''
           const slots = [...day.slots].sort((a, b) => a.order - b.order)
+          const dayHasEquipment = slots.some((slot) => primaryEquipmentId(liftById(slot.exerciseId)) !== null)
           return (
             <section key={`${day.scheduleDay}-${day.name}`} className="rounded-xl border border-line bg-surface px-4 py-3.5">
               <div className="flex items-baseline justify-between gap-3">
@@ -95,12 +98,26 @@ export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning
                 {weekday && <span className="shrink-0 t-small font-semibold text-muted">{weekday}</span>}
               </div>
               <ol className="mt-2.5 divide-y divide-line border-t border-line">
-                {slots.map((slot) => (
-                  <li key={`${slot.order}-${slot.exerciseId}`} className="flex items-baseline justify-between gap-3 py-2.5 last:pb-0">
-                    <span className="min-w-0 flex-1 t-body">{liftName(slot.exerciseId)}</span>
-                    <span className="shrink-0 whitespace-nowrap t-strong text-muted">{formatScheme(slot)}</span>
-                  </li>
-                ))}
+                {slots.map((slot) => {
+                  const equipId = primaryEquipmentId(liftById(slot.exerciseId))
+                  return (
+                    <li key={`${slot.order}-${slot.exerciseId}`} className="flex items-center justify-between gap-2.5 py-2.5 last:pb-0">
+                      <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                        {dayHasEquipment && (
+                          <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center">
+                            {equipId ? (
+                              <EquipmentIcon id={equipId} size={28} />
+                            ) : (
+                              <span className="h-[2px] w-3 rounded-full bg-line-strong" />
+                            )}
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1 t-body">{liftName(slot.exerciseId)}</span>
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap t-strong text-muted">{formatScheme(slot)}</span>
+                    </li>
+                  )
+                })}
               </ol>
             </section>
           )

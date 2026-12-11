@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { getSettings, listLifts, listLoggedSetsSince, listRoutines, updateSettings, useLive } from '../db'
 import { BodyMap } from '../components/BodyMap'
 import { Button } from '../components/Button'
@@ -9,7 +9,8 @@ import { BODY_FIGURE_OPTIONS, FIGURE_PAIR } from '../data/bodyart'
 import type { MuscleId } from '../data/muscles'
 import { weeklyVolume } from '../lib/volume'
 import { weekStart } from '../lib/week'
-import { LiftLibrary } from './LiftLibrary'
+
+const LiftLibrary = lazy(() => import('./LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
 
 const weekLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
 const LEGEND_STEPS = [0.15, 0.36, 0.58, 0.79, 1] as const
@@ -21,6 +22,7 @@ export function Body({ requireLegal }: { requireLegal: RequireLegal }) {
   const mondayIso = monday.toISOString()
   const [selected, setSelected] = useState<MuscleId[]>([])
   const [liftsOpen, setLiftsOpen] = useState(false)
+  const [liftsMounted, setLiftsMounted] = useState(false)
 
   // Fall back to empty lists while loading, when storage is blocked, or if routines are still a stub.
   const routines = useLive(() => listRoutines().catch(() => []), [])
@@ -102,12 +104,22 @@ export function Body({ requireLegal }: { requireLegal: RequireLegal }) {
       </section>
 
       <div className="mt-6">
-        <Button disabled={selected.length === 0} onClick={() => setLiftsOpen(true)}>
+        <Button
+          disabled={selected.length === 0}
+          onClick={() => {
+            setLiftsMounted(true)
+            setLiftsOpen(true)
+          }}
+        >
           {buttonLabel}
         </Button>
       </div>
 
-      <LiftLibrary open={liftsOpen} onClose={() => setLiftsOpen(false)} initialMuscles={selected} requireLegal={requireLegal} />
+      {liftsMounted && (
+        <Suspense fallback={null}>
+          <LiftLibrary open={liftsOpen} onClose={() => setLiftsOpen(false)} initialMuscles={selected} requireLegal={requireLegal} />
+        </Suspense>
+      )}
     </div>
   )
 }

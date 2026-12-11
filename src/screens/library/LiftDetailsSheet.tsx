@@ -155,8 +155,8 @@ export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure }
                 {lift.requiredEquipment.length > 0 ? (
                   <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
                     {lift.requiredEquipment.map((id) => (
-                      <li key={id} className="flex items-center gap-1.5">
-                        <EquipmentIcon id={id} size={28} />
+                      <li key={id} className="flex items-center gap-2">
+                        <EquipmentIcon id={id} size={30} />
                         {equipmentName(id)}
                       </li>
                     ))}
