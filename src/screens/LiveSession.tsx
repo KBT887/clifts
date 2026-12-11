@@ -1,0 +1,497 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from '../components/Button'
+import type { RequireLegal } from '../components/Legal'
+import { LoadedBarbell } from '../components/LoadedBarbell'
+import { Sheet } from '../components/Sheet'
+import {
+  addDraftSet,
+  discardActiveSession,
+  finishActiveSession,
+  getActiveGymProfile,
+  getActiveSession,
+  getSettings,
+  listLifts,
+  logDraftSet,
+  replaceSessionSlot,
+  resolveSessionReset,
+  setActiveSlot,
+  startActiveSession,
+  toggleSessionOffDay,
+  updateDraftSet,
+  updateRestTimer,
+  useLive,
+  type DraftSet,
+  type Exercise,
+  type Routine,
+  type UnitSystem,
+} from '../db'
+import { LIFTS } from '../data/lifts'
+import { SAMPLE_TODAY } from '../data/sample'
+import { primeRestAudio } from '../lib/restTimer'
+import { LiftDetailsSheet } from './library/LiftDetailsSheet'
+import { HistorySheet } from './live/HistorySheet'
+import { ReplaceSheet } from './live/ReplaceSheet'
+import { RestTimerDock } from './live/RestTimerDock'
+import { SetTimeline } from './live/SetTimeline'
+
+export interface LiveSessionProps {
+  open: boolean
+  onClose: () => void
+  /** Routine to start when no activeSession exists yet; null falls back to sample Upper A. */
+  routine: Routine | null
+  unit: UnitSystem
+  requireLegal: RequireLegal
+}
+
+function formatDuration(startedAt: string): string {
+  const mins = Math.max(1, Math.round((Date.now() - Date.parse(startedAt)) / 60_000))
+  return `${mins} min`
+}
+
+/**
+ * Direction E Live Workout Screen: studio-lit LoadedBarbell, vertical set timeline, 1-tap set logging,
+ * 0-tap lift auto-advance, instant strict-durability Dexie persistence, and timestamp-driven rest timer.
+ */
+export function LiveSession({ open, onClose, routine, unit, requireLegal }: LiveSessionProps) {
+  const sessionLoad = useLive(async () => ({ session: await getActiveSession().catch(() => undefined) }), [])
+  const gymLoad = useLive(async () => ({ gym: await getActiveGymProfile().catch(() => undefined) }), [])
+  const storedLifts = useLive(() => listLifts().catch(() => [] as Exercise[]), [])
+  const figure = useLive(() => getSettings().then((s) => s.bodyFigure ?? 'mixed', () => 'mixed' as const), [])
+
+  const activeSession = sessionLoad?.session
+  const gym = gymLoad?.gym
+
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [weightError, setWeightError] = useState<string | null>(null)
+  const [cuesOpen, setCuesOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [replaceOpen, setReplaceOpen] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [notes, setNotes] = useState('')
+  const initRunningRef = useRef(false)
+  const bodyRef = useRef<HTMLDivElement>(null)
+
+  // Start a fresh active session only after both activeSession and active gym have finished loading.
+  useEffect(() => {
+    if (!open || sessionLoad === undefined || gymLoad === undefined || activeSession !== undefined || initRunningRef.current) return
+    initRunningRef.current = true
+    void startActiveSession({ routine, gym, unit })
+      .catch((e: unknown) => {
+        setError(e instanceof Error ? e.message : 'Could not start workout.')
+      })
+      .finally(() => {
+        initRunningRef.current = false
+      })
+  }, [open, sessionLoad, gymLoad, activeSession, routine, gym, unit])
+
+  const lifts: readonly Exercise[] = storedLifts && storedLifts.length > 0 ? storedLifts : LIFTS
+  const liftById = useMemo(() => new Map(lifts.map((l) => [l.id, l])), [lifts])
+
+  const slots = useMemo(() => activeSession?.slots ?? [], [activeSession?.slots])
+  const draftSets = useMemo(() => activeSession?.draftSets ?? [], [activeSession?.draftSets])
+  const sessionUnit: UnitSystem = activeSession?.unit ?? unit
+  const activeSlotIndex = activeSession?.activeSlotIndex ?? 0
+  const currentSlot = slots.find((s) => s.slotIndex === activeSlotIndex) ?? slots[0]
+
+  useEffect(() => {
+    if (!open) return
+    bodyRef.current?.closest('dialog')?.scrollTo({ top: 0 })
+  }, [open, activeSlotIndex])
+  const currentExercise = currentSlot ? liftById.get(currentSlot.exerciseId) : undefined
+
+  const currentSlotSets = useMemo(
+    () => (currentSlot ? draftSets.filter((s) => s.slotIndex === currentSlot.slotIndex) : []),
+    [draftSets, currentSlot],
+  )
+  const activeSet = useMemo(() => currentSlotSets.find((s) => !s.completed) ?? null, [currentSlotSets])
+  const allCompletedCount = useMemo(() => draftSets.filter((s) => s.completed).length, [draftSets])
+  const allDone = draftSets.length > 0 && allCompletedCount === draftSets.length
+
+  const heroWeight = useMemo(() => {
+    if (activeSet) return activeSet.weight
+    const last = [...currentSlotSets].reverse().find((s) => s.weight !== null)
+    return last?.weight ?? null
+  }, [activeSet, currentSlotSets])
+
+  const title = activeSession?.routineSnapshotName ?? routine?.name ?? SAMPLE_TODAY.title
+
+  const runMutation = async (fn: () => Promise<unknown>) => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      await fn()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save that change.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleUpdateSet = (setId: string, patch: Partial<Pick<DraftSet, 'weight' | 'reps' | 'setType'>>) => {
+    setWeightError(null)
+    void runMutation(() => updateDraftSet(setId, patch))
+  }
+
+  const handleLogActiveSet = () => {
+    if (!activeSet || busy) return
+    primeRestAudio()
+    if (activeSet.weight === null) {
+      setWeightError('Enter a working weight above before logging.')
+      return
+    }
+    setWeightError(null)
+    void runMutation(() => logDraftSet(activeSet.id))
+  }
+
+  const handleAdjustRest = (deltaSeconds: number) => {
+    if (!activeSession?.restTimerEndAt) return
+    const curEnd = Date.parse(activeSession.restTimerEndAt)
+    const base = Math.max(Date.now(), Number.isFinite(curEnd) ? curEnd : Date.now())
+    const nextEnd = base + deltaSeconds * 1000
+    if (nextEnd <= Date.now()) {
+      void runMutation(() => updateRestTimer(null, 0))
+    } else {
+      const nextDur = Math.max(15, (activeSession.restDurationSeconds ?? 90) + deltaSeconds)
+      void runMutation(() => updateRestTimer(new Date(nextEnd).toISOString(), nextDur))
+    }
+  }
+
+  const handleSkipRest = () => {
+    void runMutation(() => updateRestTimer(null, 0))
+  }
+
+  const handleStartManualRest = () => {
+    if (!currentSlot || currentSlot.restSeconds <= 0) return
+    primeRestAudio()
+    const endIso = new Date(Date.now() + currentSlot.restSeconds * 1000).toISOString()
+    void runMutation(() => updateRestTimer(endIso, currentSlot.restSeconds))
+  }
+
+  const handleFinish = () => {
+    if (busy) return
+    void runMutation(async () => {
+      await finishActiveSession(notes)
+      setNotes('')
+      setConfirmDiscard(false)
+      onClose()
+    })
+  }
+
+  const handleDiscard = () => {
+    if (busy) return
+    void runMutation(async () => {
+      await discardActiveSession()
+      setConfirmDiscard(false)
+      onClose()
+    })
+  }
+
+  const handleClose = () => {
+    // Minimizing an untouched 0-set session cleans up its empty shell so Today keeps "Start workout".
+    if (activeSession && allCompletedCount === 0) {
+      void discardActiveSession().finally(() => onClose())
+      return
+    }
+    onClose()
+  }
+
+  // Label for the primary thumb CTA
+  const ctaLabel = (() => {
+    if (allDone) return 'Finish workout'
+    if (!activeSet) return 'Finish workout'
+    if (activeSet.setType === 'warmup') return 'Log warm-up'
+    const workingSets = currentSlotSets.filter((s) => s.setType !== 'warmup')
+    const idx = workingSets.findIndex((s) => s.id === activeSet.id)
+    return `Log set ${idx >= 0 ? idx + 1 : 1}`
+  })()
+
+  const offDayActive = Boolean(activeSession?.isOffDayFrozen || currentSlot?.isOffDayFrozen)
+  const workingDoneInSlot = currentSlotSets.filter((s) => s.setType !== 'warmup' && s.completed).length
+  const workingTotalInSlot = currentSlotSets.filter((s) => s.setType !== 'warmup').length
+
+  return (
+    <>
+      <Sheet full open={open} onClose={handleClose} title={title}>
+        <div ref={bodyRef} className="flex min-h-[calc(100dvh-56px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
+          <div className="flex-1 pb-6">
+            {!activeSession ? (
+              <p className="mt-4 t-body text-muted">Starting workout...</p>
+            ) : allDone ? (
+              <section className="mt-4 flex flex-col gap-4" aria-labelledby="finish-summary-heading">
+                <div className="rounded-xl border border-line bg-surface p-4">
+                  <h3 id="finish-summary-heading" className="t-num-l">
+                    All sets logged
+                  </h3>
+                  <p className="mt-1 t-body text-muted">
+                    {allCompletedCount} {allCompletedCount === 1 ? 'set' : 'sets'} across {slots.length} lifts · {formatDuration(activeSession.startedAt)}
+                  </p>
+                  <ul className="mt-3 divide-y divide-line border-t border-line">
+                    {slots.map((sl) => {
+                      const ex = liftById.get(sl.exerciseId)
+                      const warmDone = draftSets.filter((s) => s.slotIndex === sl.slotIndex && s.completed && s.setType === 'warmup').length
+                      const workDone = draftSets.filter((s) => s.slotIndex === sl.slotIndex && s.completed && s.setType !== 'warmup').length
+                      return (
+                        <li key={sl.slotIndex} className="flex items-baseline justify-between gap-2 py-2.5 last:pb-0">
+                          <span className="min-w-0 truncate t-strong">{ex?.name ?? sl.exerciseId}</span>
+                          <span className="shrink-0 t-small text-muted">
+                            {warmDone > 0 ? `${warmDone}W + ` : ''}
+                            {workDone} {workDone === 1 ? 'set' : 'sets'}
+                          </span>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+
+                <div>
+                  <label htmlFor="session-notes" className="block t-strong">
+                    Session notes (optional)
+                  </label>
+                  <textarea
+                    id="session-notes"
+                    rows={2}
+                    maxLength={280}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Sleep, joints, or bar speed"
+                    className="mt-1.5 w-full rounded-xl border-[1.5px] border-line-strong bg-surface p-3 t-body"
+                  />
+                </div>
+              </section>
+            ) : currentSlot && currentExercise ? (
+              <>
+                {/* Compact lift switcher strip (0 extra taps in normal flow; lets user jump freely if needed) */}
+                <div role="tablist" aria-label="Session lifts" className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
+                  {slots.map((sl) => {
+                    const slSets = draftSets.filter((s) => s.slotIndex === sl.slotIndex)
+                    const slDone = slSets.length > 0 && slSets.every((s) => s.completed)
+                    const selected = sl.slotIndex === currentSlot.slotIndex
+                    const exName = liftById.get(sl.exerciseId)?.name ?? sl.exerciseId
+                    return (
+                      <button
+                        key={sl.slotIndex}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => void runMutation(() => setActiveSlot(sl.slotIndex))}
+                        className={`press inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-xl border px-3 t-small font-semibold ${
+                          selected
+                            ? 'border-ink bg-ink text-on-ink'
+                            : slDone
+                              ? 'border-line bg-surface-2 text-muted'
+                              : 'hover-surface border-line bg-surface text-ink'
+                        }`}
+                      >
+                        <span>{sl.slotIndex + 1}</span>
+                        {slDone && (
+                          <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M2.5 7.5L5.5 10.5L11.5 3.5" />
+                          </svg>
+                        )}
+                        <span className="max-w-[120px] truncate">{exName}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {/* Active lift title + Form cues button */}
+                <div className="mt-3 flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="t-title text-[20px] leading-[24px]">{currentExercise.name}</h3>
+                    <p className="mt-0.5 t-small text-muted">
+                      {activeSet
+                        ? activeSet.setType === 'warmup'
+                          ? 'Warm-up ramp'
+                          : `Set ${Math.min(workingDoneInSlot + 1, workingTotalInSlot)} of ${workingTotalInSlot}`
+                        : `Completed ${workingDoneInSlot} of ${workingTotalInSlot} sets`}
+                      {offDayActive ? ' · Off day (progression frozen)' : ''}
+                    </p>
+                  </div>
+                  <Button variant="small" className="shrink-0" onClick={() => setCuesOpen(true)}>
+                    Form cues
+                  </Button>
+                </div>
+
+                {/* Hero LoadedBarbell / studio hardware load view */}
+                <LoadedBarbell
+                  exercise={currentExercise}
+                  weight={heroWeight}
+                  unit={sessionUnit}
+                  gym={gym}
+                  onSnapWeight={activeSet ? (w) => handleUpdateSet(activeSet.id, { weight: w }) : undefined}
+                />
+
+                {/* Quick actions: Rest, History, Replace, Off day */}
+                <div role="group" aria-label="Exercise options" className="mt-3 flex gap-2 overflow-x-auto pb-0.5">
+                  {currentSlot.restSeconds > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleStartManualRest}
+                      className="press hover-surface min-h-12 shrink-0 rounded-xl border border-line bg-surface px-3.5 t-small font-semibold"
+                    >
+                      Rest {Math.floor(currentSlot.restSeconds / 60)}:{String(currentSlot.restSeconds % 60).padStart(2, '0')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setHistoryOpen(true)}
+                    className="press hover-surface min-h-12 shrink-0 rounded-xl border border-line bg-surface px-3.5 t-small font-semibold"
+                  >
+                    History
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReplaceOpen(true)}
+                    className="press hover-surface min-h-12 shrink-0 rounded-xl border border-line bg-surface px-3.5 t-small font-semibold"
+                  >
+                    Replace
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={offDayActive}
+                    onClick={() => void runMutation(() => toggleSessionOffDay(currentSlot.slotIndex))}
+                    className={`press min-h-12 shrink-0 rounded-xl border px-3.5 t-small font-semibold ${
+                      offDayActive
+                        ? 'border-ink bg-ink text-on-ink'
+                        : 'hover-surface border-line bg-surface text-ink'
+                    }`}
+                  >
+                    Off day
+                  </button>
+                </div>
+
+                {/* User-confirmed -10% stall reset card */}
+                {currentSlot.pendingResetWeight !== null && gym && (
+                  <div role="region" aria-label="Weight reset suggestion" className="mt-3 rounded-xl border-[1.5px] border-line-strong bg-surface p-3.5">
+                    <p className="t-strong">
+                      Missed target reps twice. Reset to {currentSlot.pendingResetWeight} {sessionUnit}?
+                    </p>
+                    <p className="mt-1 t-small text-muted">{currentSlot.reasonSummary}</p>
+                    <div className="mt-3 flex gap-2">
+                      <Button
+                        variant="small"
+                        disabled={busy}
+                        onClick={() => void runMutation(() => resolveSessionReset(currentSlot.slotIndex, true, gym, sessionUnit))}
+                      >
+                        Apply reset
+                      </Button>
+                      <Button
+                        variant="small"
+                        disabled={busy}
+                        onClick={() => void runMutation(() => resolveSessionReset(currentSlot.slotIndex, false, gym, sessionUnit))}
+                      >
+                        Keep weight
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Vertical set timeline */}
+                <SetTimeline
+                  slot={currentSlot}
+                  exercise={currentExercise}
+                  gym={gym}
+                  unit={sessionUnit}
+                  sets={currentSlotSets}
+                  activeSetId={activeSet?.id ?? null}
+                  busy={busy}
+                  weightError={weightError}
+                  onUpdateSet={handleUpdateSet}
+                  onAddSet={() => void runMutation(() => addDraftSet(currentSlot.slotIndex))}
+                />
+
+                {/* Transparent "Why this weight?" rationale */}
+                <section className="mt-4 rounded-xl border border-line bg-surface p-3.5" aria-labelledby="why-weight-heading">
+                  <h4 id="why-weight-heading" className="t-strong">
+                    Why this weight?
+                  </h4>
+                  <p className="mt-1 t-small text-muted">{currentSlot.reasonSummary}</p>
+                </section>
+
+                <p className="mt-4 t-small text-muted">Stop immediately if you feel sharp joint or spine pain.</p>
+
+                {/* Quiet finish-early / discard controls away from the primary thumb CTA */}
+                <div className="mt-5 flex items-center justify-between gap-2 border-t border-line pt-4">
+                  {allCompletedCount > 0 && (
+                    <Button variant="secondary" disabled={busy} onClick={handleFinish}>
+                      Finish early ({allCompletedCount} logged)
+                    </Button>
+                  )}
+                  {!confirmDiscard ? (
+                    <Button variant="quiet" disabled={busy} onClick={() => setConfirmDiscard(true)}>
+                      Discard workout
+                    </Button>
+                  ) : (
+                    <div className="flex w-full flex-col gap-2 rounded-xl border border-line-strong bg-surface p-3">
+                      <p className="t-strong">Discard this workout? Logged sets in this session will not be saved.</p>
+                      <div className="flex gap-2">
+                        <Button variant="small" disabled={busy} onClick={handleDiscard}>
+                          Discard
+                        </Button>
+                        <Button variant="quiet" onClick={() => setConfirmDiscard(false)}>
+                          Keep training
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : null}
+
+            {error && (
+              <p role="alert" className="mt-3 rounded-xl border-[1.5px] border-ink bg-surface-2 px-3.5 py-2.5 t-small">
+                {error}
+              </p>
+            )}
+          </div>
+
+          {/* Sticky bottom dock: timestamp-driven Rest Timer + 1-tap Log Set / Finish CTA */}
+          {activeSession && (
+            <div className="sticky bottom-0 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] border-t border-line/60 bg-canvas px-6 pt-2 pb-[max(24px,env(safe-area-inset-bottom))]">
+              <RestTimerDock
+                endAt={activeSession.restTimerEndAt}
+                durationSeconds={activeSession.restDurationSeconds ?? 0}
+                onAdjust={handleAdjustRest}
+                onSkip={handleSkipRest}
+              />
+              <Button disabled={busy} onClick={allDone || !activeSet ? handleFinish : handleLogActiveSet}>
+                {ctaLabel}
+              </Button>
+            </div>
+          )}
+        </div>
+      </Sheet>
+
+      <LiftDetailsSheet
+        lift={cuesOpen && currentExercise ? currentExercise : null}
+        onClose={() => setCuesOpen(false)}
+        onEdit={() => {}}
+        requireLegal={requireLegal}
+        figure={figure}
+      />
+
+      <HistorySheet
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        exerciseId={currentExercise?.id ?? null}
+        exerciseName={currentExercise?.name ?? ''}
+        unit={sessionUnit}
+      />
+
+      <ReplaceSheet
+        open={replaceOpen}
+        onClose={() => setReplaceOpen(false)}
+        currentExercise={currentExercise}
+        allLifts={lifts}
+        gym={gym}
+        canPersistRoutine={Boolean(activeSession?.routineId)}
+        onConfirm={(newId, persist) => {
+          if (!currentSlot) return
+          void runMutation(() => replaceSessionSlot(currentSlot.slotIndex, newId, persist, gym, sessionUnit))
+        }}
+      />
+    </>
+  )
+}

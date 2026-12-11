@@ -1,5 +1,19 @@
 import { useState } from 'react'
-import { getActiveGymProfile, listLifts, listLoggedSetsSince, listRoutines, useLive, type Exercise, type LoggedSet, type Routine, type Settings } from '../db'
+import {
+  getActiveGymProfile,
+  getActiveSession,
+  listLifts,
+  listLoggedSetsSince,
+  listProgressionStates,
+  listRoutines,
+  useLive,
+  type ActiveSession,
+  type Exercise,
+  type LoggedSet,
+  type ProgressionState,
+  type Routine,
+  type Settings,
+} from '../db'
 import { Button } from '../components/Button'
 import { Chip } from '../components/Chip'
 import { InstallGuide } from '../components/InstallGuide'
@@ -7,6 +21,7 @@ import { LiftRow, PlannedLiftRow } from '../components/LiftRow'
 import { MuscleRow } from '../components/VolumeBar'
 import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY as T } from '../data/sample'
+import { progressionStateKey } from '../lib/progression'
 import { dayIndex, weekStart } from '../lib/week'
 import { FULL_DAY_NAMES, estimateMinutes, formatScheme, nextTrainingDay, safeRead, scheduledDays, todayPrimaryVolume, todayRoutine } from './today/helpers'
 import { WeekStrip } from './today/WeekStrip'
@@ -18,12 +33,14 @@ export interface TodayProps {
   settings: Settings
   onOpenSettings: () => void
   onDismissInstall: () => void
+  onBackupSaved?: (iso: string) => void
   onOpenGym: () => void
   onOpenPlan: () => void
   onOpenBuild: () => void
+  onResumeWorkout?: () => void
 }
 
-export function Today({ settings, onOpenSettings, onDismissInstall, onOpenGym, onOpenPlan, onOpenBuild }: TodayProps) {
+export function Today({ settings, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onResumeWorkout }: TodayProps) {
   const [now] = useState(() => new Date())
   const date = dateLabel.format(now)
   const todayIdx = dayIndex(now)
@@ -34,11 +51,15 @@ export function Today({ settings, onOpenSettings, onDismissInstall, onOpenGym, o
   const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
   const storedLifts = useLive(() => safeRead(() => listLifts(), [] as Exercise[]), [])
   const loggedSets = useLive(() => safeRead(() => listLoggedSetsSince(sinceIso), [] as LoggedSet[]), [sinceIso])
+  const progressionStates = useLive(() => safeRead(() => listProgressionStates(), [] as ProgressionState[]), [])
+  const activeSession = useLive(() => safeRead<ActiveSession | undefined>(() => getActiveSession(), undefined), [])
 
   const gymName = gym?.name ?? T.gym
   const hasPlan = (routines?.length ?? 0) > 0
   const lifts: readonly Exercise[] = storedLifts && storedLifts.length > 0 ? storedLifts : LIFTS
   const liftById = new Map(lifts.map((l) => [l.id, l]))
+  const progByKey = new Map((progressionStates ?? []).map((st) => [st.stateKey, st]))
+  const activeLoggedCount = activeSession ? activeSession.draftSets.filter((s) => s.completed).length : 0
 
   const currentRoutine = hasPlan ? todayRoutine(routines!, todayIdx) : null
   const trainingDays = hasPlan ? scheduledDays(routines!) : null
@@ -69,6 +90,20 @@ export function Today({ settings, onOpenSettings, onDismissInstall, onOpenGym, o
       </header>
 
       {hasPlan && trainingDays && <WeekStrip todayIndex={todayIdx} trainingDays={trainingDays} onOpenPlan={onOpenPlan} />}
+
+      {activeSession && activeLoggedCount > 0 && onResumeWorkout && (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border-[1.5px] border-line-strong bg-surface px-4 py-3">
+          <div className="min-w-0">
+            <p className="truncate t-strong">{activeSession.routineSnapshotName} in progress</p>
+            <p className="t-small text-muted">
+              {activeLoggedCount} of {activeSession.draftSets.length} sets logged
+            </p>
+          </div>
+          <Button variant="small" className="shrink-0" onClick={onResumeWorkout}>
+            Resume
+          </Button>
+        </div>
+      )}
 
       {!hasPlan ? (
         <>
@@ -171,13 +206,17 @@ export function Today({ settings, onOpenSettings, onDismissInstall, onOpenGym, o
             <ol>
               {orderedSlots.map((slot) => {
                 const lift = liftById.get(slot.exerciseId)
+                const prog = progByKey.get(progressionStateKey(slot.exerciseId, slot.repMin, slot.repMax))
                 return (
                   <PlannedLiftRow
                     key={`${slot.order}-${slot.exerciseId}`}
                     name={lift?.name ?? slot.exerciseId}
                     scheme={formatScheme(slot)}
                     equipment={lift?.equipment ?? 'bodyweight'}
+                    loadMode={lift?.loadMode ?? 'external'}
                     unit={unit}
+                    gym={gym}
+                    progression={prog}
                   />
                 )
               })}
@@ -200,7 +239,14 @@ export function Today({ settings, onOpenSettings, onDismissInstall, onOpenGym, o
         </section>
       )}
 
-      {!settings.installGuideDismissedAt && <InstallGuide variant="card" onDismiss={onDismissInstall} />}
+      <InstallGuide
+        variant="card"
+        dismissed={Boolean(settings.installGuideDismissedAt)}
+        completedWorkouts={settings.completedWorkoutsCount}
+        lastBackupAt={settings.lastBackupAt}
+        onDismiss={onDismissInstall}
+        onBackupSaved={onBackupSaved}
+      />
     </div>
   )
 }

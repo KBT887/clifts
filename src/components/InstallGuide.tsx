@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { exportBackupJson } from '../db'
 import { promptInstall, useInstallState } from '../lib/install'
 import { detectPlatform } from '../lib/platform'
 import { Button } from './Button'
@@ -23,15 +24,84 @@ function Steps({ items }: { items: ReactNode[] }) {
   )
 }
 
+function downloadBackup(blob: Blob) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `clifts-backup-${new Date().toISOString().slice(0, 10)}.json`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 /**
  * How to put C' Lifts on the Home Screen, for the browser in hand.
  * `card` is the dismissible Today card (hidden once installed); `sheet` is the Settings view.
+ * On an uninstalled iOS Safari tab with logged workouts, never pitch install as a remedy (the Home Screen
+ * app has separate storage and opens empty); offer a 1-tap backup file right after Workout #1 instead.
  */
-export function InstallGuide({ variant, onDismiss }: { variant: 'card' | 'sheet'; onDismiss?: () => void }) {
+export function InstallGuide({
+  variant,
+  dismissed = false,
+  completedWorkouts = 0,
+  lastBackupAt = null,
+  onDismiss,
+  onBackupSaved,
+}: {
+  variant: 'card' | 'sheet'
+  dismissed?: boolean
+  completedWorkouts?: number
+  lastBackupAt?: string | null
+  onDismiss?: () => void
+  onBackupSaved?: (iso: string) => void
+}) {
   const { installed, promptEvent } = useInstallState()
+  const [backupMessage, setBackupMessage] = useState<string | null>(null)
   if (installed) return variant === 'card' ? null : <p className="mt-3 t-body text-muted">C' Lifts is already installed on this device.</p>
 
   const platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints)
+  const isIosTab = platform === 'ios-safari' || platform === 'ios-inapp'
+
+  if (isIosTab && completedWorkouts > 0) {
+    if (variant === 'sheet') {
+      return (
+        <p className="mt-3 t-body text-muted">
+          You already have logged workouts in this browser tab. Adding to the Home Screen opens a separate empty app — export a backup in Settings first, then import it after you install.
+        </p>
+      )
+    }
+    if (lastBackupAt) return null
+    const saveBackup = async () => {
+      try {
+        downloadBackup(await exportBackupJson())
+        const iso = new Date().toISOString()
+        setBackupMessage('Backup saved.')
+        onBackupSaved?.(iso)
+      } catch (e) {
+        setBackupMessage(e instanceof Error ? e.message : 'Backup could not be saved.')
+      }
+    }
+    return (
+      <section aria-labelledby="ios-backup-title" className="mt-8 rounded-xl border-[1.5px] border-line-strong bg-surface p-4">
+        <h2 id="ios-backup-title" className="t-title">
+          Back up your log
+        </h2>
+        <p className="mt-1 t-body text-muted">
+          Safari can clear tab storage after 7 days without a visit. Save a backup file now — adding to the Home Screen starts a separate empty log.
+        </p>
+        <Button className="mt-4" onClick={() => void saveBackup()}>
+          Save backup file
+        </Button>
+        {backupMessage && (
+          <p role="status" className="mt-2 t-small text-muted">
+            {backupMessage}
+          </p>
+        )}
+      </section>
+    )
+  }
+
+  if (variant === 'card' && dismissed) return null
+
   let body: ReactNode
   if (promptEvent) {
     body = (
