@@ -1,4 +1,5 @@
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
+import { GITHUB_URL, hasLink } from '../config/links'
 import { exportBackupJson, exportCsv, importBackupJson, wipeAllData, type Settings } from '../db'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { THEME_KEY } from '../lib/theme'
@@ -213,6 +214,14 @@ export function SettingsSheet({
 
         <Section title="About">
           <p className="mt-1 t-body text-muted">C' Lifts by KB. Free, open source, offline, no account.</p>
+          <p className="mt-2 t-body text-muted">
+            Licensed under the GNU Affero General Public License, version 3 (AGPL-3.0). You may study, share and change the source under that licence; there is no warranty.
+          </p>
+          {hasLink(GITHUB_URL) && (
+            <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="press hover-dim mt-2 flex min-h-12 items-center t-strong underline underline-offset-2">
+              Source code
+            </a>
+          )}
           <p className="mt-2 t-body text-muted">Inspired by GymMane by InlitX.</p>
           <p className="mt-2 t-body text-muted">Typeface: Archivo by Omnibus-Type, licensed under the SIL Open Font License 1.1.</p>
           <p className="mt-2 t-body text-muted">Body illustrations: react-native-body-highlighter by ELABBASSI Hicham, licensed under the MIT License.</p>

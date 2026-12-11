@@ -1,5 +1,9 @@
 # Third-party notices
 
+C' Lifts by KB is licensed under the GNU Affero General Public License v3.0 only (`LICENSE`).
+
+Inspired by GymMane by InlitX. This is a credit, not a derivation: no code, schemas, texts or images from GymMane (GPL-3.0) are used.
+
 ## react-native-body-highlighter 3.2.0
 
 Source: https://github.com/HichamELBSI/react-native-body-highlighter

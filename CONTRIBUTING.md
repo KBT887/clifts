@@ -1,0 +1,29 @@
+# Contributing to C' Lifts by KB
+
+Thanks for looking. This is a solo project for now.
+
+## Pull requests
+
+External pull requests are closed during solo v1, until a Contributor License Agreement (CLA) is in place in v2. Please do not spend time on one.
+
+## Issues are welcome
+
+- Bug reports: what you did, what you expected, what happened, your device and browser.
+- Feature ideas.
+- Lift requests: the lift's name and the equipment it uses.
+
+## Run it
+
+```
+npm install
+npm test            # unit tests (Vitest)
+npm run test:e2e    # browser tests (Playwright)
+npm run build       # type check, build, bundle-size check
+```
+
+## Rules for the code
+
+- Clean room. Do not copy code, database schemas, exercise texts or SVGs from other apps, especially GymMane (GPL-3.0). Ideas are free; their expression is not.
+- No analytics, trackers, cookies or third-party requests, ever. The only network call is the feedback message a user chooses to send.
+
+The code is licensed under the GNU Affero General Public License v3.0 (see `LICENSE`).
