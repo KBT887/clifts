@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 export interface StepperProps {
   value: number
   min: number
@@ -13,6 +15,9 @@ export interface StepperProps {
 export function Stepper({ value, min, max, step = 1, label, format, onChange, className = '' }: StepperProps) {
   const display = format ? format(value) : String(value)
   const lower = label.toLowerCase()
+  // Direction of the last change; `n` re-keys the number so a held plus button restarts the tick. Nothing plays on first render.
+  const [tick, setTick] = useState({ prev: value, dir: 0, n: 0 })
+  if (tick.prev !== value) setTick({ prev: value, dir: value > tick.prev ? 1 : -1, n: tick.n + 1 })
   return (
     <div className={`inline-flex items-center rounded-xl border-[1.5px] border-line-strong bg-canvas ${className}`}>
       <button
@@ -26,8 +31,10 @@ export function Stepper({ value, min, max, step = 1, label, format, onChange, cl
           <path d="M3.5 8H12.5" />
         </svg>
       </button>
-      <span className="min-w-[44px] flex-1 px-1 text-center t-num-m select-none" aria-label={`${label}: ${display}`}>
-        {display}
+      <span className="min-w-[44px] flex-1 overflow-hidden px-1 text-center t-num-m select-none" aria-label={`${label}: ${display}`}>
+        <span key={tick.n} className={`block ${tick.dir > 0 ? 'tick-up' : tick.dir < 0 ? 'tick-down' : ''}`}>
+          {display}
+        </span>
       </span>
       <button
         type="button"

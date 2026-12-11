@@ -451,6 +451,70 @@ dialog.sheet:has(.intro-content[data-intro='run']) .sheet-head {
   }
 }
 
+/* Control motion: transform and opacity only, under 300 ms, played only in answer to a tap. */
+/* One animation, so its single animationend clears the flag only when the pop is over. */
+.set-pop {
+  animation: set-pop 220ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+@keyframes set-pop {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  36% {
+    opacity: 1;
+  }
+}
+@keyframes set-pop-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Segmented thumb: width and offset come from --n (options) and --i (pressed index); 4 px track padding and gap. */
+.seg-thumb {
+  width: calc((100% - 8px - (var(--n) - 1) * 4px) / var(--n));
+  transform: translateX(calc(var(--i) * (100% + 4px)));
+  transition: transform 200ms var(--ease-out);
+}
+/* Deliberate exception to transform/opacity only: the label colour must flip in step with the thumb. */
+.seg-label {
+  transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out), color 200ms var(--ease-out);
+}
+
+.tab-settle {
+  animation: tab-settle 200ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+}
+@keyframes tab-settle {
+  from {
+    transform: scale(0.86);
+  }
+}
+
+.tick-up {
+  animation: tick-up 140ms var(--ease-out) backwards;
+}
+.tick-down {
+  animation: tick-down 140ms var(--ease-out) backwards;
+}
+@keyframes tick-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes tick-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes tick-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .streak-bar-fill {
     transition: opacity 140ms linear;
@@ -483,6 +547,19 @@ dialog.sheet:has(.intro-content[data-intro='run']) .sheet-head {
   }
   .press:active:not(:disabled) {
     transform: none;
+  }
+  .set-pop {
+    animation: set-pop-fade 120ms linear backwards;
+  }
+  .seg-thumb {
+    transition: none;
+  }
+  .tab-settle {
+    animation: none;
+  }
+  .tick-up,
+  .tick-down {
+    animation: tick-fade 100ms linear backwards;
   }
   /* Keep the fades, drop the movement. */
   dialog.sheet,
