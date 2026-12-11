@@ -1,0 +1,167 @@
+import { expect, test } from '@playwright/test'
+
+const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
+
+test('cold load makes zero requests to any other origin and logs no errors', async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin
+  const foreign: string[] = []
+  const errors: string[] = []
+  page.on('request', (r) => {
+    const url = r.url()
+    if (!/^(data|blob):/.test(url) && new URL(url).origin !== origin) foreign.push(url)
+  })
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  page.on('pageerror', (e) => errors.push(e.message))
+
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Upper A' })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  // A CSP violation (say, an inline script) would show up here as a console error.
+  expect(errors).toEqual([])
+  expect(foreign).toEqual([])
+})
+
+test('works offline after the first load', async ({ page, context }) => {
+  await page.goto('/')
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  // Precache finished; make sure this page is controlled before cutting the network.
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Upper A' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible()
+  // Self-hosted font came from the cache too.
+  expect(await page.evaluate(() => document.fonts.check('800 40px "Archivo Variable"'))).toBe(true)
+})
+
+test('Start workout is blocked until the clickwrap is accepted', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Start workout' }).click()
+
+  const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  await expect(gate).toBeVisible()
+  await expect(gate.getByText(CLICKWRAP, { exact: true })).toBeVisible()
+  await expect(gate.getByText(/Stop immediately if you feel sharp pain, dizziness/)).toBeVisible()
+  const accept = gate.getByRole('button', { name: 'Accept and continue' })
+  await expect(accept).toBeDisabled()
+
+  // Walking away does not start anything.
+  await gate.getByRole('button', { name: 'Not now' }).click()
+  await expect(gate).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Upper A' })).toBeHidden()
+
+  await page.getByRole('button', { name: 'Start workout' }).click()
+  await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
+  await expect(accept).toBeEnabled()
+  await accept.click()
+  await expect(gate).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Upper A' })).toBeVisible()
+
+  // Accepted once: the next start goes straight through.
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Start workout' }).click()
+  await expect(gate).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Upper A' })).toBeVisible()
+})
+
+test('Import backup also opens the clickwrap first', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Import backup' }).click()
+  const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  await expect(gate).toBeVisible()
+
+  // Accepting continues straight into the file picker.
+  await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), gate.getByRole('button', { name: 'Accept and continue' }).click()])
+  // A bad file comes back as a readable message, not a crash.
+  await chooser.setFiles({ name: 'not-a-backup.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') })
+  await expect(page.getByRole('status').filter({ hasText: /\w/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Upper A' })).toBeVisible()
+})
+
+test('the clickwrap links open the legal pages, marked as drafts', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Start workout' }).click()
+  const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  for (const name of ['Terms of Use', 'Privacy Policy', 'Medical Disclaimer']) {
+    await gate.getByRole('link', { name }).click()
+    const doc = page.getByRole('dialog', { name })
+    await expect(doc).toBeVisible()
+    await expect(doc.getByText('Draft pending owner review.', { exact: false })).toBeVisible()
+    await doc.getByRole('button', { name: 'Close' }).click()
+    await expect(doc).toBeHidden()
+    await expect(gate).toBeVisible()
+  }
+})
+
+test('the theme toggle switches data-theme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/')
+  const html = page.locator('html')
+  await expect(html).toHaveAttribute('data-theme', 'dark')
+
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const theme = page.getByRole('group', { name: 'Theme' })
+  await theme.getByRole('button', { name: 'Light' }).click()
+  await expect(html).toHaveAttribute('data-theme', 'light')
+  await theme.getByRole('button', { name: 'Dark' }).click()
+  await expect(html).toHaveAttribute('data-theme', 'dark')
+  await theme.getByRole('button', { name: 'System' }).click()
+  await expect(html).toHaveAttribute('data-theme', 'light')
+})
+
+test('Delete all data needs DELETE typed before it runs', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Light' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+
+  await page.getByRole('button', { name: 'Delete all data' }).click()
+  const confirm = page.getByRole('button', { name: 'Delete everything' })
+  const field = page.getByLabel(/Type DELETE/)
+  await expect(confirm).toBeDisabled()
+  await field.fill('delete')
+  await expect(confirm).toBeDisabled()
+  await field.fill('DELET')
+  await expect(confirm).toBeDisabled()
+  await field.fill('DELETE')
+  await expect(confirm).toBeEnabled()
+
+  await Promise.all([page.waitForEvent('load'), confirm.click()])
+  await expect(page.getByRole('heading', { name: 'Upper A' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
+test('tabs switch screens and the later ones say so plainly', async ({ page }) => {
+  await page.goto('/')
+  for (const name of ['Body', 'Progress', 'Log']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(page.getByRole('heading', { name })).toBeVisible()
+    await expect(page.getByText('Arrives in a later update.', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Start workout' })).toBeHidden()
+  }
+  await page.getByRole('button', { name: 'Workout', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Upper A' })).toBeVisible()
+})
+
+test('iPhone Safari gets the Add to Home Screen steps', async ({ browser }) => {
+  const context = await browser.newContext({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  await page.goto('/')
+  const card = page.getByRole('region', { name: 'Install on your phone' })
+  await expect(card.getByText('Scroll down and tap Add to Home Screen.')).toBeVisible()
+  await expect(card.getByText('Keep Open as Web App switched on.')).toBeVisible()
+  await card.getByRole('button', { name: 'Not now' }).click()
+  await expect(card).toBeHidden()
+  await context.close()
+})

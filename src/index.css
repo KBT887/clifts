@@ -1,111 +1,217 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+/* Direction E tokens. Names follow the Figma "Casper" variable collection (slash becomes dash). */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  /* Rubber floor */
+  --bg-canvas: #1c1d1f;
+  --bg-surface: #26282b;
+  --bg-surface-2: #303337;
+  --text-ink: #ededea;
+  --text-on-ink: #1a1b1d;
+  --text-muted: #a6a8ab;
+  --line-default: #393c40;
+  --line-strong: #6a6e73;
+  --metal-bar: #8e9298;
+  --metal-collar: #62666b;
+  --body-base: #303337;
+  --plate-white-edge: #8e9298;
+  --shadow: rgb(0 0 0 / 0.45);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  /* Concrete */
+  --bg-canvas: #e3e4e1;
+  --bg-surface: #f6f6f4;
+  --bg-surface-2: #e9eae7;
+  --text-ink: #1a1b1d;
+  --text-on-ink: #f6f6f4;
+  --text-muted: #53565a;
+  --line-default: #cbcdc9;
+  --line-strong: #85898d;
+  --metal-bar: #9ea2a7;
+  --metal-collar: #74787d;
+  --body-base: #d3d5d1;
+  --plate-white-edge: #1a1b1d;
+  --shadow: rgb(30 32 35 / 0.22);
+}
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  /* Plates, both modes. The only colour in the app. */
+  --plate-red: #d7262e;
+  --plate-blue: #1f5fbf;
+  --plate-yellow: #f2c230;
+  --plate-green: #2e8b4f;
+  --plate-white: #f4f4f2;
+  /* shortcut: plate/change has no hex in the spec, this mid grey matches the mockup; replace with the Figma value when set. */
+  --plate-change: #8e9298;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-2: var(--bg-surface-2);
+  --color-ink: var(--text-ink);
+  --color-on-ink: var(--text-on-ink);
+  --color-muted: var(--text-muted);
+  --color-line: var(--line-default);
+  --color-line-strong: var(--line-strong);
+  --color-metal: var(--metal-bar);
+  --color-collar: var(--metal-collar);
+  --color-plate-red: var(--plate-red);
+  --color-plate-blue: var(--plate-blue);
+  --color-plate-yellow: var(--plate-yellow);
+  --color-plate-green: var(--plate-green);
+  --color-plate-white: var(--plate-white);
+  --color-plate-change: var(--plate-change);
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+}
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/* Type scale from Figma. Width 125 for headings and numbers, 100 for body. */
+@utility t-display {
+  font-size: 40px; line-height: 44px; font-weight: 800; letter-spacing: -0.5px; font-stretch: 125%;
+}
+@utility t-title {
+  font-size: 17px; line-height: 22px; font-weight: 800; font-stretch: 125%;
+}
+@utility t-num-xl {
+  font-size: 56px; line-height: 56px; font-weight: 800; letter-spacing: -1px; font-stretch: 125%;
+}
+@utility t-num-l {
+  font-size: 32px; line-height: 36px; font-weight: 800; letter-spacing: -0.5px; font-stretch: 125%;
+}
+@utility t-num-m {
+  font-size: 17px; line-height: 22px; font-weight: 700; font-stretch: 100%;
+}
+@utility t-body {
+  font-size: 15px; line-height: 22px; font-weight: 400; font-stretch: 100%;
+}
+@utility t-strong {
+  font-size: 15px; line-height: 22px; font-weight: 600; font-stretch: 100%;
+}
+@utility t-small {
+  font-size: 13px; line-height: 18px; font-weight: 400; font-stretch: 100%;
+}
+@utility t-tab {
+  font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.2px; font-stretch: 100%;
+}
+@utility t-button {
+  font-size: 17px; line-height: 22px; font-weight: 700; font-stretch: 100%;
+}
 
-  @media (max-width: 1024px) {
-    font-size: 16px;
+@layer base {
+  html {
+    background: var(--bg-canvas);
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-stretch: 100%;
+    /* Every number: weights, reps, timers, dates. */
+    font-variant-numeric: tabular-nums lining-nums;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-size: 15px;
+    line-height: 22px;
+  }
+  input, button, select, textarea {
+    font-variant-numeric: inherit;
+  }
+  :focus-visible {
+    outline: 2.5px solid var(--text-ink);
+    outline-offset: 2px;
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
+/* Press feedback: transform only, under 300ms. */
+.press {
+  transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
+@media (hover: hover) and (pointer: fine) {
+  .hover-dim:hover:not(:disabled) {
+    opacity: 0.8;
+  }
+  .hover-surface:hover:not(:disabled) {
+    background-color: var(--bg-surface-2);
   }
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
+/* Bottom sheet built on <dialog>. Opens with transform + opacity; closes with a fade. */
+dialog.sheet {
+  position: fixed;
+  inset: auto 0 0 0;
   margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+  width: 100%;
+  max-width: 520px;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--bg-surface);
+  color: var(--text-ink);
+  box-shadow: 0 -10px 30px var(--shadow);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: translateY(0);
+  opacity: 1;
+  transition:
+    transform 240ms var(--ease-out),
+    opacity 200ms var(--ease-out),
+    overlay 240ms allow-discrete,
+    display 240ms allow-discrete;
 }
-
-body {
-  margin: 0;
+dialog.sheet:not([open]) {
+  opacity: 0;
+  transform: translateY(24px);
 }
-
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
+@starting-style {
+  dialog.sheet[open] {
+    opacity: 0;
+    transform: translateY(32px);
   }
 }
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
+dialog.sheet.sheet-full {
+  inset: 0;
+  max-height: none;
+  height: 100dvh;
+  border-radius: 0;
+  background: var(--bg-canvas);
+  box-shadow: none;
+}
+dialog.sheet::backdrop {
+  background: rgb(0 0 0 / 0.5);
+  opacity: 1;
+  transition: opacity 200ms var(--ease-out), overlay 240ms allow-discrete, display 240ms allow-discrete;
+}
+dialog.sheet:not([open])::backdrop {
+  opacity: 0;
+}
+@starting-style {
+  dialog.sheet[open]::backdrop {
+    opacity: 0;
   }
 }
-p {
-  margin: 0;
-}
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+@media (prefers-reduced-motion: reduce) {
+  .press:active:not(:disabled) {
+    transform: none;
+  }
+  /* Keep the fades, drop the movement. */
+  dialog.sheet,
+  dialog.sheet:not([open]) {
+    transform: none;
+  }
+  @starting-style {
+    dialog.sheet[open] {
+      transform: none;
+    }
+  }
 }
