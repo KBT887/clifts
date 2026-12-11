@@ -1,3 +1,4 @@
+/* oxlint-disable react-hooks/exhaustive-deps -- the caller passes the deps list, as with useEffect */
 import { liveQuery } from 'dexie'
 import { useEffect, useState } from 'react'
 
@@ -7,8 +8,6 @@ import { useEffect, useState } from 'react'
  */
 export function useLive<T>(query: () => Promise<T>, deps: readonly unknown[] = []): T | undefined {
   const [value, setValue] = useState<T>()
-  // The caller lists what the query closes over, as with useEffect.
-  // oxlint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     const sub = liveQuery(query).subscribe({ next: setValue, error: (e) => console.error(e) })
     return () => sub.unsubscribe()
