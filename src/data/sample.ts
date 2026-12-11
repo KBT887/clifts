@@ -5,8 +5,6 @@ export type LoadKind = 'barbell' | 'dumbbell' | 'cable'
 
 export interface SampleLoad {
   weight: number
-  /** Plates per side, heaviest first. Barbell only. */
-  plates?: number[]
   note: string
 }
 
@@ -34,8 +32,8 @@ export const SAMPLE_TODAY = {
       scheme: '3 × 6–8',
       kind: 'barbell',
       load: {
-        lb: { weight: 185, plates: [45, 25], note: 'Hit 8, 8, 8 at 180 last time, so +5 lb' },
-        kg: { weight: 85, plates: [25, 5, 2.5], note: 'Hit 8, 8, 8 at 82.5 last time, so +2.5 kg' },
+        lb: { weight: 185, note: 'Hit 8, 8, 8 at 180 last time, so +5 lb' },
+        kg: { weight: 85, note: 'Hit 8, 8, 8 at 82.5 last time, so +2.5 kg' },
       },
     },
     {
