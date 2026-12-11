@@ -1,3 +1,4 @@
+import { normalizeTuning } from '../lib/matcher'
 import type { Settings } from './index'
 import { db, type PlanDay, type Routine, type RoutineSlot } from './schema'
 
@@ -189,14 +190,8 @@ export async function replacePlan(days: readonly PlanDay[], profile: NonNullable
       focus: profile.focus,
       equipment: [...profile.equipment],
     }
-    if (profile.tuning) {
-      const cleanTuning: NonNullable<typeof storedProfile.tuning> = {}
-      if (profile.tuning.shortSessions) cleanTuning.shortSessions = true
-      if (profile.tuning.backToBackOrShifting) cleanTuning.backToBackOrShifting = true
-      if (profile.tuning.beginner) cleanTuning.beginner = true
-      if (profile.tuning.cuttingOrBusy) cleanTuning.cuttingOrBusy = true
-      if (Object.keys(cleanTuning).length > 0) storedProfile.tuning = cleanTuning
-    }
+    const cleanTuning = normalizeTuning(profile.tuning)
+    if (cleanTuning) storedProfile.tuning = cleanTuning
     await db.settings.put({
       key: 'onboardingProfile',
       value: storedProfile,
