@@ -58,6 +58,16 @@ export function webhookContent(category: string, message: string, appVersion: st
   return `**Feedback** · ${category}${appVersion ? ` · v${appVersion}` : ''}\n\`\`\`text\n${safe}\n\`\`\``
 }
 
+const TITLE_LABEL: Record<string, string> = { bug: 'Bug', feature: 'Idea', 'lift-request': 'Missing lift' }
+
+/** Forum post title (Discord caps it at 100). The webhook targets a forum channel, which requires one per message. */
+export function threadTitle(category: string, message: string): string {
+  const oneLine = message.replace(/\s+/g, ' ').trim().replace(/@/g, '@​')
+  const head = `${TITLE_LABEL[category] ?? 'Feedback'}: `
+  const room = 100 - head.length
+  return head + (oneLine.length > room ? `${oneLine.slice(0, room - 1)}…` : oneLine)
+}
+
 export async function onRequestPost({ request, env }: Context): Promise<Response> {
   const { FEEDBACK_WEBHOOK_URL: webhook, IP_SALT: salt, SITE_ORIGIN: origin, FEEDBACK_KV: kv } = env
   if (!webhook || !salt || !origin || !kv) return empty(503)
@@ -102,7 +112,12 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     const res = await fetch(webhook, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: webhookContent(category as string, message, appVersion), allowed_mentions: { parse: [] } }),
+      body: JSON.stringify({
+        content: webhookContent(category as string, message, appVersion),
+        thread_name: threadTitle(category as string, message),
+        username: "C' Lifts feedback",
+        allowed_mentions: { parse: [] },
+      }),
     })
     if (!res.ok) return empty(502)
   } catch {
