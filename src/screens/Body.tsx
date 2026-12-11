@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { getSettings, listLifts, listLoggedSetsSince, listRoutines, updateSettings, useLive, type BodyFigure } from '../db'
-import { BodyMap, type Figure } from '../components/BodyMap'
+import { getSettings, listLifts, listLoggedSetsSince, listRoutines, updateSettings, useLive } from '../db'
+import { BodyMap } from '../components/BodyMap'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { MusclePicker } from '../components/MusclePicker'
 import { Segmented } from '../components/Segmented'
+import { BODY_FIGURE_OPTIONS, FIGURE_PAIR } from '../data/bodyart'
 import type { MuscleId } from '../data/muscles'
 import { weeklyVolume } from '../lib/volume'
 import { weekStart } from '../lib/week'
@@ -12,8 +13,6 @@ import { LiftLibrary } from './LiftLibrary'
 
 const weekLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
 const LEGEND_STEPS = [0.15, 0.36, 0.58, 0.79, 1] as const
-// Mixed: the male front (chest, arms) next to the female back (glutes, hamstrings).
-const HERO: Record<BodyFigure, [Figure, Figure]> = { female: ['female', 'female'], mixed: ['male', 'female'], male: ['male', 'male'] }
 const HERO_SIZE = 'h-[300px] w-[150px] md:h-[400px] md:w-[200px]'
 
 /** Body tab: front and back silhouettes shaded by this week's working sets, and the muscle picker that filters the lift library. */
@@ -28,7 +27,7 @@ export function Body({ requireLegal }: { requireLegal: RequireLegal }) {
   const lifts = useLive(() => listLifts().catch(() => []), [])
   const loggedSets = useLive(() => listLoggedSetsSince(mondayIso).catch(() => []), [mondayIso])
   const figure = useLive(() => getSettings().then((s) => s.bodyFigure ?? 'mixed', () => 'mixed' as const))
-  const [frontFigure, backFigure] = figure ? HERO[figure] : []
+  const [frontFigure, backFigure] = figure ? FIGURE_PAIR[figure] : []
 
   const volume = useMemo(
     () => weeklyVolume(routines ?? [], lifts ?? [], loggedSets ?? [], monday),
@@ -83,11 +82,7 @@ export function Body({ requireLegal }: { requireLegal: RequireLegal }) {
         className="mt-4"
         track="bg-surface"
         value={figure ?? 'mixed'}
-        options={[
-          ['female', 'Female'],
-          ['mixed', 'Mixed'],
-          ['male', 'Male'],
-        ]}
+        options={BODY_FIGURE_OPTIONS}
         onChange={(bodyFigure) => void updateSettings({ bodyFigure })}
       />
 
