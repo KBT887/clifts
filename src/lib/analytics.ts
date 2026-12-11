@@ -38,6 +38,13 @@ export function liftSeries(sets: readonly SetRow[], lift: Pick<Exercise, 'loadMo
   return [...best.values()].map((p) => ({ t: p.t, value: round1(p.value) })).sort((a, b) => a.t - b.t)
 }
 
+export type Range = '1M' | '3M' | '1Y' | 'All'
+const RANGE_DAYS: Record<Range, number> = { '1M': 30, '3M': 91, '1Y': 365, All: Infinity }
+
+/** Points from the last `range` before `now`, boundary included. */
+export const inRange = (points: readonly Point[], range: Range, now: number): Point[] =>
+  points.filter((p) => p.t >= now - RANGE_DAYS[range] * 86_400_000)
+
 export interface Pr {
   label: string
   value: number
@@ -71,6 +78,25 @@ export function liftPrs(sets: readonly SetRow[], lift: Pick<Exercise, 'loadMode'
     else track('Heaviest added load', unit, (s) => load(s), more)
   }
   return prs
+}
+
+/** Total weight x reps over counting sets, in `unit`. The caller passes only sets of external-load lifts. */
+export const sessionVolume = (sets: readonly SetRow[], unit: Unit): number => sets.filter(counts).reduce((t, s) => t + weightOf(s, unit) * s.reps, 0)
+
+export interface NewRecord {
+  metric: 'e1rm' | 'reps'
+  value: number
+}
+
+/**
+ * Did this session beat everything the lift's earlier completed sessions reached (best e1RM, or most reps)?
+ * A lift with no earlier counting set has no record: a first-ever session would otherwise flag every lift after onboarding.
+ */
+export function newRecord(current: readonly SetRow[], prior: readonly SetRow[], lift: Pick<Exercise, 'loadMode'>, unit: Unit): NewRecord | null {
+  const best = (rows: readonly SetRow[]) => Math.max(0, ...liftSeries(rows, lift, unit).map((p) => p.value))
+  const before = best(prior)
+  const now = best(current)
+  return before > 0 && now > before ? { metric: metricFor(lift), value: now } : null
 }
 
 export interface Streak {

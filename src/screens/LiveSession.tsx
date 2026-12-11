@@ -30,11 +30,15 @@ import {
 import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY } from '../data/sample'
 import { cleanFirstName, finishLine, historyFacts, MAX_NAME, restLine } from '../lib/encourage'
+import { newRecord, sessionVolume, type SetRow } from '../lib/analytics'
+import { nextUp } from '../lib/liveExtras'
+import { makeStoredWeight } from '../lib/units'
 import { primeRestAudio } from '../lib/restTimer'
 import { LiftDetailsSheet } from './library/LiftDetailsSheet'
 import { HistorySheet } from './live/HistorySheet'
 import { ReplaceSheet } from './live/ReplaceSheet'
 import { RestTimerDock } from './live/RestTimerDock'
+import { SessionClock } from './live/SessionClock'
 import { SetTimeline } from './live/SetTimeline'
 
 export interface LiveSessionProps {
@@ -146,6 +150,42 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
     })
   }, [restEndAt, sessionStartedAt, lastDone, historyLoad, encourageSettings, liftById, allCompletedCount, draftSets, sessionUnit])
 
+  const restNext = useMemo(
+    () => (restEndAt ? nextUp(draftSets, lastDone?.slotIndex ?? null, sessionUnit, (id) => liftById.get(id)) : null),
+    [restEndAt, draftSets, lastDone, sessionUnit, liftById],
+  )
+
+  // Finish screen: volume and records. Earlier completed sessions only (the active session is still a draft).
+  const finishIds = allDone ? [...new Set(draftSets.map((s) => s.exerciseId))].join('|') : ''
+  const priorLoad = useLive(
+    async () =>
+      finishIds
+        ? Object.fromEntries(
+            await Promise.all(finishIds.split('|').map(async (id) => [id, (await listExerciseHistory(id, 100_000).catch(() => [])).flatMap((e) => e.sets)] as const)),
+          ) as Record<string, SetRow[]>
+        : undefined,
+    [finishIds],
+  )
+  const finishStats = useMemo(() => {
+    if (!allDone) return null
+    const rows = new Map<string, SetRow[]>()
+    for (const s of draftSets) {
+      if (!s.completed || s.weight === null) continue
+      const row: SetRow = { sessionId: 'current', setType: s.setType, reps: s.reps, completedAt: s.completedAt ?? '', ...makeStoredWeight(s.weight, s.unit) }
+      rows.set(s.exerciseId, [...(rows.get(s.exerciseId) ?? []), row])
+    }
+    let volume = 0
+    const records: string[] = []
+    for (const [id, current] of rows) {
+      const lift = liftById.get(id)
+      if (!lift) continue
+      if (lift.loadMode === 'external') volume += sessionVolume(current, sessionUnit)
+      const rec = priorLoad?.[id] && newRecord(current, priorLoad[id], lift, sessionUnit)
+      if (rec) records.push(`${lift.name} · ${rec.metric === 'e1rm' ? `new best e1RM ${rec.value} ${sessionUnit}` : `most reps ${rec.value}`}`)
+    }
+    return { volume: Math.round(volume), records }
+  }, [allDone, draftSets, liftById, priorLoad, sessionUnit])
+
   const heroWeight = useMemo(() => {
     if (activeSet) return activeSet.weight
     const last = [...currentSlotSets].reverse().find((s) => s.weight !== null)
@@ -255,7 +295,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
 
   return (
     <>
-      <Sheet full open={open} onClose={handleClose} title={title}>
+      <Sheet full open={open} onClose={handleClose} title={title} titleAside={activeSession ? <SessionClock startedAt={activeSession.startedAt} /> : undefined}>
         <div ref={bodyRef} className="flex min-h-[calc(100dvh-56px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
           <div className="flex-1 pb-6">
             {!activeSession ? (
@@ -269,10 +309,25 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                   <p className="mt-1 t-body text-muted">
                     {allCompletedCount} {allCompletedCount === 1 ? 'set' : 'sets'} across {slots.length} lifts · {formatDuration(activeSession.startedAt)}
                   </p>
+                  {finishStats && finishStats.volume > 0 && (
+                    <p className="mt-0.5 t-body text-muted tabular-nums" data-testid="finish-volume">
+                      {finishStats.volume.toLocaleString('en-US')} {sessionUnit} lifted
+                    </p>
+                  )}
                   {encourageSettings && (
                     <p className="mt-2 t-body" data-testid="finish-encouragement">
                       {finishLine({ seed: activeSession.startedAt, index: allCompletedCount, name: encourageSettings.name, workoutCount: encourageSettings.workouts + 1 })}
                     </p>
+                  )}
+                  {finishStats && finishStats.records.length > 0 && (
+                    <div className="mt-3" data-testid="finish-records">
+                      <p className="t-strong">New records</p>
+                      <ul className="mt-1 t-body text-muted">
+                        {finishStats.records.map((r) => (
+                          <li key={r}>{r}</li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
                   <ul className="mt-3 divide-y divide-line border-t border-line">
                     {slots.map((sl) => {
@@ -530,6 +585,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                 onAdjust={handleAdjustRest}
                 onSkip={handleSkipRest}
                 line={restEncouragement}
+                next={restNext}
               />
               <Button disabled={busy || (allDone && finishHold)} onClick={allDone || !activeSet ? handleFinish : handleLogActiveSet}>
                 {ctaLabel}

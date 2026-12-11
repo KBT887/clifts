@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import type { DraftSet, Exercise, GymProfile, SessionSlot, SetType, UnitSystem } from '../../db'
+import { listExerciseHistory, useLive, type DraftSet, type Exercise, type GymProfile, type SessionSlot, type SetType, type UnitSystem } from '../../db'
+import { formatWeightShort, lastTimeLabels } from './lastTime'
 import { MAX_LOGGABLE_WEIGHT, stepWeight, weightStepHint } from '../../lib/progression'
 
 const TYPE_CYCLE: readonly SetType[] = ['working', 'failure', 'drop', 'warmup']
@@ -20,15 +21,6 @@ function badgeLabel(set: DraftSet, workingNumber: number): string {
   if (set.setType === 'drop') return 'D'
   if (set.setType === 'failure') return 'F'
   return String(workingNumber)
-}
-
-function formatWeightShort(weight: number | null, unit: UnitSystem, exercise: Pick<Exercise, 'equipment' | 'loadMode'>): string {
-  if (weight === null) return `— ${unit}`
-  if (exercise.loadMode === 'bodyweight_plus_extra' && weight === 0) return 'BW'
-  if (exercise.loadMode === 'bodyweight_plus_extra') return `BW + ${weight} ${unit}`
-  if (exercise.equipment === 'dumbbell' && exercise.loadMode === 'external') return `${weight} ${unit} ea`
-  if (exercise.loadMode === 'assisted') return `${weight} ${unit} assist`
-  return `${weight} ${unit}`
 }
 
 export interface SetTimelineProps {
@@ -61,6 +53,12 @@ export function SetTimeline({
   const [draftText, setDraftText] = useState('')
   const [editingCompletedId, setEditingCompletedId] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  const prevSets = useLive(
+    () => listExerciseHistory(exercise.id, 1).then((h) => h[0]?.sets ?? []).catch(() => []),
+    [exercise.id],
+  )
+  const lastLabels = lastTimeLabels(prevSets ?? [], sets, unit, exercise)
 
   const effectiveMax = slot.repMax + slot.tempRepMaxBonus
   const targetRepText =
@@ -149,6 +147,7 @@ export function SetTimeline({
                     {isWarm ? 'Excluded from progression' : targetRepText}
                   </span>
                 </div>
+                {lastLabels.has(set.id) && <p className="t-small text-muted">{lastLabels.get(set.id)}</p>}
 
                 <div className="mt-1.5 rounded-xl border border-line bg-surface px-3 py-1">
                   {/* Reps stepper */}
@@ -329,7 +328,10 @@ export function SetTimeline({
                   isWarm ? 't-small text-muted' : 't-body text-ink'
                 }`}
               >
-                <span>{rowTitle}</span>
+                <span>
+                  {rowTitle}
+                  {lastLabels.has(set.id) && <span className="block t-small font-normal text-muted">{lastLabels.get(set.id)}</span>}
+                </span>
                 <span className={isWarm ? 'font-semibold' : 'font-bold'}>
                   {formatWeightShort(set.weight, unit, exercise)} × {set.reps}
                 </span>
@@ -351,7 +353,10 @@ export function SetTimeline({
               {badge}
             </span>
             <div className="flex min-h-7 items-center justify-between gap-2 text-muted">
-              <span className={isWarm ? 't-small' : 't-body'}>{rowTitle}</span>
+              <span>
+                <span className={isWarm ? 't-small' : 't-body'}>{rowTitle}</span>
+                {lastLabels.has(set.id) && <span className="block t-small">{lastLabels.get(set.id)}</span>}
+              </span>
               <span className="t-small font-semibold">
                 {formatWeightShort(set.weight, unit, exercise)} × {isWarm ? set.reps : `${slot.repMin}–${effectiveMax}`}
               </span>
