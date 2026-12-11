@@ -3,6 +3,7 @@ import { getSettings, listLifts, listLoggedSetsSince, listRoutines, useLive } fr
 import { listLiftSets, listLiftsWithHistory, listWorkoutDates } from '../db/history'
 import { Segmented } from '../components/Segmented'
 import { VolumeBar } from '../components/VolumeBar'
+import { formatSets } from '../lib/formatSets'
 import { MUSCLES } from '../data/muscles'
 import { inRange, liftPrs, liftSeries, metricFor, weeklyStreak, type Range } from '../lib/analytics'
 import { weeklyVolume } from '../lib/volume'
@@ -111,8 +112,8 @@ export function Progress() {
               <li key={v.muscle} className="flex h-[52px] items-center gap-3 border-b border-line">
                 <span className="min-w-0 flex-1 t-strong">{MUSCLES.find((m) => m.id === v.muscle)?.name}</span>
                 <VolumeBar done={v.done} target={v.target > 0 ? v.target : barMax} />
-                <span className="w-14 text-right t-num-m" aria-label={v.target > 0 ? `${v.done} of ${v.target} sets` : `${v.done} sets`}>
-                  {v.target > 0 ? `${v.done}/${v.target}` : v.done}
+                <span className="w-14 text-right t-num-m" aria-label={v.target > 0 ? `${formatSets(v.done)} of ${formatSets(v.target)} sets` : `${formatSets(v.done)} sets`}>
+                  {v.target > 0 ? `${formatSets(v.done)}/${formatSets(v.target)}` : formatSets(v.done)}
                 </span>
               </li>
             ))}
