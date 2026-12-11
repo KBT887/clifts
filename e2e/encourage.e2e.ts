@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openApp } from './open-app.js'
 
 const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
 
 async function setName(page: Page, name: string) {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Settings' }).click()
   const settings = page.getByRole('dialog', { name: 'Settings' })
   await expect(settings.getByText('Only used for encouragement. It stays on this phone.')).toBeVisible()
@@ -50,7 +51,7 @@ test('with a name saved, the rest dock shows one quiet line and no extra control
 })
 
 test('finish screen shows an encouragement line; no name yet means an optional name field, and saving it names the line', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   const live = await startWorkout(page)
   await logAllSets(live)
   await expect(live.getByTestId('finish-encouragement')).toHaveText(/First workout done\. That is the hard part\./)

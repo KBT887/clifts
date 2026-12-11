@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openApp } from './open-app.js'
 
 const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
 
@@ -36,7 +37,7 @@ test('star card after workout 3 only, feedback states, dismissal sticks, backup 
     await route.fulfill(calls === 1 ? { status: 204 } : { status: 429, headers: { 'Retry-After': '540' } })
   })
 
-  await page.goto('/')
+  await openApp(page)
   for (let n = 1; n <= 2; n++) {
     await finishWorkout(page)
     await page.waitForTimeout(500) // give a wrong sheet time to appear

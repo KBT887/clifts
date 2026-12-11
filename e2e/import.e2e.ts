@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openApp } from './open-app.js'
 import { fileURLToPath } from 'node:url'
 
 const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
@@ -36,7 +37,7 @@ function seededSlotKeys(page: Page): Promise<string[]> {
 }
 
 test('Strong CSV import from Settings: gate, unit, mapping, import, targets for the saved plan', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
 
   // Save a plan first so imported targets land on its slots.
   await page.getByRole('button', { name: 'Build my plan' }).click()
@@ -46,8 +47,6 @@ test('Strong CSV import from Settings: gate, unit, mapping, import, targets for 
   await build.getByRole('button', { name: /^Experienced/ }).click()
   await build.getByRole('button', { name: 'Next' }).click()
   await build.getByRole('button', { name: /Balanced/ }).click()
-  await build.getByRole('button', { name: 'Next' }).click()
-  await build.getByRole('button', { name: /^About an hour or more/ }).click()
   await build.getByRole('button', { name: 'Next' }).click()
   await build.getByRole('button', { name: /^Hotel \/ Travel/ }).click()
   await build.getByRole('button', { name: 'Next' }).click()
@@ -104,7 +103,7 @@ test('Strong CSV import from Settings: gate, unit, mapping, import, targets for 
 })
 
 test('the onboarding Skip sheet opens the CSV import behind the clickwrap', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Build my plan' }).click()
   await page.getByRole('button', { name: 'Skip: import a Strong or Hevy CSV, or build my own' }).click()
   await page.getByRole('button', { name: 'Import a Strong or Hevy CSV', exact: true }).click()
@@ -117,10 +116,10 @@ test('the onboarding Skip sheet opens the CSV import behind the clickwrap', asyn
 })
 
 test('step 1 of the plan builder offers the import and keeps the builder behind it', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Build my plan' }).click()
   const build = page.getByRole('dialog', { name: 'Build my plan' })
-  await expect(build.getByText('Step 1 of 5')).toBeVisible()
+  await expect(build.getByText('Step 1 of 4')).toBeVisible()
   await build.getByRole('button', { name: 'Coming from Strong or Hevy? Import your log' }).click()
   await acceptGate(page)
   const sheet = page.getByRole('dialog', { name: 'Import from Strong or Hevy' })

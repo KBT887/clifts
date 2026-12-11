@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
@@ -26,7 +26,6 @@ import {
   EXPERIENCE_OPTIONS,
   FALLBACK_GYMS,
   GOAL_DESCRIPTIONS,
-  LENGTH_OPTIONS,
   SURVEY_STEPS,
   buildMatchInput,
   buildOnboardingProfile,
@@ -38,7 +37,6 @@ import {
   type ChoiceOption,
   type ExperienceId,
   type GymOption,
-  type LengthId,
   type OnboardingAnswers,
 } from './onboarding/steps'
 
@@ -46,6 +44,8 @@ const ImportSheet = lazy(() => import('./import/ImportSheet').then((m) => ({ def
 
 export interface OnboardingProps {
   open: boolean
+  /** First open: the logo settles into the header before step 1 shows. Never adds a tap. */
+  intro?: boolean
   onClose: () => void
   requireLegal: RequireLegal
   /** "Build my own" in the skip menu: the app opens an empty routine editor. */
@@ -111,7 +111,6 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
     days: null,
     experience: null,
     goal: null,
-    length: null,
     gymId: null,
   })
   const [tuning, setTuning] = useState<ScheduleTuning>({})
@@ -160,13 +159,12 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
         const savedDays = parseDays(daysPerWeek)
         const savedGoal = parseGoal(focus)
         setStoredEquipment(equipment)
-        // Only "new" can be told from the saved tuning; a saved plan always records the length choice.
+        // Only "new" can be told from the saved tuning.
         setAnswers((prev) => ({
           ...prev,
           days: prev.days ?? savedDays,
           experience: prev.experience ?? (savedTuning?.beginner ? 'new' : null),
           goal: prev.goal ?? savedGoal,
-          length: prev.length ?? (savedTuning?.shortSessions ? 'short' : 'long'),
         }))
         if (savedTuning && !tuningTouchedRef.current) {
           setTuning({ ...savedTuning })
@@ -223,11 +221,6 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
     setTuning((prev) => ({ ...prev, beginner: experience === 'new' }))
   }
   const selectGoal = (goal: GoalId) => setAnswers((a) => ({ ...a, goal }))
-  const selectLength = (length: LengthId) => {
-    tuningTouchedRef.current = true
-    setAnswers((a) => ({ ...a, length }))
-    setTuning((prev) => ({ ...prev, shortSessions: length === 'short' }))
-  }
   const selectGym = (gymId: string) => {
     setGymTouched(true)
     setAnswers((a) => ({ ...a, gymId }))
@@ -368,10 +361,6 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
                 <ChoiceList labelId={questionId} options={GOAL_OPTIONS} value={answers.goal} onSelect={selectGoal} />
               )}
 
-              {currentStep.id === 'length' && (
-                <ChoiceList labelId={questionId} options={LENGTH_OPTIONS} value={answers.length} onSelect={selectLength} />
-              )}
-
               {currentStep.id === 'gym' && (
                 <>
                   <div role="group" aria-labelledby={questionId} className="mt-5 flex flex-col gap-2.5">
@@ -473,11 +462,50 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
   )
 }
 
-/** 5-step plan builder: days per week, experience, goal, workout length, gym. Previewing is free; saving goes through the legal gate. */
-export function Onboarding({ open, onClose, requireLegal, onBuildOwn, onSaved }: OnboardingProps) {
+/** 4-step plan builder: days per week, experience, goal, gym. Previewing is free; saving goes through the legal gate. */
+export function Onboarding({ open, intro = false, onClose, requireLegal, onBuildOwn, onSaved }: OnboardingProps) {
+  const markRef = useRef<HTMLSpanElement>(null)
+  const [ended, setEnded] = useState(false)
+  const [shift, setShift] = useState<{ dx: number; dy: number } | null>(null)
+  const playing = open && intro && !ended
+
+  // Measure once the dialog is open: how far the mark travels from screen centre to its header spot.
+  useEffect(() => {
+    if (!playing) return
+    let dialog: HTMLDialogElement | null = null
+    // A tap anywhere ends the intro; it still reaches what is underneath, so the first tap stays an answer.
+    const end = () => setEnded(true)
+    const id = requestAnimationFrame(() => {
+      const mark = markRef.current
+      dialog = mark?.closest('dialog') ?? null
+      if (!mark || !dialog) return setShift({ dx: 0, dy: 0 })
+      dialog.addEventListener('pointerdown', end, { capture: true, once: true })
+      setShift({
+        dx: dialog.clientWidth / 2 - (mark.offsetLeft + mark.offsetWidth / 2),
+        dy: dialog.clientHeight / 2 - (mark.offsetTop + mark.offsetHeight / 2),
+      })
+    })
+    return () => {
+      cancelAnimationFrame(id)
+      dialog?.removeEventListener('pointerdown', end, { capture: true })
+    }
+  }, [playing])
+
+  const phase = playing ? (shift ? 'run' : 'wait') : undefined
+  const mark = (
+    // The mark is public/logo.svg: replace that file and nothing here changes.
+    <span ref={markRef} className="logo-mark" data-intro={phase} style={shift ? ({ '--dx': `${shift.dx}px`, '--dy': `${shift.dy}px` } as CSSProperties) : undefined}>
+      <img src="/logo.svg" alt="" />
+    </span>
+  )
+
   return (
-    <Sheet open={open} onClose={onClose} title="Build my plan" full>
-      {open && <OnboardingContent requireLegal={requireLegal} onBuildOwn={onBuildOwn} onSaved={onSaved} />}
+    <Sheet open={open} onClose={onClose} title="Build my plan" titleAside={mark} full>
+      {open && (
+        <div className="intro-content" data-intro={phase} onAnimationEnd={(e) => e.target === e.currentTarget && setEnded(true)}>
+          <OnboardingContent requireLegal={requireLegal} onBuildOwn={onBuildOwn} onSaved={onSaved} />
+        </div>
+      )}
     </Sheet>
   )
 }
