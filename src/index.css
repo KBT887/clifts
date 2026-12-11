@@ -452,12 +452,17 @@ dialog.sheet:has(.intro-content[data-intro='run']) .sheet-head {
 }
 
 /* Control motion: transform and opacity only, under 300 ms, played only in answer to a tap. */
+/* One animation, so its single animationend clears the flag only when the pop is over. */
 .set-pop {
-  animation: set-pop 220ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards, set-pop-fade 80ms var(--ease-out) backwards;
+  animation: set-pop 220ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 }
 @keyframes set-pop {
   from {
     transform: scale(0.7);
+    opacity: 0;
+  }
+  36% {
+    opacity: 1;
   }
 }
 @keyframes set-pop-fade {

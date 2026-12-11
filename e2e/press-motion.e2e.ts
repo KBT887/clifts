@@ -4,11 +4,13 @@ import { openApp } from './open-app.js'
 const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
 const tab = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name })
 
-/** Names of every CSS animation that starts, recorded from the first frame (see first-open.e2e.ts). */
+/** Names of every CSS animation that starts, recorded from the first frame (see first-open.e2e.ts). Ends and cancels are recorded as `end:name` and `cancel:name`. */
 async function recordAnimations(page: Page) {
   await page.addInitScript(() => {
     const names: string[] = ((window as unknown as { __anims: string[] }).__anims = [])
     document.addEventListener('animationstart', (e) => names.push(e.animationName), true)
+    document.addEventListener('animationend', (e) => names.push(`end:${e.animationName}`), true)
+    document.addEventListener('animationcancel', (e) => names.push(`cancel:${e.animationName}`), true)
   })
   return () => page.evaluate(() => (window as unknown as { __anims: string[] }).__anims)
 }
@@ -48,7 +50,9 @@ test('set logged: only the new badge pops; a completed row on load does not', as
   expect(await anims()).not.toContain('set-pop')
   await logButton(live).click()
   await expect.poll(anims).toContain('set-pop')
-  await expect.poll(anims).toContain('set-pop-fade')
+  // The pop plays to its end: clearing the flag early would cancel it part-way.
+  await expect.poll(anims).toContain('end:set-pop')
+  expect(await anims()).not.toContain('cancel:set-pop')
 
   // Reload mid-workout: the logged set is a completed row on load and stays still.
   await page.reload()
