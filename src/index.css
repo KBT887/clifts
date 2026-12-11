@@ -144,6 +144,19 @@
   }
 }
 
+/* Muscle map: fills ease to their new strength, a selection ring fades in. Opacity only. */
+.bodyart-fill {
+  transition: fill-opacity 180ms var(--ease-out);
+}
+.bodyart-ring {
+  animation: bodyart-in 180ms var(--ease-out);
+}
+@keyframes bodyart-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Bottom sheet built on <dialog>. Opens with transform + opacity; closes with a fade. */
 dialog.sheet {
   position: fixed;
@@ -213,5 +226,14 @@ dialog.sheet:not([open])::backdrop {
     dialog.sheet[open] {
       transform: none;
     }
+  }
+  /* Plain short fades for the muscle map. */
+  .bodyart-fill {
+    transition-duration: 120ms;
+    transition-timing-function: linear;
+  }
+  .bodyart-ring {
+    animation-duration: 120ms;
+    animation-timing-function: linear;
   }
 }

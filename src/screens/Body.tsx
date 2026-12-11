@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { listLifts, listLoggedSetsSince, listRoutines, useLive } from '../db'
-import { BodyMap } from '../components/BodyMap'
+import { getSettings, listLifts, listLoggedSetsSince, listRoutines, updateSettings, useLive, type BodyFigure } from '../db'
+import { BodyMap, type Figure } from '../components/BodyMap'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { MusclePicker } from '../components/MusclePicker'
+import { Segmented } from '../components/Segmented'
 import type { MuscleId } from '../data/muscles'
 import { weeklyVolume } from '../lib/volume'
 import { weekStart } from '../lib/week'
@@ -11,6 +12,9 @@ import { LiftLibrary } from './LiftLibrary'
 
 const weekLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
 const LEGEND_STEPS = [0.15, 0.36, 0.58, 0.79, 1] as const
+// Mixed: the male front (chest, arms) next to the female back (glutes, hamstrings).
+const HERO: Record<BodyFigure, [Figure, Figure]> = { female: ['female', 'female'], mixed: ['male', 'female'], male: ['male', 'male'] }
+const HERO_SIZE = 'h-[300px] w-[150px] md:h-[400px] md:w-[200px]'
 
 /** Body tab: front and back silhouettes shaded by this week's working sets, and the muscle picker that filters the lift library. */
 export function Body({ requireLegal }: { requireLegal: RequireLegal }) {
@@ -23,6 +27,8 @@ export function Body({ requireLegal }: { requireLegal: RequireLegal }) {
   const routines = useLive(() => listRoutines().catch(() => []), [])
   const lifts = useLive(() => listLifts().catch(() => []), [])
   const loggedSets = useLive(() => listLoggedSetsSince(mondayIso).catch(() => []), [mondayIso])
+  const figure = useLive(() => getSettings().then((s) => s.bodyFigure ?? 'mixed', () => 'mixed' as const))
+  const [frontFigure, backFigure] = figure ? HERO[figure] : []
 
   const volume = useMemo(
     () => weeklyVolume(routines ?? [], lifts ?? [], loggedSets ?? [], monday),
@@ -50,13 +56,13 @@ export function Body({ requireLegal }: { requireLegal: RequireLegal }) {
         <span className="t-body text-muted">Week of {weekLabel.format(monday)}</span>
       </header>
 
-      <div className="mt-4 flex justify-center gap-6">
+      <div className="mt-4 flex justify-center gap-6 md:gap-10">
         <figure className="flex flex-col items-center">
-          <BodyMap view="front" levels={levels} selected={selected} onToggle={toggle} className="h-[232px] w-[116px]" />
+          <BodyMap figure={frontFigure} view="front" levels={levels} selected={selected} onToggle={toggle} className={HERO_SIZE} />
           <figcaption className="mt-1 t-small text-muted">Front</figcaption>
         </figure>
         <figure className="flex flex-col items-center">
-          <BodyMap view="back" levels={levels} selected={selected} onToggle={toggle} className="h-[232px] w-[116px]" />
+          <BodyMap figure={backFigure} view="back" levels={levels} selected={selected} onToggle={toggle} className={HERO_SIZE} />
           <figcaption className="mt-1 t-small text-muted">Back</figcaption>
         </figure>
       </div>
@@ -71,6 +77,20 @@ export function Body({ requireLegal }: { requireLegal: RequireLegal }) {
         <span>Weekly target</span>
       </div>
 
+      <Segmented
+        label="Muscle map figure"
+        hideLabel
+        className="mt-4"
+        track="bg-surface"
+        value={figure ?? 'mixed'}
+        options={[
+          ['female', 'Female'],
+          ['mixed', 'Mixed'],
+          ['male', 'Male'],
+        ]}
+        onChange={(bodyFigure) => void updateSettings({ bodyFigure })}
+      />
+
       <section className="mt-6" aria-labelledby="muscles-title">
         <div className="flex items-baseline justify-between gap-2">
           <h2 id="muscles-title" className="t-title">
@@ -82,7 +102,7 @@ export function Body({ requireLegal }: { requireLegal: RequireLegal }) {
           {hasPlan ? 'Tap muscles to filter lifts.' : 'Weekly sets appear once a plan is built.'}
         </p>
         <div className="mt-3">
-          <MusclePicker selected={selected} onToggle={toggle} volume={volume} />
+          <MusclePicker selected={selected} onToggle={toggle} volume={volume} figure={figure} />
         </div>
       </section>
 

@@ -6,7 +6,7 @@ import { MusclePicker } from '../components/MusclePicker'
 import { Sheet } from '../components/Sheet'
 import { availableEquipment } from '../data/equipment'
 import type { MuscleId } from '../data/muscles'
-import { getActiveGymProfile, listLifts, useLive, type Exercise } from '../db'
+import { getActiveGymProfile, getSettings, listLifts, useLive, type Exercise } from '../db'
 import {
   equipmentKindLabel,
   filterLifts,
@@ -31,6 +31,7 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
   const searchId = useId()
   const lifts = useLive(() => listLifts().catch(() => []))
   const activeGym = useLive(() => getActiveGymProfile().catch(() => undefined))
+  const figure = useLive(() => getSettings().then((s) => s.bodyFigure ?? 'mixed', () => 'mixed' as const))
 
   const [query, setQuery] = useState('')
   const [selectedMuscles, setSelectedMuscles] = useState<MuscleId[]>(() => [...(initialMuscles ?? [])])
@@ -204,7 +205,7 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
                 </button>
               )}
             </div>
-            <MusclePicker selected={selectedMuscles} onToggle={toggleMuscle} />
+            <MusclePicker selected={selectedMuscles} onToggle={toggleMuscle} figure={figure} />
           </div>
         )}
 
