@@ -1,0 +1,118 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_SETTINGS, exportBackupJson, exportCsv, getSettings, importBackupJson, requestPersistence, updateSettings, wipeAllData } from './index'
+import { db, TABLE_NAMES } from './schema'
+import { makeStoredWeight } from '../lib/units'
+
+const set = (id: string, over: Record<string, unknown> = {}) => ({
+  id, sessionId: 's1', exerciseId: 'bench', repRangeKey: '5-8', setOrder: 1, setType: 'working' as const,
+  ...makeStoredWeight(135, 'lb'), reps: 5, isOffDayFrozen: false, completedAt: '2026-01-02T10:00:00.000Z', ...over,
+})
+const text = (b: Blob) => b.text()
+const file = (o: unknown) => new Blob([typeof o === 'string' ? o : JSON.stringify(o)])
+
+beforeEach(async () => {
+  await db.open()
+  await Promise.all(db.tables.map((t) => t.clear()))
+})
+
+describe('settings', () => {
+  it('returns defaults, then merges updates', async () => {
+    expect(await getSettings()).toEqual(DEFAULT_SETTINGS)
+    const next = await updateSettings({ unitSystem: 'kg', completedWorkoutsCount: 3 })
+    expect(next.unitSystem).toBe('kg')
+    expect(next.theme).toBe('dark')
+    expect((await getSettings()).completedWorkoutsCount).toBe(3)
+  })
+})
+
+describe('persistence', () => {
+  it('is false when the API is missing', async () => {
+    expect(await requestPersistence()).toBe(false)
+  })
+})
+
+describe('backup', () => {
+  it('round trips every table', async () => {
+    await updateSettings({ theme: 'light' })
+    await db.exercises.add({ id: 'bench', name: 'Bench Press', equipment: 'barbell', loadMode: 'bar', requiredEquipment: ['bench'], primaryMuscles: ['chest'], aliases: [], isCustom: false })
+    await db.loggedSets.add(set('a'))
+    const blob = await exportBackupJson()
+    const parsed = JSON.parse(await text(blob))
+    expect(parsed).toMatchObject({ app: 'casper-fitness', schemaVersion: 1 })
+    expect(Object.keys(parsed.tables).sort()).toEqual([...TABLE_NAMES].sort())
+    await Promise.all(db.tables.map((t) => t.clear()))
+    await importBackupJson(blob)
+    expect((await getSettings()).theme).toBe('light')
+    expect(await db.loggedSets.get('a')).toEqual(set('a'))
+  })
+
+  it('rejects bad files and leaves data intact', async () => {
+    await updateSettings({ theme: 'light' })
+    const good = JSON.parse(await text(await exportBackupJson()))
+    const bad = [
+      file('not json'),
+      file({ app: 'other', schemaVersion: 1, tables: good.tables }),
+      file({ ...good, schemaVersion: 2 }),
+      file({ ...good, tables: { ...good.tables, loggedSets: undefined } }),
+      file({ ...good, tables: { ...good.tables, loggedSets: [{ nope: 1 }] } }),
+    ]
+    for (const b of bad) await expect(importBackupJson(b)).rejects.toThrow(Error)
+    expect((await getSettings()).theme).toBe('light')
+  })
+
+  it('rolls back when the write fails midway', async () => {
+    await db.loggedSets.add(set('keep'))
+    const good = JSON.parse(await text(await exportBackupJson()))
+    good.tables.settings = [{ key: 'theme', value: 'light' }]
+    good.tables.loggedSets = [set('x'), set('x')] // duplicate key fails bulkAdd after settings were replaced
+    await expect(importBackupJson(file(good))).rejects.toThrow(/not changed/)
+    expect(await db.loggedSets.get('keep')).toBeDefined()
+    expect((await getSettings()).theme).toBe('dark')
+  })
+
+  it('rejects files over 50 MB', async () => {
+    const big = { size: 51 * 1024 * 1024, text: async () => '' } as unknown as Blob
+    await expect(importBackupJson(big)).rejects.toThrow(/50 MB/)
+  })
+})
+
+describe('csv', () => {
+  it('writes one row per set, escapes and guards formulas', async () => {
+    await db.exercises.bulkAdd([
+      { id: 'e1', name: 'Curl, "EZ"\nbar', equipment: '', loadMode: '', requiredEquipment: [], primaryMuscles: [], aliases: [], isCustom: true },
+      { id: 'e2', name: '=SUM(A1)', equipment: '', loadMode: '', requiredEquipment: [], primaryMuscles: [], aliases: [], isCustom: true },
+      { id: 'e3', name: '-2+3', equipment: '', loadMode: '', requiredEquipment: [], primaryMuscles: [], aliases: [], isCustom: true },
+    ])
+    await db.loggedSets.bulkAdd([
+      set('1', { exerciseId: 'e1' }),
+      set('2', { exerciseId: 'e2', setOrder: 2, completedAt: '2026-01-02T10:05:00.000Z' }),
+      set('3', { exerciseId: 'e3', setOrder: 3, completedAt: '2026-01-02T10:06:00.000Z', displayWeight: -5 }),
+    ])
+    const lines = (await text(await exportCsv())).split('\r\n')
+    expect(lines[0]).toBe('date,exercise,set,type,weight,unit,reps')
+    expect(lines[1]).toBe('2026-01-02,"Curl, ""EZ""\nbar",1,working,135,lb,5')
+    expect(lines[2]).toBe("2026-01-02,'=SUM(A1),2,working,135,lb,5")
+    expect(lines[3]).toBe("2026-01-02,'-2+3,3,working,-5,lb,5") // number column left alone
+  })
+})
+
+describe('wipe', () => {
+  it('clears db, localStorage, caches and service workers', async () => {
+    await updateSettings({ theme: 'light' })
+    const store = new Map([['a', '1']])
+    const deleted: string[] = []
+    const unregister = vi.fn(async () => true)
+    vi.stubGlobal('localStorage', { clear: () => store.clear() })
+    vi.stubGlobal('caches', { keys: async () => ['c1', 'c2'], delete: async (k: string) => deleted.push(k) })
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistrations: async () => [{ unregister }, { unregister }] } })
+    await wipeAllData()
+    vi.unstubAllGlobals()
+    expect(store.size).toBe(0)
+    expect(deleted).toEqual(['c1', 'c2'])
+    expect(unregister).toHaveBeenCalledTimes(2)
+    expect(await getSettings()).toEqual(DEFAULT_SETTINGS)
+  })
+  it('is safe when the browser APIs are missing', async () => {
+    await expect(wipeAllData()).resolves.toBeUndefined()
+  })
+})
