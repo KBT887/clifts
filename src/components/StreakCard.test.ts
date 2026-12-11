@@ -1,0 +1,77 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { StreakCard } from './StreakCard'
+
+describe('StreakCard', () => {
+  const sample = {
+    weeks: 2,
+    thisWeek: 2,
+    target: 3,
+    hasPlan: true,
+    doneDays: [1, 3],
+    plannedDays: [1, 3, 4],
+  }
+
+  it('renders 7 circular day nodes with checkmarks on done days and a pill progress bar', () => {
+    const html = renderToStaticMarkup(
+      createElement(StreakCard, {
+        streak: sample,
+        todayIndex: 3,
+        note: 'Weeks with 3 workouts or more, as planned.',
+        testId: 'progress-streak',
+      }),
+    )
+
+    expect(html).toContain('Workout streak')
+    expect(html).toContain('2 weeks')
+    expect(html).toContain('This week: <strong class="font-semibold text-ink">2 of 3</strong>')
+    expect(html).toContain('role="progressbar"')
+    expect(html).toContain('aria-valuemax="3"')
+    expect(html).toContain('aria-valuenow="2"')
+    expect(html).toMatch(/translateX\(-33\.3/)
+    expect(html.match(/data-done="true"/g)).toHaveLength(2)
+    expect(html.match(/data-done="false"/g)).toHaveLength(5)
+    expect(html.match(/<svg /g)).toHaveLength(2)
+    expect(html).toContain('Tuesday: completed')
+    expect(html).toContain('Thursday: completed')
+    expect(html).toContain('Friday: planned')
+    expect(html).toContain('Monday: rest day')
+  })
+
+  it('animates the newly completed day and pill bar advance only when transitioning forward', () => {
+    const html = renderToStaticMarkup(
+      createElement(StreakCard, {
+        streak: { ...sample, thisWeek: 3, weeks: 3, doneDays: [1, 3, 4] },
+        todayIndex: 4,
+        highlightDay: 4,
+        previousRatio: 2 / 3,
+        headingAs: 'h3',
+        testId: 'finish-streak',
+      }),
+    )
+
+    expect(html).toContain('<h3 ')
+    expect(html.match(/streak-node-pop/g)).toHaveLength(1)
+    expect(html).toContain('streak-bar-advance')
+    expect(html).toContain('--streak-from:-33.3333')
+    expect(html).toContain('--streak-to:0%')
+    expect(html).toContain('translateX(0%)')
+  })
+
+  it('clamps progress bar values when workouts exceed target and stays strictly monochrome', () => {
+    const html = renderToStaticMarkup(
+      createElement(StreakCard, {
+        streak: { weeks: 1, thisWeek: 5, target: 3, hasPlan: true, doneDays: [0, 1, 2, 3, 4], plannedDays: [0, 2, 4] },
+        todayIndex: 4,
+      }),
+    )
+
+    expect(html).toContain('1 week')
+    expect(html).toContain('aria-valuenow="3"')
+    expect(html).toContain('translateX(0%)')
+    // Direction E colour guard: zero plate colours or inline hex accents in the streak card.
+    expect(html).not.toMatch(/plate-(red|blue|yellow|green)/i)
+    expect(html).not.toMatch(/#[0-9a-f]{3,6}/i)
+  })
+})

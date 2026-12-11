@@ -254,7 +254,105 @@ dialog.sheet:not([open])::backdrop {
   }
 }
 
+/* First-open mark: flies from screen centre to the header, then fades out so nothing sits by the Dynamic Island. Intro only. */
+.logo-mark {
+  position: relative;
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+.logo-mark img {
+  position: absolute;
+  top: -34px;
+  left: -34px;
+  width: 96px;
+  height: 96px;
+  max-width: none;
+  transform: translate(0, 0) scale(0.2917);
+}
+@keyframes logo-settle {
+  from {
+    transform: translate(var(--dx), var(--dy)) scale(1);
+  }
+  65% {
+    transform: translate(0, 0) scale(0.2917);
+    opacity: 1;
+  }
+  to {
+    transform: translate(0, 0) scale(0.2917);
+    opacity: 0;
+  }
+}
+@keyframes intro-fade {
+  from {
+    opacity: 0;
+  }
+}
+.logo-mark[data-intro='wait'] img,
+.intro-content[data-intro='wait'] {
+  opacity: 0;
+}
+.logo-mark[data-intro='run'] img {
+  animation: logo-settle 750ms var(--ease-out) both;
+}
+.intro-content[data-intro='run'] {
+  animation: intro-fade 300ms var(--ease-out) 450ms both;
+}
+
+/* Weekly streak card: checkmark settle and pill-bar advance (transform/opacity only, under 300ms). */
+.streak-bar-fill {
+  transition: transform 240ms var(--ease-out);
+}
+.streak-bar-advance {
+  animation: streak-bar-in 240ms var(--ease-out) both;
+}
+.streak-node-pop {
+  animation: streak-node-in 220ms var(--ease-out) both;
+}
+@keyframes streak-bar-in {
+  from {
+    transform: translateX(var(--streak-from, -100%));
+  }
+  to {
+    transform: translateX(var(--streak-to, 0%));
+  }
+}
+@keyframes streak-node-in {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes streak-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .streak-bar-fill {
+    transition: opacity 140ms linear;
+  }
+  .streak-bar-advance {
+    animation: streak-fade-in 140ms linear both;
+  }
+  .streak-node-pop {
+    animation: streak-fade-in 140ms linear both;
+  }
+  .logo-mark {
+    display: none;
+  }
+  .intro-content[data-intro='run'] {
+    animation: intro-fade 180ms linear both;
+  }
   .press:active:not(:disabled) {
     transform: none;
   }

@@ -1,20 +1,25 @@
 import { useMemo, useState } from 'react'
 import { getSettings, listLifts, listLoggedSetsSince, listRoutines, useLive } from '../db'
 import { listLiftSets, listLiftsWithHistory, listWorkoutDates } from '../db/history'
+import { Segmented } from '../components/Segmented'
+import { StreakCard } from '../components/StreakCard'
 import { VolumeBar } from '../components/VolumeBar'
+import { formatSets } from '../lib/formatSets'
 import { MUSCLES } from '../data/muscles'
-import { liftPrs, liftSeries, metricFor, weeklyStreak } from '../lib/analytics'
+import { inRange, liftPrs, liftSeries, metricFor, streakNote, weeklyStreak, type Range } from '../lib/analytics'
 import { weeklyVolume } from '../lib/volume'
-import { weekStart } from '../lib/week'
+import { dayIndex, weekStart } from '../lib/week'
 import { TrendChart } from './progress/TrendChart'
 
 const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+const RANGES: readonly [Range, string][] = [['1M', '1M'], ['3M', '3M'], ['1Y', '1Y'], ['All', 'All']]
 
 /** Progress tab: weekly streak, one lift's trend and records, and this week's sets per muscle. */
 export function Progress() {
   const [monday] = useState(() => weekStart())
   const [picked, setPicked] = useState<string>()
+  const [now] = useState(() => Date.now())
+  const [range, setRange] = useState<Range>('All')
   const unit = useLive(() => getSettings().then((s) => s.unitSystem))
   const lifts = useLive(() => listLifts().catch(() => []), [])
   const routines = useLive(() => listRoutines().catch(() => []), [])
@@ -25,8 +30,10 @@ export function Progress() {
   const sets = useLive(() => (exerciseId ? listLiftSets(exerciseId) : Promise.resolve([])), [exerciseId])
 
   const lift = lifts?.find((l) => l.id === exerciseId)
-  const streak = useMemo(() => (dates && routines ? weeklyStreak(dates, routines) : null), [dates, routines])
+  const todayIdx = useMemo(() => dayIndex(new Date(now)), [now])
+  const streak = useMemo(() => (dates && routines ? weeklyStreak(dates, routines, new Date(now)) : null), [dates, routines, now])
   const series = useMemo(() => (lift && sets && unit ? liftSeries(sets, lift, unit) : []), [lift, sets, unit])
+  const shown = useMemo(() => inRange(series, range, now), [series, range, now])
   const prs = useMemo(() => (lift && sets && unit ? liftPrs(sets, lift, unit) : []), [lift, sets, unit])
   const volume = useMemo(() => weeklyVolume(routines ?? [], lifts ?? [], weekSets ?? [], monday).filter((v) => v.done > 0 || v.target > 0), [routines, lifts, weekSets, monday])
   const barMax = Math.max(...volume.map((v) => v.done), 1)
@@ -46,14 +53,7 @@ export function Progress() {
       <h1 className="t-display">Progress</h1>
 
       <section className="mt-4" aria-labelledby="streak-title">
-        <h2 id="streak-title" className="sr-only">Weekly consistency streak</h2>
-        <p className="t-num-l">{plural(streak.weeks, 'week')}</p>
-        <p className="mt-1 t-body text-muted">
-          {streak.hasPlan
-            ? `Weeks with ${plural(streak.target, 'workout')} or more, as planned.`
-            : 'No plan yet, so a week counts with 1 workout.'}{' '}
-          This week: {streak.thisWeek} of {streak.target}.
-        </p>
+        <StreakCard streak={streak} todayIndex={todayIdx} headingId="streak-title" note={streakNote(streak)} testId="progress-streak" />
       </section>
 
       <section className="mt-8" aria-labelledby="lift-title">
@@ -73,7 +73,12 @@ export function Progress() {
         {lift && series.length > 0 ? (
           <>
             <p className="mt-4 t-small text-muted">{metricFor(lift) === 'e1rm' ? `Estimated one-rep max (${unit}), best set each session` : 'Most reps in a set each session'}</p>
-            <TrendChart points={series} unitLabel={metricFor(lift) === 'e1rm' ? unit : 'reps'} label={lift.name} />
+            <Segmented label="Chart range" hideLabel track="bg-surface" className="mt-2" value={range} options={RANGES} onChange={setRange} />
+            {shown.length > 0 ? (
+              <TrendChart points={shown} unitLabel={metricFor(lift) === 'e1rm' ? unit : 'reps'} label={lift.name} />
+            ) : (
+              <p className="mt-4 t-body text-muted">No sessions in this range.</p>
+            )}
             <ul className="mt-2">
               {prs.map((p) => (
                 <li key={p.label} className="flex min-h-14 items-center justify-between gap-3 border-b border-line">
@@ -101,8 +106,8 @@ export function Progress() {
               <li key={v.muscle} className="flex h-[52px] items-center gap-3 border-b border-line">
                 <span className="min-w-0 flex-1 t-strong">{MUSCLES.find((m) => m.id === v.muscle)?.name}</span>
                 <VolumeBar done={v.done} target={v.target > 0 ? v.target : barMax} />
-                <span className="w-14 text-right t-num-m" aria-label={v.target > 0 ? `${v.done} of ${v.target} sets` : `${v.done} sets`}>
-                  {v.target > 0 ? `${v.done}/${v.target}` : v.done}
+                <span className="w-14 text-right t-num-m" aria-label={v.target > 0 ? `${formatSets(v.done)} of ${formatSets(v.target)} sets` : `${formatSets(v.done)} sets`}>
+                  {v.target > 0 ? `${formatSets(v.done)}/${formatSets(v.target)}` : formatSets(v.done)}
                 </span>
               </li>
             ))}

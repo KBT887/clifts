@@ -1,9 +1,7 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { BodyMap } from '../components/BodyMap'
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
-import { BODY_FIGURE_OPTIONS, FIGURE_PAIR } from '../data/bodyart'
 import {
   getActiveGymProfile,
   getSettings,
@@ -11,9 +9,7 @@ import {
   listRoutines,
   replacePlan,
   setActiveGymProfile,
-  updateSettings,
   useLive,
-  type BodyFigure,
 } from '../db'
 import {
   DAY_OPTIONS,
@@ -27,6 +23,7 @@ import {
 } from '../lib/matcher'
 import { PlanPreview } from './onboarding/PlanPreview'
 import {
+  EXPERIENCE_OPTIONS,
   FALLBACK_GYMS,
   GOAL_DESCRIPTIONS,
   SURVEY_STEPS,
@@ -34,10 +31,11 @@ import {
   buildOnboardingProfile,
   findMatchingGymId,
   gymSubtitle,
-  parseBodyFigure,
   parseDays,
   parseGoal,
   replacePlanNotice,
+  type ChoiceOption,
+  type ExperienceId,
   type GymOption,
   type OnboardingAnswers,
 } from './onboarding/steps'
@@ -46,6 +44,8 @@ const ImportSheet = lazy(() => import('./import/ImportSheet').then((m) => ({ def
 
 export interface OnboardingProps {
   open: boolean
+  /** First open: the logo flies into the header and fades out as step 1 shows. Never adds a tap. */
+  intro?: boolean
   onClose: () => void
   requireLegal: RequireLegal
   /** "Build my own" in the skip menu: the app opens an empty routine editor. */
@@ -63,21 +63,63 @@ function choiceButtonClass(selected: boolean) {
   }`
 }
 
+function ChoiceList<T extends string>({
+  labelId,
+  options,
+  value,
+  onSelect,
+}: {
+  labelId: string
+  options: readonly ChoiceOption<T>[]
+  value: T | null
+  onSelect: (id: T) => void
+}) {
+  return (
+    <div role="group" aria-labelledby={labelId} className="mt-5 flex flex-col gap-2.5">
+      {options.map((opt) => {
+        const selected = value === opt.id
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onSelect(opt.id)}
+            className={`${choiceButtonClass(selected)} min-h-[72px] flex-col justify-center gap-1`}
+          >
+            <span className="t-strong">{opt.name}</span>
+            <span className={`t-small ${selected ? 'text-on-ink opacity-80' : 'text-muted'}`}>{opt.description}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+const GOAL_OPTIONS: readonly ChoiceOption<GoalId>[] = GOALS.map((g) => ({
+  id: g.id,
+  name: g.name,
+  description: GOAL_DESCRIPTIONS[g.id],
+}))
+
 function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<OnboardingProps, 'requireLegal' | 'onBuildOwn' | 'onSaved'>) {
   const topRef = useRef<HTMLDivElement>(null)
   const questionId = useId()
 
   const [stepIndex, setStepIndex] = useState(0)
   const [view, setView] = useState<View>('survey')
-  const [answers, setAnswers] = useState<OnboardingAnswers>({ days: null, goal: null, gymId: null })
+  const [answers, setAnswers] = useState<OnboardingAnswers>({
+    days: null,
+    experience: null,
+    goal: null,
+    gymId: null,
+  })
   const [tuning, setTuning] = useState<ScheduleTuning>({})
   const tuningTouchedRef = useRef(false)
-  const [bodyFigure, setBodyFigure] = useState<BodyFigure>('mixed')
-  const figureTouchedRef = useRef(false)
   const [storedEquipment, setStoredEquipment] = useState<readonly string[] | null>(null)
   const [gymTouched, setGymTouched] = useState(false)
   const [skipOpen, setSkipOpen] = useState(false)
   const [importOpen, setImportOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
+  const [importLeaves, setImportLeaves] = useState(true) // Skip menu: Done leaves the builder. Step-1 offer: Done returns to it.
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -112,19 +154,17 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
     void getSettings()
       .then((settings) => {
         if (cancelled) return
-        const savedFigure = parseBodyFigure(settings.bodyFigure)
-        if (savedFigure && !figureTouchedRef.current) {
-          setBodyFigure(savedFigure)
-        }
         if (!settings.onboardingProfile) return
         const { daysPerWeek, focus, equipment, tuning: savedTuning } = settings.onboardingProfile
         const savedDays = parseDays(daysPerWeek)
         const savedGoal = parseGoal(focus)
         setStoredEquipment(equipment)
+        // Only "new" can be told from the saved tuning.
         setAnswers((prev) => ({
+          ...prev,
           days: prev.days ?? savedDays,
+          experience: prev.experience ?? (savedTuning?.beginner ? 'new' : null),
           goal: prev.goal ?? savedGoal,
-          gymId: prev.gymId,
         }))
         if (savedTuning && !tuningTouchedRef.current) {
           setTuning({ ...savedTuning })
@@ -175,14 +215,15 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
   const replaceNotice = replacePlanNotice(existingRoutines?.length ?? 0)
 
   const selectDays = (days: DaysPerWeek) => setAnswers((a) => ({ ...a, days }))
+  const selectExperience = (experience: ExperienceId) => {
+    tuningTouchedRef.current = true
+    setAnswers((a) => ({ ...a, experience }))
+    setTuning((prev) => ({ ...prev, beginner: experience === 'new' }))
+  }
   const selectGoal = (goal: GoalId) => setAnswers((a) => ({ ...a, goal }))
   const selectGym = (gymId: string) => {
     setGymTouched(true)
     setAnswers((a) => ({ ...a, gymId }))
-  }
-  const selectFigure = (figure: BodyFigure) => {
-    figureTouchedRef.current = true
-    setBodyFigure(figure)
   }
   const toggleTuning = (key: TuningKey) => {
     tuningTouchedRef.current = true
@@ -195,9 +236,6 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
       // Lock in the preselected gym so going back preserves it.
       setGymTouched(true)
       setAnswers((a) => ({ ...a, gymId: selectedGym.id }))
-    }
-    if (currentStep.id === 'figure') {
-      void updateSettings({ bodyFigure }).catch(() => {})
     }
     if (stepIndex < SURVEY_STEPS.length - 1) {
       setStepIndex((i) => i + 1)
@@ -227,8 +265,9 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
     onBuildOwn()
   }
 
-  const handleImport = () => {
+  const handleImport = (leaves: boolean) => {
     setSkipOpen(false)
+    setImportLeaves(leaves)
     requireLegal(() => setImportOpen(true))
   }
 
@@ -314,26 +353,12 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
                 </div>
               )}
 
+              {currentStep.id === 'experience' && (
+                <ChoiceList labelId={questionId} options={EXPERIENCE_OPTIONS} value={answers.experience} onSelect={selectExperience} />
+              )}
+
               {currentStep.id === 'goal' && (
-                <div role="group" aria-labelledby={questionId} className="mt-5 flex flex-col gap-2.5">
-                  {GOALS.map((goal) => {
-                    const selected = answers.goal === goal.id
-                    return (
-                      <button
-                        key={goal.id}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => selectGoal(goal.id)}
-                        className={`${choiceButtonClass(selected)} min-h-[72px] flex-col justify-center gap-1`}
-                      >
-                        <span className="t-strong">{goal.name}</span>
-                        <span className={`t-small ${selected ? 'text-on-ink opacity-80' : 'text-muted'}`}>
-                          {GOAL_DESCRIPTIONS[goal.id]}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
+                <ChoiceList labelId={questionId} options={GOAL_OPTIONS} value={answers.goal} onSelect={selectGoal} />
               )}
 
               {currentStep.id === 'gym' && (
@@ -360,47 +385,6 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
                   <p className="mt-4 t-small text-muted">Fine-tune the equipment later under the gym name on Today.</p>
                 </>
               )}
-
-              {currentStep.id === 'figure' && (
-                <>
-                  <div role="group" aria-labelledby={questionId} className="mt-5 grid grid-cols-3 gap-2">
-                    {BODY_FIGURE_OPTIONS.map(([id, label]) => {
-                      const selected = bodyFigure === id
-                      const [frontFigure, backFigure] = FIGURE_PAIR[id]
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => selectFigure(id)}
-                          className={`press hover-surface flex min-h-12 min-w-12 flex-col items-center gap-2 rounded-xl border-[1.5px] bg-surface p-1 pb-2.5 ${
-                            selected ? 'border-ink' : 'border-line'
-                          }`}
-                          style={selected ? { boxShadow: 'inset 0 0 0 1.5px var(--text-ink)' } : undefined}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="flex h-[164px] w-full items-center justify-center rounded-[9px] bg-canvas md:h-[204px]"
-                          >
-                            {id === 'mixed' ? (
-                              <span className="flex items-center justify-center gap-0.5 md:gap-1">
-                                <BodyMap figure={frontFigure} view="front" className="h-[88px] w-[44px] shrink-0 md:h-[124px] md:w-[62px]" />
-                                <BodyMap figure={backFigure} view="back" className="h-[88px] w-[44px] shrink-0 md:h-[124px] md:w-[62px]" />
-                              </span>
-                            ) : (
-                              <BodyMap figure={frontFigure} view="front" className="h-[144px] w-[72px] shrink-0 md:h-[184px] md:w-[92px]" />
-                            )}
-                          </span>
-                          <span className={`t-body ${selected ? 'font-bold' : ''}`}>{label}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                  <p className="mt-4 t-small text-muted">
-                    This only changes the drawings. Your plan is the same either way, and you can switch on the Body tab.
-                  </p>
-                </>
-              )}
             </>
           ) : (
             <PlanPreview
@@ -416,9 +400,14 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
         <div className="sticky bottom-0 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] border-t border-line bg-canvas px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]">
           {view === 'survey' ? (
             stepIndex === 0 ? (
-              <Button disabled={!canAdvance} onClick={handleNext}>
-                Next
-              </Button>
+              <div className="flex flex-col gap-1">
+                <Button disabled={!canAdvance} onClick={handleNext}>
+                  Next
+                </Button>
+                <Button variant="quiet" onClick={() => handleImport(false)}>
+                  Coming from Strong or Hevy? Import your log
+                </Button>
+              </div>
             ) : (
               <div className="flex gap-3">
                 <Button variant="small" className="h-14 min-w-[104px] shrink-0" onClick={handleBack}>
@@ -459,25 +448,64 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
           <Button variant="primary" onClick={handleBuildOwn}>
             Build my own routine
           </Button>
-          <Button variant="secondary" onClick={handleImport}>
+          <Button variant="secondary" onClick={() => handleImport(true)}>
             Import a Strong or Hevy CSV
           </Button>
         </div>
       </Sheet>
       {importOpen !== null && (
         <Suspense fallback={null}>
-          <ImportSheet open={importOpen} onClose={() => setImportOpen(false)} onDone={onSaved} />
+          <ImportSheet open={importOpen} onClose={() => setImportOpen(false)} onDone={importLeaves ? onSaved : () => setImportOpen(false)} />
         </Suspense>
       )}
     </>
   )
 }
 
-/** 4-step plan builder: days per week, goal, gym, body figure. Previewing is free; saving goes through the legal gate. */
-export function Onboarding({ open, onClose, requireLegal, onBuildOwn, onSaved }: OnboardingProps) {
+/** 4-step plan builder: days per week, experience, goal, gym. Previewing is free; saving goes through the legal gate. */
+export function Onboarding({ open, intro = false, onClose, requireLegal, onBuildOwn, onSaved }: OnboardingProps) {
+  const markRef = useRef<HTMLSpanElement>(null)
+  const [ended, setEnded] = useState(false)
+  const [shift, setShift] = useState<{ dx: number; dy: number } | null>(null)
+  const playing = open && intro && !ended
+
+  // Measure once the dialog is open: how far the mark travels from screen centre to its header spot.
+  useEffect(() => {
+    if (!playing) return
+    let dialog: HTMLDialogElement | null = null
+    // A tap anywhere ends the intro; it still reaches what is underneath, so the first tap stays an answer.
+    const end = () => setEnded(true)
+    const id = requestAnimationFrame(() => {
+      const mark = markRef.current
+      dialog = mark?.closest('dialog') ?? null
+      if (!mark || !dialog) return setShift({ dx: 0, dy: 0 })
+      dialog.addEventListener('pointerdown', end, { capture: true, once: true })
+      setShift({
+        dx: dialog.clientWidth / 2 - (mark.offsetLeft + mark.offsetWidth / 2),
+        dy: dialog.clientHeight / 2 - (mark.offsetTop + mark.offsetHeight / 2),
+      })
+    })
+    return () => {
+      cancelAnimationFrame(id)
+      dialog?.removeEventListener('pointerdown', end, { capture: true })
+    }
+  }, [playing])
+
+  const phase = playing ? (shift ? 'run' : 'wait') : undefined
+  const mark = (
+    // The mark is public/logo.svg: replace that file and nothing here changes.
+    <span ref={markRef} className="logo-mark" data-intro={phase} style={shift ? ({ '--dx': `${shift.dx}px`, '--dy': `${shift.dy}px` } as CSSProperties) : undefined}>
+      <img src="/logo.svg" alt="" />
+    </span>
+  )
+
   return (
-    <Sheet open={open} onClose={onClose} title="Build my plan" full>
-      {open && <OnboardingContent requireLegal={requireLegal} onBuildOwn={onBuildOwn} onSaved={onSaved} />}
+    <Sheet open={open} onClose={onClose} title="Build my plan" titleAside={playing ? mark : undefined} full>
+      {open && (
+        <div className="intro-content" data-intro={phase} onAnimationEnd={(e) => e.target === e.currentTarget && setEnded(true)}>
+          <OnboardingContent requireLegal={requireLegal} onBuildOwn={onBuildOwn} onSaved={onSaved} />
+        </div>
+      )}
     </Sheet>
   )
 }

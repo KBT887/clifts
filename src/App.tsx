@@ -59,6 +59,7 @@ export default function App() {
     const initial = panelFromHash()
     return initial ? { [initial]: true } : {}
   })
+  const [firstOpen, setFirstOpen] = useState(false)
   const pending = useRef<(() => void) | null>(null)
   const hashNavigated = useRef(false)
   const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
@@ -85,15 +86,31 @@ export default function App() {
     })
   }
 
+  // Leaving the builder in any way (close, build my own, save) ends the first open for good.
+  const endFirstOpen = () => {
+    if (!firstOpen) return
+    setFirstOpen(false)
+    void updateSettings({ firstBuilderDoneAt: new Date().toISOString() }).then(setSettings)
+  }
+
   const openPanel = (next: Panel) => {
+    if (next !== 'build') endFirstOpen()
     setMountedPanels((prev) => (prev[next] ? prev : { ...prev, [next]: true }))
     setPanel(next)
   }
 
   useEffect(() => {
-    void getSettings().then((s) => {
+    void Promise.all([getSettings(), safeRead(() => listRoutines(), [] as Routine[])]).then(([s, rs]) => {
       setSettings(s)
       setLoaded(true)
+      // First open only: no plan, builder never left, not a returning user. It opens by itself, with no extra tap.
+      const fresh =
+        rs.length === 0 && !s.firstBuilderDoneAt && !s.onboardingProfile && !s.legalAcceptedAt && s.completedWorkoutsCount === 0
+      if (fresh && !panelFromHash() && !legalFromHash()) {
+        setFirstOpen(true)
+        setMountedPanels((prev) => ({ ...prev, build: true }))
+        setPanel('build')
+      }
     })
     const onHash = () => {
       hashNavigated.current = true
@@ -137,6 +154,7 @@ export default function App() {
   }
 
   const closePanel = () => {
+    endFirstOpen()
     if (panelFromHash()) history.replaceState(null, '', location.pathname + location.search)
     setPanel(null)
   }
@@ -210,7 +228,7 @@ export default function App() {
           <Planner open={panel === 'plan'} onClose={closePanel} requireLegal={requireLegal} onOpenBuild={() => openPanel('build')} />
         )}
         {mountedPanels.build && (
-          <Onboarding open={panel === 'build'} onClose={closePanel} requireLegal={requireLegal} onBuildOwn={() => openPanel('routine')} onSaved={closePanel} />
+          <Onboarding open={panel === 'build'} intro={firstOpen} onClose={closePanel} requireLegal={requireLegal} onBuildOwn={() => openPanel('routine')} onSaved={closePanel} />
         )}
         {mountedPanels.lifts && <LiftLibrary open={panel === 'lifts'} onClose={closePanel} requireLegal={requireLegal} />}
         {mountedPanels.routine && (

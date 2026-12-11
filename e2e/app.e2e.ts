@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openApp } from './open-app.js'
 
 const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
 
@@ -43,7 +44,7 @@ test('cold load makes zero requests to any other origin and logs no errors', asy
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(e.message))
 
-  await page.goto('/')
+  await openApp(page)
   await expect(page.getByRole('heading', { name: 'Upper A' })).toBeVisible()
   await page.waitForLoadState('networkidle')
   // A CSP violation (say, an inline script) would show up here as a console error.
@@ -52,7 +53,7 @@ test('cold load makes zero requests to any other origin and logs no errors', asy
 })
 
 test('works offline after the first load', async ({ page, context }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
@@ -69,7 +70,7 @@ test('works offline after the first load', async ({ page, context }) => {
 })
 
 test('Start workout is blocked until the clickwrap is accepted', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Start workout' }).click()
 
   const gate = page.getByRole('dialog', { name: 'Before your first workout' })
@@ -99,7 +100,7 @@ test('Start workout is blocked until the clickwrap is accepted', async ({ page }
 })
 
 test('Import backup also opens the clickwrap first', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Import backup' }).click()
   const gate = page.getByRole('dialog', { name: 'Before your first workout' })
@@ -115,7 +116,7 @@ test('Import backup also opens the clickwrap first', async ({ page }) => {
 })
 
 test('the clickwrap links open the legal pages, marked as drafts', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Start workout' }).click()
   const gate = page.getByRole('dialog', { name: 'Before your first workout' })
   for (const name of ['Terms of Use', 'Privacy Policy', 'Medical Disclaimer']) {
@@ -131,7 +132,7 @@ test('the clickwrap links open the legal pages, marked as drafts', async ({ page
 
 test('the theme toggle switches data-theme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
-  await page.goto('/')
+  await openApp(page)
   const html = page.locator('html')
   await expect(html).toHaveAttribute('data-theme', 'dark')
 
@@ -146,7 +147,7 @@ test('the theme toggle switches data-theme', async ({ page }) => {
 })
 
 test('Delete all data needs DELETE typed before it runs', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Light' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
@@ -168,7 +169,7 @@ test('Delete all data needs DELETE typed before it runs', async ({ page }) => {
 })
 
 test('tabs switch screens and each shows its own heading', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Body', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Body' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Start workout' })).toBeHidden()
@@ -182,7 +183,7 @@ test('tabs switch screens and each shows its own heading', async ({ page }) => {
 })
 
 test('gym profiles switch in 1 tap and plate edits feed the Today bar load', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   // Fresh install: the sample day shows light first-time starts, never made-up history (bench = empty 45 lb bar).
   await expect(page.getByText('A light first-time start you can change.').first()).toBeVisible()
   await expect(page.getByText(/last time/)).toHaveCount(0)
@@ -225,7 +226,7 @@ test('gym profiles switch in 1 tap and plate edits feed the Today bar load', asy
 })
 
 test('Body muscle picker filters lifts and custom lifts can be created offline', async ({ page, context }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
@@ -256,8 +257,8 @@ test('Body muscle picker filters lifts and custom lifts can be created offline',
   await expect(lib.getByText('Belt squat')).toBeVisible()
 })
 
-test('4-step plan builder previews cold, gates save behind clickwrap, and updates Today', async ({ page }) => {
-  await page.goto('/')
+test('5-step plan builder previews cold, gates save behind clickwrap, and updates Today', async ({ page }) => {
+  await openApp(page)
   await page.getByRole('button', { name: 'Build my plan' }).click()
   const dialog = page.getByRole('dialog', { name: 'Build my plan' })
   await expect(dialog).toBeVisible()
@@ -266,26 +267,27 @@ test('4-step plan builder previews cold, gates save behind clickwrap, and update
   await dialog.getByRole('button', { name: /3 days a week/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await expect(dialog.getByText('Step 2 of 4')).toBeVisible()
-  await dialog.getByRole('button', { name: /Balanced/ }).click()
+  await expect(dialog.getByRole('heading', { name: 'How much have you lifted?' })).toBeVisible()
+  await dialog.getByRole('button', { name: /^Experienced/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await expect(dialog.getByText('Step 3 of 4')).toBeVisible()
-  await dialog.getByRole('button', { name: /^Hotel \/ Travel/ }).click()
+  await dialog.getByRole('button', { name: /Balanced/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await expect(dialog.getByText('Step 4 of 4')).toBeVisible()
-  await expect(dialog.getByRole('heading', { name: 'Which body should the muscle map show?' })).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'Mixed', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await dialog.getByRole('button', { name: /^Hotel \/ Travel/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
 
   // Preview works before legal acceptance, renders cleanly with no raw escapes, and lets schedule chips re-tune live.
   await expect(dialog.getByText('3-Day Full Body')).toBeVisible()
   await expect(dialog.getByText('Why this plan')).toBeVisible()
-  await expect(dialog.getByText('Changed for this gym')).toBeVisible()
+  await expect(dialog.getByText(/\d+ lifts? matched to your gym/)).toBeVisible()
   await expect(dialog).not.toContainText('\\u')
   const shortChip = dialog.getByRole('button', { name: 'Short sessions (40 min or less)' })
   await expect(shortChip).toHaveAttribute('aria-pressed', 'false')
   await shortChip.click()
   await expect(shortChip).toHaveAttribute('aria-pressed', 'true')
   await expect(dialog.getByText('Trims sets and isolation rest for tighter gym windows.')).toBeVisible()
+  await dialog.getByText('More about this plan').click()
   await expect(dialog.getByText(/Pair two non-competing lifts/)).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Before your first workout' })).toBeHidden()
 
@@ -310,7 +312,7 @@ test('iPhone Safari gets the Add to Home Screen steps', async ({ browser }) => {
     viewport: { width: 390, height: 844 },
   })
   const page = await context.newPage()
-  await page.goto('/')
+  await openApp(page)
   const card = page.getByRole('region', { name: 'Install on your phone' })
   await expect(card.getByText('Scroll down and tap Add to Home Screen.')).toBeVisible()
   await expect(card.getByText('Keep Open as Web App switched on.')).toBeVisible()
@@ -320,7 +322,7 @@ test('iPhone Safari gets the Add to Home Screen steps', async ({ browser }) => {
 })
 
 test('Body tab draws both views and the figure choice switches the art and survives a reload', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Body', exact: true }).click()
   const front = page.getByRole('img', { name: 'Front view' })
   const back = page.getByRole('img', { name: 'Back view' })
@@ -336,41 +338,6 @@ test('Body tab draws both views and the figure choice switches the art and survi
   await expect(front).toHaveAttribute('data-figure', 'female')
   await expect(back).toHaveAttribute('data-figure', 'female')
 
-  await page.reload()
-  await page.getByRole('button', { name: 'Body', exact: true }).click()
-  await expect(page.getByRole('group', { name: 'Muscle map figure' }).getByRole('button', { name: 'Female', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('img', { name: 'Front view' })).toHaveAttribute('data-figure', 'female')
-  await expect(page.getByRole('img', { name: 'Back view' })).toHaveAttribute('data-figure', 'female')
-})
-
-test('choosing Female in the survey saves the Body tab figure without saving a plan', async ({ page }) => {
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Build my plan' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Build my plan' })
-  await expect(dialog).toBeVisible()
-
-  await dialog.getByRole('button', { name: /4 days a week/ }).click()
-  await dialog.getByRole('button', { name: 'Next' }).click()
-  await dialog.getByRole('button', { name: /Balanced/ }).click()
-  await dialog.getByRole('button', { name: 'Next' }).click()
-  await dialog.getByRole('button', { name: 'Next' }).click()
-
-  await expect(dialog.getByText('Step 4 of 4')).toBeVisible()
-  await expect(dialog.getByRole('heading', { name: 'Which body should the muscle map show?' })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Female', exact: true }).click()
-  await expect(dialog.getByRole('button', { name: 'Female', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await dialog.getByRole('button', { name: 'Next' }).click()
-
-  // Leaving step 4 with Next shows the preview and saves the figure with no clickwrap.
-  await expect(dialog.getByText('Why this plan')).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Before your first workout' })).toBeHidden()
-
-  // Close without saving the plan.
-  await dialog.getByRole('button', { name: 'Close' }).click()
-  await expect(dialog).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Build my plan' })).toBeVisible()
-
-  // After a reload, the Body tab still shows the female figure.
   await page.reload()
   await page.getByRole('button', { name: 'Body', exact: true }).click()
   await expect(page.getByRole('group', { name: 'Muscle map figure' }).getByRole('button', { name: 'Female', exact: true })).toHaveAttribute('aria-pressed', 'true')

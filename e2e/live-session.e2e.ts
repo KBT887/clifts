@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { openApp } from './open-app.js'
 
 const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
 
@@ -53,7 +54,7 @@ test('§11.4 tap budget: 15-set workout (Auto Warm-up Sets OFF) costs exactly 17
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 
-  await page.goto('/')
+  await openApp(page)
   // Turn off Auto warm-up sets on Commercial Gym (also settles the one-time legal gate up front).
   await page.getByRole('button', { name: /Commercial Gym/ }).click()
   const gyms = page.getByRole('dialog', { name: 'Gyms' })
@@ -101,8 +102,15 @@ test('§11.4 tap budget: 15-set workout (Auto Warm-up Sets OFF) costs exactly 17
     }
   }
 
-  // Final set shows the Finish summary automatically (0 extra taps to navigate).
+  // Final set shows the Finish summary automatically (0 extra taps to navigate), including the live weekly streak card.
   await expect(live.getByRole('heading', { name: 'All sets logged' })).toBeVisible()
+  const finishStreak = live.getByTestId('finish-streak')
+  await expect(finishStreak).toBeVisible()
+  await expect(finishStreak.getByTestId('finish-streak-count')).toHaveText('1 week')
+  await expect(finishStreak.getByRole('list', { name: 'Workouts this week' }).locator('li')).toHaveCount(7)
+  await expect(finishStreak.locator('[data-done="true"]')).toHaveCount(1)
+  await expect(finishStreak.getByRole('progressbar', { name: 'Weekly workout target' })).toHaveAttribute('aria-valuenow', '1')
+  await expect(finishStreak.getByText('Weekly target met. Streak is now 1 week.')).toBeVisible()
   await tap(live.getByRole('button', { name: 'Finish workout' }))
   await expect(live).toBeHidden()
 
@@ -111,7 +119,7 @@ test('§11.4 tap budget: 15-set workout (Auto Warm-up Sets OFF) costs exactly 17
 })
 
 test('§11.4 tap budget (Auto Warm-up Sets ON) + deviations (weight step, add set, off day, replace)', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   // A returning lifter: bench history at 185 lb wins over the light start and brings the warm-up ramp.
   await expect(page.getByRole('heading', { name: 'Upper A' })).toBeVisible()
   await seedBenchHistory(page, 185)
@@ -159,7 +167,7 @@ test('§11.4 tap budget (Auto Warm-up Sets ON) + deviations (weight step, add se
 })
 
 test('§11.2 kill matrix: Never Lose a Set across hard reloads, tab close/reopen, and offline reload', async ({ page, context }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
@@ -195,7 +203,7 @@ test('§11.2 kill matrix: Never Lose a Set across hard reloads, tab close/reopen
 
   await activePage.close()
   activePage = await context.newPage()
-  await activePage.goto('/')
+  await openApp(activePage)
   live = activePage.getByRole('dialog', { name: 'Upper A' })
   await expect(live).toBeVisible()
   await expect(live.getByRole('heading', { name: 'Dumbbell incline bench press' })).toBeVisible()
@@ -230,7 +238,7 @@ test('§11.2 kill matrix: Never Lose a Set across hard reloads, tab close/reopen
 })
 
 test('completing a saved routine updates Today weekly sets and prescribes +5 lb next session via progression engine', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
 
   // Create a 1-lift Barbell bench press routine scheduled on every weekday so Today always shows it.
   await page.getByRole('button', { name: 'Swap' }).click()
@@ -287,7 +295,7 @@ test('completing a saved routine updates Today weekly sets and prescribes +5 lb 
 
 test('§11.1 LoadedBarbell renders 1000 lb (12 plates per side) at 390 px with exact plate count and zero clipping', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Start workout' }).click()
   await acceptClickwrapIfOpen(page)
 
@@ -318,7 +326,7 @@ test('§11.2 iPhone Safari tab rule: offers backup file right after Workout #1 a
       'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1',
   })
   const page = await ctx.newPage()
-  await page.goto('/')
+  await openApp(page)
 
   // Before Workout #1: Safari tab shows Install on your phone
   await expect(page.getByRole('heading', { name: 'Install on your phone' })).toBeVisible()

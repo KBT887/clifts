@@ -4,6 +4,7 @@ import { GYM_PRESETS } from '../../data/gymPresets'
 import { GOALS, matchRoutine } from '../../lib/matcher'
 import onboardingSrc from '../Onboarding.tsx?raw'
 import {
+  EXPERIENCE_OPTIONS,
   FALLBACK_GYMS,
   GOAL_DESCRIPTIONS,
   SURVEY_STEPS,
@@ -14,7 +15,6 @@ import {
   formatSwap,
   gymSubtitle,
   liftName,
-  parseBodyFigure,
   parseDays,
   parseGoal,
   replacePlanNotice,
@@ -52,16 +52,11 @@ describe('sameEquipmentSet and findMatchingGymId', () => {
 })
 
 describe('profile parsing and step completion', () => {
-  it('accepts valid days, goals, and body figures and rejects unknown values', () => {
+  it('accepts valid days and goals and rejects unknown values', () => {
     expect(parseDays(4)).toBe(4)
     expect(parseDays(7)).toBeNull()
     expect(parseGoal('lower')).toBe('lower')
     expect(parseGoal('unknown')).toBeNull()
-    expect(parseBodyFigure('female')).toBe('female')
-    expect(parseBodyFigure('mixed')).toBe('mixed')
-    expect(parseBodyFigure('male')).toBe('male')
-    expect(parseBodyFigure('other')).toBeNull()
-    expect(parseBodyFigure(undefined)).toBeNull()
   })
 
   it('covers every goal with a non-empty plain description', () => {
@@ -70,17 +65,28 @@ describe('profile parsing and step completion', () => {
     }
   })
 
-  it('lists all 4 survey steps in order and marks the figure step complete by default', () => {
-    expect(SURVEY_STEPS.map((s) => s.id)).toEqual(['days', 'goal', 'gym', 'figure'])
-    expect(SURVEY_STEPS[3].question).toBe('Which body should the muscle map show?')
-    const empty = { days: null, goal: null, gymId: null }
+  it('lists all 4 survey steps in order with plain questions', () => {
+    expect(SURVEY_STEPS.map((s) => s.id)).toEqual(['days', 'experience', 'goal', 'gym'])
+    expect(SURVEY_STEPS.map((s) => s.question)).toEqual([
+      'How many days a week?',
+      'How much have you lifted?',
+      'What is the priority?',
+      'Where do you train?',
+    ])
+    const empty = { days: null, experience: null, goal: null, gymId: null }
     expect(SURVEY_STEPS[0].isComplete(empty, null)).toBe(false)
     expect(SURVEY_STEPS[0].isComplete({ ...empty, days: 3 }, null)).toBe(true)
     expect(SURVEY_STEPS[1].isComplete(empty, null)).toBe(false)
-    expect(SURVEY_STEPS[1].isComplete({ ...empty, goal: 'balanced' }, null)).toBe(true)
+    expect(SURVEY_STEPS[1].isComplete({ ...empty, experience: 'some' }, null)).toBe(true)
     expect(SURVEY_STEPS[2].isComplete(empty, null)).toBe(false)
-    expect(SURVEY_STEPS[2].isComplete(empty, 'gym_home')).toBe(true)
-    expect(SURVEY_STEPS[3].isComplete(empty, null)).toBe(true)
+    expect(SURVEY_STEPS[2].isComplete({ ...empty, goal: 'balanced' }, null)).toBe(true)
+    expect(SURVEY_STEPS[3].isComplete(empty, null)).toBe(false)
+    expect(SURVEY_STEPS[3].isComplete(empty, 'gym_home')).toBe(true)
+  })
+
+  it('offers three experience levels', () => {
+    expect(EXPERIENCE_OPTIONS.map((o) => o.id)).toEqual(['new', 'some', 'experienced'])
+    for (const o of EXPERIENCE_OPTIONS) expect(o.description.length).toBeGreaterThan(5)
   })
 
   it('never includes the body figure choice in matcher input or saved onboarding profile', () => {

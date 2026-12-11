@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Routine } from '../db/schema'
-import { epley, liftPrs, liftSeries, plannedPerWeek, weeklyStreak, type SetRow } from './analytics'
+import { epley, inRange, liftPrs, liftSeries, newRecord, plannedDayIndices, plannedPerWeek, sessionVolume, streakNote, weeklyStreak, type SetRow } from './analytics'
 import { makeStoredWeight, type Unit } from './units'
 
 const set = (w: number, reps: number, at: string, over: Partial<SetRow> & { unit?: Unit } = {}): SetRow => {
@@ -101,5 +101,95 @@ describe('weeklyStreak', () => {
     // Sun Dec 6 and Mon Dec 7 are different weeks.
     expect(weeklyStreak([day(11, 6)], [], now).weeks).toBe(1)
     expect(weeklyStreak([day(11, 6)], [], new Date(2026, 11, 6, 20)).weeks).toBe(1)
+  })
+  it('returns sorted unique doneDays for the current local week only and plannedDays across routines', () => {
+    // Week of Mon Dec 7: two workouts on Mon Dec 7 (0) and one on Wed Dec 9 (2); Sun Dec 6 belongs to last week.
+    const dates = [
+      new Date(2026, 11, 6, 18).toISOString(),
+      new Date(2026, 11, 7, 8).toISOString(),
+      new Date(2026, 11, 7, 18).toISOString(),
+      new Date(2026, 11, 9, 9).toISOString(),
+    ]
+    const routines = [routine([4, 0]), routine([2, 0])]
+    expect(plannedDayIndices(routines)).toEqual([0, 2, 4])
+    const s = weeklyStreak(dates, routines, now)
+    expect(s.doneDays).toEqual([0, 2])
+    expect(s.plannedDays).toEqual([0, 2, 4])
+    expect(s.thisWeek).toBe(3)
+    expect(s.weeks).toBe(1)
+  })
+  it('maps Sunday to day index 6 inside its Mon-Sun week', () => {
+    const sun = new Date(2026, 11, 13, 18) // Sun Dec 13, in week of Mon Dec 7
+    const s = weeklyStreak([sun.toISOString()], [], sun)
+    expect(s.doneDays).toEqual([6])
+  })
+  it('writes calm, exclamation-free streak notes for Progress and Finish summary', () => {
+    const base = { weeks: 1, thisWeek: 1, target: 3, hasPlan: true, doneDays: [0], plannedDays: [0, 2, 4] }
+    const mid = { weeks: 1, thisWeek: 2, target: 3, hasPlan: true, doneDays: [0, 2], plannedDays: [0, 2, 4] }
+    const met = { weeks: 2, thisWeek: 3, target: 3, hasPlan: true, doneDays: [0, 2, 4], plannedDays: [0, 2, 4] }
+    const extra = { weeks: 2, thisWeek: 4, target: 3, hasPlan: true, doneDays: [0, 2, 4, 5], plannedDays: [0, 2, 4] }
+    const noPlan = { weeks: 0, thisWeek: 0, target: 1, hasPlan: false, doneDays: [], plannedDays: [] }
+
+    const notes = [
+      streakNote(base),
+      streakNote(noPlan),
+      streakNote(mid, base),
+      streakNote(met, mid),
+      streakNote(extra, met),
+    ]
+    expect(notes[0]).toBe('Weeks with 3 workouts or more, as planned.')
+    expect(notes[1]).toBe('No plan yet, so a week counts with 1 workout.')
+    expect(notes[2]).toBe('1 more workout this week to extend your streak.')
+    expect(notes[3]).toBe('Weekly target met. Streak is now 2 weeks.')
+    expect(notes[4]).toBe('Weekly target met (4 of 3 this week).')
+    for (const line of notes) {
+      expect(line).not.toContain('!')
+    }
+  })
+})
+
+describe('inRange', () => {
+  const now = Date.UTC(2026, 11, 1)
+  const day = 86_400_000
+  const pts = [400, 365, 364, 91, 90, 30, 29, 0].map((d) => ({ t: now - d * day, value: d }))
+  const days = (r: Parameters<typeof inRange>[1]) => inRange(pts, r, now).map((p) => p.value)
+
+  it('keeps points on the boundary and drops older ones', () => {
+    expect(days('1M')).toEqual([30, 29, 0])
+    expect(days('3M')).toEqual([91, 90, 30, 29, 0])
+    expect(days('1Y')).toEqual([365, 364, 91, 90, 30, 29, 0])
+  })
+  it('All keeps everything; empty stays empty', () => {
+    expect(days('All')).toHaveLength(8)
+    expect(inRange([], '1M', now)).toEqual([])
+  })
+})
+
+describe('sessionVolume', () => {
+  it('sums weight x reps over working and failure sets only', () => {
+    const sets = [set(100, 5, '2026-01-05T10:00:00Z'), set(50, 10, '2026-01-05T10:05:00Z', { setType: 'failure' }), set(45, 10, '2026-01-05T10:06:00Z', { setType: 'warmup' })]
+    expect(sessionVolume(sets, 'lb')).toBe(1000)
+    expect(sessionVolume([], 'lb')).toBe(0)
+  })
+})
+
+describe('newRecord', () => {
+  const bench = { loadMode: 'external' } as const
+  const pushUp = { loadMode: 'bodyweight_plus_extra' } as const
+  const prior = [set(135, 5, '2026-01-01T10:00:00Z')]
+  it('reports a better e1RM against earlier sessions', () => {
+    expect(newRecord([set(145, 5, '2026-02-01T10:00:00Z')], prior, bench, 'lb')).toEqual({ metric: 'e1rm', value: 169.2 })
+  })
+  it('reports nothing for a tie or a lower best', () => {
+    expect(newRecord([set(135, 5, '2026-02-01T10:00:00Z')], prior, bench, 'lb')).toBeNull()
+    expect(newRecord([set(125, 5, '2026-02-01T10:00:00Z')], prior, bench, 'lb')).toBeNull()
+  })
+  it('reports nothing on the first-ever session of a lift', () => {
+    expect(newRecord([set(300, 5, '2026-02-01T10:00:00Z')], [], bench, 'lb')).toBeNull()
+  })
+  it('uses most reps for bodyweight lifts and ignores warm-ups', () => {
+    const before = [set(0, 20, '2026-01-01T10:00:00Z')]
+    expect(newRecord([set(0, 25, '2026-02-01T10:00:00Z')], before, pushUp, 'lb')).toEqual({ metric: 'reps', value: 25 })
+    expect(newRecord([set(0, 30, '2026-02-01T10:00:00Z', { setType: 'warmup' })], before, pushUp, 'lb')).toBeNull()
   })
 })

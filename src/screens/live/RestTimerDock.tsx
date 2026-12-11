@@ -10,10 +10,12 @@ export interface RestTimerDockProps {
   onSkip: () => void
   /** One quiet encouragement line under the countdown; null shows nothing. */
   line?: string | null
+  /** The next pending set, e.g. "Next: Set 3 · 185 lb × 6"; null shows nothing. */
+  next?: string | null
 }
 
 /** Docked Direction E rest timer sheet above the primary CTA: timestamp-driven, Wake Lock, Web Audio chime. */
-export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line }: RestTimerDockProps) {
+export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line, next }: RestTimerDockProps) {
   const endMs = endAt ? Date.parse(endAt) : null
   const validEnd = endMs !== null && Number.isFinite(endMs)
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -131,9 +133,14 @@ export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line }
             </button>
           </div>
         </div>
+        {next && (
+          <p data-testid="rest-next" className="mt-2 truncate t-strong tabular-nums">
+            {next}
+          </p>
+        )}
         {line && (
           // Opacity-only fade (reuses bodyart-in), so reduced motion keeps it. Not a prompt: no controls, no focus.
-          <p key={line} aria-live="polite" data-testid="rest-encouragement" className="mt-2 t-body text-muted animate-[bodyart-in_200ms_var(--ease-out)]">
+          <p key={line} aria-live="polite" data-testid="rest-encouragement" className={`${next ? 'mt-1' : 'mt-2'} t-body text-muted animate-[bodyart-in_200ms_var(--ease-out)]`}>
             {line}
           </p>
         )}
