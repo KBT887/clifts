@@ -139,7 +139,10 @@ test('Delete all data needs DELETE typed before it runs', async ({ page }) => {
 
 test('tabs switch screens and the later ones say so plainly', async ({ page }) => {
   await page.goto('/')
-  for (const name of ['Body', 'Progress', 'Log']) {
+  await page.getByRole('button', { name: 'Body', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Body' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start workout' })).toBeHidden()
+  for (const name of ['Progress', 'Log']) {
     await page.getByRole('button', { name, exact: true }).click()
     await expect(page.getByRole('heading', { name })).toBeVisible()
     await expect(page.getByText('Arrives in a later update.', { exact: true })).toBeVisible()
@@ -147,6 +150,101 @@ test('tabs switch screens and the later ones say so plainly', async ({ page }) =
   }
   await page.getByRole('button', { name: 'Workout', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Upper A' })).toBeVisible()
+})
+
+test('gym profiles switch in 1 tap and plate edits feed the Today bar load', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Commercial Gym/ }).click()
+  const gyms = page.getByRole('dialog', { name: 'Gyms' })
+  await expect(gyms).toBeVisible()
+
+  // Switching the active gym does not trigger the clickwrap.
+  await gyms.getByRole('button', { name: /^Home Gym/ }).click()
+  await expect(gyms).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Before your first workout' })).toBeHidden()
+  await expect(page.getByRole('button', { name: /Home Gym/ })).toBeVisible()
+
+  // Editing plate weights triggers clickwrap once, persists, and updates Today's MiniLoad.
+  await page.getByRole('button', { name: /Home Gym/ }).click()
+  await gyms.getByRole('button', { name: 'Edit Home Gym' }).click()
+  const editor = page.getByRole('dialog', { name: 'Home Gym' })
+  await expect(editor).toBeVisible()
+  await editor.getByRole('button', { name: /Edit weights/ }).first().click()
+  await editor.getByRole('button', { name: 'Remove 45 lb' }).click()
+
+  const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  await expect(gate).toBeVisible()
+  await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
+  await gate.getByRole('button', { name: 'Accept and continue' }).click()
+  await expect(editor.getByRole('button', { name: 'Remove 45 lb' })).toBeHidden()
+
+  await editor.getByRole('button', { name: 'Close' }).click()
+  await gyms.getByRole('button', { name: 'Close' }).click()
+  // 185 lb without 45 lb plates loads 35 + 35 per side (45 bar + 140).
+  await expect(page.getByRole('img', { name: 'Per side: 35, 35 lb' })).toBeVisible()
+})
+
+test('Body muscle picker filters lifts and custom lifts can be created offline', async ({ page, context }) => {
+  await page.goto('/')
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+
+  await context.setOffline(true)
+  await page.getByRole('button', { name: 'Body', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Body' })).toBeVisible()
+  await page.getByRole('button', { name: /^Quads/ }).click()
+  await page.getByRole('button', { name: 'Show lifts for 1 muscle' }).click()
+
+  const lib = page.getByRole('dialog', { name: 'Lifts' })
+  await expect(lib).toBeVisible()
+  await expect(lib.getByText('Barbell back squat')).toBeVisible()
+
+  await lib.getByRole('button', { name: 'New lift' }).click()
+  const form = page.getByRole('dialog', { name: 'New lift' })
+  await form.getByLabel('Name').fill('Belt squat')
+  await form.getByLabel('Primary muscle').selectOption('quads')
+  await form.getByRole('button', { name: 'Save lift' }).click()
+
+  const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
+  await gate.getByRole('button', { name: 'Accept and continue' }).click()
+
+  await expect(form).toBeHidden()
+  await expect(lib.getByText('Belt squat')).toBeVisible()
+})
+
+test('3-step matcher previews cold, gates save behind clickwrap, and updates Today', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Build my plan' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Build my plan' })
+  await expect(dialog).toBeVisible()
+
+  await dialog.getByRole('button', { name: /3 days a week/ }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: /Balanced/ }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: /^Hotel \/ Travel/ }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+
+  // Preview works before legal acceptance and shows swaps for the travel gym.
+  await expect(dialog.getByText('3-Day Full Body')).toBeVisible()
+  await expect(dialog.getByText('Changed for this gym')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Before your first workout' })).toBeHidden()
+
+  // Saving requires clickwrap.
+  await dialog.getByRole('button', { name: 'Save this plan' }).click()
+  const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  await expect(gate).toBeVisible()
+  await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
+  await gate.getByRole('button', { name: 'Accept and continue' }).click()
+
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('button', { name: /Hotel \/ Travel/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Build my plan' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Open week plan' })).toBeVisible()
 })
 
 test('iPhone Safari gets the Add to Home Screen steps', async ({ browser }) => {

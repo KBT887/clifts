@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { DEFAULT_SETTINGS, getSettings, requestPersistence, updateSettings, type Settings } from './db'
+import { DEFAULT_SETTINGS, getSettings, listRoutines, requestPersistence, updateSettings, useLive, type Routine, type Settings } from './db'
 import { Button } from './components/Button'
 import { LegalGate, LegalPage, type RequireLegal } from './components/Legal'
 import { SettingsSheet } from './components/SettingsSheet'
@@ -8,6 +8,7 @@ import { TAB_LABELS, TabBar, type Tab } from './components/TabBar'
 import { LEGAL_VERSION, type LegalSlug } from './config/legal'
 import { SAMPLE_TODAY } from './data/sample'
 import { applyTheme, followSystemTheme } from './lib/theme'
+import { dayIndex } from './lib/week'
 import { Body } from './screens/Body'
 import { GymSheet } from './screens/GymSheet'
 import { LiftLibrary } from './screens/LiftLibrary'
@@ -15,6 +16,7 @@ import { Onboarding } from './screens/Onboarding'
 import { Planner } from './screens/Planner'
 import { RoutineEditor } from './screens/RoutineEditor'
 import { Today } from './screens/Today'
+import { safeRead, todayRoutine } from './screens/today/helpers'
 
 const legalFromHash = (): LegalSlug | null => {
   const m = location.hash.match(/^#\/(terms|privacy|medical)$/)
@@ -39,6 +41,8 @@ export default function App() {
   const [panel, setPanel] = useState(panelFromHash)
   const pending = useRef<(() => void) | null>(null)
   const hashNavigated = useRef(false)
+  const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
+  const liveTitle = routines && routines.length > 0 ? (todayRoutine(routines, dayIndex())?.name ?? 'Rest day') : SAMPLE_TODAY.title
 
   useEffect(() => {
     void getSettings().then((s) => {
@@ -131,7 +135,7 @@ export default function App() {
         }}
         onAccept={acceptLegal}
       />
-      <Sheet open={liveOpen} onClose={() => setLiveOpen(false)} title={SAMPLE_TODAY.title}>
+      <Sheet open={liveOpen} onClose={() => setLiveOpen(false)} title={liveTitle}>
         <p className="mt-1 mb-2 t-body text-muted">Set logging arrives in a later update. Today stays a preview until then.</p>
       </Sheet>
       <GymSheet open={panel === 'gym'} onClose={closePanel} requireLegal={requireLegal} />
