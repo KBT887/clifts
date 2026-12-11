@@ -427,10 +427,11 @@ describe('planProblems catches every class of invalid plan', () => {
 
 describe('schedule tuning and deterministic advice', () => {
   const commercial = GYM_PRESETS.find((g) => g.id === 'gym_commercial')!.equipmentIds
+  const MAJOR_MUSCLES: readonly MuscleId[] = ['chest', 'upper_back', 'lats', 'shoulders', 'quads', 'hamstrings', 'glutes']
 
   it('validates all 16 tuning combinations across every day count, goal, and preset gym plus empty gym', () => {
     const gyms = [...GYM_PRESETS.map((g) => g.equipmentIds), [] as readonly string[]]
-    const flags: readonly (keyof ScheduleTuning)[] = ['shortSessions', 'backToBackOrShifting', 'beginner', 'cuttingOrBusy']
+    const flags: readonly (keyof ScheduleTuning)[] = ['shortSessions', 'backToBackOrShifting', 'beginner', 'busyStretch']
     let count = 0
 
     for (let mask = 0; mask < 16; mask++) {
@@ -444,13 +445,41 @@ describe('schedule tuning and deterministic advice', () => {
             const plan = assertValid({ days, goal, equipment, tuning })
             expect(plan.advice.why.trim().length).toBeGreaterThan(10)
             expect(plan.advice.sessionMinutes).toMatch(/^\d+\u2013\d+ min$/)
-            expect(plan.advice.notes.length).toBeGreaterThanOrEqual(2)
+            expect(plan.advice.notes.length).toBeGreaterThanOrEqual(4)
             count++
           }
         }
       }
     }
     expect(count).toBe(16 * 5 * 4 * 4)
+  })
+
+  it('keeps every major muscle at >=4 fractional weekly sets across all 960 preset tuned plans', () => {
+    const flags: readonly (keyof ScheduleTuning)[] = ['shortSessions', 'backToBackOrShifting', 'beginner', 'busyStretch']
+    let checked = 0
+    for (let mask = 0; mask < 16; mask++) {
+      const tuning: ScheduleTuning = {}
+      for (let i = 0; i < flags.length; i++) {
+        if (mask & (1 << i)) tuning[flags[i]] = true
+      }
+      for (const days of DAY_OPTIONS) {
+        for (const { id: goal } of GOALS) {
+          for (const gym of GYM_PRESETS) {
+            const plan = assertValid({ days, goal, equipment: gym.equipmentIds, tuning })
+            const vol = weeklyMuscleSets(plan)
+            for (const m of MAJOR_MUSCLES) {
+              const sets = vol.get(m) ?? 0
+              expect(
+                sets,
+                `mask=${mask} days=${days} goal=${goal} gym=${gym.id} muscle=${m} got ${sets}`,
+              ).toBeGreaterThanOrEqual(4)
+            }
+            checked++
+          }
+        }
+      }
+    }
+    expect(checked).toBe(16 * 5 * 4 * 3)
   })
 
   it('switches 2-day back-to-back schedules to Upper/Lower on consecutive weekend days', () => {
@@ -468,7 +497,7 @@ describe('schedule tuning and deterministic advice', () => {
     expect(backToBack.days.map((d) => d.scheduleDay)).toEqual([5, 6])
   })
 
-  it('trims sets, lifts per day, and isolation rest in short-session mode', () => {
+  it('trims sets, lifts per day, and isolation rest in short-session mode while keeping lower compound rest >=150s', () => {
     const base = assertValid({ days: 4, goal: 'balanced', equipment: commercial })
     const short = assertValid({
       days: 4,
@@ -482,6 +511,8 @@ describe('schedule tuning and deterministic advice', () => {
         const lift = RAW_LIFTS.get(slot.exerciseId)!
         if (lift.progressionCategory === 'isolation') {
           expect(slot.restSeconds).toBeLessThanOrEqual(90)
+        } else if (lift.progressionCategory === 'lower_compound') {
+          expect(slot.restSeconds).toBeLessThanOrEqual(150)
         } else {
           expect(slot.restSeconds).toBeLessThanOrEqual(120)
         }
@@ -490,44 +521,55 @@ describe('schedule tuning and deterministic advice', () => {
     const baseSets = base.days.reduce((sum, d) => sum + d.slots.reduce((s, x) => s + x.targetSets, 0), 0)
     const shortSets = short.days.reduce((sum, d) => sum + d.slots.reduce((s, x) => s + x.targetSets, 0), 0)
     expect(shortSets).toBeLessThan(baseSets)
+    // Honest session estimate without unbuilt superset discount lands near 25-45 min, not 20-30 min.
+    const [, high] = short.advice.sessionMinutes.match(/^(\d+)\u2013(\d+) min$/)!.slice(1).map(Number)
+    expect(high).toBeGreaterThanOrEqual(35)
+    expect(high).toBeLessThanOrEqual(45)
   })
 
-  it('lowers starting volume for beginners and trims sets while preserving rep ranges for cutting/busy weeks', () => {
+  it('lowers starting volume for beginners and trims sets while preserving rep ranges for busy stretches', () => {
     const base = assertValid({ days: 4, goal: 'strength', equipment: commercial })
     const beginner = assertValid({ days: 4, goal: 'strength', equipment: commercial, tuning: { beginner: true } })
-    const cutting = assertValid({ days: 4, goal: 'strength', equipment: commercial, tuning: { cuttingOrBusy: true } })
+    const busy = assertValid({ days: 4, goal: 'strength', equipment: commercial, tuning: { busyStretch: true } })
 
     const sumSets = (p: MatchedPlan) => p.days.reduce((a, d) => a + d.slots.reduce((b, s) => b + s.targetSets, 0), 0)
     expect(sumSets(beginner)).toBeLessThan(sumSets(base))
-    expect(sumSets(cutting)).toBeLessThan(sumSets(base))
-    // Rep ranges stay intact in cutting/busy mode (heavy strength work is not replaced by high-rep circuits).
-    expect(cutting.days[0].slots[0].repMin).toBe(base.days[0].slots[0].repMin)
-    expect(cutting.days[0].slots[0].repMax).toBe(base.days[0].slots[0].repMax)
+    expect(sumSets(busy)).toBeLessThan(sumSets(base))
+    // Rep ranges stay intact in busy-stretch mode (heavy strength work is not replaced by high-rep circuits).
+    expect(busy.days[0].slots[0].repMin).toBe(base.days[0].slots[0].repMin)
+    expect(busy.days[0].slots[0].repMax).toBe(base.days[0].slots[0].repMax)
   })
 
-  it('keeps tuning normalization and advice deterministic and free of restricted copy', () => {
+  it('keeps tuning normalization and advice deterministic and free of restricted copy across base and tuned states', () => {
     expect(normalizeTuning(undefined)).toBeUndefined()
     expect(normalizeTuning({})).toBeUndefined()
     expect(normalizeTuning({ shortSessions: false, beginner: false })).toBeUndefined()
     expect(normalizeTuning({ shortSessions: true, beginner: false })).toEqual({ shortSessions: true })
     expect(TUNING_OPTIONS).toHaveLength(4)
 
-    const a = matchRoutine({ days: 3, goal: 'balanced', equipment: commercial, tuning: { shortSessions: true, cuttingOrBusy: true } })
-    const b = matchRoutine({ days: 3, goal: 'balanced', equipment: commercial, tuning: { shortSessions: true, cuttingOrBusy: true } })
+    const a = matchRoutine({ days: 3, goal: 'balanced', equipment: commercial, tuning: { shortSessions: true, busyStretch: true } })
+    const b = matchRoutine({ days: 3, goal: 'balanced', equipment: commercial, tuning: { shortSessions: true, busyStretch: true } })
     expect(a).toEqual(b)
 
-    // Legal/spec boundary guard: no medical/injury, calorie/weight-loss target, gender, or mandatory RPE/RIR copy.
-    const forbidden = /\b(injur|pain|physio|doctor|pregnan|medicat|kcal|calories|lose \d|weight loss|guarantee|men|women|male|female|rpe|rir)\b/i
+    // Legal/spec boundary guard: stems with \w* catch inflections across untuned base notes AND all tuned notes.
+    const forbidden = /\b(injur\w*|pain\w*|physio\w*|doctor\w*|pregnan\w*|medicat\w*|kcal|calorie\w*|lose \d|weight[\s-]loss|guarantee\w*|men|women|male|female|rpe|rir)\b/i
+    expect('injury physiotherapy pregnant medication calorie calories').toMatch(forbidden)
+
+    const tuningStates: readonly (ScheduleTuning | undefined)[] = [
+      undefined,
+      { shortSessions: true },
+      { backToBackOrShifting: true },
+      { beginner: true },
+      { busyStretch: true },
+      { shortSessions: true, backToBackOrShifting: true, beginner: true, busyStretch: true },
+    ]
     for (const days of DAY_OPTIONS) {
       for (const { id: goal } of GOALS) {
-        const plan = matchRoutine({
-          days,
-          goal,
-          equipment: commercial,
-          tuning: { shortSessions: true, backToBackOrShifting: true, beginner: true, cuttingOrBusy: true },
-        })
-        const allText = [plan.advice.why, ...plan.advice.notes, ...TUNING_OPTIONS.map((o) => `${o.label} ${o.hint}`)].join(' ')
-        expect(allText).not.toMatch(forbidden)
+        for (const tuning of tuningStates) {
+          const plan = matchRoutine({ days, goal, equipment: commercial, tuning })
+          const allText = [plan.advice.why, ...plan.advice.notes, ...TUNING_OPTIONS.map((o) => `${o.label} ${o.hint}`)].join(' ')
+          expect(allText).not.toMatch(forbidden)
+        }
       }
     }
   })

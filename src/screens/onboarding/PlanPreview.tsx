@@ -22,26 +22,15 @@ export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning
     )
   }
 
+  const activeHints = TUNING_OPTIONS.filter((opt) => Boolean(tuning[opt.id]))
+
   return (
     <div className="pt-2">
       <h3 className="t-num-l">{plan.templateName}</h3>
       <p className="mt-1 t-body text-muted">
-        {daysPerWeek} days a week{gymName ? ` \u00b7 ${gymName}` : ''} \u00b7 {plan.advice.sessionMinutes}
+        {daysPerWeek} days a week{gymName ? ` \u00b7 ${gymName}` : ''}{' \u00b7 '}
+        {plan.advice.sessionMinutes}
       </p>
-
-      <section className="mt-4 rounded-xl border border-line bg-surface px-4 py-3.5" aria-labelledby="onboarding-why-title">
-        <h4 id="onboarding-why-title" className="t-title">
-          Why this plan
-        </h4>
-        <p className="mt-1.5 t-body">{plan.advice.why}</p>
-        <ul className="mt-2.5 space-y-1.5 border-t border-line pt-2.5">
-          {plan.advice.notes.map((note) => (
-            <li key={note} className="t-small text-muted">
-              {note}
-            </li>
-          ))}
-        </ul>
-      </section>
 
       <section className="mt-4" aria-labelledby="onboarding-tune-title">
         <h4 id="onboarding-tune-title" className="t-small font-semibold text-muted">
@@ -55,9 +44,9 @@ export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning
                 key={opt.id}
                 type="button"
                 aria-pressed={active}
-                title={opt.hint}
+                aria-describedby={active ? `tune-hint-${opt.id}` : 'onboarding-tune-help'}
                 onClick={() => onToggleTuning(opt.id)}
-                className={`press min-h-10 rounded-full border-[1.5px] px-3.5 py-2 t-small font-semibold ${
+                className={`press min-h-12 rounded-full border-[1.5px] px-4 py-2.5 t-small font-semibold ${
                   active ? 'border-ink bg-ink text-on-ink' : 'border-line bg-surface text-ink hover-surface'
                 }`}
               >
@@ -66,6 +55,33 @@ export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning
             )
           })}
         </div>
+        {activeHints.length > 0 ? (
+          <ul className="mt-2 space-y-1">
+            {activeHints.map((opt) => (
+              <li key={opt.id} id={`tune-hint-${opt.id}`} className="t-small text-muted">
+                {opt.hint}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p id="onboarding-tune-help" className="mt-2 t-small text-muted">
+            Tap any option to adjust sets, rest, or split before saving.
+          </p>
+        )}
+      </section>
+
+      <section className="mt-4 rounded-xl border border-line bg-surface px-4 py-3.5" aria-labelledby="onboarding-why-title">
+        <h4 id="onboarding-why-title" className="t-title">
+          Why this plan
+        </h4>
+        <p className="mt-1.5 t-body">{plan.advice.why}</p>
+        <ul className="mt-2.5 space-y-1.5 border-t border-line pt-2.5">
+          {plan.advice.notes.map((note) => (
+            <li key={note} className="t-small text-muted">
+              {note}
+            </li>
+          ))}
+        </ul>
       </section>
 
       <div className="mt-5 flex flex-col gap-3">
