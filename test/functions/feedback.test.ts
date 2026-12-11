@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { onRequest, onRequestPost, webhookContent, type Env } from '../../functions/api/feedback'
+import { onRequest, onRequestPost, threadTitle, webhookContent, type Env } from '../../functions/api/feedback'
 
 const ORIGIN = 'https://clifts.example'
 
@@ -52,6 +52,9 @@ describe('POST /api/feedback', () => {
     expect(sent.allowed_mentions).toEqual({ parse: [] })
     expect(sent.content).toContain('The rest timer did not ring.')
     expect(sent.content).toContain('bug')
+    // The webhook posts into a Discord forum channel, which needs a post title.
+    expect(sent.thread_name).toBe('Bug: The rest timer did not ring.')
+    expect(sent.username).toBe("C' Lifts feedback")
     expect(init.body).not.toContain('203.0.113.7')
     // The KV key is a hash, never the raw IP.
     expect([...env.store.keys()].join()).not.toContain('203.0.113.7')
@@ -152,5 +155,18 @@ describe('webhookContent', () => {
     // Exactly one code block: the message's own backticks cannot close it.
     expect(out.match(/```/g)).toHaveLength(2)
     expect(out.endsWith('\n```')).toBe(true)
+  })
+})
+
+describe('threadTitle', () => {
+  it('labels the category, flattens whitespace and stays within 100 characters', () => {
+    expect(threadTitle('feature', 'Add  a\nplate   calculator')).toBe('Idea: Add a plate calculator')
+    expect(threadTitle('lift-request', 'Landmine press please')).toBe('Missing lift: Landmine press please')
+    const long = threadTitle('bug', 'x'.repeat(1500))
+    expect(long).toHaveLength(100)
+    expect(long.endsWith('…')).toBe(true)
+  })
+  it('cannot ping from the title', () => {
+    expect(threadTitle('bug', '@everyone look')).not.toMatch(/@everyone/)
   })
 })

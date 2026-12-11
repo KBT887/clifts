@@ -8,7 +8,7 @@ A Cloudflare Pages Function (`api/feedback.ts`). It takes the app's anonymous fe
 
 | Name | Kind | What it is |
 | :--- | :--- | :--- |
-| `FEEDBACK_WEBHOOK_URL` | Secret | The Discord (or compatible) webhook URL. |
+| `FEEDBACK_WEBHOOK_URL` | Secret | A Discord webhook URL for a **forum** channel (each message becomes its own post, titled by `threadTitle`). A plain text channel rejects `thread_name`. |
 | `IP_SALT` | Secret | A long random string. Mixed with the date and the visitor IP before hashing, so the rate-limit key never holds a raw IP. |
 | `SITE_ORIGIN` | Variable | The exact site origin, no trailing slash. Must equal `SITE_ORIGIN` in `src/config/links.ts`. Preview deployments are refused except the staging alias `https://staging.clifts.pages.dev`. |
 | `FEEDBACK_KV` | KV namespace binding | Settings > Bindings > KV namespace. Holds only rate-limit counters (expire after 10 minutes). |
