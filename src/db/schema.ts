@@ -1,4 +1,6 @@
 import Dexie, { type Table } from 'dexie'
+import type { EquipmentId } from '../data/equipment'
+import type { MuscleId } from '../data/muscles'
 import type { Unit } from '../lib/units'
 
 export interface SettingRow { key: string; value: unknown }
@@ -14,14 +16,22 @@ export interface GymProfile {
   dumbbellWeightsKg: number[]
   autoWarmupSets: boolean
 }
+export type EquipmentKind = 'barbell' | 'dumbbell' | 'cable' | 'machine' | 'bodyweight'
+export type LoadMode = 'external' | 'bodyweight_plus_extra' | 'assisted'
+export type ProgressionCategory = 'lower_compound' | 'upper_compound' | 'isolation'
 export interface Exercise {
-  id: string
+  id: string // built-in: stable snake_case slug; custom: 'custom_' + crypto.randomUUID()
   name: string
-  equipment: string
-  loadMode: string
-  requiredEquipment: string[]
-  primaryMuscles: string[]
-  aliases: string[]
+  aliases: string[] // exact default names in Strong and Hevy, for the later CSV importer
+  equipment: EquipmentKind
+  requiredEquipment: EquipmentId[]
+  loadMode: LoadMode
+  progressionCategory: ProgressionCategory
+  primaryMuscles: MuscleId[] // [0] is the one used for "replace with a similar lift"
+  secondaryMuscles: MuscleId[]
+  defaultRepRange: { min: number; max: number }
+  defaultRestSeconds: number
+  cues: { setup: string; execution: string; mistake: string } | null // null on custom lifts
   isCustom: boolean
 }
 export interface RoutineSlot {
