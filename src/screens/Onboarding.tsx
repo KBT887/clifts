@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { BodyMap } from '../components/BodyMap'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
@@ -42,6 +42,8 @@ import {
   type OnboardingAnswers,
 } from './onboarding/steps'
 
+const ImportSheet = lazy(() => import('./import/ImportSheet').then((m) => ({ default: m.ImportSheet })))
+
 export interface OnboardingProps {
   open: boolean
   onClose: () => void
@@ -64,7 +66,6 @@ function choiceButtonClass(selected: boolean) {
 function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<OnboardingProps, 'requireLegal' | 'onBuildOwn' | 'onSaved'>) {
   const topRef = useRef<HTMLDivElement>(null)
   const questionId = useId()
-  const csvNoteId = useId()
 
   const [stepIndex, setStepIndex] = useState(0)
   const [view, setView] = useState<View>('survey')
@@ -76,6 +77,7 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
   const [storedEquipment, setStoredEquipment] = useState<readonly string[] | null>(null)
   const [gymTouched, setGymTouched] = useState(false)
   const [skipOpen, setSkipOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -223,6 +225,11 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
   const handleBuildOwn = () => {
     setSkipOpen(false)
     onBuildOwn()
+  }
+
+  const handleImport = () => {
+    setSkipOpen(false)
+    requireLegal(() => setImportOpen(true))
   }
 
   const handleSave = () => {
@@ -452,16 +459,16 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
           <Button variant="primary" onClick={handleBuildOwn}>
             Build my own routine
           </Button>
-          <div className="flex flex-col gap-1.5">
-            <Button variant="secondary" disabled aria-describedby={csvNoteId}>
-              Import a Strong or Hevy CSV
-            </Button>
-            <p id={csvNoteId} className="px-1 t-small text-muted">
-              Arrives with the importer in a later update.
-            </p>
-          </div>
+          <Button variant="secondary" onClick={handleImport}>
+            Import a Strong or Hevy CSV
+          </Button>
         </div>
       </Sheet>
+      {importOpen !== null && (
+        <Suspense fallback={null}>
+          <ImportSheet open={importOpen} onClose={() => setImportOpen(false)} onDone={onSaved} />
+        </Suspense>
+      )}
     </>
   )
 }
