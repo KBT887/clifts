@@ -30,6 +30,7 @@ const LiveSession = lazy(() => import('./screens/LiveSession').then((m) => ({ de
 const Onboarding = lazy(() => import('./screens/Onboarding').then((m) => ({ default: m.Onboarding })))
 const Planner = lazy(() => import('./screens/Planner').then((m) => ({ default: m.Planner })))
 const RoutineEditor = lazy(() => import('./screens/RoutineEditor').then((m) => ({ default: m.RoutineEditor })))
+const PostWorkout = lazy(() => import('./components/PostWorkout'))
 
 const legalFromHash = (): LegalSlug | null => {
   const m = location.hash.match(/^#\/(terms|privacy|medical)$/)
@@ -51,6 +52,7 @@ export default function App() {
   const [gateOpen, setGateOpen] = useState(false)
   const [liveMode, setLiveMode] = useState<'auto' | 'open' | 'closed'>('auto')
   const [liveMountedUser, setLiveMountedUser] = useState(false)
+  const [afterFinish, setAfterFinish] = useState<Settings | null>(null)
   const [legal, setLegal] = useState(legalFromHash)
   const [panel, setPanel] = useState(panelFromHash)
   const [mountedPanels, setMountedPanels] = useState<Partial<Record<Panel, true>>>(() => {
@@ -75,7 +77,12 @@ export default function App() {
 
   const closeLive = () => {
     setLiveMode('closed')
-    void getSettings().then(setSettings)
+    const before = settings.completedWorkoutsCount
+    void getSettings().then((fresh) => {
+      setSettings(fresh)
+      // Only a finish raises the count (closing or discarding does not), so this is the one post-workout moment.
+      if (fresh.completedWorkoutsCount > before) setAfterFinish(fresh)
+    })
   }
 
   const openPanel = (next: Panel) => {
@@ -190,6 +197,11 @@ export default function App() {
             unit={settings.unitSystem}
             requireLegal={requireLegal}
           />
+        </Suspense>
+      )}
+      {afterFinish && (
+        <Suspense fallback={null}>
+          <PostWorkout key={afterFinish.completedWorkoutsCount} settings={afterFinish} onChange={change} onDone={() => setAfterFinish(null)} />
         </Suspense>
       )}
       <Suspense fallback={null}>

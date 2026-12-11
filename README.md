@@ -1,32 +1,25 @@
-# React + TypeScript + Vite
+# C' Lifts by KB
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A free, offline strength-training log that runs in your browser. No account, no analytics, no ads. Your data stays on your device.
 
-Currently, two official plugins are available:
+Inspired by GymMane by InlitX.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Develop
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```
+npm install
+npm run dev
+npm test
+npm run test:e2e
+npm run build
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Stack: React, TypeScript, Vite, Dexie (IndexedDB), as an installable PWA. See `CONTRIBUTING.md` before opening anything.
+
+## Licence
+
+Copyright (C) 2026 KB. <!-- PLACEHOLDER: Kelvin confirms the legal name or entity before the repository goes public. -->
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, version 3 of the License. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See `LICENSE` for the full text, or <https://www.gnu.org/licenses/agpl-3.0.html>.
+
+Third-party material (typeface, body illustrations, demo clips) is listed in `THIRD_PARTY_NOTICES.md`. The MoveKit demo clips are not covered by the AGPL.
