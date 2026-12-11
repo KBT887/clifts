@@ -35,11 +35,18 @@ test('Progress shows the e1RM trend, a PR and the streak after a workout; Log li
   await live.getByRole('button', { name: /Finish early/ }).click()
   await expect(live).toBeHidden()
 
-  // Progress: chart, a record and the streak line.
+  // Progress: chart, a record and the weekly streak card (7 circular day nodes + pill progress bar).
   await tab(page, 'Progress').click()
   await expect(page.getByRole('img', { name: /: \d+ sessions?, latest/ })).toBeVisible()
   await expect(page.getByText('Best e1RM')).toBeVisible()
-  await expect(page.getByText(/This week: 1 of \d+/)).toBeVisible()
+  const streakCard = page.getByTestId('progress-streak')
+  await expect(streakCard).toBeVisible()
+  await expect(streakCard.getByRole('heading', { name: 'Workout streak' })).toBeVisible()
+  await expect(streakCard.getByTestId('progress-streak-count')).toHaveText('1 week')
+  await expect(streakCard.getByRole('list', { name: 'Workouts this week' }).locator('li')).toHaveCount(7)
+  await expect(streakCard.locator('[data-done="true"]')).toHaveCount(1)
+  await expect(streakCard.getByRole('progressbar', { name: 'Weekly workout target' })).toHaveAttribute('aria-valuenow', '1')
+  await expect(streakCard.getByText(/This week: 1 of \d+/)).toBeVisible()
 
   // Log: the session is listed; edit a set, then delete a set, then the whole workout.
   await tab(page, 'Log').click()
