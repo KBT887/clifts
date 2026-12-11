@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { nameKey } from '../lib/import/match'
+import { HISTORY_REASON, STARTER_REASON } from '../lib/progression'
 import { parseImportCsv, type ImportWorkout } from '../lib/import/parse'
 import { importWorkouts, type LiftChoice } from './importer'
-import { ensureGymProfiles, saveRoutine, seedBuiltInLifts } from './index'
+import { discardActiveSession, ensureGymProfiles, getActiveGymProfile, saveRoutine, seedBuiltInLifts, startActiveSession } from './index'
 import { db } from './schema'
 import manifestText from '../lib/import/fixtures/manifest.json?raw'
 
@@ -132,6 +133,36 @@ describe('importWorkouts', () => {
     ]
     const res = await importWorkouts({ format: 'strong', workouts, unknownUnit: 'lb', halveDumbbells: false, choices: {} })
     expect(res.targetsSeeded).toBe(0)
+    expect(await db.progressionState.get(live.stateKey)).toEqual(live)
+  })
+  it('a plan built after the import starts each lift from its last imported session, never over a real target', async () => {
+    const r = await parse([STRONG_HEAD, ...[8, 8, 7].map((reps, i) => strongRow('2024-01-15 18:00:00', 'Bench Press (Barbell)', String(i + 1), 155, reps))].join('\n'))
+    await importWorkouts({ format: r.format, workouts: r.workouts, unknownUnit: 'lb', halveDumbbells: false, choices: {} })
+    // Seeded on the default 5-8 range; the plan below uses 6-8 and adds squat, which was never logged.
+    const routine = await saveRoutine({
+      name: 'Full',
+      scheduleDays: [0],
+      slots: [
+        { exerciseId: 'barbell_bench_press', order: 0, targetSets: 3, repMin: 6, repMax: 8, restSeconds: 120 },
+        { exerciseId: 'barbell_back_squat', order: 1, targetSets: 3, repMin: 5, repMax: 8, restSeconds: 120 },
+      ],
+    })
+    const gym = await getActiveGymProfile()
+    const first = (s: Awaited<ReturnType<typeof startActiveSession>>, i: number) => s.draftSets.find((d) => d.slotIndex === i && d.setType === 'working')?.weight
+    const started = await startActiveSession({ routine, gym, unit: 'lb' })
+    expect(await db.progressionState.get('barbell_bench_press::6-8')).toBeUndefined()
+    expect([first(started, 0), started.slots?.[0].reasonSummary]).toEqual([155, HISTORY_REASON])
+    expect([first(started, 1), started.slots?.[1].reasonSummary]).toEqual([45, STARTER_REASON])
+    await discardActiveSession()
+
+    // A real C' Lifts target for the slot wins over history.
+    const live = {
+      stateKey: 'barbell_bench_press::6-8', exerciseId: 'barbell_bench_press', repRangeKey: '6-8', currentTargetWeightKg: 79.38, currentTargetDisplayWeight: 175,
+      currentUnit: 'lb' as const, consecutiveMissCount: 0, pendingResetConfirm: false, tempRepMaxBonus: 0, lastEvaluatedSessionId: null, reasonSummary: 'live',
+    }
+    await db.progressionState.put(live)
+    const again = await startActiveSession({ routine, gym, unit: 'lb' })
+    expect([first(again, 0), again.slots?.[0].reasonSummary]).toEqual([175, 'live'])
     expect(await db.progressionState.get(live.stateKey)).toEqual(live)
   })
 })

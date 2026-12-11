@@ -1,6 +1,5 @@
 import { barAndPlates, type EquipmentKind, type GymProfile, type LoadMode, type ProgressionState, type UnitSystem } from '../db'
 import { DEFAULT_BAR, DEFAULT_PLATES, loadBar } from '../lib/plates'
-import { STARTER_REASON } from '../lib/progression'
 import { displayWeightIn } from '../lib/units'
 import { loadKindFor } from '../screens/today/helpers'
 import { MiniLoad } from './MiniLoad'
@@ -23,8 +22,8 @@ export function PlannedLiftRow({
   unit: UnitSystem
   gym?: GymProfile
   progression?: ProgressionState
-  /** Light first-time weight (`starterWeight`) shown when there is no progression state yet. */
-  starter?: number
+  /** First weight and its reason (last logged session, else a light start) when there is no progression state yet. */
+  starter?: { weight: number; reason: string }
 }) {
   const kind = loadKindFor(equipment)
   const weight = progression
@@ -36,7 +35,7 @@ export function PlannedLiftRow({
         },
         unit,
       )
-    : starter
+    : starter?.weight
 
   const { bar: barWeight, plates: availablePlates } = gym ? barAndPlates(gym, unit) : { bar: DEFAULT_BAR[unit], plates: DEFAULT_PLATES[unit] }
   const bar = kind === 'barbell' && weight !== undefined ? loadBar(weight, barWeight, availablePlates) : null
@@ -78,8 +77,8 @@ export function PlannedLiftRow({
           ? progression.reasonSummary
           : loadMode === 'bodyweight_plus_extra'
             ? 'Start at bodyweight (0 added)'
-            : starter !== undefined
-              ? STARTER_REASON
+            : starter
+              ? starter.reason
               : 'Weight is set on your first workout'}
       </p>
     </li>
