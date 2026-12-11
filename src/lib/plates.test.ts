@@ -96,7 +96,8 @@ describe('loadBar, every default plate subset', () => {
     }
     expect(cases).toBe(12288 + 22400)
     expect(cases).toBe(34688)
-  })
+    // Needs about 3.3 s alone; the default 5 s limit trips when the whole suite runs in parallel.
+  }, 30_000)
 
   it('loads every one of those totals with the full default sets', () => {
     for (const t of lbTotals) expect(loadBar(t, 45, DEFAULT_PLATES.lb).loadable).toBe(true)
