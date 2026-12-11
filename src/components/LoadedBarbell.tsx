@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { barAndPlates, type Exercise, type GymProfile, type UnitSystem } from '../db'
 import { primaryEquipmentId } from '../lib/liftEquipment'
 import { DEFAULT_BAR, DEFAULT_PLATES, loadBar } from '../lib/plates'
@@ -33,6 +33,72 @@ function summarizePlates(plates: readonly number[]): string {
     else counts.push([p, 1])
   }
   return counts.map(([w, c]) => (c > 1 ? `${c}×${w}` : String(w))).join(' + ')
+}
+
+/**
+ * Empty Olympic bar, seen whole as it sits in a rack: 50 mm sleeves with end caps, collar flanges, a 28 mm shaft with
+ * crosshatch grip knurling, a smooth centre with a short centre knurl, and the two grip ring marks.
+ * Proportions follow a 2.2 m bar (sleeves about 19% of the length each); thickness is exaggerated so it reads at 390 px.
+ */
+function EmptyBar({ uid, readout }: { uid: string; readout: ReactNode }) {
+  const steel = `${uid}-ev`
+  const knurl = `${uid}-kn`
+  const cy = 82
+  const c = 170 // shaft centre
+  const steelRect = (x: number, w: number, h: number, rx: number) => (
+    <rect x={x} y={cy - h / 2} width={w} height={h} rx={rx} fill={`url(#${steel})`} stroke="var(--hw-groove)" strokeWidth="0.85" />
+  )
+  const knurlRect = (x1: number, x2: number) => <rect x={x1} y={cy - 4} width={x2 - x1} height="8" fill={`url(#${knurl})`} />
+  const ring = (x: number) => <rect x={x - 1.2} y={cy - 4} width="2.4" height="8" fill={`url(#${steel})`} />
+  return (
+    <svg viewBox="0 0 340 120" className="block h-auto w-full" aria-hidden="true">
+      <defs>
+        <linearGradient id={steel} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="var(--hw-steel-mid)" />
+          <stop offset="0.26" stopColor="var(--hw-steel-hi)" />
+          <stop offset="0.54" stopColor="var(--hw-steel-mid)" />
+          <stop offset="0.84" stopColor="var(--hw-steel-lo)" />
+          <stop offset="1" stopColor="var(--hw-steel-rim)" />
+        </linearGradient>
+        <pattern id={knurl} width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <path d="M0 0V2.2M0 0H2.2" stroke="rgb(0 0 0 / 0.42)" strokeWidth="0.7" />
+        </pattern>
+      </defs>
+
+      {/* Soft contact shadow under the bar */}
+      <ellipse cx={c} cy={cy + 21} rx="158" ry="2.6" fill="rgb(0 0 0 / 0.16)" />
+
+      {/* Shaft: smooth steel, then knurl zones, then the smooth ring marks cut back in */}
+      {steelRect(70, 200, 9, 2)}
+      {knurlRect(84, c - 29)}
+      {knurlRect(c - 8, c + 8)}
+      {knurlRect(c + 29, 256)}
+      {ring(c - 58)}
+      {ring(c + 58)}
+      <line x1="71" y1={cy - 2.6} x2="269" y2={cy - 2.6} stroke="var(--hw-edge)" strokeWidth="0.8" strokeLinecap="round" opacity="0.7" />
+
+      {/* Loading sleeves with machined grooves */}
+      {steelRect(7, 58, 17, 3.2)}
+      {steelRect(275, 58, 17, 3.2)}
+      {[16, 58, 282, 324].map((x) => (
+        <line key={x} x1={x} y1={cy - 7.5} x2={x} y2={cy + 7.5} stroke="rgb(0 0 0 / 0.28)" strokeWidth="0.9" />
+      ))}
+      <line x1="9" y1={cy - 5.6} x2="63" y2={cy - 5.6} stroke="var(--hw-edge)" strokeWidth="1.1" strokeLinecap="round" />
+      <line x1="277" y1={cy - 5.6} x2="331" y2={cy - 5.6} stroke="var(--hw-edge)" strokeWidth="1.1" strokeLinecap="round" />
+
+      {/* End caps */}
+      <rect x="3.5" y={cy - 6.5} width="5" height="13" rx="2" fill="var(--hw-steel-lo)" stroke="var(--hw-groove)" strokeWidth="0.8" />
+      <rect x="331.5" y={cy - 6.5} width="5" height="13" rx="2" fill="var(--hw-steel-lo)" stroke="var(--hw-groove)" strokeWidth="0.8" />
+
+      {/* Collar flanges (the sleeve stops) */}
+      {steelRect(64, 7, 28, 2.2)}
+      {steelRect(269, 7, 28, 2.2)}
+      <line x1="66" y1={cy - 12} x2="69" y2={cy - 12} stroke="var(--hw-edge)" strokeWidth="1" strokeLinecap="round" />
+      <line x1="271" y1={cy - 12} x2="274" y2={cy - 12} stroke="var(--hw-edge)" strokeWidth="1" strokeLinecap="round" />
+
+      {readout}
+    </svg>
+  )
 }
 
 /**
@@ -88,6 +154,20 @@ export function LoadedBarbell({ exercise, weight, unit, gym, onSnapWeight }: Loa
             : `Empty ${barWeight} ${unit} bar`
           : `Not loadable with ${gym?.name ?? 'this gym'}'s plates`
 
+    const readout = (
+      <text
+        x="335"
+        y="34"
+        textAnchor="end"
+        style={{ fill: 'var(--text-ink)', font: '800 36px "Archivo Variable", system-ui, sans-serif', fontStretch: '125%', letterSpacing: '-0.8px' }}
+      >
+        {weight !== null ? weight : '—'}
+        <tspan dx="4" style={{ fontSize: '15px', fontWeight: 600, fill: 'var(--text-muted)', letterSpacing: 0 }}>
+          {unit}
+        </tspan>
+      </text>
+    )
+
     return (
       <div className="mt-2">
         <div
@@ -95,6 +175,9 @@ export function LoadedBarbell({ exercise, weight, unit, gym, onSnapWeight }: Loa
           role="img"
           aria-label={weight !== null ? `Plate stack for ${weight} ${unit}: ${caption}` : 'Empty barbell'}
         >
+          {drawn.length === 0 ? (
+            <EmptyBar uid={uid} readout={readout} />
+          ) : (
           <svg viewBox={`0 0 340 ${viewH}`} className="block h-auto w-full" aria-hidden="true">
             <defs>
               <linearGradient id={gSteelV} x1="0" y1="0" x2="0" y2="1">
@@ -171,19 +254,9 @@ export function LoadedBarbell({ exercise, weight, unit, gym, onSnapWeight }: Loa
             <rect x={collarX} y={cy - 17.5} width="11" height="35" rx="2.6" fill={`url(#${gSteelV})`} stroke="var(--hw-groove)" strokeWidth="0.95" />
             <line x1={collarX + 5.5} y1={cy - 15.5} x2={collarX + 5.5} y2={cy + 15.5} stroke="rgb(0 0 0 / 0.34)" strokeWidth="1.1" />
 
-            {/* Total weight readout */}
-            <text
-              x="335"
-              y="34"
-              textAnchor="end"
-              style={{ fill: 'var(--text-ink)', font: '800 36px "Archivo Variable", system-ui, sans-serif', fontStretch: '125%', letterSpacing: '-0.8px' }}
-            >
-              {weight !== null ? weight : '—'}
-              <tspan dx="4" style={{ fontSize: '15px', fontWeight: 600, fill: 'var(--text-muted)', letterSpacing: 0 }}>
-                {unit}
-              </tspan>
-            </text>
+            {readout}
           </svg>
+          )}
         </div>
 
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
