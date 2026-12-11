@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openApp } from './open-app.js'
 
 const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
 
@@ -18,7 +19,7 @@ test('Progress shows the e1RM trend, a PR and the streak after a workout; Log li
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 
-  await page.goto('/')
+  await openApp(page)
   await tab(page, 'Progress').click()
   await expect(page.getByText('Finish a workout and your progress shows up here.')).toBeVisible()
   await tab(page, 'Log').click()

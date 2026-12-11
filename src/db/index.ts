@@ -59,6 +59,7 @@ export interface Settings {
   lastBackupAt: string | null
   starPromptDismissedAt: string | null
   installGuideDismissedAt: string | null
+  firstBuilderDoneAt: string | null // set when the auto-opened plan builder is first left; it never auto-opens again
   onboardingProfile: { daysPerWeek: number; focus: string; equipment: string[]; tuning?: ScheduleTuning } | null
   bodyFigure?: BodyFigure // missing means 'mixed'
   firstName?: string // optional, trimmed, max 30 chars; empty or missing means no name
@@ -74,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastBackupAt: null,
   starPromptDismissedAt: null,
   installGuideDismissedAt: null,
+  firstBuilderDoneAt: null,
   onboardingProfile: null,
   bodyFigure: 'mixed', // listed so updateSettings accepts the key
   firstName: '', // same; '' is how a saved name is cleared

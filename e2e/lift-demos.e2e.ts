@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { openApp } from './open-app.js'
 
 const HAS_CLIPS = existsSync('public/demos/dumbbell_goblet_squat.mp4')
 
 async function openSheet(page: Page, lift: string) {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Body', exact: true }).click()
   await page.getByRole('button', { name: /^Quads/ }).click()
   await page.getByRole('button', { name: 'Show lifts for 1 muscle' }).click()

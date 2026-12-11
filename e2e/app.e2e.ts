@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openApp } from './open-app.js'
 
 const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
 
@@ -43,7 +44,7 @@ test('cold load makes zero requests to any other origin and logs no errors', asy
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(e.message))
 
-  await page.goto('/')
+  await openApp(page)
   await expect(page.getByRole('heading', { name: 'Upper A' })).toBeVisible()
   await page.waitForLoadState('networkidle')
   // A CSP violation (say, an inline script) would show up here as a console error.
@@ -52,7 +53,7 @@ test('cold load makes zero requests to any other origin and logs no errors', asy
 })
 
 test('works offline after the first load', async ({ page, context }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
@@ -69,7 +70,7 @@ test('works offline after the first load', async ({ page, context }) => {
 })
 
 test('Start workout is blocked until the clickwrap is accepted', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Start workout' }).click()
 
   const gate = page.getByRole('dialog', { name: 'Before your first workout' })
@@ -99,7 +100,7 @@ test('Start workout is blocked until the clickwrap is accepted', async ({ page }
 })
 
 test('Import backup also opens the clickwrap first', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Import backup' }).click()
   const gate = page.getByRole('dialog', { name: 'Before your first workout' })
@@ -115,7 +116,7 @@ test('Import backup also opens the clickwrap first', async ({ page }) => {
 })
 
 test('the clickwrap links open the legal pages, marked as drafts', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Start workout' }).click()
   const gate = page.getByRole('dialog', { name: 'Before your first workout' })
   for (const name of ['Terms of Use', 'Privacy Policy', 'Medical Disclaimer']) {
@@ -131,7 +132,7 @@ test('the clickwrap links open the legal pages, marked as drafts', async ({ page
 
 test('the theme toggle switches data-theme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
-  await page.goto('/')
+  await openApp(page)
   const html = page.locator('html')
   await expect(html).toHaveAttribute('data-theme', 'dark')
 
@@ -146,7 +147,7 @@ test('the theme toggle switches data-theme', async ({ page }) => {
 })
 
 test('Delete all data needs DELETE typed before it runs', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Light' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
@@ -168,7 +169,7 @@ test('Delete all data needs DELETE typed before it runs', async ({ page }) => {
 })
 
 test('tabs switch screens and each shows its own heading', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Body', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Body' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Start workout' })).toBeHidden()
@@ -182,7 +183,7 @@ test('tabs switch screens and each shows its own heading', async ({ page }) => {
 })
 
 test('gym profiles switch in 1 tap and plate edits feed the Today bar load', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   // Fresh install: the sample day shows light first-time starts, never made-up history (bench = empty 45 lb bar).
   await expect(page.getByText('A light first-time start you can change.').first()).toBeVisible()
   await expect(page.getByText(/last time/)).toHaveCount(0)
@@ -225,7 +226,7 @@ test('gym profiles switch in 1 tap and plate edits feed the Today bar load', asy
 })
 
 test('Body muscle picker filters lifts and custom lifts can be created offline', async ({ page, context }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
@@ -257,7 +258,7 @@ test('Body muscle picker filters lifts and custom lifts can be created offline',
 })
 
 test('5-step plan builder previews cold, gates save behind clickwrap, and updates Today', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Build my plan' }).click()
   const dialog = page.getByRole('dialog', { name: 'Build my plan' })
   await expect(dialog).toBeVisible()
@@ -311,7 +312,7 @@ test('iPhone Safari gets the Add to Home Screen steps', async ({ browser }) => {
     viewport: { width: 390, height: 844 },
   })
   const page = await context.newPage()
-  await page.goto('/')
+  await openApp(page)
   const card = page.getByRole('region', { name: 'Install on your phone' })
   await expect(card.getByText('Scroll down and tap Add to Home Screen.')).toBeVisible()
   await expect(card.getByText('Keep Open as Web App switched on.')).toBeVisible()
@@ -321,7 +322,7 @@ test('iPhone Safari gets the Add to Home Screen steps', async ({ browser }) => {
 })
 
 test('Body tab draws both views and the figure choice switches the art and survives a reload', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('button', { name: 'Body', exact: true }).click()
   const front = page.getByRole('img', { name: 'Front view' })
   const back = page.getByRole('img', { name: 'Back view' })
