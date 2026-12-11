@@ -271,3 +271,27 @@ test('iPhone Safari gets the Add to Home Screen steps', async ({ browser }) => {
   await expect(card).toBeHidden()
   await context.close()
 })
+
+test('Body tab draws both views and the figure choice switches the art and survives a reload', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Body', exact: true }).click()
+  const front = page.getByRole('img', { name: 'Front view' })
+  const back = page.getByRole('img', { name: 'Back view' })
+  // Mixed by default: the male front next to the female back.
+  await expect(front).toHaveAttribute('data-figure', 'male')
+  await expect(back).toHaveAttribute('data-figure', 'female')
+  await expect(front.locator('path').first()).toBeVisible()
+  await expect(back.locator('path').first()).toBeVisible()
+
+  const figure = page.getByRole('group', { name: 'Muscle map figure' })
+  await expect(figure.getByRole('button', { name: 'Mixed' })).toHaveAttribute('aria-pressed', 'true')
+  await figure.getByRole('button', { name: 'Female', exact: true }).click()
+  await expect(front).toHaveAttribute('data-figure', 'female')
+  await expect(back).toHaveAttribute('data-figure', 'female')
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Body', exact: true }).click()
+  await expect(page.getByRole('group', { name: 'Muscle map figure' }).getByRole('button', { name: 'Female', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('img', { name: 'Front view' })).toHaveAttribute('data-figure', 'female')
+  await expect(page.getByRole('img', { name: 'Back view' })).toHaveAttribute('data-figure', 'female')
+})

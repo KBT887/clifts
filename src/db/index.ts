@@ -10,6 +10,8 @@ import type { ScheduleTuning } from '../lib/matcher'
 
 export type UnitSystem = 'lb' | 'kg'
 export type ThemePref = 'dark' | 'light' | 'system'
+/** Which body the muscle map draws. A drawing choice only: never read by the matcher, templates or advice. */
+export type BodyFigure = 'female' | 'male' | 'mixed'
 
 export interface Settings {
   unitSystem: UnitSystem
@@ -22,6 +24,7 @@ export interface Settings {
   starPromptDismissedAt: string | null
   installGuideDismissedAt: string | null
   onboardingProfile: { daysPerWeek: number; focus: string; equipment: string[]; tuning?: ScheduleTuning } | null
+  bodyFigure?: BodyFigure // missing means 'mixed'
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -35,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   starPromptDismissedAt: null,
   installGuideDismissedAt: null,
   onboardingProfile: null,
+  bodyFigure: 'mixed', // listed so updateSettings accepts the key
 }
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024
