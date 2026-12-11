@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Routine } from '../db/schema'
-import { epley, inRange, liftPrs, liftSeries, plannedPerWeek, weeklyStreak, type SetRow } from './analytics'
+import { epley, inRange, liftPrs, liftSeries, newRecord, plannedPerWeek, sessionVolume, weeklyStreak, type SetRow } from './analytics'
 import { makeStoredWeight, type Unit } from './units'
 
 const set = (w: number, reps: number, at: string, over: Partial<SetRow> & { unit?: Unit } = {}): SetRow => {
@@ -118,5 +118,34 @@ describe('inRange', () => {
   it('All keeps everything; empty stays empty', () => {
     expect(days('All')).toHaveLength(8)
     expect(inRange([], '1M', now)).toEqual([])
+  })
+})
+
+describe('sessionVolume', () => {
+  it('sums weight x reps over working and failure sets only', () => {
+    const sets = [set(100, 5, '2026-01-05T10:00:00Z'), set(50, 10, '2026-01-05T10:05:00Z', { setType: 'failure' }), set(45, 10, '2026-01-05T10:06:00Z', { setType: 'warmup' })]
+    expect(sessionVolume(sets, 'lb')).toBe(1000)
+    expect(sessionVolume([], 'lb')).toBe(0)
+  })
+})
+
+describe('newRecord', () => {
+  const bench = { loadMode: 'external' } as const
+  const pushUp = { loadMode: 'bodyweight_plus_extra' } as const
+  const prior = [set(135, 5, '2026-01-01T10:00:00Z')]
+  it('reports a better e1RM against earlier sessions', () => {
+    expect(newRecord([set(145, 5, '2026-02-01T10:00:00Z')], prior, bench, 'lb')).toEqual({ metric: 'e1rm', value: 169.2 })
+  })
+  it('reports nothing for a tie or a lower best', () => {
+    expect(newRecord([set(135, 5, '2026-02-01T10:00:00Z')], prior, bench, 'lb')).toBeNull()
+    expect(newRecord([set(125, 5, '2026-02-01T10:00:00Z')], prior, bench, 'lb')).toBeNull()
+  })
+  it('reports nothing on the first-ever session of a lift', () => {
+    expect(newRecord([set(300, 5, '2026-02-01T10:00:00Z')], [], bench, 'lb')).toBeNull()
+  })
+  it('uses most reps for bodyweight lifts and ignores warm-ups', () => {
+    const before = [set(0, 20, '2026-01-01T10:00:00Z')]
+    expect(newRecord([set(0, 25, '2026-02-01T10:00:00Z')], before, pushUp, 'lb')).toEqual({ metric: 'reps', value: 25 })
+    expect(newRecord([set(0, 30, '2026-02-01T10:00:00Z', { setType: 'warmup' })], before, pushUp, 'lb')).toBeNull()
   })
 })
