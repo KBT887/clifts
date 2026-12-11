@@ -11,7 +11,7 @@ export interface PlannerProps {
   open: boolean
   onClose: () => void
   requireLegal: RequireLegal
-  /** Opens the 3-step matcher to build a new plan. */
+  /** Opens the 4-step plan builder to build a new plan. */
   onOpenBuild: () => void
 }
 
