@@ -54,7 +54,8 @@ describe('POST /api/feedback', () => {
     expect(sent.content).toContain('bug')
     // The webhook posts into a Discord forum channel, which needs a post title.
     expect(sent.thread_name).toBe('Bug: The rest timer did not ring.')
-    expect(sent.username).toBe("C' Lifts feedback")
+    // No username override: posts carry the name set on the webhook in Discord (Casper).
+    expect(sent).not.toHaveProperty('username')
     expect(init.body).not.toContain('203.0.113.7')
     // The KV key is a hash, never the raw IP.
     expect([...env.store.keys()].join()).not.toContain('203.0.113.7')
