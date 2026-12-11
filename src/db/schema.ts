@@ -57,6 +57,38 @@ export interface PlanDay {
   slots: RoutineSlot[]
 }
 export type SetType = 'warmup' | 'working' | 'drop' | 'failure'
+export interface DraftSet {
+  id: string
+  slotIndex: number
+  exerciseId: string
+  repRangeKey: string
+  setOrder: number
+  setType: SetType
+  weight: number | null
+  unit: Unit
+  reps: number
+  completed: boolean
+  completedAt: string | null
+}
+export interface SessionSlot {
+  slotIndex: number
+  exerciseId: string
+  originalExerciseId: string
+  targetSets: number
+  repMin: number
+  repMax: number
+  restSeconds: number
+  incrementOverrideKg?: number
+  isOffDayFrozen: boolean
+  reasonSummary: string
+  pendingResetWeight: number | null
+  tempRepMaxBonus: number
+}
+export interface SwappedSlot {
+  slotIndex: number
+  fromExerciseId: string
+  toExerciseId: string
+}
 export interface ActiveSession {
   id: 'current'
   routineId: string | null
@@ -64,8 +96,12 @@ export interface ActiveSession {
   startedAt: string
   isOffDayFrozen: boolean
   restTimerEndAt: string | null
-  draftSets: unknown[]
-  swappedSlots: unknown[]
+  restDurationSeconds?: number
+  activeSlotIndex?: number
+  unit?: Unit
+  slots?: SessionSlot[]
+  draftSets: DraftSet[]
+  swappedSlots: SwappedSlot[]
 }
 export interface Session {
   id: string
@@ -130,7 +166,7 @@ export class CLiftsDB extends Dexie {
   declare progressionState: Table<ProgressionState, string>
 
   constructor() {
-    super('CLiftsDB')
+    super('CLiftsDB', { chromeTransactionDurability: 'strict' })
     this.version(1).stores({
       settings: 'key',
       gymProfiles: 'id',

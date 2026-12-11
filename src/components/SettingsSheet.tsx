@@ -196,7 +196,7 @@ export function SettingsSheet({
       </Sheet>
 
       <Sheet open={installOpen} onClose={() => setInstallOpen(false)} title="Install on your phone">
-        <InstallGuide variant="sheet" />
+        <InstallGuide variant="sheet" completedWorkouts={settings.completedWorkoutsCount} />
       </Sheet>
     </>
   )

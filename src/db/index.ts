@@ -1,9 +1,44 @@
 // Data-layer contract for Milestone 1. UI code imports ONLY from 'src/db'.
 
 export { seedBuiltInLifts, listLifts, createCustomLift, updateCustomLift, deleteCustomLift, type CustomLiftInput } from './lifts'
-export type { Exercise, EquipmentKind, LoadMode, ProgressionCategory, GymProfile, Routine, RoutineSlot, PlanDay, LoggedSet } from './schema'
+export type {
+  ActiveSession,
+  DraftSet,
+  Exercise,
+  EquipmentKind,
+  LoadMode,
+  ProgressionCategory,
+  GymProfile,
+  ProgressionState,
+  Routine,
+  RoutineSlot,
+  PlanDay,
+  Session,
+  SessionSlot,
+  SetType,
+  LoggedSet,
+} from './schema'
 export { ensureGymProfiles, listGymProfiles, getActiveGymProfile, setActiveGymProfile, createGymProfile, updateGymProfile, deleteGymProfile, barAndPlates } from './gym'
 export { listRoutines, saveRoutine, deleteRoutine, assignDay, replacePlan } from './routines'
+export {
+  getActiveSession,
+  listProgressionStates,
+  listExerciseHistory,
+  startActiveSession,
+  saveActiveSession,
+  updateDraftSet,
+  logDraftSet,
+  addDraftSet,
+  toggleSessionOffDay,
+  updateRestTimer,
+  setActiveSlot,
+  replaceSessionSlot,
+  resolveSessionReset,
+  finishActiveSession,
+  discardActiveSession,
+  type ExerciseHistoryEntry,
+  type FinishSessionResult,
+} from './sessions'
 export { useLive } from './useLive'
 import { db, PRIMARY_KEYS, TABLE_NAMES, type LoggedSet, type TableName } from './schema'
 import type { ScheduleTuning } from '../lib/matcher'

@@ -209,6 +209,42 @@ export function GymEditor({
             )}
           </form>
 
+          <section className="mt-5 border-t border-line pt-4">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={profile.autoWarmupSets}
+              onClick={() => {
+                setEquipError(null)
+                requireLegal(() => {
+                  void updateGymProfile(profile.id, { autoWarmupSets: !profile.autoWarmupSets }).catch((err: unknown) => {
+                    setEquipError(err instanceof Error ? err.message : 'Could not update warm-up setting.')
+                  })
+                })
+              }}
+              className="press hover-surface flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-left"
+            >
+              <span className="min-w-0">
+                <span className="block t-strong">Auto warm-up sets</span>
+                <span className="block t-small text-muted">
+                  Adds 50% × 5 and 75% × 3 ramp sets on compounds at 95 lb / 45 kg or above.
+                </span>
+              </span>
+              <span
+                aria-hidden="true"
+                className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 ${
+                  profile.autoWarmupSets ? 'bg-ink' : 'border border-line-strong bg-surface-2'
+                }`}
+              >
+                <span
+                  className={`block size-5 rounded-full transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${
+                    profile.autoWarmupSets ? 'translate-x-5 bg-on-ink' : 'translate-x-0 bg-muted'
+                  }`}
+                />
+              </span>
+            </button>
+          </section>
+
           <section className="mt-6 border-t border-line pt-5" aria-labelledby="equipment-heading">
             <div className="flex items-baseline justify-between gap-2">
               <h3 id="equipment-heading" className="t-title">

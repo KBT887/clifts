@@ -1,12 +1,21 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { DEFAULT_SETTINGS, getSettings, listRoutines, requestPersistence, updateSettings, useLive, type Routine, type Settings } from './db'
+import {
+  DEFAULT_SETTINGS,
+  getActiveSession,
+  getSettings,
+  listRoutines,
+  requestPersistence,
+  updateSettings,
+  useLive,
+  type ActiveSession,
+  type Routine,
+  type Settings,
+} from './db'
 import { Button } from './components/Button'
 import { LegalGate, LegalPage, type RequireLegal } from './components/Legal'
 import { SettingsSheet } from './components/SettingsSheet'
-import { Sheet } from './components/Sheet'
 import { TAB_LABELS, TabBar, type Tab } from './components/TabBar'
 import { LEGAL_VERSION, type LegalSlug } from './config/legal'
-import { SAMPLE_TODAY } from './data/sample'
 import { applyTheme, followSystemTheme } from './lib/theme'
 import { dayIndex } from './lib/week'
 import { Today } from './screens/Today'
@@ -15,6 +24,7 @@ import { safeRead, todayRoutine } from './screens/today/helpers'
 const Body = lazy(() => import('./screens/Body').then((m) => ({ default: m.Body })))
 const GymSheet = lazy(() => import('./screens/GymSheet').then((m) => ({ default: m.GymSheet })))
 const LiftLibrary = lazy(() => import('./screens/LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
+const LiveSession = lazy(() => import('./screens/LiveSession').then((m) => ({ default: m.LiveSession })))
 const Onboarding = lazy(() => import('./screens/Onboarding').then((m) => ({ default: m.Onboarding })))
 const Planner = lazy(() => import('./screens/Planner').then((m) => ({ default: m.Planner })))
 const RoutineEditor = lazy(() => import('./screens/RoutineEditor').then((m) => ({ default: m.RoutineEditor })))
@@ -37,7 +47,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('workout')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [gateOpen, setGateOpen] = useState(false)
-  const [liveOpen, setLiveOpen] = useState(false)
+  const [liveMode, setLiveMode] = useState<'auto' | 'open' | 'closed'>('auto')
+  const [liveMountedUser, setLiveMountedUser] = useState(false)
   const [legal, setLegal] = useState(legalFromHash)
   const [panel, setPanel] = useState(panelFromHash)
   const [mountedPanels, setMountedPanels] = useState<Partial<Record<Panel, true>>>(() => {
@@ -47,7 +58,23 @@ export default function App() {
   const pending = useRef<(() => void) | null>(null)
   const hashNavigated = useRef(false)
   const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
-  const liveTitle = routines && routines.length > 0 ? (todayRoutine(routines, dayIndex())?.name ?? 'Rest day') : SAMPLE_TODAY.title
+  const activeSession = useLive(() => safeRead<ActiveSession | undefined>(() => getActiveSession(), undefined), [])
+  const activeLoggedCount = activeSession ? activeSession.draftSets.filter((s) => s.completed).length : 0
+  const currentRoutine = routines && routines.length > 0 ? (todayRoutine(routines, dayIndex()) ?? routines[0]) : null
+
+  const autoResume = liveMode === 'auto' && activeLoggedCount > 0
+  const liveOpen = liveMode === 'open' || autoResume
+  const liveMounted = liveMountedUser || autoResume
+
+  const openLive = () => {
+    setLiveMountedUser(true)
+    setLiveMode('open')
+  }
+
+  const closeLive = () => {
+    setLiveMode('closed')
+    void getSettings().then(setSettings)
+  }
 
   const openPanel = (next: Panel) => {
     setMountedPanels((prev) => (prev[next] ? prev : { ...prev, [next]: true }))
@@ -119,9 +146,11 @@ export default function App() {
             settings={settings}
             onOpenSettings={() => setSettingsOpen(true)}
             onDismissInstall={() => change({ installGuideDismissedAt: new Date().toISOString() })}
+            onBackupSaved={(iso) => change({ lastBackupAt: iso })}
             onOpenGym={() => openPanel('gym')}
             onOpenPlan={() => openPanel('plan')}
             onOpenBuild={() => openPanel('build')}
+            onResumeWorkout={openLive}
           />
         ) : tab === 'body' ? (
           <Suspense fallback={null}>
@@ -137,7 +166,9 @@ export default function App() {
 
       {tab === 'workout' && (
         <div className="border-t border-line bg-canvas px-6 py-3">
-          <Button onClick={() => requireLegal(() => setLiveOpen(true))}>Start workout</Button>
+          <Button onClick={() => requireLegal(openLive)}>
+            {activeLoggedCount > 0 ? 'Resume workout' : 'Start workout'}
+          </Button>
         </div>
       )}
       <TabBar tab={tab} onChange={setTab} />
@@ -151,9 +182,17 @@ export default function App() {
         }}
         onAccept={acceptLegal}
       />
-      <Sheet open={liveOpen} onClose={() => setLiveOpen(false)} title={liveTitle}>
-        <p className="mt-1 mb-2 t-body text-muted">Set logging arrives in a later update. Today stays a preview until then.</p>
-      </Sheet>
+      {liveMounted && (
+        <Suspense fallback={null}>
+          <LiveSession
+            open={liveOpen}
+            onClose={closeLive}
+            routine={currentRoutine}
+            unit={settings.unitSystem}
+            requireLegal={requireLegal}
+          />
+        </Suspense>
+      )}
       <Suspense fallback={null}>
         {mountedPanels.gym && <GymSheet open={panel === 'gym'} onClose={closePanel} requireLegal={requireLegal} />}
         {mountedPanels.plan && (
