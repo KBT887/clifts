@@ -115,3 +115,17 @@ test('the onboarding Skip sheet opens the CSV import behind the clickwrap', asyn
   await expect(sheet.getByText('Hevy', { exact: true })).toBeVisible()
   await expect(sheet.getByRole('group', { name: 'Weights in this file are in' })).toBeHidden()
 })
+
+test('step 1 of the plan builder offers the import and keeps the builder behind it', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Build my plan' }).click()
+  const build = page.getByRole('dialog', { name: 'Build my plan' })
+  await expect(build.getByText('Step 1 of 5')).toBeVisible()
+  await build.getByRole('button', { name: 'Coming from Strong or Hevy? Import your log' }).click()
+  await acceptGate(page)
+  const sheet = page.getByRole('dialog', { name: 'Import from Strong or Hevy' })
+  await expect(sheet).toBeVisible()
+  await sheet.getByTestId('csv-file').setInputFiles(fixture('hevy-kg.csv'))
+  await expect(sheet.getByText('Hevy', { exact: true })).toBeVisible()
+  await expect(build).toBeAttached()
+})
