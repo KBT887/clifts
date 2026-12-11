@@ -256,24 +256,28 @@ test('Body muscle picker filters lifts and custom lifts can be created offline',
   await expect(lib.getByText('Belt squat')).toBeVisible()
 })
 
-test('4-step plan builder previews cold, gates save behind clickwrap, and updates Today', async ({ page }) => {
+test('5-step plan builder previews cold, gates save behind clickwrap, and updates Today', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Build my plan' }).click()
   const dialog = page.getByRole('dialog', { name: 'Build my plan' })
   await expect(dialog).toBeVisible()
 
-  await expect(dialog.getByText('Step 1 of 4')).toBeVisible()
+  await expect(dialog.getByText('Step 1 of 5')).toBeVisible()
   await dialog.getByRole('button', { name: /3 days a week/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
-  await expect(dialog.getByText('Step 2 of 4')).toBeVisible()
+  await expect(dialog.getByText('Step 2 of 5')).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'How much have you lifted?' })).toBeVisible()
+  await dialog.getByRole('button', { name: /^Experienced/ }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await expect(dialog.getByText('Step 3 of 5')).toBeVisible()
   await dialog.getByRole('button', { name: /Balanced/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
-  await expect(dialog.getByText('Step 3 of 4')).toBeVisible()
-  await dialog.getByRole('button', { name: /^Hotel \/ Travel/ }).click()
+  await expect(dialog.getByText('Step 4 of 5')).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'How long is a workout?' })).toBeVisible()
+  await dialog.getByRole('button', { name: /^About an hour or more/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
-  await expect(dialog.getByText('Step 4 of 4')).toBeVisible()
-  await expect(dialog.getByRole('heading', { name: 'Which body should the muscle map show?' })).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'Mixed', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialog.getByText('Step 5 of 5')).toBeVisible()
+  await dialog.getByRole('button', { name: /^Hotel \/ Travel/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
 
   // Preview works before legal acceptance, renders cleanly with no raw escapes, and lets schedule chips re-tune live.
@@ -336,41 +340,6 @@ test('Body tab draws both views and the figure choice switches the art and survi
   await expect(front).toHaveAttribute('data-figure', 'female')
   await expect(back).toHaveAttribute('data-figure', 'female')
 
-  await page.reload()
-  await page.getByRole('button', { name: 'Body', exact: true }).click()
-  await expect(page.getByRole('group', { name: 'Muscle map figure' }).getByRole('button', { name: 'Female', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('img', { name: 'Front view' })).toHaveAttribute('data-figure', 'female')
-  await expect(page.getByRole('img', { name: 'Back view' })).toHaveAttribute('data-figure', 'female')
-})
-
-test('choosing Female in the survey saves the Body tab figure without saving a plan', async ({ page }) => {
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Build my plan' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Build my plan' })
-  await expect(dialog).toBeVisible()
-
-  await dialog.getByRole('button', { name: /4 days a week/ }).click()
-  await dialog.getByRole('button', { name: 'Next' }).click()
-  await dialog.getByRole('button', { name: /Balanced/ }).click()
-  await dialog.getByRole('button', { name: 'Next' }).click()
-  await dialog.getByRole('button', { name: 'Next' }).click()
-
-  await expect(dialog.getByText('Step 4 of 4')).toBeVisible()
-  await expect(dialog.getByRole('heading', { name: 'Which body should the muscle map show?' })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Female', exact: true }).click()
-  await expect(dialog.getByRole('button', { name: 'Female', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await dialog.getByRole('button', { name: 'Next' }).click()
-
-  // Leaving step 4 with Next shows the preview and saves the figure with no clickwrap.
-  await expect(dialog.getByText('Why this plan')).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Before your first workout' })).toBeHidden()
-
-  // Close without saving the plan.
-  await dialog.getByRole('button', { name: 'Close' }).click()
-  await expect(dialog).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Build my plan' })).toBeVisible()
-
-  // After a reload, the Body tab still shows the female figure.
   await page.reload()
   await page.getByRole('button', { name: 'Body', exact: true }).click()
   await expect(page.getByRole('group', { name: 'Muscle map figure' }).getByRole('button', { name: 'Female', exact: true })).toHaveAttribute('aria-pressed', 'true')
