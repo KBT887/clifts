@@ -38,6 +38,13 @@ export function liftSeries(sets: readonly SetRow[], lift: Pick<Exercise, 'loadMo
   return [...best.values()].map((p) => ({ t: p.t, value: round1(p.value) })).sort((a, b) => a.t - b.t)
 }
 
+export type Range = '1M' | '3M' | '1Y' | 'All'
+const RANGE_DAYS: Record<Range, number> = { '1M': 30, '3M': 91, '1Y': 365, All: Infinity }
+
+/** Points from the last `range` before `now`, boundary included. */
+export const inRange = (points: readonly Point[], range: Range, now: number): Point[] =>
+  points.filter((p) => p.t >= now - RANGE_DAYS[range] * 86_400_000)
+
 export interface Pr {
   label: string
   value: number

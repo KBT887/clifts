@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Routine } from '../db/schema'
-import { epley, liftPrs, liftSeries, plannedPerWeek, weeklyStreak, type SetRow } from './analytics'
+import { epley, inRange, liftPrs, liftSeries, plannedPerWeek, weeklyStreak, type SetRow } from './analytics'
 import { makeStoredWeight, type Unit } from './units'
 
 const set = (w: number, reps: number, at: string, over: Partial<SetRow> & { unit?: Unit } = {}): SetRow => {
@@ -101,5 +101,22 @@ describe('weeklyStreak', () => {
     // Sun Dec 6 and Mon Dec 7 are different weeks.
     expect(weeklyStreak([day(11, 6)], [], now).weeks).toBe(1)
     expect(weeklyStreak([day(11, 6)], [], new Date(2026, 11, 6, 20)).weeks).toBe(1)
+  })
+})
+
+describe('inRange', () => {
+  const now = Date.UTC(2026, 11, 1)
+  const day = 86_400_000
+  const pts = [400, 365, 364, 91, 90, 30, 29, 0].map((d) => ({ t: now - d * day, value: d }))
+  const days = (r: Parameters<typeof inRange>[1]) => inRange(pts, r, now).map((p) => p.value)
+
+  it('keeps points on the boundary and drops older ones', () => {
+    expect(days('1M')).toEqual([30, 29, 0])
+    expect(days('3M')).toEqual([91, 90, 30, 29, 0])
+    expect(days('1Y')).toEqual([365, 364, 91, 90, 30, 29, 0])
+  })
+  it('All keeps everything; empty stays empty', () => {
+    expect(days('All')).toHaveLength(8)
+    expect(inRange([], '1M', now)).toEqual([])
   })
 })
