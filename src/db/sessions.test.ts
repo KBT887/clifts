@@ -20,8 +20,10 @@ import {
   toggleSessionOffDay,
   updateDraftSet,
   updateRestTimer,
+  updateSettings,
 } from './index'
 import { db } from './schema'
+import { STARTER_REASON } from '../lib/progression'
 
 beforeEach(async () => {
   await db.delete()
@@ -31,17 +33,21 @@ beforeEach(async () => {
 })
 
 describe('live session persistence and atomic progression commits', () => {
-  it('starts a real 5-lift session from sample Upper A, auto-generates warmups, and never clobbers an active draft', async () => {
+  it('starts a real 5-lift session from sample Upper A at light first-time weights, and never clobbers an active draft', async () => {
     const gym = await getActiveGymProfile()
     const started = await startActiveSession({ routine: null, gym, unit: 'lb' })
     expect(started.slots).toHaveLength(5)
-    // Bench Press at 185 lb gets 2 warm-up sets + 3 working sets
+    // No history, no profile (= beginner): empty bar, lightest compound dumbbell, light stacks; no made-up history anywhere.
+    const firstWeights = [0, 1, 2, 3, 4].map((i) => started.draftSets.find((s) => s.slotIndex === i)?.weight)
+    expect(firstWeights).toEqual([45, 10, 20, 10, 10])
+    expect(started.slots?.every((sl) => sl.reasonSummary === STARTER_REASON)).toBe(true)
+    // Bench Press at the empty bar is under the 95 lb warm-up floor: 3 working sets, no warm-ups
     const benchSets = started.draftSets.filter((s) => s.slotIndex === 0)
-    expect(benchSets.filter((s) => s.setType === 'warmup').map((s) => [s.weight, s.reps])).toEqual([
-      [95, 5],
-      [140, 3],
+    expect(benchSets.map((s) => [s.setType, s.weight])).toEqual([
+      ['working', 45],
+      ['working', 45],
+      ['working', 45],
     ])
-    expect(benchSets.filter((s) => s.setType === 'working')).toHaveLength(3)
 
     // Logging first warm-up persists immediately and starting again returns the same active session
     await logDraftSet(benchSets[0].id)
@@ -49,7 +55,7 @@ describe('live session persistence and atomic progression commits', () => {
     expect(resumed.draftSets.find((s) => s.id === benchSets[0].id)?.completed).toBe(true)
   })
 
-  it('auto-carries first-exposure weight from Set 1 to Sets 2..N, auto-advances slots, and commits progression atomically', async () => {
+  it('auto-carries a Set 1 weight change to Sets 2..N, auto-advances slots, and commits progression atomically', async () => {
     const gym = await getActiveGymProfile()
     const routine = await saveRoutine({
       name: 'Push A',
@@ -62,9 +68,14 @@ describe('live session persistence and atomic progression commits', () => {
 
     const started = await startActiveSession({ routine, gym, unit: 'lb' })
     const benchSets = started.draftSets.filter((s) => s.slotIndex === 0)
-    expect(benchSets.every((s) => s.weight === null)).toBe(true)
+    // First exposure, no onboarding profile (= beginner): every set pre-filled with the empty bar, nothing logged yet.
+    expect(benchSets.map((s) => s.weight)).toEqual([45, 45, 45])
+    expect(started.draftSets.filter((s) => s.slotIndex === 1).map((s) => s.weight)).toEqual([5, 5])
+    expect(started.draftSets.every((s) => !s.completed)).toBe(true)
+    expect(started.slots?.[0].reasonSummary).toBe(STARTER_REASON)
 
-    // Refuses to log blank weight
+    // Still refuses to log a weight the user cleared
+    await updateDraftSet(benchSets[0].id, { weight: null })
     await expect(logDraftSet(benchSets[0].id)).rejects.toThrow(/Enter a weight/)
 
     // Enter 180 lb x 8 on Set 1 -> carries 180 lb to Sets 2 and 3 automatically
@@ -149,6 +160,9 @@ describe('live session persistence and atomic progression commits', () => {
     const afterReplace = await replaceSessionSlot(0, 'dumbbell_bench_press', true, gym, 'lb')
     expect(afterReplace.slots?.[0].exerciseId).toBe('dumbbell_bench_press')
     expect(afterReplace.swappedSlots).toEqual([{ slotIndex: 0, fromExerciseId: 'barbell_bench_press', toExerciseId: 'dumbbell_bench_press' }])
+    // Replacement has no history: light starter weight (beginner, lightest compound dumbbell 10 lb)
+    expect(afterReplace.slots?.[0].reasonSummary).toBe(STARTER_REASON)
+    expect(afterReplace.draftSets.filter((d) => d.setType === 'working' && !d.completed).every((d) => d.weight === 10)).toBe(true)
     const routines = await listRoutines()
     expect(routines[0].slots[0].exerciseId).toBe('dumbbell_bench_press')
 
@@ -156,7 +170,66 @@ describe('live session persistence and atomic progression commits', () => {
     expect(await getActiveSession()).toBeUndefined()
   })
 
-  it('§11.4 tap budget across every training day of all 5 templates (Auto Warm-up Sets ON and OFF)', async () => {
+  it('first exposure follows the "New or coming back" chip; lifts with history keep their progression weight', async () => {
+    const gym = (await getActiveGymProfile())!
+    const routine = await saveRoutine({
+      name: 'Mixed',
+      scheduleDays: [2],
+      slots: [
+        { exerciseId: 'barbell_back_squat', order: 0, targetSets: 3, repMin: 5, repMax: 8, restSeconds: 180 },
+        { exerciseId: 'dumbbell_lateral_raise', order: 1, targetSets: 2, repMin: 10, repMax: 15, restSeconds: 75 },
+        { exerciseId: 'cable_triceps_pushdown', order: 2, targetSets: 2, repMin: 10, repMax: 12, restSeconds: 90 },
+        { exerciseId: 'assisted_pull_up', order: 3, targetSets: 2, repMin: 6, repMax: 10, restSeconds: 120 },
+        { exerciseId: 'push_up', order: 4, targetSets: 2, repMin: 8, repMax: 15, restSeconds: 90 },
+      ],
+    })
+    const working = (sess: Awaited<ReturnType<typeof startActiveSession>>) =>
+      [0, 1, 2, 3, 4].map((i) => sess.draftSets.find((d) => d.slotIndex === i && d.setType === 'working')?.weight)
+    const profile = { daysPerWeek: 3, focus: 'general', equipment: [] as string[] }
+
+    await updateSettings({ onboardingProfile: { ...profile, tuning: { beginner: true } } })
+    const beg = await startActiveSession({ routine, gym, unit: 'lb' })
+    expect(working(beg)).toEqual([45, 5, 10, 80, 0])
+    await discardActiveSession()
+
+    await updateSettings({ onboardingProfile: profile })
+    const exp = await startActiveSession({ routine, gym, unit: 'kg' })
+    expect(working(exp)).toEqual([40, 5, 10, 22.5, 0])
+    // 40 kg squat is under the 45 kg warm-up floor: no warm-ups, only the prescribed working sets
+    expect(exp.draftSets.filter((d) => d.slotIndex === 0).every((d) => d.setType === 'working')).toBe(true)
+    await discardActiveSession()
+
+    // History wins: a seeded 135 lb squat target is used as-is, not the starter weight
+    await db.progressionState.put({
+      stateKey: 'barbell_back_squat::5-8',
+      exerciseId: 'barbell_back_squat',
+      repRangeKey: '5-8',
+      currentTargetWeightKg: 61.23,
+      currentTargetDisplayWeight: 135,
+      currentUnit: 'lb',
+      consecutiveMissCount: 0,
+      pendingResetConfirm: false,
+      tempRepMaxBonus: 0,
+      lastEvaluatedSessionId: null,
+      reasonSummary: 'Seeded prior exposure.',
+    })
+    const withHistory = await startActiveSession({ routine, gym, unit: 'lb' })
+    expect(working(withHistory)[0]).toBe(135)
+    expect(withHistory.slots?.[0].reasonSummary).toBe('Seeded prior exposure.')
+    expect(working(withHistory).slice(1)).toEqual([10, 20, 50, 0])
+
+    // A Set 1 weight edit carries to later sets still on the pre-fill (first exposure only); hand-edited sets stay put.
+    const slotWeights = (sess: Awaited<ReturnType<typeof startActiveSession>>, i: number) =>
+      sess.draftSets.filter((d) => d.slotIndex === i && d.setType === 'working').map((d) => d.weight)
+    const lat = withHistory.draftSets.filter((d) => d.slotIndex === 1)
+    expect(slotWeights(await updateDraftSet(lat[0].id, { weight: 15 }), 1)).toEqual([15, 15])
+    await updateDraftSet(lat[1].id, { weight: 20 })
+    expect(slotWeights(await updateDraftSet(lat[0].id, { weight: 10 }), 1)).toEqual([10, 20])
+    const squat = withHistory.draftSets.filter((d) => d.slotIndex === 0 && d.setType === 'working')
+    expect(slotWeights(await updateDraftSet(squat[0].id, { weight: 140 }), 0)).toEqual([140, 135, 135])
+  })
+
+  it('§11.4 tap budget across every training day of all 5 templates (Auto Warm-up Sets ON and OFF, with and without history)', async () => {
     const { TEMPLATES } = await import('../data/templates')
     const { progressionStateKey } = await import('../lib/progression')
     const baseGym = (await getActiveGymProfile())!
@@ -164,7 +237,7 @@ describe('live session persistence and atomic progression commits', () => {
     const exById = new Map(allExercises.map((e) => [e.id, e]))
 
     let checkedRuns = 0
-    for (const autoWarmupSets of [false, true]) {
+    for (const [autoWarmupSets, firstExposure] of [[false, false], [true, false], [false, true], [true, true]]) {
       const gym = { ...baseGym, autoWarmupSets }
       for (const tmpl of TEMPLATES) {
         for (const day of tmpl.days) {
@@ -183,7 +256,8 @@ describe('live session persistence and atomic progression commits', () => {
               restSeconds: s.restSeconds,
             }
           })
-          for (const sl of slots) {
+          // First exposure seeds nothing: the light starter weight must pre-fill every set, so no weight entry taps.
+          for (const sl of firstExposure ? [] : slots) {
             const ex = exById.get(sl.exerciseId)!
             const w = ex.loadMode === 'bodyweight_plus_extra' ? 0 : ex.progressionCategory.includes('compound') ? 185 : 40
             const kg = Math.round((w / 2.20462262) * 100) / 100
@@ -215,6 +289,7 @@ describe('live session persistence and atomic progression commits', () => {
           let sess = await startActiveSession({ routine, gym, unit: 'lb' })
           taps += 1
           const setsShown = sess.draftSets.length
+          expect(sess.draftSets.every((d) => d.weight !== null && !d.completed)).toBe(true)
 
           // 1 tap per set shown; verify activeSlotIndex advances with 0 extra taps and rest timer starts with 0 extra taps.
           for (let i = 0; i < setsShown; i++) {
@@ -239,7 +314,7 @@ describe('live session persistence and atomic progression commits', () => {
         }
       }
     }
-    // 5 templates across 2..6 training days = 20 days × 2 warm-up modes = 40 full session runs verified.
-    expect(checkedRuns).toBeGreaterThanOrEqual(36)
+    // 5 templates across 2..6 training days = 20 days × 2 warm-up modes × (history, first exposure) = 80 full session runs.
+    expect(checkedRuns).toBeGreaterThanOrEqual(72)
   })
 })

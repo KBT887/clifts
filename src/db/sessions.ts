@@ -5,12 +5,16 @@ import {
   dismissResetConfirm,
   evaluateProgression,
   generateWarmups,
+  isStarterBeginner,
   progressionStateKey,
   repRangeKey,
   roundToGymWeight,
+  STARTER_REASON,
+  starterWeight,
 } from '../lib/progression'
 import { displayWeightIn, makeStoredWeight, type Unit } from '../lib/units'
 import { getActiveGymProfile } from './gym'
+import type { Settings } from './index'
 import {
   db,
   type ActiveSession,
@@ -25,21 +29,6 @@ import {
   type SessionSlot,
   type SetType,
 } from './schema'
-
-const SAMPLE_SLOT_SPECS: readonly {
-  exerciseId: string
-  targetSets: number
-  repMin: number
-  repMax: number
-  restSeconds: number
-  sampleIndex: number
-}[] = [
-  { exerciseId: 'barbell_bench_press', targetSets: 3, repMin: 6, repMax: 8, restSeconds: 120, sampleIndex: 0 },
-  { exerciseId: 'dumbbell_incline_bench_press', targetSets: 3, repMin: 8, repMax: 12, restSeconds: 120, sampleIndex: 1 },
-  { exerciseId: 'cable_seated_row', targetSets: 3, repMin: 10, repMax: 12, restSeconds: 120, sampleIndex: 2 },
-  { exerciseId: 'cable_lateral_raise', targetSets: 3, repMin: 12, repMax: 15, restSeconds: 75, sampleIndex: 3 },
-  { exerciseId: 'cable_triceps_pushdown', targetSets: 3, repMin: 10, repMax: 12, restSeconds: 90, sampleIndex: 4 },
-]
 
 function buildSlotSets(
   slotIndex: number,
@@ -84,6 +73,25 @@ function buildSlotSets(
     })
   }
   return sets
+}
+
+/** Prefill for a lift with no progression state yet (first exposure for this rep range). */
+function firstExposure(
+  ex: Exercise | undefined,
+  gym: GymProfile | undefined,
+  unit: Unit,
+  beginner: boolean,
+): { workingWeight: number | null; reasonSummary: string } {
+  if (ex?.loadMode === 'bodyweight_plus_extra')
+    return { workingWeight: 0, reasonSummary: 'Start at bodyweight (0 added). Hit the top of the range across all sets to add load.' }
+  if (ex && gym) return { workingWeight: starterWeight(ex, gym, unit, beginner), reasonSummary: STARTER_REASON }
+  return { workingWeight: null, reasonSummary: 'First time logging this lift. Enter your working weight on Set 1.' }
+}
+
+/** Reads the onboarding "New or coming back" chip inside the caller's transaction (no profile = beginner). */
+async function readStarterBeginner(): Promise<boolean> {
+  const row = await db.settings.get('onboardingProfile')
+  return isStarterBeginner(row?.value as Settings['onboardingProfile'] | undefined)
 }
 
 /** Pure read of the active workout draft, if one is in progress. Never writes. */
@@ -133,114 +141,67 @@ export interface StartSessionOptions {
 
 /**
  * Starts a new active workout session (or resumes an existing one without clobbering logged sets).
- * When `routine` is null (first-visit sample Upper A), builds a real 5-lift session seeded with sample weights.
+ * When `routine` is null (first-visit sample Upper A), builds a real 5-lift session with the same history or light-start weights as a routine.
  */
 export async function startActiveSession({ routine, gym, unit, nowIso }: StartSessionOptions): Promise<ActiveSession> {
-  return db.transaction('rw', [db.activeSession, db.exercises, db.progressionState], async () => {
+  return db.transaction('rw', [db.activeSession, db.exercises, db.progressionState, db.settings], async () => {
     const existing = await db.activeSession.get('current')
     if (existing && existing.slots && existing.slots.length > 0) return existing
 
-    const [exercises, states] = await Promise.all([db.exercises.toArray(), db.progressionState.toArray()])
+    const [exercises, states, beginner] = await Promise.all([db.exercises.toArray(), db.progressionState.toArray(), readStarterBeginner()])
     const exById = new Map(exercises.map((e) => [e.id, e]))
     const stateByKey = new Map(states.map((st) => [st.stateKey, st]))
 
     const slots: SessionSlot[] = []
     const draftSets: DraftSet[] = []
 
-    if (routine) {
-      const ordered = [...routine.slots].sort((a, b) => a.order - b.order)
-      ordered.forEach((rawSlot, slotIndex) => {
-        const ex = exById.get(rawSlot.exerciseId)
-        const st = stateByKey.get(progressionStateKey(rawSlot.exerciseId, rawSlot.repMin, rawSlot.repMax))
-        let workingWeight: number | null = null
-        let reasonSummary = 'First time logging this lift. Enter your working weight on Set 1.'
-        let pendingResetWeight: number | null = null
-        let tempRepMaxBonus = 0
+    // No plan yet: the first-visit sample day, built like any routine (history or light start, never fake weights).
+    const ordered: readonly Pick<RoutineSlot, 'exerciseId' | 'targetSets' | 'repMin' | 'repMax' | 'restSeconds' | 'incrementOverrideKg'>[] =
+      routine ? [...routine.slots].sort((a, b) => a.order - b.order) : SAMPLE_TODAY.lifts
+    ordered.forEach((rawSlot, slotIndex) => {
+      const ex = exById.get(rawSlot.exerciseId)
+      const st = stateByKey.get(progressionStateKey(rawSlot.exerciseId, rawSlot.repMin, rawSlot.repMax))
+      let workingWeight: number | null
+      let reasonSummary: string
+      let pendingResetWeight: number | null = null
+      let tempRepMaxBonus = 0
 
-        if (st) {
-          const rawWeight = displayWeightIn(
-            {
-              weightKg: st.currentTargetWeightKg,
-              displayWeight: st.currentTargetDisplayWeight,
-              loggedUnit: st.currentUnit,
-            },
-            unit,
-          )
-          workingWeight = ex && gym ? roundToGymWeight(rawWeight, ex, gym, unit, 'nearest') : rawWeight
-          reasonSummary = st.reasonSummary
-          tempRepMaxBonus = st.tempRepMaxBonus
-          if (st.pendingResetConfirm && ex && gym) {
-            pendingResetWeight = computeResetWeight(workingWeight, ex, gym, unit)
-          }
-        } else if (ex?.loadMode === 'bodyweight_plus_extra') {
-          workingWeight = 0
-          reasonSummary = 'Start at bodyweight (0 added). Hit the top of the range across all sets to add load.'
+      if (st) {
+        const rawWeight = displayWeightIn(
+          {
+            weightKg: st.currentTargetWeightKg,
+            displayWeight: st.currentTargetDisplayWeight,
+            loggedUnit: st.currentUnit,
+          },
+          unit,
+        )
+        workingWeight = ex && gym ? roundToGymWeight(rawWeight, ex, gym, unit, 'nearest') : rawWeight
+        reasonSummary = st.reasonSummary
+        tempRepMaxBonus = st.tempRepMaxBonus
+        if (st.pendingResetConfirm && ex && gym) {
+          pendingResetWeight = computeResetWeight(workingWeight, ex, gym, unit)
         }
+      } else {
+        ;({ workingWeight, reasonSummary } = firstExposure(ex, gym, unit, beginner))
+      }
 
-        const sessionSlot: SessionSlot = {
-          slotIndex,
-          exerciseId: rawSlot.exerciseId,
-          originalExerciseId: rawSlot.exerciseId,
-          targetSets: rawSlot.targetSets,
-          repMin: rawSlot.repMin,
-          repMax: rawSlot.repMax,
-          restSeconds: rawSlot.restSeconds,
-          ...(rawSlot.incrementOverrideKg !== undefined ? { incrementOverrideKg: rawSlot.incrementOverrideKg } : {}),
-          isOffDayFrozen: false,
-          reasonSummary,
-          pendingResetWeight,
-          tempRepMaxBonus,
-        }
-        slots.push(sessionSlot)
-        draftSets.push(...buildSlotSets(slotIndex, rawSlot, ex, workingWeight, gym, unit))
-      })
-    } else {
-      SAMPLE_SLOT_SPECS.forEach((spec, slotIndex) => {
-        const ex = exById.get(spec.exerciseId)
-        const sampleLift = SAMPLE_TODAY.lifts[spec.sampleIndex]
-        const st = stateByKey.get(progressionStateKey(spec.exerciseId, spec.repMin, spec.repMax))
-        let workingWeight: number | null
-        let reasonSummary: string
-        let pendingResetWeight: number | null = null
-        let tempRepMaxBonus = 0
-
-        if (st) {
-          const rawWeight = displayWeightIn(
-            {
-              weightKg: st.currentTargetWeightKg,
-              displayWeight: st.currentTargetDisplayWeight,
-              loggedUnit: st.currentUnit,
-            },
-            unit,
-          )
-          workingWeight = ex && gym ? roundToGymWeight(rawWeight, ex, gym, unit, 'nearest') : rawWeight
-          reasonSummary = st.reasonSummary
-          tempRepMaxBonus = st.tempRepMaxBonus
-          if (st.pendingResetConfirm && ex && gym) {
-            pendingResetWeight = computeResetWeight(workingWeight, ex, gym, unit)
-          }
-        } else {
-          const rawSample = sampleLift.load[unit].weight
-          workingWeight = ex && gym ? roundToGymWeight(rawSample, ex, gym, unit, 'nearest') : rawSample
-          reasonSummary = sampleLift.load[unit].note
-        }
-
-        slots.push({
-          slotIndex,
-          exerciseId: spec.exerciseId,
-          originalExerciseId: spec.exerciseId,
-          targetSets: spec.targetSets,
-          repMin: spec.repMin,
-          repMax: spec.repMax,
-          restSeconds: spec.restSeconds,
-          isOffDayFrozen: false,
-          reasonSummary,
-          pendingResetWeight,
-          tempRepMaxBonus,
-        })
-        draftSets.push(...buildSlotSets(slotIndex, spec, ex, workingWeight, gym, unit))
-      })
-    }
+      const sessionSlot: SessionSlot = {
+        slotIndex,
+        exerciseId: rawSlot.exerciseId,
+        originalExerciseId: rawSlot.exerciseId,
+        targetSets: rawSlot.targetSets,
+        repMin: rawSlot.repMin,
+        repMax: rawSlot.repMax,
+        restSeconds: rawSlot.restSeconds,
+        ...(rawSlot.incrementOverrideKg !== undefined ? { incrementOverrideKg: rawSlot.incrementOverrideKg } : {}),
+        isOffDayFrozen: false,
+        reasonSummary,
+        pendingResetWeight,
+        tempRepMaxBonus,
+      }
+      slots.push(sessionSlot)
+      draftSets.push(...buildSlotSets(slotIndex, rawSlot, ex, workingWeight, gym, unit))
+    })
 
     const session: ActiveSession = {
       id: 'current',
@@ -275,7 +236,15 @@ export async function updateDraftSet(
   return db.transaction('rw', db.activeSession, async () => {
     const current = await db.activeSession.get('current')
     if (!current) throw new Error('No workout is active.')
-    const draftSets = current.draftSets.map((s) => (s.id === setId ? { ...s, ...patch } : s))
+    const edited = current.draftSets.find((s) => s.id === setId)
+    const starterSlot = edited && current.slots?.find((sl) => sl.slotIndex === edited.slotIndex)?.reasonSummary === STARTER_REASON
+    // First exposure: later unlogged sets still holding the old pre-filled weight follow a weight edit, as blank sets used to on log.
+    const follows = (s: DraftSet) =>
+      starterSlot && patch.weight !== undefined && s.slotIndex === edited.slotIndex && s.setOrder > edited.setOrder &&
+      !s.completed && s.setType !== 'warmup' && s.weight === edited.weight
+    const draftSets = current.draftSets.map((s) =>
+      s.id === setId ? { ...s, ...patch } : follows(s) ? { ...s, weight: patch.weight ?? null } : s,
+    )
     const next: ActiveSession = { ...current, draftSets }
     await db.activeSession.put(next)
     return next
@@ -430,7 +399,7 @@ export async function replaceSessionSlot(
   gym: GymProfile | undefined,
   unit: Unit,
 ): Promise<ActiveSession> {
-  return db.transaction('rw', [db.activeSession, db.exercises, db.progressionState, db.routines], async () => {
+  return db.transaction('rw', [db.activeSession, db.exercises, db.progressionState, db.routines, db.settings], async () => {
     const current = await db.activeSession.get('current')
     if (!current) throw new Error('No workout is active.')
     const slots = current.slots ?? []
@@ -440,8 +409,8 @@ export async function replaceSessionSlot(
     if (!newEx) throw new Error('Replacement lift not found.')
 
     const st = await db.progressionState.get(progressionStateKey(newExerciseId, slot.repMin, slot.repMax))
-    let workingWeight: number | null = null
-    let reasonSummary = 'First time logging this lift. Enter your working weight on Set 1.'
+    let workingWeight: number | null
+    let reasonSummary: string
     let pendingResetWeight: number | null = null
     let tempRepMaxBonus = 0
 
@@ -458,9 +427,8 @@ export async function replaceSessionSlot(
       reasonSummary = st.reasonSummary
       tempRepMaxBonus = st.tempRepMaxBonus
       if (st.pendingResetConfirm && gym) pendingResetWeight = computeResetWeight(workingWeight, newEx, gym, unit)
-    } else if (newEx.loadMode === 'bodyweight_plus_extra') {
-      workingWeight = 0
-      reasonSummary = 'Start at bodyweight (0 added). Hit the top of the range across all sets to add load.'
+    } else {
+      ;({ workingWeight, reasonSummary } = firstExposure(newEx, gym, unit, await readStarterBeginner()))
     }
 
     const updatedSlot: SessionSlot = {

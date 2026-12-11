@@ -11,6 +11,7 @@ import {
   getActiveSession,
   getSettings,
   listLifts,
+  listExerciseHistory,
   logDraftSet,
   replaceSessionSlot,
   resolveSessionReset,
@@ -19,6 +20,7 @@ import {
   toggleSessionOffDay,
   updateDraftSet,
   updateRestTimer,
+  updateSettings,
   useLive,
   type DraftSet,
   type Exercise,
@@ -27,6 +29,7 @@ import {
 } from '../db'
 import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY } from '../data/sample'
+import { cleanFirstName, finishLine, historyFacts, MAX_NAME, restLine } from '../lib/encourage'
 import { primeRestAudio } from '../lib/restTimer'
 import { LiftDetailsSheet } from './library/LiftDetailsSheet'
 import { HistorySheet } from './live/HistorySheet'
@@ -58,6 +61,8 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
   const storedLifts = useLive(() => listLifts().catch(() => [] as Exercise[]), [])
   const figure = useLive(() => getSettings().then((s) => s.bodyFigure ?? 'mixed', () => 'mixed' as const), [])
 
+  const encourageSettings = useLive(() => getSettings().then((s) => ({ name: cleanFirstName(s.firstName), workouts: s.completedWorkoutsCount }), () => ({ name: '', workouts: 0 })), [])
+
   const activeSession = sessionLoad?.session
   const gym = gymLoad?.gym
 
@@ -69,6 +74,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
   const [replaceOpen, setReplaceOpen] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [notes, setNotes] = useState('')
+  const [nameDraft, setNameDraft] = useState('')
   const initRunningRef = useRef(false)
   const bodyRef = useRef<HTMLDivElement>(null)
 
@@ -107,6 +113,38 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
   const activeSet = useMemo(() => currentSlotSets.find((s) => !s.completed) ?? null, [currentSlotSets])
   const allCompletedCount = useMemo(() => draftSets.filter((s) => s.completed).length, [draftSets])
   const allDone = draftSets.length > 0 && allCompletedCount === draftSets.length
+  // The thumb CTA turns from "Log set" into "Finish workout" under the same finger: hold it briefly so a double tap
+  // on the last set cannot finish the workout before the finish screen is seen. Set by the last log tap.
+  const [finishHold, setFinishHold] = useState(false)
+
+  // Encouragement: the set just logged, and that lift's earlier sessions (tagged with the lift so a stale load is never used).
+  const lastDone = useMemo(
+    () => draftSets.filter((s) => s.completed).reduce<DraftSet | null>((a, s) => (!a || (s.completedAt ?? '') > (a.completedAt ?? '') ? s : a), null),
+    [draftSets],
+  )
+  const historyLoad = useLive(
+    async () => (lastDone ? { id: lastDone.exerciseId, entries: await listExerciseHistory(lastDone.exerciseId).catch(() => []) } : undefined),
+    [lastDone?.exerciseId],
+  )
+  const restEndAt = activeSession?.restTimerEndAt
+  const sessionStartedAt = activeSession?.startedAt
+  const restEncouragement = useMemo(() => {
+    if (!restEndAt || !sessionStartedAt || !lastDone || historyLoad?.id !== lastDone.exerciseId || !encourageSettings) return null
+    const lift = liftById.get(lastDone.exerciseId)
+    return restLine({
+      seed: sessionStartedAt,
+      index: allCompletedCount,
+      name: encourageSettings.name,
+      setType: lastDone.setType,
+      weight: lastDone.weight,
+      reps: lastDone.reps,
+      history: lift ? historyFacts(historyLoad.entries, lift, sessionUnit) : undefined,
+      external: lift?.loadMode === 'external',
+      liftSetsLeft: draftSets.filter((s) => s.slotIndex === lastDone.slotIndex && s.setType !== 'warmup' && !s.completed).length,
+      doneTotal: allCompletedCount,
+      totalSets: draftSets.length,
+    })
+  }, [restEndAt, sessionStartedAt, lastDone, historyLoad, encourageSettings, liftById, allCompletedCount, draftSets, sessionUnit])
 
   const heroWeight = useMemo(() => {
     if (activeSet) return activeSet.weight
@@ -142,6 +180,10 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
       return
     }
     setWeightError(null)
+    if (allCompletedCount === draftSets.length - 1) {
+      setFinishHold(true)
+      setTimeout(() => setFinishHold(false), 800)
+    }
     void runMutation(() => logDraftSet(activeSet.id))
   }
 
@@ -227,6 +269,11 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                   <p className="mt-1 t-body text-muted">
                     {allCompletedCount} {allCompletedCount === 1 ? 'set' : 'sets'} across {slots.length} lifts · {formatDuration(activeSession.startedAt)}
                   </p>
+                  {encourageSettings && (
+                    <p className="mt-2 t-body" data-testid="finish-encouragement">
+                      {finishLine({ seed: activeSession.startedAt, index: allCompletedCount, name: encourageSettings.name, workoutCount: encourageSettings.workouts + 1 })}
+                    </p>
+                  )}
                   <ul className="mt-3 divide-y divide-line border-t border-line">
                     {slots.map((sl) => {
                       const ex = liftById.get(sl.exerciseId)
@@ -259,6 +306,33 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                     className="mt-1.5 w-full rounded-xl border-[1.5px] border-line-strong bg-surface p-3 t-body"
                   />
                 </div>
+
+                {encourageSettings?.name === '' && (
+                  <div>
+                    <label htmlFor="first-name-finish" className="block t-strong">
+                      What should we call you? (optional)
+                    </label>
+                    <div className="mt-1.5 flex gap-2">
+                      <input
+                        id="first-name-finish"
+                        value={nameDraft}
+                        onChange={(e) => setNameDraft(e.target.value)}
+                        maxLength={MAX_NAME}
+                        autoComplete="given-name"
+                        enterKeyHint="done"
+                        className="h-12 min-w-0 flex-1 rounded-xl border-[1.5px] border-line-strong bg-surface px-3 t-body"
+                      />
+                      <Button
+                        variant="small"
+                        disabled={busy || cleanFirstName(nameDraft) === ''}
+                        onClick={() => void runMutation(async () => void (await updateSettings({ firstName: cleanFirstName(nameDraft) })))}
+                      >
+                        Save
+                      </Button>
+                    </div>
+                    <p className="mt-1.5 t-small text-muted">Only used for encouragement. It stays on this phone.</p>
+                  </div>
+                )}
               </section>
             ) : currentSlot && currentExercise ? (
               <>
@@ -455,8 +529,9 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                 durationSeconds={activeSession.restDurationSeconds ?? 0}
                 onAdjust={handleAdjustRest}
                 onSkip={handleSkipRest}
+                line={restEncouragement}
               />
-              <Button disabled={busy} onClick={allDone || !activeSet ? handleFinish : handleLogActiveSet}>
+              <Button disabled={busy || (allDone && finishHold)} onClick={allDone || !activeSet ? handleFinish : handleLogActiveSet}>
                 {ctaLabel}
               </Button>
             </div>

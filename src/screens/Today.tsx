@@ -17,11 +17,11 @@ import {
 import { Button } from '../components/Button'
 import { Chip } from '../components/Chip'
 import { InstallGuide } from '../components/InstallGuide'
-import { LiftRow, PlannedLiftRow } from '../components/LiftRow'
+import { PlannedLiftRow } from '../components/LiftRow'
 import { MuscleRow } from '../components/VolumeBar'
 import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY as T } from '../data/sample'
-import { progressionStateKey } from '../lib/progression'
+import { isStarterBeginner, progressionStateKey, starterWeight } from '../lib/progression'
 import { dayIndex, weekStart } from '../lib/week'
 import { FULL_DAY_NAMES, estimateMinutes, formatScheme, nextTrainingDay, safeRead, scheduledDays, todayPrimaryVolume, todayRoutine } from './today/helpers'
 import { WeekStrip } from './today/WeekStrip'
@@ -59,6 +59,7 @@ export function Today({ settings, onOpenSettings, onDismissInstall, onBackupSave
   const lifts: readonly Exercise[] = storedLifts && storedLifts.length > 0 ? storedLifts : LIFTS
   const liftById = new Map(lifts.map((l) => [l.id, l]))
   const progByKey = new Map((progressionStates ?? []).map((st) => [st.stateKey, st]))
+  const starterBeginner = isStarterBeginner(settings.onboardingProfile)
   const activeLoggedCount = activeSession ? activeSession.draftSets.filter((s) => s.completed).length : 0
 
   const currentRoutine = hasPlan ? todayRoutine(routines!, todayIdx) : null
@@ -152,9 +153,23 @@ export function Today({ settings, onOpenSettings, onDismissInstall, onBackupSave
               <span className="t-small text-muted">{T.lifts.length} planned</span>
             </div>
             <ol>
-              {T.lifts.map((l) => (
-                <LiftRow key={l.name} lift={l} unit={unit} gym={gym} />
-              ))}
+              {T.lifts.map((l) => {
+                const lift = liftById.get(l.exerciseId)
+                const prog = progByKey.get(progressionStateKey(l.exerciseId, l.repMin, l.repMax))
+                return (
+                  <PlannedLiftRow
+                    key={l.name}
+                    name={l.name}
+                    scheme={l.scheme}
+                    equipment={lift?.equipment ?? 'bodyweight'}
+                    loadMode={lift?.loadMode ?? 'external'}
+                    unit={unit}
+                    gym={gym}
+                    progression={prog}
+                    starter={!prog && lift && gym ? starterWeight(lift, gym, unit, starterBeginner) : undefined}
+                  />
+                )
+              })}
             </ol>
           </section>
         </>
@@ -217,6 +232,7 @@ export function Today({ settings, onOpenSettings, onDismissInstall, onBackupSave
                     unit={unit}
                     gym={gym}
                     progression={prog}
+                    starter={!prog && lift && gym ? starterWeight(lift, gym, unit, starterBeginner) : undefined}
                   />
                 )
               })}

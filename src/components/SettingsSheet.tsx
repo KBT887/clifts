@@ -1,5 +1,6 @@
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
 import { exportBackupJson, exportCsv, importBackupJson, wipeAllData, type Settings } from '../db'
+import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { THEME_KEY } from '../lib/theme'
 import notices from '../../THIRD_PARTY_NOTICES.md?raw'
 import { Button } from './Button'
@@ -117,6 +118,27 @@ export function SettingsSheet({
           ]}
           onChange={(unitSystem) => onChange({ unitSystem })}
         />
+
+        <div className="mt-5">
+          <label htmlFor="first-name" className="block t-strong">
+            Your first name
+          </label>
+          <input
+            id="first-name"
+            key={settings.firstName ?? ''}
+            defaultValue={settings.firstName ?? ''}
+            maxLength={MAX_NAME}
+            autoComplete="given-name"
+            enterKeyHint="done"
+            onBlur={(e) => {
+              const firstName = cleanFirstName(e.target.value)
+              if (firstName !== (settings.firstName ?? '')) onChange({ firstName })
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            className="mt-1.5 h-12 w-full rounded-xl border-[1.5px] border-line-strong bg-surface px-3 t-body"
+          />
+          <p className="mt-1.5 t-small text-muted">Only used for encouragement. It stays on this phone.</p>
+        </div>
 
         <Section title="Your data">
           <p className="mt-1 t-small text-muted">Everything lives on this device. Keep a backup somewhere safe.</p>
