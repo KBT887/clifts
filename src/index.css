@@ -277,8 +277,7 @@ dialog.sheet:not([open])::backdrop {
 }
 .mark-layer[data-intro='run'] .mark-c {
   stroke-dasharray: 1;
-  transform-box: fill-box;
-  transform-origin: center;
+  transform-origin: 45.5px 50px; /* the circle's centre in viewBox units; the arc's own box is off-centre */
   animation: mark-ring-draw 350ms var(--ease-out) 100ms both;
 }
 .mark-layer[data-intro='run'] .mark-ring {
@@ -344,7 +343,75 @@ dialog.sheet:not([open])::backdrop {
   opacity: 0;
 }
 .intro-content[data-intro='run'] {
-  animation: intro-fade 300ms var(--ease-out) 800ms both;
+  animation: intro-fade 300ms var(--ease-out) 880ms both;
+}
+/* The sheet's title bar waits with the content, so the logo plays on a clear screen. */
+dialog.sheet:has(.intro-content[data-intro='wait']) .sheet-head {
+  opacity: 0;
+}
+dialog.sheet:has(.intro-content[data-intro='run']) .sheet-head {
+  animation: intro-fade 300ms var(--ease-out) 880ms both;
+}
+
+/* Survey step entrance. Transform and opacity only. `backwards` so the end state never pins a transform (press feedback still works). */
+.intro-content {
+  --step-base: 0ms;
+}
+.intro-content[data-intro] {
+  --step-base: 880ms; /* step 1 waits for the logo intro: it comes in as the mark lifts away */
+}
+.step-head {
+  animation: step-head-next 200ms var(--ease-out) var(--step-base) backwards;
+}
+[data-dir='back'] .step-head {
+  animation-name: step-head-back;
+}
+.step-list > * {
+  animation: step-rise 200ms var(--ease-out) calc(var(--step-base) + 30ms) backwards;
+}
+.step-list > :nth-child(1) {
+  animation-delay: var(--step-base);
+}
+.step-list > :nth-child(3) {
+  animation-delay: calc(var(--step-base) + 60ms);
+}
+.step-list > :nth-child(4) {
+  animation-delay: calc(var(--step-base) + 90ms);
+}
+.step-list > :nth-child(n + 5) {
+  animation-delay: calc(var(--step-base) + 120ms);
+}
+.bar-fill {
+  transform-origin: left;
+  animation: bar-fill 240ms var(--ease-out) backwards;
+}
+@keyframes step-head-next {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@keyframes step-head-back {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@keyframes step-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes bar-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes step-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Weekly streak card: checkmark settle and pill-bar advance (transform/opacity only, under 300ms). */
@@ -397,8 +464,22 @@ dialog.sheet:not([open])::backdrop {
   .mark-layer {
     display: none;
   }
-  .intro-content[data-intro='run'] {
+  .intro-content[data-intro='run'],
+  dialog.sheet:has(.intro-content[data-intro='run']) .sheet-head {
     animation: intro-fade 180ms linear both;
+  }
+  /* Steps: opacity only, 150 ms, no movement, no stagger, no bar fill. */
+  .intro-content[data-intro] {
+    --step-base: 0ms;
+  }
+  .step-head,
+  [data-dir='back'] .step-head,
+  .step-list > *,
+  .step-list > :nth-child(n) {
+    animation: step-fade 150ms linear 0ms backwards;
+  }
+  .bar-fill {
+    animation: none;
   }
   .press:active:not(:disabled) {
     transform: none;

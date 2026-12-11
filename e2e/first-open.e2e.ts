@@ -64,3 +64,39 @@ test('a tap during the intro ends it at once and still lands on the answer', asy
   await expect(days).toHaveAttribute('aria-pressed', 'true')
   await expect(build(page).locator('.intro-content')).not.toHaveAttribute('data-intro', /.+/)
 })
+
+const STEP_KEYFRAMES = ['step-head-next', 'step-head-back', 'step-rise', 'bar-fill']
+
+test('step change: heading slides, answers rise, progress fills, and a tap during the entrance registers', async ({ page }) => {
+  const anims = await recordAnimations(page)
+  await page.goto('/')
+  await expect(build(page).locator('.mark-layer')).toHaveCount(0) // intro over
+  await expect.poll(anims).toContain('step-head-next')
+  await expect.poll(anims).toContain('step-rise')
+  expect(await anims()).not.toContain('bar-fill') // first step: nothing newly reached
+  await build(page).getByRole('button', { name: /days a week/ }).first().click()
+  await build(page).getByRole('button', { name: 'Next' }).click()
+  await expect(build(page).getByText('Step 2 of 4')).toBeVisible()
+  await expect.poll(anims).toContain('bar-fill')
+  // Straight away, while the entrance still plays: the tap lands.
+  const first = build(page).getByRole('group').getByRole('button').first()
+  await first.click()
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  expect(await anims()).not.toContain('step-head-back')
+  await build(page).getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(build(page).getByText('Step 1 of 4')).toBeVisible()
+  await expect.poll(anims).toContain('step-head-back')
+})
+
+test('step change with reduced motion: opacity fades only, no movement', async ({ browser }) => {
+  const context = await browser.newContext({ reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  const anims = await recordAnimations(page)
+  await page.goto('/')
+  await build(page).getByRole('button', { name: /days a week/ }).first().click()
+  await build(page).getByRole('button', { name: 'Next' }).click()
+  await expect(build(page).getByText('Step 2 of 4')).toBeVisible()
+  await expect.poll(anims).toContain('step-fade')
+  for (const name of STEP_KEYFRAMES) expect(await anims()).not.toContain(name)
+  await context.close()
+})

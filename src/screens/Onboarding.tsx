@@ -75,7 +75,7 @@ function ChoiceList<T extends string>({
   onSelect: (id: T) => void
 }) {
   return (
-    <div role="group" aria-labelledby={labelId} className="mt-5 flex flex-col gap-2.5">
+    <div role="group" aria-labelledby={labelId} className="step-list mt-5 flex flex-col gap-2.5">
       {options.map((opt) => {
         const selected = value === opt.id
         return (
@@ -106,6 +106,8 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
   const questionId = useId()
 
   const [stepIndex, setStepIndex] = useState(0)
+  // Which way the last move went: sets the heading slide and whether the progress segment fills. Null until the first move.
+  const [dir, setDir] = useState<'next' | 'back' | null>(null)
   const [view, setView] = useState<View>('survey')
   const [answers, setAnswers] = useState<OnboardingAnswers>({
     days: null,
@@ -238,6 +240,7 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
       setAnswers((a) => ({ ...a, gymId: selectedGym.id }))
     }
     if (stepIndex < SURVEY_STEPS.length - 1) {
+      setDir('next')
       setStepIndex((i) => i + 1)
     } else {
       setSaveError(null)
@@ -246,15 +249,20 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
   }
 
   const handleBack = () => {
-    if (stepIndex > 0) setStepIndex((i) => i - 1)
+    if (stepIndex > 0) {
+      setDir('back')
+      setStepIndex((i) => i - 1)
+    }
   }
 
   const handleBackFromPlan = () => {
+    setDir('back')
     setSaveError(null)
     setView('survey')
   }
 
   const handleChangeAnswers = () => {
+    setDir('back')
     setSaveError(null)
     setView('survey')
     setStepIndex(0)
@@ -304,7 +312,7 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
         ref={topRef}
         className="flex min-h-[calc(100dvh-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col"
       >
-        <div className="flex-1 pb-6">
+        <div className="flex-1 pb-6" data-dir={dir ?? 'next'}>
           {view === 'survey' ? (
             <>
               <div className="flex min-h-12 items-center justify-between gap-3">
@@ -325,16 +333,18 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
 
               <div className="flex gap-1.5" aria-hidden="true">
                 {SURVEY_STEPS.map((step, i) => (
-                  <span key={step.id} className={`h-1 flex-1 rounded-full ${i <= stepIndex ? 'bg-ink' : 'bg-line'}`} />
+                  <span key={step.id} className="h-1 flex-1 overflow-hidden rounded-full bg-line">
+                    {i <= stepIndex && <span className={`block h-full bg-ink ${dir === 'next' && i === stepIndex ? 'bar-fill' : ''}`} />}
+                  </span>
                 ))}
               </div>
 
-              <h3 id={questionId} className="mt-5 t-num-l">
+              <h3 key={`h-${currentStep.id}`} id={questionId} className="step-head mt-5 t-num-l">
                 {currentStep.question}
               </h3>
 
               {currentStep.id === 'days' && (
-                <div role="group" aria-labelledby={questionId} className="mt-5 flex flex-col gap-2.5">
+                <div key={`l-${currentStep.id}`} role="group" aria-labelledby={questionId} className="step-list mt-5 flex flex-col gap-2.5">
                   {DAY_OPTIONS.map((days) => {
                     const selected = answers.days === days
                     return (
@@ -354,16 +364,16 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
               )}
 
               {currentStep.id === 'experience' && (
-                <ChoiceList labelId={questionId} options={EXPERIENCE_OPTIONS} value={answers.experience} onSelect={selectExperience} />
+                <ChoiceList key={currentStep.id} labelId={questionId} options={EXPERIENCE_OPTIONS} value={answers.experience} onSelect={selectExperience} />
               )}
 
               {currentStep.id === 'goal' && (
-                <ChoiceList labelId={questionId} options={GOAL_OPTIONS} value={answers.goal} onSelect={selectGoal} />
+                <ChoiceList key={currentStep.id} labelId={questionId} options={GOAL_OPTIONS} value={answers.goal} onSelect={selectGoal} />
               )}
 
               {currentStep.id === 'gym' && (
                 <>
-                  <div role="group" aria-labelledby={questionId} className="mt-5 flex flex-col gap-2.5">
+                  <div key={`l-${currentStep.id}`} role="group" aria-labelledby={questionId} className="step-list mt-5 flex flex-col gap-2.5">
                     {gymOptions.map((gym) => {
                       const selected = selectedGym?.id === gym.id
                       return (
