@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
@@ -44,6 +44,8 @@ const ImportSheet = lazy(() => import('./import/ImportSheet').then((m) => ({ def
 
 export interface OnboardingProps {
   open: boolean
+  /** First open: the logo settles into the header before step 1 shows. Never adds a tap. */
+  intro?: boolean
   onClose: () => void
   requireLegal: RequireLegal
   /** "Build my own" in the skip menu: the app opens an empty routine editor. */
@@ -461,10 +463,49 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
 }
 
 /** 4-step plan builder: days per week, experience, goal, gym. Previewing is free; saving goes through the legal gate. */
-export function Onboarding({ open, onClose, requireLegal, onBuildOwn, onSaved }: OnboardingProps) {
+export function Onboarding({ open, intro = false, onClose, requireLegal, onBuildOwn, onSaved }: OnboardingProps) {
+  const markRef = useRef<HTMLSpanElement>(null)
+  const [ended, setEnded] = useState(false)
+  const [shift, setShift] = useState<{ dx: number; dy: number } | null>(null)
+  const playing = open && intro && !ended
+
+  // Measure once the dialog is open: how far the mark travels from screen centre to its header spot.
+  useEffect(() => {
+    if (!playing) return
+    let dialog: HTMLDialogElement | null = null
+    // A tap anywhere ends the intro; it still reaches what is underneath, so the first tap stays an answer.
+    const end = () => setEnded(true)
+    const id = requestAnimationFrame(() => {
+      const mark = markRef.current
+      dialog = mark?.closest('dialog') ?? null
+      if (!mark || !dialog) return setShift({ dx: 0, dy: 0 })
+      dialog.addEventListener('pointerdown', end, { capture: true, once: true })
+      setShift({
+        dx: dialog.clientWidth / 2 - (mark.offsetLeft + mark.offsetWidth / 2),
+        dy: dialog.clientHeight / 2 - (mark.offsetTop + mark.offsetHeight / 2),
+      })
+    })
+    return () => {
+      cancelAnimationFrame(id)
+      dialog?.removeEventListener('pointerdown', end, { capture: true })
+    }
+  }, [playing])
+
+  const phase = playing ? (shift ? 'run' : 'wait') : undefined
+  const mark = (
+    // The mark is public/logo.svg: replace that file and nothing here changes.
+    <span ref={markRef} className="logo-mark" data-intro={phase} style={shift ? ({ '--dx': `${shift.dx}px`, '--dy': `${shift.dy}px` } as CSSProperties) : undefined}>
+      <img src="/logo.svg" alt="" />
+    </span>
+  )
+
   return (
-    <Sheet open={open} onClose={onClose} title="Build my plan" full>
-      {open && <OnboardingContent requireLegal={requireLegal} onBuildOwn={onBuildOwn} onSaved={onSaved} />}
+    <Sheet open={open} onClose={onClose} title="Build my plan" titleAside={mark} full>
+      {open && (
+        <div className="intro-content" data-intro={phase} onAnimationEnd={(e) => e.target === e.currentTarget && setEnded(true)}>
+          <OnboardingContent requireLegal={requireLegal} onBuildOwn={onBuildOwn} onSaved={onSaved} />
+        </div>
+      )}
     </Sheet>
   )
 }
