@@ -6,6 +6,7 @@ export { ensureGymProfiles, listGymProfiles, getActiveGymProfile, setActiveGymPr
 export { listRoutines, saveRoutine, deleteRoutine, assignDay, replacePlan } from './routines'
 export { useLive } from './useLive'
 import { db, PRIMARY_KEYS, TABLE_NAMES, type LoggedSet, type TableName } from './schema'
+import type { ScheduleTuning } from '../lib/matcher'
 
 export type UnitSystem = 'lb' | 'kg'
 export type ThemePref = 'dark' | 'light' | 'system'
@@ -20,7 +21,7 @@ export interface Settings {
   lastBackupAt: string | null
   starPromptDismissedAt: string | null
   installGuideDismissedAt: string | null
-  onboardingProfile: { daysPerWeek: number; focus: string; equipment: string[] } | null
+  onboardingProfile: { daysPerWeek: number; focus: string; equipment: string[]; tuning?: ScheduleTuning } | null
 }
 
 export const DEFAULT_SETTINGS: Settings = {

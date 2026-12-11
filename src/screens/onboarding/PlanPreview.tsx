@@ -1,4 +1,4 @@
-import type { DaysPerWeek, MatchedPlan } from '../../lib/matcher'
+import { TUNING_OPTIONS, type DaysPerWeek, type MatchedPlan, type ScheduleTuning, type TuningKey } from '../../lib/matcher'
 import { DAY_NAMES } from '../../lib/week'
 import { formatScheme, formatSwap, liftName } from './steps'
 
@@ -6,9 +6,11 @@ export interface PlanPreviewProps {
   plan: MatchedPlan | null
   daysPerWeek: DaysPerWeek
   gymName: string
+  tuning: ScheduleTuning
+  onToggleTuning: (key: TuningKey) => void
 }
 
-export function PlanPreview({ plan, daysPerWeek, gymName }: PlanPreviewProps) {
+export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning }: PlanPreviewProps) {
   if (!plan) {
     return (
       <div className="pt-4">
@@ -24,8 +26,47 @@ export function PlanPreview({ plan, daysPerWeek, gymName }: PlanPreviewProps) {
     <div className="pt-2">
       <h3 className="t-num-l">{plan.templateName}</h3>
       <p className="mt-1 t-body text-muted">
-        {daysPerWeek} days a week{gymName ? ` \u00b7 ${gymName}` : ''}
+        {daysPerWeek} days a week{gymName ? ` \u00b7 ${gymName}` : ''} \u00b7 {plan.advice.sessionMinutes}
       </p>
+
+      <section className="mt-4 rounded-xl border border-line bg-surface px-4 py-3.5" aria-labelledby="onboarding-why-title">
+        <h4 id="onboarding-why-title" className="t-title">
+          Why this plan
+        </h4>
+        <p className="mt-1.5 t-body">{plan.advice.why}</p>
+        <ul className="mt-2.5 space-y-1.5 border-t border-line pt-2.5">
+          {plan.advice.notes.map((note) => (
+            <li key={note} className="t-small text-muted">
+              {note}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="mt-4" aria-labelledby="onboarding-tune-title">
+        <h4 id="onboarding-tune-title" className="t-small font-semibold text-muted">
+          Tune for your schedule (optional)
+        </h4>
+        <div role="group" aria-labelledby="onboarding-tune-title" className="mt-2 flex flex-wrap gap-2">
+          {TUNING_OPTIONS.map((opt) => {
+            const active = Boolean(tuning[opt.id])
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                title={opt.hint}
+                onClick={() => onToggleTuning(opt.id)}
+                className={`press min-h-10 rounded-full border-[1.5px] px-3.5 py-2 t-small font-semibold ${
+                  active ? 'border-ink bg-ink text-on-ink' : 'border-line bg-surface text-ink hover-surface'
+                }`}
+              >
+                {opt.label}
+              </button>
+            )
+          })}
+        </div>
+      </section>
 
       <div className="mt-5 flex flex-col gap-3">
         {plan.days.map((day) => {

@@ -3,7 +3,17 @@ import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
 import { getActiveGymProfile, getSettings, listGymProfiles, listRoutines, replacePlan, setActiveGymProfile, useLive } from '../db'
-import { DAY_OPTIONS, GOALS, matchRoutine, type DaysPerWeek, type GoalId, type MatchedPlan } from '../lib/matcher'
+import {
+  DAY_OPTIONS,
+  GOALS,
+  matchRoutine,
+  normalizeTuning,
+  type DaysPerWeek,
+  type GoalId,
+  type MatchedPlan,
+  type ScheduleTuning,
+  type TuningKey,
+} from '../lib/matcher'
 import { PlanPreview } from './onboarding/PlanPreview'
 import {
   FALLBACK_GYMS,
@@ -45,6 +55,8 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
   const [stepIndex, setStepIndex] = useState(0)
   const [view, setView] = useState<View>('survey')
   const [answers, setAnswers] = useState<OnboardingAnswers>({ days: null, goal: null, gymId: null })
+  const [tuning, setTuning] = useState<ScheduleTuning>({})
+  const tuningTouchedRef = useRef(false)
   const [storedEquipment, setStoredEquipment] = useState<readonly string[] | null>(null)
   const [gymTouched, setGymTouched] = useState(false)
   const [skipOpen, setSkipOpen] = useState(false)
@@ -82,7 +94,7 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
     void getSettings()
       .then((settings) => {
         if (cancelled || !settings.onboardingProfile) return
-        const { daysPerWeek, focus, equipment } = settings.onboardingProfile
+        const { daysPerWeek, focus, equipment, tuning: savedTuning } = settings.onboardingProfile
         const savedDays = parseDays(daysPerWeek)
         const savedGoal = parseGoal(focus)
         setStoredEquipment(equipment)
@@ -91,6 +103,9 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
           goal: prev.goal ?? savedGoal,
           gymId: prev.gymId,
         }))
+        if (savedTuning && !tuningTouchedRef.current) {
+          setTuning({ ...savedTuning })
+        }
       })
       .catch(() => {})
     return () => {
@@ -129,12 +144,13 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
         days: answers.days,
         goal: answers.goal,
         equipment: selectedGym.equipmentIds,
+        tuning: normalizeTuning(tuning),
       })
       return { ok: true, plan }
     } catch {
       return { ok: false }
     }
-  }, [view, answers.days, answers.goal, selectedGym])
+  }, [view, answers.days, answers.goal, selectedGym, tuning])
 
   const currentStep = SURVEY_STEPS[stepIndex]
   const canAdvance = currentStep.isComplete(answers, selectedGym?.id ?? null)
@@ -145,6 +161,10 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
   const selectGym = (gymId: string) => {
     setGymTouched(true)
     setAnswers((a) => ({ ...a, gymId }))
+  }
+  const toggleTuning = (key: TuningKey) => {
+    tuningTouchedRef.current = true
+    setTuning((prev) => ({ ...prev, [key]: !prev[key] }))
   }
 
   const handleNext = () => {
@@ -188,6 +208,7 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
     const daysPerWeek = answers.days
     const focus = answers.goal
     const gym = selectedGym
+    const savedTuning = normalizeTuning(tuning)
     setSaveError(null)
     requireLegal(() => {
       void (async () => {
@@ -198,6 +219,7 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
             daysPerWeek,
             focus,
             equipment: [...gym.equipmentIds],
+            ...(savedTuning ? { tuning: savedTuning } : {}),
           })
           try {
             await setActiveGymProfile(gym.id)
@@ -321,6 +343,8 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
               plan={planResult?.ok ? planResult.plan : null}
               daysPerWeek={answers.days ?? DAY_OPTIONS[0]}
               gymName={selectedGym?.name ?? ''}
+              tuning={tuning}
+              onToggleTuning={toggleTuning}
             />
           )}
         </div>
