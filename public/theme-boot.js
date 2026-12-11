@@ -3,7 +3,7 @@
 (function () {
   var pref = 'dark'
   try {
-    pref = localStorage.getItem('casper-theme') || 'dark'
+    pref = localStorage.getItem('clifts-theme') || 'dark'
   } catch {
     // Storage blocked: fall back to dark.
   }

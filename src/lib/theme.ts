@@ -1,7 +1,7 @@
 import type { ThemePref } from '../db'
 
 // Synchronous mirror of settings.theme, read by public/theme-boot.js before the app loads.
-export const THEME_KEY = 'casper-theme'
+export const THEME_KEY = 'clifts-theme'
 
 const lightQuery = () => matchMedia('(prefers-color-scheme: light)')
 

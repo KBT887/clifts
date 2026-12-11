@@ -26,8 +26,8 @@ export default defineConfig({
       injectRegister: 'script',
       includeAssets: ['icons/apple-touch-icon-180.png'],
       manifest: {
-        name: 'Casper Fitness',
-        short_name: 'Casper',
+        name: "C' Lifts by KB",
+        short_name: "C' Lifts",
         description: 'Offline strength training log. No account, your data stays on your device.',
         start_url: '/',
         scope: '/',

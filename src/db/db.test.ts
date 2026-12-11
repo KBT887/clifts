@@ -38,7 +38,7 @@ describe('backup', () => {
     await db.loggedSets.add(set('a'))
     const blob = await exportBackupJson()
     const parsed = JSON.parse(await text(blob))
-    expect(parsed).toMatchObject({ app: 'casper-fitness', schemaVersion: 1 })
+    expect(parsed).toMatchObject({ app: 'clifts', schemaVersion: 1 })
     expect(Object.keys(parsed.tables).sort()).toEqual([...TABLE_NAMES].sort())
     await Promise.all(db.tables.map((t) => t.clear()))
     await importBackupJson(blob)

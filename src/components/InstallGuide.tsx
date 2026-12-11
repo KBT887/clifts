@@ -24,12 +24,12 @@ function Steps({ items }: { items: ReactNode[] }) {
 }
 
 /**
- * How to put Casper on the Home Screen, for the browser in hand.
+ * How to put C' Lifts on the Home Screen, for the browser in hand.
  * `card` is the dismissible Today card (hidden once installed); `sheet` is the Settings view.
  */
 export function InstallGuide({ variant, onDismiss }: { variant: 'card' | 'sheet'; onDismiss?: () => void }) {
   const { installed, promptEvent } = useInstallState()
-  if (installed) return variant === 'card' ? null : <p className="mt-3 t-body text-muted">Casper is already installed on this device.</p>
+  if (installed) return variant === 'card' ? null : <p className="mt-3 t-body text-muted">C' Lifts is already installed on this device.</p>
 
   const platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints)
   let body: ReactNode
@@ -38,14 +38,14 @@ export function InstallGuide({ variant, onDismiss }: { variant: 'card' | 'sheet'
       <>
         <p className="mt-1 t-body text-muted">Works offline and opens like an app. Your log stays on this device.</p>
         <Button className="mt-4" onClick={() => void promptInstall()}>
-          Install Casper
+          Install C' Lifts
         </Button>
       </>
     )
   } else if (platform === 'ios-inapp') {
     body = (
       <p className="mt-1 t-body text-muted">
-        This app browser cannot install Casper. Open the menu, choose Open in Safari, then add Casper to your Home Screen from there. Data saved here would not carry over.
+        This app browser cannot install C' Lifts. Open the menu, choose Open in Safari, then add C' Lifts to your Home Screen from there. Data saved here would not carry over.
       </p>
     )
   } else if (platform === 'ios-safari') {
@@ -71,7 +71,7 @@ export function InstallGuide({ variant, onDismiss }: { variant: 'card' | 'sheet'
       </>
     )
   } else {
-    body = <p className="mt-1 t-body text-muted">Open your browser menu and choose Install app or Add to Home screen. Casper then works offline and opens like an app.</p>
+    body = <p className="mt-1 t-body text-muted">Open your browser menu and choose Install app or Add to Home screen. C' Lifts then works offline and opens like an app.</p>
   }
 
   if (variant === 'sheet') return <div className="mt-1">{body}</div>
