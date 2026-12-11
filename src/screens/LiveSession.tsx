@@ -35,6 +35,7 @@ import { LiftDetailsSheet } from './library/LiftDetailsSheet'
 import { HistorySheet } from './live/HistorySheet'
 import { ReplaceSheet } from './live/ReplaceSheet'
 import { RestTimerDock } from './live/RestTimerDock'
+import { SessionClock } from './live/SessionClock'
 import { SetTimeline } from './live/SetTimeline'
 
 export interface LiveSessionProps {
@@ -255,7 +256,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
 
   return (
     <>
-      <Sheet full open={open} onClose={handleClose} title={title}>
+      <Sheet full open={open} onClose={handleClose} title={title} titleAside={activeSession ? <SessionClock startedAt={activeSession.startedAt} /> : undefined}>
         <div ref={bodyRef} className="flex min-h-[calc(100dvh-56px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
           <div className="flex-1 pb-6">
             {!activeSession ? (
