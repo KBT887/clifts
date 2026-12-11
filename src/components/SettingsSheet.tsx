@@ -78,14 +78,14 @@ export function SettingsSheet({
 
   const exportJson = () =>
     run(async () => {
-      download(await exportBackupJson(), `casper-backup-${today()}.json`)
+      download(await exportBackupJson(), `clifts-backup-${today()}.json`)
       onChange({ lastBackupAt: new Date().toISOString() })
       setMessage('Backup saved.')
     })
 
   const exportSets = () =>
     run(async () => {
-      download(await exportCsv(), `casper-sets-${today()}.csv`)
+      download(await exportCsv(), `clifts-sets-${today()}.csv`)
       setMessage('CSV saved.')
     })
 
@@ -200,7 +200,7 @@ export function SettingsSheet({
         </Section>
 
         <Section title="About">
-          <p className="mt-1 t-body text-muted">Casper Fitness. Free, open source, offline, no account.</p>
+          <p className="mt-1 t-body text-muted">C' Lifts by KB. Free, open source, offline, no account.</p>
           <p className="mt-2 t-body text-muted">Inspired by GymMane by InlitX.</p>
           <p className="mt-2 t-body text-muted">Typeface: Archivo by Omnibus-Type, licensed under the SIL Open Font License 1.1.</p>
         </Section>

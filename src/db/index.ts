@@ -66,7 +66,7 @@ export async function exportBackupJson(): Promise<Blob> {
   await db.transaction('r', db.tables, async () => {
     for (const name of TABLE_NAMES) tables[name] = await db.table(name).toArray()
   })
-  const backup = { app: 'casper-fitness', schemaVersion: 1, exportedAt: new Date().toISOString(), tables }
+  const backup = { app: 'clifts', schemaVersion: 1, exportedAt: new Date().toISOString(), tables }
   return new Blob([JSON.stringify(backup)], { type: 'application/json' })
 }
 
@@ -79,10 +79,10 @@ export async function importBackupJson(file: Blob): Promise<void> {
   try {
     parsed = JSON.parse(await file.text())
   } catch {
-    throw new Error('This file is not a valid Casper Fitness backup (it is not readable JSON).')
+    throw new Error("This file is not a valid C' Lifts backup (it is not readable JSON).")
   }
-  if (!isObj(parsed) || parsed.app !== 'casper-fitness') {
-    throw new Error('This file is not a Casper Fitness backup.')
+  if (!isObj(parsed) || parsed.app !== 'clifts') {
+    throw new Error("This file is not a C' Lifts backup.")
   }
   if (parsed.schemaVersion !== 1) {
     throw new Error('This backup was made by a different version of the app and cannot be restored.')

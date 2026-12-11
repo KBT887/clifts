@@ -103,7 +103,7 @@ export const PRIMARY_KEYS = {
 export type TableName = keyof typeof PRIMARY_KEYS
 export const TABLE_NAMES = Object.keys(PRIMARY_KEYS) as TableName[]
 
-export class CasperDB extends Dexie {
+export class CLiftsDB extends Dexie {
   declare settings: Table<SettingRow, string>
   declare gymProfiles: Table<GymProfile, string>
   declare exercises: Table<Exercise, string>
@@ -114,7 +114,7 @@ export class CasperDB extends Dexie {
   declare progressionState: Table<ProgressionState, string>
 
   constructor() {
-    super('CasperDB')
+    super('CLiftsDB')
     this.version(1).stores({
       settings: 'key',
       gymProfiles: 'id',
@@ -128,4 +128,4 @@ export class CasperDB extends Dexie {
   }
 }
 
-export const db = new CasperDB()
+export const db = new CLiftsDB()
