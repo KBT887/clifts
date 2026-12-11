@@ -1,6 +1,36 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
+
+/** Seeds a returning lifter's bench history straight into IndexedDB (reload afterwards so the app reads it). */
+async function seedBenchHistory(page: Page, lb: number) {
+  await page.evaluate(async (weight) => {
+    const req = indexedDB.open('CLiftsDB')
+    const idb = await new Promise<IDBDatabase>((res, rej) => {
+      req.onsuccess = () => res(req.result)
+      req.onerror = () => rej(req.error)
+    })
+    const tx = idb.transaction('progressionState', 'readwrite')
+    tx.objectStore('progressionState').put({
+      stateKey: 'barbell_bench_press::6-8',
+      exerciseId: 'barbell_bench_press',
+      repRangeKey: '6-8',
+      currentTargetWeightKg: Math.round((weight / 2.20462262) * 100) / 100,
+      currentTargetDisplayWeight: weight,
+      currentUnit: 'lb',
+      consecutiveMissCount: 0,
+      pendingResetConfirm: false,
+      tempRepMaxBonus: 0,
+      lastEvaluatedSessionId: null,
+      reasonSummary: 'Hit 8, 8, 8 last time, so +5 lb.',
+    })
+    await new Promise((res, rej) => {
+      tx.oncomplete = res
+      tx.onerror = () => rej(tx.error)
+    })
+    idb.close()
+  }, lb)
+}
 
 test('cold load makes zero requests to any other origin and logs no errors', async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin
@@ -153,6 +183,13 @@ test('tabs switch screens and each shows its own heading', async ({ page }) => {
 
 test('gym profiles switch in 1 tap and plate edits feed the Today bar load', async ({ page }) => {
   await page.goto('/')
+  // Fresh install: the sample day shows light first-time starts, never made-up history (bench = empty 45 lb bar).
+  await expect(page.getByText('A light first-time start you can change.').first()).toBeVisible()
+  await expect(page.getByText(/last time/)).toHaveCount(0)
+  // A returning lifter's 185 lb bench history then drives the Today bar load.
+  await seedBenchHistory(page, 185)
+  await page.reload()
+  await expect(page.getByRole('img', { name: 'Per side: 45, 25 lb' })).toBeVisible()
   await page.getByRole('button', { name: /Commercial Gym/ }).click()
   const gyms = page.getByRole('dialog', { name: 'Gyms' })
   await expect(gyms).toBeVisible()

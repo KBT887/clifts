@@ -18,6 +18,36 @@ async function expectTapTarget(loc: Locator) {
   expect(box!.height).toBeGreaterThanOrEqual(47.5)
 }
 
+/** Seeds a returning lifter's bench history straight into IndexedDB (reload afterwards so the app reads it). */
+async function seedBenchHistory(page: Page, lb: number) {
+  await page.evaluate(async (weight) => {
+    const req = indexedDB.open('CLiftsDB')
+    const idb = await new Promise<IDBDatabase>((res, rej) => {
+      req.onsuccess = () => res(req.result)
+      req.onerror = () => rej(req.error)
+    })
+    const tx = idb.transaction('progressionState', 'readwrite')
+    tx.objectStore('progressionState').put({
+      stateKey: 'barbell_bench_press::6-8',
+      exerciseId: 'barbell_bench_press',
+      repRangeKey: '6-8',
+      currentTargetWeightKg: Math.round((weight / 2.20462262) * 100) / 100,
+      currentTargetDisplayWeight: weight,
+      currentUnit: 'lb',
+      consecutiveMissCount: 0,
+      pendingResetConfirm: false,
+      tempRepMaxBonus: 0,
+      lastEvaluatedSessionId: null,
+      reasonSummary: 'Hit 8, 8, 8 last time, so +5 lb.',
+    })
+    await new Promise((res, rej) => {
+      tx.oncomplete = res
+      tx.onerror = () => rej(tx.error)
+    })
+    idb.close()
+  }, lb)
+}
+
 test('§11.4 tap budget: 15-set workout (Auto Warm-up Sets OFF) costs exactly 17 taps and enforces >= 48px targets', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -82,6 +112,10 @@ test('§11.4 tap budget: 15-set workout (Auto Warm-up Sets OFF) costs exactly 17
 
 test('§11.4 tap budget (Auto Warm-up Sets ON) + deviations (weight step, add set, off day, replace)', async ({ page }) => {
   await page.goto('/')
+  // A returning lifter: bench history at 185 lb wins over the light start and brings the warm-up ramp.
+  await expect(page.getByRole('heading', { name: 'Upper A' })).toBeVisible()
+  await seedBenchHistory(page, 185)
+  await page.reload()
   // Accept clickwrap on Start workout first
   await page.getByRole('button', { name: 'Start workout' }).click()
   await acceptClickwrapIfOpen(page)
@@ -132,7 +166,7 @@ test('§11.2 kill matrix: Never Lose a Set across hard reloads, tab close/reopen
   await page.reload()
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
 
-  // Start sample Upper A (2 warm-ups + 15 working sets = 17 sets)
+  // Start sample Upper A on a fresh install: light start (empty bar, light dumbbells and stacks), so 15 working sets and no warm-ups
   await page.getByRole('button', { name: 'Start workout' }).click()
   await acceptClickwrapIfOpen(page)
 
@@ -140,9 +174,9 @@ test('§11.2 kill matrix: Never Lose a Set across hard reloads, tab close/reopen
   let live = activePage.getByRole('dialog', { name: 'Upper A' })
   await expect(live).toBeVisible()
 
-  // 1) Log 2 warmups + Set 1 of Bench Press, then HARD RELOAD mid-lift
-  await live.getByRole('button', { name: 'Log warm-up' }).click()
-  await live.getByRole('button', { name: 'Log warm-up' }).click()
+  // 1) Log Set 1 of Bench Press at the empty bar, then HARD RELOAD mid-lift
+  await expect(live.getByRole('button', { name: /Weight: 45 lb/ })).toBeVisible()
+  await expect(live.getByRole('button', { name: 'Log warm-up' })).toBeHidden()
   await live.getByRole('button', { name: 'Log set 1' }).click()
   await expect(live.getByRole('button', { name: 'Log set 2' })).toBeVisible()
 
@@ -167,12 +201,12 @@ test('§11.2 kill matrix: Never Lose a Set across hard reloads, tab close/reopen
   await expect(live.getByRole('heading', { name: 'Dumbbell incline bench press' })).toBeVisible()
   await expect(live.getByRole('button', { name: 'Log set 1' })).toBeVisible()
 
-  // 3) Go OFFLINE, log Lift 2 (3 DB sets) + Lift 3 (Seated cable row: 2 warm-ups + 3 working) with an offline reload midway
+  // 3) Go OFFLINE, log Lift 2 (3 DB sets) + Lift 3 (Seated cable row: 3 sets) with an offline reload midway
   await context.setOffline(true)
-  for (let i = 0; i < 8; i++) {
-    await live.getByRole('button', { name: /^Log (warm-up|set \d+)$/ }).click()
+  for (let i = 0; i < 6; i++) {
+    await live.getByRole('button', { name: /^Log set \d+$/ }).click()
   }
-  // Now on Lift 4 (Cable lateral raise) after 13 total logged sets -> reload OFFLINE!
+  // Now on Lift 4 (Cable lateral raise) after 9 total logged sets -> reload OFFLINE!
   await expect(live.getByRole('heading', { name: 'Cable lateral raise' })).toBeVisible()
   await activePage.reload()
   live = activePage.getByRole('dialog', { name: 'Upper A' })
@@ -185,8 +219,8 @@ test('§11.2 kill matrix: Never Lose a Set across hard reloads, tab close/reopen
     await live.getByRole('button', { name: /^Log set \d+$/ }).click()
   }
 
-  // Verify exact 19 sets logged (4 warm-ups + 15 working; 0 lost, 0 doubled!) and Finish commits cleanly offline
-  await expect(live.getByText('19 sets across 5 lifts')).toBeVisible()
+  // Verify exact 15 sets logged (0 lost, 0 doubled!) and Finish commits cleanly offline
+  await expect(live.getByText('15 sets across 5 lifts')).toBeVisible()
   await live.getByRole('button', { name: 'Finish workout' }).click()
   await expect(live).toBeHidden()
   // Reloading after finish does NOT reopen a zombie session
@@ -217,19 +251,19 @@ test('completing a saved routine updates Today weekly sets and prescribes +5 lb 
   await expect(routineDlg).toBeHidden()
   await planner.getByRole('button', { name: 'Close' }).click()
 
-  // Today now shows Bench Focus with 0/3 Chest working sets and first-workout placeholder.
+  // Today now shows Bench Focus with the light first-time start (no plan profile = beginner = empty 45 lb bar).
   await expect(page.getByRole('heading', { name: 'Bench Focus' })).toBeVisible()
-  await expect(page.getByText('Weight is set on your first workout')).toBeVisible()
+  await expect(page.getByText('A light first-time start you can change.')).toBeVisible()
 
-  // Start workout -> first exposure has blank weight; enter 180 lb and hit 8 reps across all 3 sets.
+  // Start workout -> first exposure is pre-filled with the empty bar; change it to 180 lb and hit 8 reps across all 3 sets.
   await page.getByRole('button', { name: 'Start workout' }).click()
   const live = page.getByRole('dialog', { name: 'Bench Focus' })
   await expect(live).toBeVisible()
-  await live.getByRole('button', { name: 'Enter weight' }).click()
+  await live.getByRole('button', { name: /Weight: 45/ }).click()
   await live.getByLabel('Weight value').fill('180')
   await live.getByLabel('Weight value').press('Enter')
 
-  // Step reps from 5 -> 8 on Set 1, log Set 1 (auto-carries 180 lb to Sets 2 & 3!)
+  // Step reps from 5 -> 8 on Set 1, log Set 1 (Sets 2 & 3 followed the 180 lb edit)
   await live.getByRole('button', { name: /Reps: 5/ }).click()
   await live.getByLabel('Reps value').fill('8')
   await live.getByLabel('Reps value').press('Enter')
@@ -259,8 +293,8 @@ test('§11.1 LoadedBarbell renders 1000 lb (12 plates per side) at 390 px with e
 
   const live = page.getByRole('dialog', { name: 'Upper A' })
   await expect(live).toBeVisible()
-  // Enter 1000 lb directly (45 lb bar + 10x45 + 25 + 2.5 = 12 plates/side)
-  await live.getByRole('button', { name: /Weight: 95/ }).click()
+  // Type 1000 lb over the empty-bar start (45 lb bar + 10x45 + 25 + 2.5 = 12 plates/side)
+  await live.getByRole('button', { name: /Weight: 45/ }).click()
   await live.getByLabel('Weight value').fill('1000')
   await live.getByLabel('Weight value').press('Enter')
 
@@ -293,7 +327,7 @@ test('§11.2 iPhone Safari tab rule: offers backup file right after Workout #1 a
   await page.getByRole('button', { name: 'Start workout' }).click()
   await acceptClickwrapIfOpen(page)
   const live = page.getByRole('dialog', { name: 'Upper A' })
-  await live.getByRole('button', { name: 'Log warm-up' }).click()
+  await live.getByRole('button', { name: 'Log set 1' }).click()
   await live.getByRole('button', { name: /Finish early/ }).click()
   await expect(live).toBeHidden()
 

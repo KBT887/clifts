@@ -1,5 +1,5 @@
 import { barAndPlates } from '../db/gym'
-import type { Exercise, GymProfile, LoggedSet, ProgressionState, RoutineSlot } from '../db/schema'
+import type { Exercise, GymProfile, LoggedSet, ProgressionCategory, ProgressionState, RoutineSlot } from '../db/schema'
 import { loadBar } from './plates'
 import { displayWeightIn, LB_PER_KG, makeStoredWeight, type Unit } from './units'
 
@@ -162,6 +162,53 @@ export function weightStepHint(
   if (exercise.loadMode === 'assisted') return `${unit} assistance`
   if (exercise.equipment === 'barbell') return `${unit}, ${barbellMinStep(gym, unit)} ${unit} steps`
   return `${unit}, ${fallbackStep(exercise, unit)} ${unit} steps`
+}
+
+/** "Why this weight?" line for a first-exposure starter weight. */
+export const STARTER_REASON = 'A light first-time start you can change.'
+
+/** No onboarding profile means beginner; otherwise the "New or coming back" chip decides. */
+export function isStarterBeginner(profile: { tuning?: { beginner?: boolean } } | null | undefined): boolean {
+  return !profile || Boolean(profile.tuning?.beginner)
+}
+
+type StarterRow = Record<ProgressionCategory, Record<Unit, [beginner: number, notBeginner: number]>>
+// Targets before rounding down to what the gym can load; light on purpose, progression takes over after session 1.
+const STARTER_TARGETS: Record<'barbell' | 'dumbbell' | 'stack', StarterRow> = {
+  // Barbell: 0 rounds up to the empty bar.
+  barbell: {
+    lower_compound: { lb: [0, 95], kg: [0, 40] },
+    upper_compound: { lb: [0, 65], kg: [0, 30] },
+    isolation: { lb: [0, 0], kg: [0, 0] },
+  },
+  // Dumbbell, per hand.
+  dumbbell: {
+    lower_compound: { lb: [10, 25], kg: [5, 10] },
+    upper_compound: { lb: [10, 20], kg: [5, 7.5] },
+    isolation: { lb: [5, 10], kg: [2.5, 5] },
+  },
+  // Cable, machine and anything else on a stack.
+  stack: {
+    lower_compound: { lb: [20, 70], kg: [10, 30] },
+    upper_compound: { lb: [20, 40], kg: [10, 20] },
+    isolation: { lb: [10, 20], kg: [5, 10] },
+  },
+}
+// Assisted: a generous fixed assist (no bodyweight is stored), less for non-beginners.
+const STARTER_ASSIST: Record<Unit, [beginner: number, notBeginner: number]> = { lb: [80, 50], kg: [35, 22.5] }
+
+/** Light, conservative first-exposure weight, already rounded down to what `gym` can load. */
+export function starterWeight(
+  exercise: Pick<Exercise, 'equipment' | 'loadMode' | 'progressionCategory'>,
+  gym: GymProfile,
+  unit: Unit,
+  beginner: boolean,
+): number {
+  const pick = beginner ? 0 : 1
+  if (exercise.loadMode === 'bodyweight_plus_extra') return 0
+  if (exercise.loadMode === 'assisted') return roundToGymWeight(STARTER_ASSIST[unit][pick], exercise, gym, unit, 'nearest')
+  const kind = exercise.equipment === 'barbell' || exercise.equipment === 'dumbbell' ? exercise.equipment : 'stack'
+  return roundToGymWeight(STARTER_TARGETS[kind][exercise.progressionCategory][unit][pick], exercise, gym, unit, 'down')
 }
 
 /** Next progression target weight after hitting the top of the rep range on all prescribed working sets. */

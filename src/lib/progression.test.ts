@@ -6,11 +6,14 @@ import {
   dismissResetConfirm,
   evaluateProgression,
   generateWarmups,
+  isStarterBeginner,
   nextDumbbellWeight,
   nextProgressionWeight,
   progressionStateKey,
   repRangeKey,
   roundToGymWeight,
+  STARTER_REASON,
+  starterWeight,
   stepWeight,
   weightStepHint,
 } from './progression'
@@ -715,5 +718,104 @@ describe('evaluateProgression — additional edge cases', () => {
       expect(text).not.toContain('!')
       expect(text).not.toMatch(/beast|crushed|smash|🔥/i)
     }
+  })
+})
+
+describe('starterWeight — light first-exposure start', () => {
+  type Ex = Pick<Exercise, 'equipment' | 'loadMode' | 'progressionCategory'>
+  const ex = (equipment: Ex['equipment'], progressionCategory: Ex['progressionCategory'], loadMode: Ex['loadMode'] = 'external'): Ex => ({
+    equipment,
+    loadMode,
+    progressionCategory,
+  })
+  // [exercise, lb beginner, lb not, kg beginner, kg not] on the standard commercial gym.
+  const table: [string, Ex, number, number, number, number][] = [
+    ['barbell lower compound', ex('barbell', 'lower_compound'), 45, 95, 20, 40],
+    ['barbell upper compound', ex('barbell', 'upper_compound'), 45, 65, 20, 30],
+    ['barbell isolation (curl)', ex('barbell', 'isolation'), 45, 45, 20, 20],
+    ['dumbbell lower compound', ex('dumbbell', 'lower_compound'), 10, 25, 5, 10],
+    ['dumbbell upper compound', ex('dumbbell', 'upper_compound'), 10, 20, 5, 7.5],
+    ['dumbbell isolation', ex('dumbbell', 'isolation'), 5, 10, 2.5, 5],
+    ['cable isolation', ex('cable', 'isolation'), 10, 20, 5, 10],
+    ['cable upper compound', ex('cable', 'upper_compound'), 20, 40, 10, 20],
+    ['machine lower compound', ex('machine', 'lower_compound'), 20, 70, 10, 30],
+    ['machine isolation', ex('machine', 'isolation'), 10, 20, 5, 10],
+    ['assisted machine', ex('machine', 'upper_compound', 'assisted'), 80, 50, 35, 22.5],
+    ['bodyweight plus extra', ex('bodyweight', 'upper_compound', 'bodyweight_plus_extra'), 0, 0, 0, 0],
+  ]
+
+  it.each(table)('%s', (_name, exercise, lbBeg, lbNot, kgBeg, kgNot) => {
+    expect(starterWeight(exercise, GYM, 'lb', true)).toBe(lbBeg)
+    expect(starterWeight(exercise, GYM, 'lb', false)).toBe(lbNot)
+    expect(starterWeight(exercise, GYM, 'kg', true)).toBe(kgBeg)
+    expect(starterWeight(exercise, GYM, 'kg', false)).toBe(kgNot)
+  })
+
+  it('every result is already loadable at the gym (rounding is a no-op)', () => {
+    for (const [, exercise] of table)
+      for (const unit of ['lb', 'kg'] as Unit[])
+        for (const beginner of [true, false]) {
+          const w = starterWeight(exercise, GYM, unit, beginner)
+          expect(roundToGymWeight(w, exercise, GYM, unit, 'nearest')).toBe(w)
+        }
+  })
+
+  it('beginner is never heavier than not-beginner (assist: never less help)', () => {
+    for (const [, exercise] of table)
+      for (const unit of ['lb', 'kg'] as Unit[]) {
+        const beg = starterWeight(exercise, GYM, unit, true)
+        const not = starterWeight(exercise, GYM, unit, false)
+        if (exercise.loadMode === 'assisted') expect(beg).toBeGreaterThanOrEqual(not)
+        else expect(beg).toBeLessThanOrEqual(not)
+      }
+  })
+
+  it('no light dumbbells: starts at the lightest dumbbell in the rack', () => {
+    const heavyRack: GymProfile = { ...GYM, dumbbellWeightsLb: [20, 25, 30, 40, 50], dumbbellWeightsKg: [10, 12.5, 15] }
+    expect(starterWeight(ex('dumbbell', 'isolation'), heavyRack, 'lb', true)).toBe(20)
+    expect(starterWeight(ex('dumbbell', 'lower_compound'), heavyRack, 'lb', true)).toBe(20)
+    expect(starterWeight(ex('dumbbell', 'lower_compound'), heavyRack, 'lb', false)).toBe(25)
+    expect(starterWeight(ex('dumbbell', 'isolation'), heavyRack, 'kg', false)).toBe(10)
+  })
+
+  it('gappy rack rounds down, never up', () => {
+    const gappy: GymProfile = { ...GYM, dumbbellWeightsLb: [5, 15, 30, 50], dumbbellWeightsKg: [2, 6, 12] }
+    expect(starterWeight(ex('dumbbell', 'upper_compound'), gappy, 'lb', false)).toBe(15)
+    expect(starterWeight(ex('dumbbell', 'lower_compound'), gappy, 'kg', false)).toBe(6)
+  })
+
+  it('empty dumbbell rack falls back to plain 5 lb / 2.5 kg steps', () => {
+    const none: GymProfile = { ...GYM, dumbbellWeightsLb: [], dumbbellWeightsKg: [] }
+    expect(starterWeight(ex('dumbbell', 'upper_compound'), none, 'lb', false)).toBe(20)
+    expect(starterWeight(ex('dumbbell', 'upper_compound'), none, 'kg', false)).toBe(7.5)
+  })
+
+  it('no small plates: a non-loadable target drops to the next loadable weight below', () => {
+    const big: GymProfile = { ...GYM, platesLb: [45], platesKg: [20] }
+    expect(starterWeight(ex('barbell', 'lower_compound'), big, 'lb', false)).toBe(45) // 95 needs 25s; 135 would be too heavy
+    expect(starterWeight(ex('barbell', 'upper_compound'), big, 'kg', false)).toBe(20) // 30 needs 5s
+    expect(starterWeight(ex('barbell', 'lower_compound'), big, 'kg', false)).toBe(20) // 40 needs 10s
+  })
+
+  it('uses the gym bar weight (light bar, heavy bar)', () => {
+    const womensBar: GymProfile = { ...GYM, barWeightLb: 33, barWeightKg: 15 }
+    expect(starterWeight(ex('barbell', 'upper_compound'), womensBar, 'lb', true)).toBe(33)
+    expect(starterWeight(ex('barbell', 'upper_compound'), womensBar, 'kg', false)).toBe(30)
+    const heavyBar: GymProfile = { ...GYM, barWeightKg: 25 }
+    expect(starterWeight(ex('barbell', 'upper_compound'), heavyBar, 'kg', false)).toBe(30)
+    expect(starterWeight(ex('barbell', 'isolation'), heavyBar, 'kg', false)).toBe(25)
+  })
+
+  it('isStarterBeginner: no profile = beginner; otherwise the chip decides', () => {
+    expect(isStarterBeginner(null)).toBe(true)
+    expect(isStarterBeginner(undefined)).toBe(true)
+    expect(isStarterBeginner({})).toBe(false)
+    expect(isStarterBeginner({ tuning: { beginner: true } })).toBe(true)
+    expect(isStarterBeginner({ tuning: { beginner: false } })).toBe(false)
+  })
+
+  it('reason is one short plain sentence', () => {
+    expect(STARTER_REASON).toMatch(/^[^.!]+\.$/)
+    expect(STARTER_REASON.length).toBeLessThanOrEqual(60)
   })
 })

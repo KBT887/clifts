@@ -60,6 +60,7 @@ export interface Settings {
   installGuideDismissedAt: string | null
   onboardingProfile: { daysPerWeek: number; focus: string; equipment: string[]; tuning?: ScheduleTuning } | null
   bodyFigure?: BodyFigure // missing means 'mixed'
+  firstName?: string // optional, trimmed, max 30 chars; empty or missing means no name
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -74,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   installGuideDismissedAt: null,
   onboardingProfile: null,
   bodyFigure: 'mixed', // listed so updateSettings accepts the key
+  firstName: '', // same; '' is how a saved name is cleared
 }
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024

@@ -8,10 +8,12 @@ export interface RestTimerDockProps {
   durationSeconds: number
   onAdjust: (deltaSeconds: number) => void
   onSkip: () => void
+  /** One quiet encouragement line under the countdown; null shows nothing. */
+  line?: string | null
 }
 
 /** Docked Direction E rest timer sheet above the primary CTA: timestamp-driven, Wake Lock, Web Audio chime. */
-export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip }: RestTimerDockProps) {
+export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line }: RestTimerDockProps) {
   const endMs = endAt ? Date.parse(endAt) : null
   const validEnd = endMs !== null && Number.isFinite(endMs)
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -92,6 +94,7 @@ export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip }: Rest
       </div>
 
       {active ? (
+        <>
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
             <span className="hidden t-small text-muted sm:inline">Rest</span>
@@ -128,6 +131,13 @@ export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip }: Rest
             </button>
           </div>
         </div>
+        {line && (
+          // Opacity-only fade (reuses bodyart-in), so reduced motion keeps it. Not a prompt: no controls, no focus.
+          <p key={line} aria-live="polite" data-testid="rest-encouragement" className="mt-2 t-body text-muted animate-[bodyart-in_200ms_var(--ease-out)]">
+            {line}
+          </p>
+        )}
+        </>
       ) : (
         <div className="flex items-center justify-between gap-3">
           <p className="t-strong" role="status">
