@@ -44,7 +44,7 @@ const ImportSheet = lazy(() => import('./import/ImportSheet').then((m) => ({ def
 
 export interface OnboardingProps {
   open: boolean
-  /** First open: the logo settles into the header before step 1 shows. Never adds a tap. */
+  /** First open: the logo flies into the header and fades out as step 1 shows. Never adds a tap. */
   intro?: boolean
   onClose: () => void
   requireLegal: RequireLegal
@@ -500,7 +500,7 @@ export function Onboarding({ open, intro = false, onClose, requireLegal, onBuild
   )
 
   return (
-    <Sheet open={open} onClose={onClose} title="Build my plan" titleAside={mark} full>
+    <Sheet open={open} onClose={onClose} title="Build my plan" titleAside={playing ? mark : undefined} full>
       {open && (
         <div className="intro-content" data-intro={phase} onAnimationEnd={(e) => e.target === e.currentTarget && setEnded(true)}>
           <OnboardingContent requireLegal={requireLegal} onBuildOwn={onBuildOwn} onSaved={onSaved} />
