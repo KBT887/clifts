@@ -11,7 +11,7 @@ export const CLICKWRAP_SENTENCE = 'I confirm I am 18 or older and accept the Med
 
 /** Spec section 8, item 4, in plain language. Shown in the clickwrap. */
 export const MEDICAL_SUMMARY = [
-  'Casper does the maths on your sets and weights. That is information, not medical or physiotherapy advice.',
+  "C' Lifts does the maths on your sets and weights. That is information, not medical or physiotherapy advice.",
   'Talk to a doctor before you start a new training program, especially if you have an injury, a heart condition or any other health concern.',
   'Stop immediately if you feel sharp pain, dizziness or anything that feels like an injury.',
 ]
@@ -28,13 +28,13 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     title: 'Terms of Use',
     sections: [
       {
-        heading: 'Who can use Casper',
+        heading: "Who can use C' Lifts",
         body: ['You must be 18 or older. By starting a workout or importing data you accept these terms, the Privacy Policy and the Medical Disclaimer.'],
       },
       {
-        heading: 'What Casper is',
+        heading: "What C' Lifts is",
         body: [
-          'Casper Fitness is a free, open-source strength training log that runs in your browser. It suggests weights and reps from simple, published rules.',
+          "C' Lifts by KB is a free, open-source strength training log that runs in your browser. It suggests weights and reps from simple, published rules.",
           'Those suggestions are calculations for information only. You decide what you lift, and you train at your own risk. Read the Medical Disclaimer.',
         ],
       },
@@ -45,7 +45,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         heading: 'No warranty',
         body: [
-          'Casper is provided as is, without warranty of any kind. To the extent the law allows, the authors are not liable for any injury, loss of data or other damage that comes from using it.',
+          "C' Lifts is provided as is, without warranty of any kind. To the extent the law allows, the authors are not liable for any injury, loss of data or other damage that comes from using it.",
           'The source code is licensed under the GNU Affero General Public License, version 3.',
         ],
       },
@@ -55,7 +55,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       },
       {
         heading: 'Changes',
-        body: ['If these terms change, Casper will ask you to accept the new version before your next workout.'],
+        body: ["If these terms change, C' Lifts will ask you to accept the new version before your next workout."],
       },
     ],
   },
@@ -64,20 +64,20 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     sections: [
       {
         heading: 'The short version',
-        body: ['Casper has no accounts, no analytics, no ads and no cookies. Your training log never leaves your device unless you export it yourself.'],
+        body: ["C' Lifts has no accounts, no analytics, no ads and no cookies. Your training log never leaves your device unless you export it yourself."],
       },
       {
         heading: 'What is stored, and where',
         body: [
           'Your settings, gym profiles, routines and logged sets are stored in your browser on this device (IndexedDB). Nothing is sent to a server.',
-          'The app files are cached on your device so Casper works offline.',
+          "The app files are cached on your device so C' Lifts works offline.",
         ],
       },
       {
         heading: 'Exports and deletion',
         body: [
           'You can export a full backup (JSON) or your sets (CSV) at any time from Settings. Where those files go is up to you.',
-          'Settings > Delete all data erases everything Casper stored on this device. It cannot be undone.',
+          "Settings > Delete all data erases everything C' Lifts stored on this device. It cannot be undone.",
         ],
       },
       {
@@ -96,7 +96,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         heading: 'Not medical advice',
         body: [
-          'Casper provides automated mathematical calculations, such as suggested weights, reps and weekly set counts, for informational use only.',
+          "C' Lifts provides automated mathematical calculations, such as suggested weights, reps and weekly set counts, for informational use only.",
           'It is not medical, physiotherapy or other professional health advice, and it does not know your health, injuries or limits.',
         ],
       },
@@ -110,7 +110,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       },
       {
         heading: 'Assumption of risk',
-        body: ['Strength training carries a risk of injury. By using Casper you accept that risk and agree that you are responsible for how you train.'],
+        body: ["Strength training carries a risk of injury. By using C' Lifts you accept that risk and agree that you are responsible for how you train."],
       },
     ],
   },
