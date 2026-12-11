@@ -1,5 +1,6 @@
 import { barAndPlates } from '../db/gym'
 import type { Exercise, GymProfile, LoggedSet, ProgressionCategory, ProgressionState, RoutineSlot } from '../db/schema'
+import { epley } from './analytics'
 import { loadBar } from './plates'
 import { displayWeightIn, LB_PER_KG, makeStoredWeight, type Unit } from './units'
 
@@ -209,6 +210,46 @@ export function starterWeight(
   if (exercise.loadMode === 'assisted') return roundToGymWeight(STARTER_ASSIST[unit][pick], exercise, gym, unit, 'nearest')
   const kind = exercise.equipment === 'barbell' || exercise.equipment === 'dumbbell' ? exercise.equipment : 'stack'
   return roundToGymWeight(STARTER_TARGETS[kind][exercise.progressionCategory][unit][pick], exercise, gym, unit, 'down')
+}
+
+/** "Why this weight?" line when the first target comes from logged history (an import or an earlier session). */
+export const HISTORY_REASON = 'From your last logged session.'
+
+/**
+ * First working weight for a slot with no progression state, from the lift's newest logged session; null = no usable history.
+ * Rule: best Epley e1RM of its working/failure sets (1-12 reps, real load), inverted at the slot's TOP rep, capped at the
+ * heaviest weight lifted for >= repMin reps (when one exists), rounded down to what the gym can load. External loads only.
+ */
+export function weightFromHistory(
+  lastSessionSets: readonly Pick<LoggedSet, 'setType' | 'weightKg' | 'displayWeight' | 'loggedUnit' | 'reps'>[],
+  exercise: Pick<Exercise, 'equipment' | 'loadMode' | 'progressionCategory'>,
+  slot: Pick<RoutineSlot, 'repMin' | 'repMax'>,
+  gym: GymProfile,
+  unit: Unit,
+): number | null {
+  if (exercise.loadMode !== 'external') return null
+  const counting = lastSessionSets
+    .filter((s) => s.setType === 'working' || s.setType === 'failure')
+    .map((s) => ({ w: displayWeightIn(s, unit), reps: s.reps, e1rm: epley(displayWeightIn(s, unit), s.reps) }))
+    .filter((s) => s.e1rm !== null)
+  if (counting.length === 0) return null
+  const best = Math.max(...counting.map((s) => s.e1rm!))
+  const raw = clean(best / (epley(1, slot.repMax) ?? 1 + slot.repMax / 30))
+  const capped = counting.filter((s) => s.reps >= slot.repMin).map((s) => s.w)
+  return roundToGymWeight(capped.length > 0 ? Math.min(raw, ...capped) : raw, exercise, gym, unit, 'down')
+}
+
+/** The one first-exposure choice (workout prefill and Today): logged history when usable, else the light start. */
+export function firstWeight(
+  lastSessionSets: Parameters<typeof weightFromHistory>[0],
+  exercise: Pick<Exercise, 'equipment' | 'loadMode' | 'progressionCategory'>,
+  slot: Pick<RoutineSlot, 'repMin' | 'repMax'>,
+  gym: GymProfile,
+  unit: Unit,
+  beginner: boolean,
+): { weight: number; reason: string } {
+  const fromHistory = weightFromHistory(lastSessionSets, exercise, slot, gym, unit)
+  return fromHistory !== null ? { weight: fromHistory, reason: HISTORY_REASON } : { weight: starterWeight(exercise, gym, unit, beginner), reason: STARTER_REASON }
 }
 
 /** Next progression target weight after hitting the top of the rep range on all prescribed working sets. */

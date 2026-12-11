@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   getActiveGymProfile,
   getActiveSession,
+  lastSessionSets,
   listLifts,
   listLoggedSetsSince,
   listProgressionStates,
@@ -21,7 +22,7 @@ import { PlannedLiftRow } from '../components/LiftRow'
 import { MuscleRow } from '../components/VolumeBar'
 import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY as T } from '../data/sample'
-import { isStarterBeginner, progressionStateKey, starterWeight } from '../lib/progression'
+import { firstWeight, isStarterBeginner, progressionStateKey } from '../lib/progression'
 import { dayIndex, weekStart } from '../lib/week'
 import { FULL_DAY_NAMES, estimateMinutes, formatScheme, nextTrainingDay, safeRead, scheduledDays, todayPrimaryVolume, todayRoutine } from './today/helpers'
 import { WeekStrip } from './today/WeekStrip'
@@ -68,6 +69,14 @@ export function Today({ settings, onOpenSettings, onDismissInstall, onBackupSave
   const minutes = currentRoutine ? estimateMinutes(orderedSlots) : 0
   const primaryVolume = currentRoutine ? todayPrimaryVolume(routines!, currentRoutine, lifts, loggedSets ?? [], now) : []
   const next = hasPlan && !currentRoutine ? nextTrainingDay(routines!, todayIdx) : null
+  const shownIds = (hasPlan ? orderedSlots : T.lifts).map((s) => s.exerciseId).join(',')
+  const lastSetsByEx = useLive(
+    () => safeRead(async () => new Map(await Promise.all(shownIds.split(',').filter(Boolean).map(async (id) => [id, await lastSessionSets(id)] as const))), new Map<string, LoggedSet[]>()),
+    [shownIds],
+  )
+  // Same choice as the workout prefill: last logged session first, else a light start.
+  const firstStart = (lift: Exercise | undefined, slot: { repMin: number; repMax: number }) =>
+    lift && gym ? firstWeight(lastSetsByEx?.get(lift.id) ?? [], lift, slot, gym, unit, starterBeginner) : undefined
 
   return (
     <div className="px-6 pt-3 pb-8">
@@ -166,7 +175,7 @@ export function Today({ settings, onOpenSettings, onDismissInstall, onBackupSave
                     unit={unit}
                     gym={gym}
                     progression={prog}
-                    starter={!prog && lift && gym ? starterWeight(lift, gym, unit, starterBeginner) : undefined}
+                    starter={prog ? undefined : firstStart(lift, l)}
                   />
                 )
               })}
@@ -232,7 +241,7 @@ export function Today({ settings, onOpenSettings, onDismissInstall, onBackupSave
                     unit={unit}
                     gym={gym}
                     progression={prog}
-                    starter={!prog && lift && gym ? starterWeight(lift, gym, unit, starterBeginner) : undefined}
+                    starter={prog ? undefined : firstStart(lift, slot)}
                   />
                 )
               })}
