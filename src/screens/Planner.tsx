@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { assignDay, listRoutines, useLive, type Routine } from '../db'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
 import { dayIndex } from '../lib/week'
-import { RoutineEditor } from './RoutineEditor'
 import { FULL_DAY_NAMES, formatScheduleDays } from './routine/days'
+
+const RoutineEditor = lazy(() => import('./RoutineEditor').then((m) => ({ default: m.RoutineEditor })))
 
 export interface PlannerProps {
   open: boolean
@@ -210,7 +211,11 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerPro
         )}
       </Sheet>
 
-      <RoutineEditor routineId={open ? editingId : null} onClose={() => setEditingId(null)} requireLegal={requireLegal} />
+      {editingId !== null && (
+        <Suspense fallback={null}>
+          <RoutineEditor routineId={open ? editingId : null} onClose={() => setEditingId(null)} requireLegal={requireLegal} />
+        </Suspense>
+      )}
     </>
   )
 }

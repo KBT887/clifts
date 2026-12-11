@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Button } from '../components/Button'
+import { EquipmentIcon } from '../components/EquipmentIcon'
 import type { RequireLegal } from '../components/Legal'
 import { LiftForm } from '../components/LiftForm'
 import { MusclePicker } from '../components/MusclePicker'
@@ -7,6 +8,7 @@ import { Sheet } from '../components/Sheet'
 import { availableEquipment } from '../data/equipment'
 import type { MuscleId } from '../data/muscles'
 import { getActiveGymProfile, getSettings, listLifts, useLive, type Exercise } from '../db'
+import { primaryEquipmentId } from '../lib/liftEquipment'
 import {
   equipmentKindLabel,
   filterLifts,
@@ -276,6 +278,16 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
                   const meta = firstMuscle
                     ? `${firstMuscle} · ${equipmentKindLabel(lift.equipment)}`
                     : equipmentKindLabel(lift.equipment)
+                  const equipId = primaryEquipmentId(lift)
+                  const leadingIcon = (
+                    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center">
+                      {equipId ? (
+                        <EquipmentIcon id={equipId} size={32} />
+                      ) : (
+                        <span className="h-[2px] w-3.5 rounded-full bg-line-strong" />
+                      )}
+                    </span>
+                  )
 
                   if (onPick) {
                     return (
@@ -286,20 +298,23 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
                             onPick(lift)
                             onClose()
                           }}
-                          className={`press hover-surface -ml-2 flex min-h-14 min-w-0 flex-1 flex-col justify-center rounded-xl px-2 py-2.5 text-left ${
+                          className={`press hover-surface -ml-2 flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2.5 text-left ${
                             dimmed ? 'opacity-55' : ''
                           }`}
                         >
-                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="t-strong">{lift.name}</span>
-                            {lift.isCustom && (
-                              <span className="shrink-0 rounded-md border border-line-strong px-1.5 py-0.5 t-tab text-muted">
-                                Custom
-                              </span>
-                            )}
+                          {leadingIcon}
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="t-strong">{lift.name}</span>
+                              {lift.isCustom && (
+                                <span className="shrink-0 rounded-md border border-line-strong px-1.5 py-0.5 t-tab text-muted">
+                                  Custom
+                                </span>
+                              )}
+                            </span>
+                            <span className="mt-0.5 block t-small text-muted">{meta}</span>
+                            {dimmed && missing && <span className="mt-0.5 block t-small text-muted">{missing}</span>}
                           </span>
-                          <span className="mt-0.5 t-small text-muted">{meta}</span>
-                          {dimmed && missing && <span className="mt-0.5 t-small text-muted">{missing}</span>}
                         </button>
                         <button
                           type="button"
@@ -322,6 +337,7 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
                           dimmed ? 'opacity-55' : ''
                         }`}
                       >
+                        {leadingIcon}
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="t-strong">{lift.name}</span>

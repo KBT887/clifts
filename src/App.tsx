@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { DEFAULT_SETTINGS, getSettings, listRoutines, requestPersistence, updateSettings, useLive, type Routine, type Settings } from './db'
 import { Button } from './components/Button'
 import { LegalGate, LegalPage, type RequireLegal } from './components/Legal'
@@ -9,14 +9,15 @@ import { LEGAL_VERSION, type LegalSlug } from './config/legal'
 import { SAMPLE_TODAY } from './data/sample'
 import { applyTheme, followSystemTheme } from './lib/theme'
 import { dayIndex } from './lib/week'
-import { Body } from './screens/Body'
-import { GymSheet } from './screens/GymSheet'
-import { LiftLibrary } from './screens/LiftLibrary'
-import { Onboarding } from './screens/Onboarding'
-import { Planner } from './screens/Planner'
-import { RoutineEditor } from './screens/RoutineEditor'
 import { Today } from './screens/Today'
 import { safeRead, todayRoutine } from './screens/today/helpers'
+
+const Body = lazy(() => import('./screens/Body').then((m) => ({ default: m.Body })))
+const GymSheet = lazy(() => import('./screens/GymSheet').then((m) => ({ default: m.GymSheet })))
+const LiftLibrary = lazy(() => import('./screens/LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
+const Onboarding = lazy(() => import('./screens/Onboarding').then((m) => ({ default: m.Onboarding })))
+const Planner = lazy(() => import('./screens/Planner').then((m) => ({ default: m.Planner })))
+const RoutineEditor = lazy(() => import('./screens/RoutineEditor').then((m) => ({ default: m.RoutineEditor })))
 
 const legalFromHash = (): LegalSlug | null => {
   const m = location.hash.match(/^#\/(terms|privacy|medical)$/)
@@ -39,10 +40,19 @@ export default function App() {
   const [liveOpen, setLiveOpen] = useState(false)
   const [legal, setLegal] = useState(legalFromHash)
   const [panel, setPanel] = useState(panelFromHash)
+  const [mountedPanels, setMountedPanels] = useState<Partial<Record<Panel, true>>>(() => {
+    const initial = panelFromHash()
+    return initial ? { [initial]: true } : {}
+  })
   const pending = useRef<(() => void) | null>(null)
   const hashNavigated = useRef(false)
   const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
   const liveTitle = routines && routines.length > 0 ? (todayRoutine(routines, dayIndex())?.name ?? 'Rest day') : SAMPLE_TODAY.title
+
+  const openPanel = (next: Panel) => {
+    setMountedPanels((prev) => (prev[next] ? prev : { ...prev, [next]: true }))
+    setPanel(next)
+  }
 
   useEffect(() => {
     void getSettings().then((s) => {
@@ -52,7 +62,11 @@ export default function App() {
     const onHash = () => {
       hashNavigated.current = true
       setLegal(legalFromHash())
-      setPanel((p) => panelFromHash() ?? p)
+      const next = panelFromHash()
+      if (next) {
+        setMountedPanels((prev) => (prev[next] ? prev : { ...prev, [next]: true }))
+        setPanel(next)
+      }
     }
     addEventListener('hashchange', onHash)
     return () => removeEventListener('hashchange', onHash)
@@ -105,12 +119,14 @@ export default function App() {
             settings={settings}
             onOpenSettings={() => setSettingsOpen(true)}
             onDismissInstall={() => change({ installGuideDismissedAt: new Date().toISOString() })}
-            onOpenGym={() => setPanel('gym')}
-            onOpenPlan={() => setPanel('plan')}
-            onOpenBuild={() => setPanel('build')}
+            onOpenGym={() => openPanel('gym')}
+            onOpenPlan={() => openPanel('plan')}
+            onOpenBuild={() => openPanel('build')}
           />
         ) : tab === 'body' ? (
-          <Body requireLegal={requireLegal} />
+          <Suspense fallback={null}>
+            <Body requireLegal={requireLegal} />
+          </Suspense>
         ) : (
           <div className="flex h-full flex-col items-center justify-center px-6 text-center">
             <h1 className="t-title">{TAB_LABELS[tab]}</h1>
@@ -138,11 +154,19 @@ export default function App() {
       <Sheet open={liveOpen} onClose={() => setLiveOpen(false)} title={liveTitle}>
         <p className="mt-1 mb-2 t-body text-muted">Set logging arrives in a later update. Today stays a preview until then.</p>
       </Sheet>
-      <GymSheet open={panel === 'gym'} onClose={closePanel} requireLegal={requireLegal} />
-      <Planner open={panel === 'plan'} onClose={closePanel} requireLegal={requireLegal} onOpenBuild={() => setPanel('build')} />
-      <Onboarding open={panel === 'build'} onClose={closePanel} requireLegal={requireLegal} onBuildOwn={() => setPanel('routine')} onSaved={closePanel} />
-      <LiftLibrary open={panel === 'lifts'} onClose={closePanel} requireLegal={requireLegal} />
-      <RoutineEditor routineId={panel === 'routine' ? 'new' : null} onClose={() => setPanel('plan')} requireLegal={requireLegal} />
+      <Suspense fallback={null}>
+        {mountedPanels.gym && <GymSheet open={panel === 'gym'} onClose={closePanel} requireLegal={requireLegal} />}
+        {mountedPanels.plan && (
+          <Planner open={panel === 'plan'} onClose={closePanel} requireLegal={requireLegal} onOpenBuild={() => openPanel('build')} />
+        )}
+        {mountedPanels.build && (
+          <Onboarding open={panel === 'build'} onClose={closePanel} requireLegal={requireLegal} onBuildOwn={() => openPanel('routine')} onSaved={closePanel} />
+        )}
+        {mountedPanels.lifts && <LiftLibrary open={panel === 'lifts'} onClose={closePanel} requireLegal={requireLegal} />}
+        {mountedPanels.routine && (
+          <RoutineEditor routineId={panel === 'routine' ? 'new' : null} onClose={() => openPanel('plan')} requireLegal={requireLegal} />
+        )}
+      </Suspense>
       <LegalPage slug={legal} onClose={closeLegal} />
     </div>
   )

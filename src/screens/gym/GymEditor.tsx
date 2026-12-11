@@ -302,7 +302,7 @@ export function GymEditor({
                         return (
                           <li key={item.id} className="py-1">
                             <label className="hover-surface flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-2 py-1">
-                              <span className={`shrink-0 ${checked ? 'text-ink' : 'text-muted'}`}>
+                              <span className={`shrink-0 transition-opacity duration-150 ${checked ? 'opacity-100' : 'opacity-65'}`}>
                                 <EquipmentIcon id={item.id} size={40} />
                               </span>
                               <span className={`min-w-0 flex-1 t-body ${checked ? 'font-semibold text-ink' : 'text-ink'}`}>

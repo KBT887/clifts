@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { deleteRoutine, listLifts, listRoutines, saveRoutine, useLive, type Exercise, type Routine, type RoutineSlot } from '../db'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
 import { DAY_NAMES } from '../lib/week'
-import { LiftLibrary } from './LiftLibrary'
+import { primaryEquipmentId } from '../lib/liftEquipment'
 import { FULL_DAY_NAMES } from './routine/days'
 import { SlotCard, type DraftSlot } from './routine/SlotCard'
+
+const LiftLibrary = lazy(() => import('./LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
 
 export interface RoutineEditorProps {
   /** A routine id to edit, 'new' for an empty routine, null when closed. */
@@ -47,7 +49,7 @@ interface RoutineFormProps {
   initialDays: readonly number[]
   initialSlots: readonly RoutineSlot[]
   otherRoutines: readonly Routine[]
-  liftNames: ReadonlyMap<string, string>
+  liftsById: ReadonlyMap<string, Exercise>
   onClose: () => void
   requireLegal: RequireLegal
   onOpenPicker: (onPick: (lift: Exercise) => void) => void
@@ -61,7 +63,7 @@ function RoutineForm({
   initialDays,
   initialSlots,
   otherRoutines,
-  liftNames,
+  liftsById,
   onClose,
   requireLegal,
   onOpenPicker,
@@ -250,19 +252,23 @@ function RoutineForm({
           <p className="mt-2 t-body text-muted">No lifts yet. Add lifts now, or save and fill it in later.</p>
         ) : (
           <ol className="mt-3 flex flex-col gap-3">
-            {slots.map((slot, index) => (
-              <SlotCard
-                key={slot.uid}
-                slot={slot}
-                index={index}
-                total={slots.length}
-                name={liftNames.get(slot.exerciseId) ?? 'Unknown lift'}
-                onChange={(patch) => updateSlot(slot.uid, patch)}
-                onMoveUp={() => moveSlot(index, -1)}
-                onMoveDown={() => moveSlot(index, 1)}
-                onRemove={() => removeSlot(slot.uid)}
-              />
-            ))}
+            {slots.map((slot, index) => {
+              const lift = liftsById.get(slot.exerciseId)
+              return (
+                <SlotCard
+                  key={slot.uid}
+                  slot={slot}
+                  index={index}
+                  total={slots.length}
+                  name={lift?.name ?? 'Unknown lift'}
+                  equipmentId={primaryEquipmentId(lift)}
+                  onChange={(patch) => updateSlot(slot.uid, patch)}
+                  onMoveUp={() => moveSlot(index, -1)}
+                  onMoveDown={() => moveSlot(index, 1)}
+                  onRemove={() => removeSlot(slot.uid)}
+                />
+              )
+            })}
           </ol>
         )}
 
@@ -335,10 +341,10 @@ export function RoutineEditor({ routineId, onClose, requireLegal }: RoutineEdito
     }
   }, [])
 
-  const liftNames = useMemo(() => {
-    const map = new Map<string, string>()
+  const liftsById = useMemo(() => {
+    const map = new Map<string, Exercise>()
     if (liftsState?.ok) {
-      for (const lift of liftsState.data) map.set(lift.id, lift.name)
+      for (const lift of liftsState.data) map.set(lift.id, lift)
     }
     return map
   }, [liftsState])
@@ -396,7 +402,7 @@ export function RoutineEditor({ routineId, onClose, requireLegal }: RoutineEdito
               initialDays={[]}
               initialSlots={[]}
               otherRoutines={otherRoutines}
-              liftNames={liftNames}
+              liftsById={liftsById}
               onClose={finishClose}
               requireLegal={requireLegal}
               onOpenPicker={handleOpenPicker}
@@ -430,7 +436,7 @@ export function RoutineEditor({ routineId, onClose, requireLegal }: RoutineEdito
                 initialDays={existing.scheduleDays}
                 initialSlots={existing.slots}
                 otherRoutines={otherRoutines}
-                liftNames={liftNames}
+                liftsById={liftsById}
                 onClose={finishClose}
                 requireLegal={requireLegal}
                 onOpenPicker={handleOpenPicker}
@@ -442,15 +448,19 @@ export function RoutineEditor({ routineId, onClose, requireLegal }: RoutineEdito
         </div>
       </Sheet>
 
-      <LiftLibrary
-        open={routineId !== null && pickerOpen}
-        onPick={(lift) => {
-          pickHandlerRef.current?.(lift)
-          setPickerOpen(false)
-        }}
-        requireLegal={requireLegal}
-        onClose={() => setPickerOpen(false)}
-      />
+      {pickerOpen && (
+        <Suspense fallback={null}>
+          <LiftLibrary
+            open={routineId !== null && pickerOpen}
+            onPick={(lift) => {
+              pickHandlerRef.current?.(lift)
+              setPickerOpen(false)
+            }}
+            requireLegal={requireLegal}
+            onClose={() => setPickerOpen(false)}
+          />
+        </Suspense>
+      )}
 
       <Sheet open={routineId !== null && confirmDiscard} onClose={keepEditing} title="Discard changes?">
         <p className="mt-1 t-body text-muted">Your edits to this routine have not been saved.</p>
