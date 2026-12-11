@@ -19,6 +19,7 @@
   --body-base: #303337;
   --plate-white-edge: #8e9298;
   --shadow: rgb(0 0 0 / 0.45);
+  --demo-filter: contrast(1.35) grayscale(1) brightness(0.86);
 }
 
 [data-theme="light"] {
@@ -37,6 +38,7 @@
   --body-base: #d3d5d1;
   --plate-white-edge: #1a1b1d;
   --shadow: rgb(30 32 35 / 0.22);
+  --demo-filter: contrast(1.35) grayscale(1) brightness(0.92);
 }
 
 :root {
@@ -125,6 +127,12 @@
     outline: 2.5px solid var(--text-ink);
     outline-offset: 2px;
   }
+}
+
+/* Demo clips and posters are colour renders; the app stays monochrome. Contrast runs before
+   grayscale so the red working muscle lands darker than the grey body. */
+.demo-media {
+  filter: var(--demo-filter);
 }
 
 /* Press feedback: transform only, under 300ms. */

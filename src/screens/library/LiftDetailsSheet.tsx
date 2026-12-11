@@ -1,15 +1,25 @@
-import { useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { BodyMap } from '../../components/BodyMap'
 import { Button } from '../../components/Button'
 import type { RequireLegal } from '../../components/Legal'
 import { Sheet } from '../../components/Sheet'
-import { deleteCustomLift, type Exercise } from '../../db'
+import { EquipmentIcon } from '../../components/EquipmentIcon'
+import { FIGURE_PAIR } from '../../data/bodyart'
+import { demoFor } from '../../data/demos'
+import type { MuscleId } from '../../data/muscles'
+import { deleteCustomLift, type BodyFigure, type Exercise } from '../../db'
+import { DemoFrame } from './DemoFrame'
 import { equipmentName, formatGuidance, muscleName } from './filter'
+
+const LiftDemo = lazy(() => import('./LiftDemo'))
 
 export interface LiftDetailsSheetProps {
   lift: Exercise | null
   onClose: () => void
   onEdit: (lift: Exercise) => void
   requireLegal: RequireLegal
+  /** Saved body figure choice; undefined while settings load. */
+  figure: BodyFigure | undefined
 }
 
 function CustomLiftActions({
@@ -93,7 +103,15 @@ function CustomLiftActions({
 }
 
 /** Bottom sheet with lift muscles, equipment, default guidance, form cues and custom lift actions. */
-export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal }: LiftDetailsSheetProps) {
+export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure }: LiftDetailsSheetProps) {
+  const [frontFigure, backFigure] = figure ? FIGURE_PAIR[figure] : []
+  const levels = useMemo(() => {
+    const m: Partial<Record<MuscleId, number>> = {}
+    for (const id of lift?.secondaryMuscles ?? []) m[id] = 0.45
+    for (const id of lift?.primaryMuscles ?? []) m[id] = 1
+    return m
+  }, [lift])
+  const demo = lift && !lift.isCustom ? demoFor(lift.id) : undefined
   return (
     <Sheet open={lift !== null} onClose={onClose} title={lift?.name ?? ''}>
       {lift && (
@@ -106,21 +124,46 @@ export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal }: LiftDe
             </div>
           )}
 
+          {demo && (
+            <Suspense fallback={<DemoFrame src={demo} />}>
+              <LiftDemo key={lift.id} src={demo} />
+            </Suspense>
+          )}
+
           <dl className="flex flex-col gap-2.5 rounded-xl bg-canvas p-3.5">
-            <div className="flex flex-col gap-0.5">
-              <dt className="t-small text-muted">Primary muscles</dt>
-              <dd className="t-strong">{lift.primaryMuscles.map(muscleName).join(', ')}</dd>
+            <div className="flex gap-3.5">
+              <div className="flex shrink-0 gap-1" aria-hidden="true">
+                <BodyMap figure={frontFigure} view="front" levels={levels} className="h-[132px] w-[66px]" />
+                <BodyMap figure={backFigure} view="back" levels={levels} className="h-[132px] w-[66px]" />
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+                <div className="flex flex-col gap-0.5">
+                  <dt className="t-small text-muted">Primary muscles</dt>
+                  <dd className="t-strong">{lift.primaryMuscles.map(muscleName).join(', ')}</dd>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <dt className="t-small text-muted">Secondary muscles</dt>
+                  <dd className="t-body">
+                    {lift.secondaryMuscles.length > 0 ? lift.secondaryMuscles.map(muscleName).join(', ') : 'None'}
+                  </dd>
+                </div>
+              </div>
             </div>
-            <div className="flex flex-col gap-0.5 border-t border-line pt-2.5">
-              <dt className="t-small text-muted">Secondary muscles</dt>
-              <dd className="t-body">
-                {lift.secondaryMuscles.length > 0 ? lift.secondaryMuscles.map(muscleName).join(', ') : 'None'}
-              </dd>
-            </div>
-            <div className="flex flex-col gap-0.5 border-t border-line pt-2.5">
+            <div className="flex flex-col gap-1 border-t border-line pt-2.5">
               <dt className="t-small text-muted">Equipment</dt>
               <dd className="t-body">
-                {lift.requiredEquipment.length > 0 ? lift.requiredEquipment.map(equipmentName).join(', ') : 'No equipment'}
+                {lift.requiredEquipment.length > 0 ? (
+                  <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
+                    {lift.requiredEquipment.map((id) => (
+                      <li key={id} className="flex items-center gap-1.5">
+                        <EquipmentIcon id={id} size={28} />
+                        {equipmentName(id)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  'No equipment'
+                )}
               </dd>
             </div>
             <div className="flex flex-col gap-0.5 border-t border-line pt-2.5">
