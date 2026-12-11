@@ -1,0 +1,164 @@
+// Data-layer contract for Milestone 1. UI code imports ONLY from 'src/db'.
+
+import { db, PRIMARY_KEYS, TABLE_NAMES, type TableName } from './schema'
+
+export type UnitSystem = 'lb' | 'kg'
+export type ThemePref = 'dark' | 'light' | 'system'
+
+export interface Settings {
+  unitSystem: UnitSystem
+  theme: ThemePref
+  activeGymProfileId: string | null
+  legalAcceptedAt: string | null // ISO timestamp, null until the clickwrap is accepted
+  legalVersion: string | null
+  completedWorkoutsCount: number
+  lastBackupAt: string | null
+  starPromptDismissedAt: string | null
+  installGuideDismissedAt: string | null
+  onboardingProfile: { daysPerWeek: number; focus: string; equipment: string[] } | null
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  unitSystem: 'lb',
+  theme: 'dark',
+  activeGymProfileId: null,
+  legalAcceptedAt: null,
+  legalVersion: null,
+  completedWorkoutsCount: 0,
+  lastBackupAt: null,
+  starPromptDismissedAt: null,
+  installGuideDismissedAt: null,
+  onboardingProfile: null,
+}
+
+const MAX_IMPORT_BYTES = 50 * 1024 * 1024
+const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]
+
+/** Read all settings, filled with defaults for missing keys. */
+export async function getSettings(): Promise<Settings> {
+  const rows = await db.settings.toArray()
+  const out: Record<string, unknown> = { ...DEFAULT_SETTINGS }
+  for (const r of rows) if (SETTING_KEYS.includes(r.key as keyof Settings)) out[r.key] = r.value
+  return out as unknown as Settings
+}
+
+/** Merge a partial update into settings and persist it. Returns the new settings. */
+export async function updateSettings(patch: Partial<Settings>): Promise<Settings> {
+  const rows = Object.entries(patch)
+    .filter(([k, v]) => v !== undefined && SETTING_KEYS.includes(k as keyof Settings))
+    .map(([key, value]) => ({ key, value }))
+  await db.settings.bulkPut(rows)
+  return getSettings()
+}
+
+/** Ask the browser to keep IndexedDB from eviction. Resolves true when granted. */
+export async function requestPersistence(): Promise<boolean> {
+  try {
+    return (await navigator.storage?.persist?.()) ?? false
+  } catch {
+    return false
+  }
+}
+
+/** Full backup of every table as a JSON file (application/json). */
+export async function exportBackupJson(): Promise<Blob> {
+  const tables: Record<string, unknown[]> = {}
+  await db.transaction('r', db.tables, async () => {
+    for (const name of TABLE_NAMES) tables[name] = await db.table(name).toArray()
+  })
+  const backup = { app: 'casper-fitness', schemaVersion: 1, exportedAt: new Date().toISOString(), tables }
+  return new Blob([JSON.stringify(backup)], { type: 'application/json' })
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** Replace all data with a backup file, atomically. Rejects with a readable Error on a bad file. */
+export async function importBackupJson(file: Blob): Promise<void> {
+  if (file.size > MAX_IMPORT_BYTES) throw new Error('This backup file is too large (the limit is 50 MB).')
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(await file.text())
+  } catch {
+    throw new Error('This file is not a valid Casper Fitness backup (it is not readable JSON).')
+  }
+  if (!isObj(parsed) || parsed.app !== 'casper-fitness') {
+    throw new Error('This file is not a Casper Fitness backup.')
+  }
+  if (parsed.schemaVersion !== 1) {
+    throw new Error('This backup was made by a different version of the app and cannot be restored.')
+  }
+  const tables = parsed.tables
+  if (!isObj(tables)) throw new Error('This backup is damaged: its data tables are missing.')
+  for (const name of TABLE_NAMES) {
+    const rows = tables[name]
+    if (!Array.isArray(rows)) throw new Error(`This backup is damaged: the "${name}" table is missing.`)
+    const pk = PRIMARY_KEYS[name]
+    for (const row of rows) {
+      if (!isObj(row) || typeof row[pk] !== 'string' || row[pk] === '') {
+        throw new Error(`This backup is damaged: a row in "${name}" has no valid ${pk}.`)
+      }
+    }
+  }
+  try {
+    await db.transaction('rw', db.tables, async () => {
+      for (const name of TABLE_NAMES) {
+        const t = db.table(name)
+        await t.clear()
+        await t.bulkAdd((tables as Record<TableName, unknown[]>)[name])
+      }
+    })
+  } catch {
+    throw new Error('The backup could not be restored. Your existing data was not changed.')
+  }
+}
+
+// Strings starting with these can run as formulas in Excel/Sheets.
+const FORMULA_START = /^[=+\-@\t\r]/
+
+function csvCell(v: string | number): string {
+  if (typeof v === 'number') return String(v)
+  const s = FORMULA_START.test(v) ? `'${v}` : v
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+/** Every logged set as CSV (text/csv). */
+export async function exportCsv(): Promise<Blob> {
+  const [sets, exercises] = await Promise.all([db.loggedSets.toArray(), db.exercises.toArray()])
+  const names = new Map(exercises.map((e) => [e.id, e.name]))
+  sets.sort((a, b) => a.completedAt.localeCompare(b.completedAt) || a.setOrder - b.setOrder)
+  const rows: (string | number)[][] = [['date', 'exercise', 'set', 'type', 'weight', 'unit', 'reps']]
+  for (const s of sets) {
+    rows.push([s.completedAt.slice(0, 10), names.get(s.exerciseId) ?? s.exerciseId, s.setOrder, s.setType, s.displayWeight, s.loggedUnit, s.reps])
+  }
+  const lines = rows.map((row) => row.map(csvCell).join(','))
+  return new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/csv' })
+}
+
+/** Delete IndexedDB, localStorage, Cache Storage and unregister service workers. */
+export async function wipeAllData(): Promise<void> {
+  // Each step is independent so one failing API never blocks the rest.
+  const steps: (() => Promise<unknown> | unknown)[] = [
+    async () => {
+      db.close()
+      await db.delete({ disableAutoOpen: false })
+    },
+    () => globalThis.localStorage?.clear(),
+    async () => {
+      const keys = (await globalThis.caches?.keys()) ?? []
+      await Promise.all(keys.map((k) => caches.delete(k)))
+    },
+    async () => {
+      const regs = (await navigator.serviceWorker?.getRegistrations()) ?? []
+      await Promise.all(regs.map((r) => r.unregister()))
+    },
+  ]
+  let failure: unknown
+  for (const step of steps) {
+    try {
+      await step()
+    } catch (e) {
+      failure ??= e // keep wiping the remaining stores, report afterwards
+    }
+  }
+  if (failure) throw failure
+}
