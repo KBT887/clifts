@@ -8,10 +8,21 @@ export const MALE_KIT_COUNT = 8
 export const FEMALE_KIT_COUNT = 6
 
 export const COACH_CHOICE_OPTIONS: readonly [CoachChoice, string][] = [
-  ['female', 'Female'],
+  ['female', 'Tess'],
   ['both', 'Both'],
-  ['male', 'Male'],
+  ['male', 'Theo'],
 ]
+
+export const COACH_NAMES: Record<CoachSex, string> = { male: 'Theo', female: 'Tess' }
+
+/** Onboarding intro. `firstName` is already cleaned by the caller. */
+export function coachIntroLine(choice: CoachChoice, firstName: string): string {
+  const intro =
+    choice === 'both'
+      ? `I'm ${COACH_NAMES.male}, this is ${COACH_NAMES.female}. We take turns coaching you.`
+      : `I'm ${COACH_NAMES[choice]}. I'll be coaching you.`
+  return firstName ? `Good to meet you, ${firstName}. ${intro}` : intro
+}
 
 export interface CoachAsset {
   assetId: string
