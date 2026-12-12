@@ -1,6 +1,7 @@
 import { SAMPLE_TODAY } from '../data/sample'
 import {
   applyResetConfirm,
+  breakRestart,
   computeResetWeight,
   dismissResetConfirm,
   evaluateProgression,
@@ -119,6 +120,21 @@ export async function lastSessionSets(exerciseId: string): Promise<LoggedSet[]> 
   return db.loggedSets.where('sessionId').equals(newest.sessionId).filter((s) => s.exerciseId === exerciseId).toArray()
 }
 
+/** Whole local days since `exerciseId` was last logged in a finished workout, off days not counted; null = never. Never writes. */
+async function daysSinceTrained(exerciseId: string, now: Date): Promise<number | null> {
+  const last = await db.loggedSets
+    .where('[exerciseId+completedAt]')
+    .between([exerciseId, ''], [exerciseId, '￿'])
+    .reverse()
+    .filter((s) => !s.isOffDayFrozen)
+    .first()
+  if (!last) return null
+  const at = new Date((await db.sessions.get(last.sessionId))?.completedAt ?? last.completedAt)
+  // Same local-midnight count as daysBetween in lib/momentum (safe across clock changes); importing it would pull that whole module into the entry.
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  return Math.round((midnight(now) - midnight(at)) / 86_400_000)
+}
+
 /** Pure read of the active workout draft, if one is in progress. Never writes. */
 export async function getActiveSession(): Promise<ActiveSession | undefined> {
   return db.activeSession.get('current')
@@ -169,9 +185,10 @@ export interface StartSessionOptions {
  * When `routine` is null (first-visit sample Upper A), builds a real 5-lift session with the same history or light-start weights as a routine.
  */
 export async function startActiveSession({ routine, gym, unit, nowIso }: StartSessionOptions): Promise<ActiveSession> {
-  return db.transaction('rw', [db.activeSession, db.exercises, db.progressionState, db.settings, db.loggedSets], async () => {
+  return db.transaction('rw', [db.activeSession, db.exercises, db.progressionState, db.settings, db.loggedSets, db.sessions], async () => {
     const existing = await db.activeSession.get('current')
     if (existing && existing.slots && existing.slots.length > 0) return existing
+    const startedAt = nowIso ?? new Date().toISOString()
 
     const [exercises, states, beginner] = await Promise.all([db.exercises.toArray(), db.progressionState.toArray(), readStarterBeginner()])
     const exById = new Map(exercises.map((e) => [e.id, e]))
@@ -185,6 +202,7 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
       routine ? [...routine.slots].sort((a, b) => a.order - b.order) : SAMPLE_TODAY.lifts
     const ids = [...new Set(ordered.map((sl) => sl.exerciseId))]
     const lastByEx = new Map(await Promise.all(ids.map(async (id) => [id, await lastSessionSets(id)] as const)))
+    const gapByEx = new Map(await Promise.all(ids.map(async (id) => [id, await daysSinceTrained(id, new Date(startedAt))] as const)))
     ordered.forEach((rawSlot, slotIndex) => {
       const ex = exById.get(rawSlot.exerciseId)
       const st = stateByKey.get(progressionStateKey(rawSlot.exerciseId, rawSlot.repMin, rawSlot.repMax))
@@ -192,6 +210,7 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
       let reasonSummary: string
       let pendingResetWeight: number | null = null
       let tempRepMaxBonus = 0
+      let breakFromWeight: number | undefined
 
       if (st) {
         const rawWeight = displayWeightIn(
@@ -211,6 +230,15 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
       } else {
         ;({ workingWeight, reasonSummary } = firstExposure(ex, rawSlot, gym, unit, beginner, lastByEx.get(rawSlot.exerciseId) ?? []))
       }
+      // A saved target (no reset pending) or a weight from logged history; light starts are left alone.
+      const light = ex && gym && workingWeight !== null && (st ? !st.pendingResetConfirm : reasonSummary === HISTORY_REASON)
+        ? breakRestart(workingWeight, gapByEx.get(rawSlot.exerciseId) ?? 0, ex, gym, unit)
+        : null
+      if (light) {
+        breakFromWeight = workingWeight!
+        workingWeight = light.weight
+        reasonSummary = light.reason
+      }
 
       const sessionSlot: SessionSlot = {
         slotIndex,
@@ -225,6 +253,7 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
         reasonSummary,
         pendingResetWeight,
         tempRepMaxBonus,
+        ...(breakFromWeight !== undefined ? { breakFromWeight } : {}),
       }
       slots.push(sessionSlot)
       draftSets.push(...buildSlotSets(slotIndex, rawSlot, ex, workingWeight, gym, unit))
@@ -234,7 +263,7 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
       id: 'current',
       routineId: routine?.id ?? null,
       routineSnapshotName: routine?.name ?? SAMPLE_TODAY.title,
-      startedAt: nowIso ?? new Date().toISOString(),
+      startedAt,
       isOffDayFrozen: false,
       restTimerEndAt: null,
       restDurationSeconds: 0,
@@ -427,7 +456,7 @@ export async function replaceSessionSlot(
   gym: GymProfile | undefined,
   unit: Unit,
 ): Promise<ActiveSession> {
-  return db.transaction('rw', [db.activeSession, db.exercises, db.progressionState, db.routines, db.settings, db.loggedSets], async () => {
+  return db.transaction('rw', [db.activeSession, db.exercises, db.progressionState, db.routines, db.settings, db.loggedSets, db.sessions], async () => {
     const current = await db.activeSession.get('current')
     if (!current) throw new Error('No workout is active.')
     const slots = current.slots ?? []
@@ -441,6 +470,7 @@ export async function replaceSessionSlot(
     let reasonSummary: string
     let pendingResetWeight: number | null = null
     let tempRepMaxBonus = 0
+    let breakFromWeight: number | undefined
 
     if (st) {
       const rawWeight = displayWeightIn(
@@ -458,13 +488,23 @@ export async function replaceSessionSlot(
     } else {
       ;({ workingWeight, reasonSummary } = firstExposure(newEx, slot, gym, unit, await readStarterBeginner(), await lastSessionSets(newExerciseId)))
     }
+    const light = gym && workingWeight !== null && (st ? !st.pendingResetConfirm : reasonSummary === HISTORY_REASON)
+      ? breakRestart(workingWeight, (await daysSinceTrained(newExerciseId, new Date())) ?? 0, newEx, gym, unit)
+      : null
+    if (light) {
+      breakFromWeight = workingWeight!
+      workingWeight = light.weight
+      reasonSummary = light.reason
+    }
 
+    const { breakFromWeight: _replaced, ...kept } = slot
     const updatedSlot: SessionSlot = {
-      ...slot,
+      ...kept,
       exerciseId: newExerciseId,
       reasonSummary,
       pendingResetWeight,
       tempRepMaxBonus,
+      ...(breakFromWeight !== undefined ? { breakFromWeight } : {}),
     }
     const nextSlots = slots.map((sl) => (sl.slotIndex === slotIndex ? updatedSlot : sl))
 
@@ -655,6 +695,8 @@ export async function finishActiveSession(notes = '', nowIso?: string): Promise<
             prevState: stateByKey.get(key) ?? null,
             loggedSets: group.sets,
             isOffDayFrozen: current.isOffDayFrozen || group.slot.isOffDayFrozen,
+            // The slots[0] fallback above is another lift; its lighter start must not carry over.
+            breakFromWeight: group.slot.exerciseId === group.exerciseId ? group.slot.breakFromWeight : undefined,
           })
           if (nextState && outcome !== 'no_sets') updatedStates.push(nextState)
         }

@@ -83,6 +83,8 @@ export interface SessionSlot {
   reasonSummary: string
   pendingResetWeight: number | null
   tempRepMaxBonus: number
+  /** Set when this workout starts lighter after a break: the target it was lowered from (session unit). */
+  breakFromWeight?: number
 }
 export interface SwappedSlot {
   slotIndex: number

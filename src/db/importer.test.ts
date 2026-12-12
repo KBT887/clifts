@@ -149,7 +149,8 @@ describe('importWorkouts', () => {
     })
     const gym = await getActiveGymProfile()
     const first = (s: Awaited<ReturnType<typeof startActiveSession>>, i: number) => s.draftSets.find((d) => d.slotIndex === i && d.setType === 'working')?.weight
-    const started = await startActiveSession({ routine, gym, unit: 'lb' })
+    // Days after the import, so the after-break lighter start (from 14 days away) stays out of this check.
+    const started = await startActiveSession({ routine, gym, unit: 'lb', nowIso: '2024-01-20T12:00:00' })
     expect(await db.progressionState.get('barbell_bench_press::6-8')).toBeUndefined()
     expect([first(started, 0), started.slots?.[0].reasonSummary]).toEqual([155, HISTORY_REASON])
     expect([first(started, 1), started.slots?.[1].reasonSummary]).toEqual([45, STARTER_REASON])
@@ -161,7 +162,8 @@ describe('importWorkouts', () => {
       currentUnit: 'lb' as const, consecutiveMissCount: 0, pendingResetConfirm: false, tempRepMaxBonus: 0, lastEvaluatedSessionId: null, reasonSummary: 'live',
     }
     await db.progressionState.put(live)
-    const again = await startActiveSession({ routine, gym, unit: 'lb' })
+    // Started days after the import, so the after-break lighter start (from 14 days away) stays out of this check.
+    const again = await startActiveSession({ routine, gym, unit: 'lb', nowIso: '2024-01-20T12:00:00' })
     expect([first(again, 0), again.slots?.[0].reasonSummary]).toEqual([175, 'live'])
     expect(await db.progressionState.get(live.stateKey)).toEqual(live)
   })
