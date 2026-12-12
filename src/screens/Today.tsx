@@ -18,6 +18,7 @@ import {
 } from '../db'
 import { Button } from '../components/Button'
 import { Chip } from '../components/Chip'
+import { CoachFigure } from '../components/CoachFigure'
 import { InstallGuide } from '../components/InstallGuide'
 import type { RequireLegal } from '../components/Legal'
 import { PlannedLiftRow } from '../components/LiftRow'
@@ -30,6 +31,7 @@ import { FULL_DAY_NAMES, estimateMinutes, formatScheme, nextTrainingDay, safeRea
 import { WeekStrip } from './today/WeekStrip'
 
 const LiftDetailsSheet = lazy(() => import('./library/LiftDetailsSheet').then((m) => ({ default: m.LiftDetailsSheet })))
+const CoachSheet = lazy(() => import('../components/CoachSheet').then((m) => ({ default: m.CoachSheet })))
 
 const dateLabel = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
@@ -37,6 +39,7 @@ const dateLabel = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 's
 export interface TodayProps {
   settings: Settings
   requireLegal: RequireLegal
+  onChangeSettings: (patch: Partial<Settings>) => void
   onOpenSettings: () => void
   onDismissInstall: () => void
   onBackupSaved?: (iso: string) => void
@@ -46,14 +49,22 @@ export interface TodayProps {
   onResumeWorkout?: () => void
 }
 
-export function Today({ settings, requireLegal, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onResumeWorkout }: TodayProps) {
+export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onResumeWorkout }: TodayProps) {
   const [now] = useState(() => new Date())
   const [detailsLift, setDetailsLift] = useState<Exercise | null>(null)
   const [detailsMounted, setDetailsMounted] = useState(false)
+  const [coachOpen, setCoachOpen] = useState(false)
+  const [coachMounted, setCoachMounted] = useState(false)
   const date = dateLabel.format(now)
   const todayIdx = dayIndex(now)
   const sinceIso = weekStart(now).toISOString()
   const unit = settings.unitSystem
+  const coachChoice = settings.coachChoice ?? 'both'
+  const showCoach = settings.showCoach !== false
+  const openCoach = () => {
+    setCoachMounted(true)
+    setCoachOpen(true)
+  }
 
   const figure = useLive(() => getSettings().then((s) => s.bodyFigure ?? 'mixed', () => 'mixed' as const), [])
   const gym = useLive(() => safeRead(() => getActiveGymProfile(), undefined), [])
@@ -126,16 +137,32 @@ export function Today({ settings, requireLegal, onOpenSettings, onDismissInstall
       {!hasPlan ? (
         <>
           <section className="mt-6 flex flex-col gap-3" aria-labelledby="session-title">
-            <div className="flex items-center gap-3">
+            <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <h1 id="session-title" className="t-display">
                   {T.title}
                 </h1>
                 <p className="mt-0.5 t-body text-muted">{T.subtitle}</p>
+                {showCoach && (
+                  <Button variant="small" className="mt-2.5" onClick={onOpenPlan}>
+                    Swap
+                  </Button>
+                )}
               </div>
-              <Button variant="small" className="shrink-0" onClick={onOpenPlan}>
-                Swap
-              </Button>
+              {showCoach ? (
+                <CoachFigure
+                  choice={coachChoice}
+                  pose="kit"
+                  date={now}
+                  onClick={openCoach}
+                  testId="today-coach"
+                  className="h-[112px] w-[84px]"
+                />
+              ) : (
+                <Button variant="small" className="shrink-0" onClick={onOpenPlan}>
+                  Swap
+                </Button>
+              )}
             </div>
             <ul className="flex gap-2" aria-label="Session facts">
               {T.facts.map((f) => (
@@ -204,7 +231,7 @@ export function Today({ settings, requireLegal, onOpenSettings, onDismissInstall
       ) : currentRoutine ? (
         <>
           <section className="mt-6 flex flex-col gap-3" aria-labelledby="session-title">
-            <div className="flex items-center gap-3">
+            <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <h1 id="session-title" className="t-display">
                   {currentRoutine.name}
@@ -212,10 +239,26 @@ export function Today({ settings, requireLegal, onOpenSettings, onDismissInstall
                 <p className="mt-0.5 t-body text-muted">
                   {FULL_DAY_NAMES[todayIdx]}, {orderedSlots.length} {orderedSlots.length === 1 ? 'lift' : 'lifts'}
                 </p>
+                {showCoach && (
+                  <Button variant="small" className="mt-2.5" onClick={onOpenPlan}>
+                    Swap
+                  </Button>
+                )}
               </div>
-              <Button variant="small" className="shrink-0" onClick={onOpenPlan}>
-                Swap
-              </Button>
+              {showCoach ? (
+                <CoachFigure
+                  choice={coachChoice}
+                  pose="kit"
+                  date={now}
+                  onClick={openCoach}
+                  testId="today-coach"
+                  className="h-[112px] w-[84px]"
+                />
+              ) : (
+                <Button variant="small" className="shrink-0" onClick={onOpenPlan}>
+                  Swap
+                </Button>
+              )}
             </div>
             <ul className="flex gap-2" aria-label="Session facts">
               <Chip>{`${minutes} min`}</Chip>
@@ -291,6 +334,18 @@ export function Today({ settings, requireLegal, onOpenSettings, onDismissInstall
               Swap
             </Button>
           </div>
+          {showCoach && (
+            <div className="mt-4 flex justify-center">
+              <CoachFigure
+                choice={coachChoice}
+                pose="rest"
+                date={now}
+                onClick={openCoach}
+                testId="rest-day-coach"
+                className="h-[184px] w-[156px]"
+              />
+            </div>
+          )}
         </section>
       )}
 
@@ -305,7 +360,28 @@ export function Today({ settings, requireLegal, onOpenSettings, onDismissInstall
 
       {detailsMounted && (
         <Suspense fallback={null}>
-          <LiftDetailsSheet lift={detailsLift} onClose={() => setDetailsLift(null)} onEdit={() => {}} requireLegal={requireLegal} figure={figure} />
+          <LiftDetailsSheet
+            lift={detailsLift}
+            onClose={() => setDetailsLift(null)}
+            onEdit={() => {}}
+            requireLegal={requireLegal}
+            figure={figure}
+            coachChoice={coachChoice}
+            showCoach={showCoach}
+          />
+        </Suspense>
+      )}
+
+      {coachMounted && (
+        <Suspense fallback={null}>
+          <CoachSheet
+            open={coachOpen}
+            onClose={() => setCoachOpen(false)}
+            coachChoice={coachChoice}
+            showCoach={showCoach}
+            onChangeChoice={(nextChoice) => onChangeSettings({ coachChoice: nextChoice })}
+            onToggleShow={(nextShow) => onChangeSettings({ showCoach: nextShow })}
+          />
         </Suspense>
       )}
     </div>

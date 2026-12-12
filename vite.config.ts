@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -19,6 +20,17 @@ const pagesHeaders = Object.fromEntries(
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 
+function listCoachArt(rootDir: string): string[] {
+  const dir = join(rootDir, 'public', 'coach')
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.webp'))
+    .map((f) => f.slice(0, -5))
+    .sort()
+}
+
+const coachArt = listCoachArt(root)
+
 // Syncs public/demos from the local movekit/ import and tells the app which lifts have a clip.
 // Remote preview URLs exist only for `vite --mode previews` (dev server), never in a build.
 const liftDemos: Plugin = {
@@ -30,6 +42,7 @@ const liftDemos: Plugin = {
       define: {
         __LIFT_DEMOS__: JSON.stringify(syncDemos(root)),
         __LIFT_DEMO_PREVIEWS__: JSON.stringify(previews),
+        __COACH_ART__: JSON.stringify(coachArt),
       },
     }
   },
@@ -64,7 +77,7 @@ export default defineConfig({
       workbox: {
         // Manifest and its icons are added by the plugin; listing png here would precache them twice.
         // Posters of the clips in use are precached; the videos are not.
-        globPatterns: ['**/*.{js,css,html,svg,woff2}', 'demos/*.webp'],
+        globPatterns: ['**/*.{js,css,html,svg,woff2}', 'demos/*.webp', ...(coachArt.length > 0 ? ['coach/*.webp'] : [])],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
       },

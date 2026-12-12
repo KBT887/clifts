@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { BodyMap } from '../components/BodyMap'
 import { Button } from '../components/Button'
+import { CoachFigure } from '../components/CoachFigure'
 import type { RequireLegal } from '../components/Legal'
 import { LoadedBarbell } from '../components/LoadedBarbell'
 import { Sheet } from '../components/Sheet'
@@ -74,7 +75,19 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
   const storedLifts = useLive(() => listLifts().catch(() => [] as Exercise[]), [])
   const figure = useLive(() => getSettings().then((s) => s.bodyFigure ?? 'mixed', () => 'mixed' as const), [])
 
-  const encourageSettings = useLive(() => getSettings().then((s) => ({ name: cleanFirstName(s.firstName), workouts: s.completedWorkoutsCount }), () => ({ name: '', workouts: 0 })), [])
+  const encourageSettings = useLive(
+    () =>
+      getSettings().then(
+        (s) => ({
+          name: cleanFirstName(s.firstName),
+          workouts: s.completedWorkoutsCount,
+          coachChoice: s.coachChoice ?? ('both' as const),
+          showCoach: s.showCoach !== false,
+        }),
+        () => ({ name: '', workouts: 0, coachChoice: 'both' as const, showCoach: true }),
+      ),
+    [],
+  )
 
   const activeSession = sessionLoad?.session
   const gym = gymLoad?.gym
@@ -345,22 +358,34 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
             ) : allDone ? (
               <section className="mt-4 flex flex-col gap-4" aria-labelledby="finish-summary-heading">
                 <div className="rounded-xl border border-line bg-surface p-4">
-                  <h3 id="finish-summary-heading" className="t-num-l">
-                    All sets logged
-                  </h3>
-                  <p className="mt-1 t-body text-muted">
-                    {allCompletedCount} {allCompletedCount === 1 ? 'set' : 'sets'} across {slots.length} lifts · {formatDuration(activeSession.startedAt)}
-                  </p>
-                  {finishStats && finishStats.volume > 0 && (
-                    <p className="mt-0.5 t-body text-muted tabular-nums" data-testid="finish-volume">
-                      {finishStats.volume.toLocaleString('en-US')} {sessionUnit} lifted
-                    </p>
-                  )}
-                  {encourageSettings && (
-                    <p className="mt-2 t-body" data-testid="finish-encouragement">
-                      {finishLine({ seed: activeSession.startedAt, index: allCompletedCount, name: encourageSettings.name, workoutCount: encourageSettings.workouts + 1 })}
-                    </p>
-                  )}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <h3 id="finish-summary-heading" className="t-num-l">
+                        All sets logged
+                      </h3>
+                      <p className="mt-1 t-body text-muted">
+                        {allCompletedCount} {allCompletedCount === 1 ? 'set' : 'sets'} across {slots.length} lifts · {formatDuration(activeSession.startedAt)}
+                      </p>
+                      {finishStats && finishStats.volume > 0 && (
+                        <p className="mt-0.5 t-body text-muted tabular-nums" data-testid="finish-volume">
+                          {finishStats.volume.toLocaleString('en-US')} {sessionUnit} lifted
+                        </p>
+                      )}
+                      {encourageSettings && (
+                        <p className="mt-2 t-body" data-testid="finish-encouragement">
+                          {finishLine({ seed: activeSession.startedAt, index: allCompletedCount, name: encourageSettings.name, workoutCount: encourageSettings.workouts + 1 })}
+                        </p>
+                      )}
+                    </div>
+                    {encourageSettings?.showCoach !== false && (
+                      <CoachFigure
+                        choice={encourageSettings?.coachChoice ?? 'both'}
+                        pose={finishStats && finishStats.records.length > 0 ? 'pr' : 'kit'}
+                        testId="finish-coach"
+                        className="h-[108px] w-[80px]"
+                      />
+                    )}
+                  </div>
                   {finishStats && finishStats.records.length > 0 && (
                     <div className="mt-3" data-testid="finish-records">
                       <p className="t-strong">New records</p>
@@ -706,6 +731,8 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
         onEdit={() => {}}
         requireLegal={requireLegal}
         figure={figure}
+        coachChoice={encourageSettings?.coachChoice}
+        showCoach={encourageSettings?.showCoach}
       />
 
       <HistorySheet
