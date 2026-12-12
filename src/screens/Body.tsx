@@ -9,6 +9,8 @@ import { BODY_FIGURE_OPTIONS, FIGURE_PAIR } from '../data/bodyart'
 import type { MuscleId } from '../data/muscles'
 import { weeklyVolume } from '../lib/volume'
 import { weekStart } from '../lib/week'
+import { FRESHNESS_WINDOW_HOURS } from '../lib/freshness'
+import { Freshness } from './body/Freshness'
 import { Measurements } from './body/Measurements'
 
 const LiftLibrary = lazy(() => import('./LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
@@ -59,7 +61,6 @@ function ViewTabs({ value, onChange, idBase }: { value: View; onChange: (v: View
 /** Body tab: front and back silhouettes shaded by this week's working sets, and the muscle picker that filters the lift library. */
 export function Body({ requireLegal }: { requireLegal: RequireLegal }) {
   const [monday] = useState(() => weekStart())
-  const mondayIso = monday.toISOString()
   const [selected, setSelected] = useState<MuscleId[]>([])
   const [liftsOpen, setLiftsOpen] = useState(false)
   const [liftsMounted, setLiftsMounted] = useState(false)
@@ -69,7 +70,10 @@ export function Body({ requireLegal }: { requireLegal: RequireLegal }) {
   // Fall back to empty lists while loading, when storage is blocked, or if routines are still a stub.
   const routines = useLive(() => listRoutines().catch(() => []), [])
   const lifts = useLive(() => listLifts().catch(() => []), [])
-  const loggedSets = useLive(() => listLoggedSetsSince(mondayIso).catch(() => []), [mondayIso])
+  // On a Monday the freshness window (72 h) reaches back before the week starts, so read from whichever is earlier.
+  const [now] = useState(() => new Date())
+  const sinceIso = new Date(Math.min(monday.getTime(), now.getTime() - FRESHNESS_WINDOW_HOURS * 3_600_000)).toISOString()
+  const loggedSets = useLive(() => listLoggedSetsSince(sinceIso).catch(() => []), [sinceIso])
   const figure = useLive(() => getSettings().then((s) => s.bodyFigure ?? 'mixed', () => 'mixed' as const))
   const [frontFigure, backFigure] = figure ? FIGURE_PAIR[figure] : []
 
@@ -136,6 +140,8 @@ export function Body({ requireLegal }: { requireLegal: RequireLegal }) {
             options={BODY_FIGURE_OPTIONS}
             onChange={(bodyFigure) => void updateSettings({ bodyFigure })}
           />
+
+          <Freshness sets={loggedSets ?? []} lifts={lifts ?? []} now={now} />
 
           <section className="mt-6" aria-labelledby="muscles-title">
             <div className="flex items-baseline justify-between gap-2">
