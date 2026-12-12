@@ -123,7 +123,7 @@ test('the clickwrap links open the legal pages with the published v1 version (no
     await gate.getByRole('link', { name }).click()
     const doc = page.getByRole('dialog', { name })
     await expect(doc).toBeVisible()
-    await expect(doc.getByText('Version 2026-12-11')).toBeVisible()
+    await expect(doc.getByText('Version 2026-12-12')).toBeVisible()
     await expect(doc.getByText('Draft pending owner review.', { exact: false })).toHaveCount(0)
     await doc.getByRole('button', { name: 'Close' }).click()
     await expect(doc).toBeHidden()

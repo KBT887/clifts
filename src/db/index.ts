@@ -37,12 +37,15 @@ export {
   resolveSessionReset,
   finishActiveSession,
   discardActiveSession,
+  listWorkoutTimes,
   type ExerciseHistoryEntry,
   type FinishSessionResult,
 } from './sessions'
 export { useLive } from './useLive'
 import { db, PRIMARY_KEYS, TABLE_NAMES, type LoggedSet, type TableName } from './schema'
 import type { ScheduleTuning } from '../lib/matcher'
+import type { NudgePref } from '../lib/nudgeContract'
+import type { NudgeRecord } from '../lib/nudges'
 
 export type UnitSystem = 'lb' | 'kg'
 export type ThemePref = 'dark' | 'light' | 'system'
@@ -67,6 +70,14 @@ export interface Settings {
   firstName?: string // optional, trimmed, max 30 chars; empty or missing means no name
   coachChoice?: CoachChoice // missing means 'both' (alternates daily)
   showCoach?: boolean // missing means true
+  /** How freely the app may leave a note on Today: balanced (2 a week), quiet (1) or off. */
+  nudgePref?: NudgePref // missing means 'balanced'
+  /** The short local record of notes shown and what came of them. Drives backing off and the learning. */
+  nudgeLog?: NudgeRecord[] // missing means none yet
+  /** Set after three notes in a row go unanswered: no notes until this local ISO time. */
+  nudgeQuietUntil?: string | null
+  /** Opt-in OS notification when you leave the app with a note still unopened. */
+  nudgeNotify?: boolean // missing means false
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -85,6 +96,10 @@ export const DEFAULT_SETTINGS: Settings = {
   firstName: '', // same; '' is how a saved name is cleared
   coachChoice: 'both',
   showCoach: true,
+  nudgePref: 'balanced', // listed so updateSettings accepts the key
+  nudgeLog: [], // same
+  nudgeQuietUntil: null,
+  nudgeNotify: false,
 }
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024

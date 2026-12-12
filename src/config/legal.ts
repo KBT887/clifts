@@ -1,7 +1,7 @@
 // v1 legal text: Ontario governing law and privacy@ghostaistudio.dev confirmed by Kelvin (11 Dec 2026).
 // Changing any text the user agrees to means bumping LEGAL_VERSION so the clickwrap asks again.
 
-export const LEGAL_VERSION = '2026-12-11'
+export const LEGAL_VERSION = '2026-12-12'
 export const LEGAL_IS_DRAFT = false
 export const PROVINCE = 'Ontario'
 export const PRIVACY_EMAIL = 'privacy@ghostaistudio.dev'
@@ -78,6 +78,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         body: [
           'Your settings, gym profiles, routines and logged sets are stored in your browser on this device (IndexedDB). Nothing in it is sent to a server.',
           'Your first name is optional. If you add one, it stays on this device and is used only to greet you.',
+          "The app keeps a short local record of the notes it showed you and what you did next, so it can stay quiet when you ignore them. It is never sent anywhere, and no location, Wi-Fi or device identifier is read.", 
           "The app files are cached on your device so C' Lifts works offline.",
         ],
       },
