@@ -1,8 +1,8 @@
-// DRAFT legal text, pending owner review. PROVINCE set by Kelvin (Ontario, 11 Dec 2026); founder confirms PRIVACY_EMAIL before launch (spec section 9).
+// v1 legal text: Ontario governing law and privacy@ghostaistudio.dev confirmed by Kelvin (11 Dec 2026).
 // Changing any text the user agrees to means bumping LEGAL_VERSION so the clickwrap asks again.
 
-export const LEGAL_VERSION = '2026-12-draft-2'
-export const LEGAL_IS_DRAFT = true
+export const LEGAL_VERSION = '2026-12-11'
+export const LEGAL_IS_DRAFT = false
 export const PROVINCE = 'Ontario'
 export const PRIVACY_EMAIL = 'privacy@ghostaistudio.dev'
 
