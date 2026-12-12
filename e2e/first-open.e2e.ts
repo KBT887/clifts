@@ -2,7 +2,15 @@ import { expect, test, type Page } from '@playwright/test'
 
 const build = (page: Page) => page.getByRole('dialog', { name: 'Build my plan' })
 
-const MARK_KEYFRAMES = ['mark-ring-draw', 'mark-ring-nudge', 'mark-plate-in', 'mark-l-drop', 'mark-lift']
+const WELCOME_KEYFRAMES = [
+  'mark-ring-draw',
+  'mark-ring-nudge',
+  'mark-plate-in',
+  'mark-l-drop',
+  'welcome-mark-settle',
+  'welcome-copy-in',
+  'welcome-dock-in',
+]
 
 /** Names of every CSS animation that starts, recorded from the first frame. */
 async function recordAnimations(page: Page) {
@@ -13,18 +21,22 @@ async function recordAnimations(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __anims: string[] }).__anims)
 }
 
-test('first open: the plate loads on at screen centre and lifts away, step 1 shows with no tap, closing leaves the sample day for good', async ({ page }) => {
+test('first open: logo loads ~1.4 s into a welcome CTA screen, Build my plan enters step 1, reload stays on Today', async ({ page }) => {
   const anims = await recordAnimations(page)
   await page.goto('/')
   await expect(build(page)).toBeVisible()
-  await expect(build(page).locator('.mark-layer svg')).toBeVisible()
-  // No tap needed: step 1 appears by itself and the first tap is an answer, not a "continue".
+  await expect(build(page).locator('.welcome-mark svg')).toBeVisible()
+  // Welcome screen holds the logo, app name, tagline, and primary CTA once the 1.4 s load finishes.
+  for (const name of WELCOME_KEYFRAMES) await expect.poll(anims, { timeout: 4000 }).toContain(name)
+  await expect(build(page).locator('.welcome-screen')).not.toHaveAttribute('data-intro', /.+/)
+  await expect(build(page).getByRole('heading', { name: "C' Lifts" })).toBeVisible()
+  await expect(build(page).getByText('Offline strength log. No account, no tracking.')).toBeVisible()
+  await expect(build(page).getByRole('button', { name: 'Import from Strong or Hevy' })).toBeVisible()
+  await expect(build(page).getByRole('button', { name: 'Try the sample day' })).toBeVisible()
+
+  // Tapping the welcome CTA moves cleanly into step 1 of the plan builder.
+  await build(page).getByRole('button', { name: 'Build my plan' }).click()
   await expect(build(page).getByText('Step 1 of 4')).toBeVisible()
-  // Step 1 counts as visible while still at opacity 0, so wait for the intro to actually start.
-  for (const name of MARK_KEYFRAMES) await expect.poll(anims).toContain(name)
-  await expect.poll(anims).toContain('intro-fade')
-  // Nothing parks by the Dynamic Island: the mark layer is gone once the intro ends.
-  await expect(build(page).locator('.mark-layer')).toHaveCount(0)
   const days = build(page).getByRole('button', { name: /days a week/ }).first()
   await days.click()
   await expect(days).toHaveAttribute('aria-pressed', 'true')
@@ -37,32 +49,38 @@ test('first open: the plate loads on at screen centre and lifts away, step 1 sho
   await expect(page.getByRole('heading', { name: 'Upper A' })).toBeVisible()
   await page.waitForTimeout(1500) // a late auto-open would land inside this window
   await expect(build(page)).toHaveCount(0)
-  // The button on Today still opens it, without the intro.
+
+  // Reopening from Today skips the welcome screen and logo animation, landing straight on step 1.
   await page.getByRole('button', { name: 'Build my plan' }).click()
   await expect(build(page).getByText('Step 1 of 4')).toBeVisible()
-  for (const name of MARK_KEYFRAMES) expect(await anims()).not.toContain(name)
-  await expect(build(page).locator('.mark-layer')).toHaveCount(0)
+  await expect(build(page).locator('.welcome-screen')).toHaveCount(0)
+  for (const name of WELCOME_KEYFRAMES) expect(await anims()).not.toContain(name)
 })
 
-test('first open with reduced motion: a short fade, no transform animation', async ({ browser }) => {
+test('first open with reduced motion: short fade into the welcome CTA, no transform animation', async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: 'reduce' })
   const page = await context.newPage()
   const anims = await recordAnimations(page)
   await page.goto('/')
-  await expect(build(page).getByText('Step 1 of 4')).toBeVisible()
+  await expect(build(page).getByRole('button', { name: 'Build my plan' })).toBeVisible()
   await expect.poll(anims).toContain('intro-fade')
-  for (const name of MARK_KEYFRAMES) expect(await anims()).not.toContain(name)
-  await expect(build(page).locator('.mark-layer')).toHaveCount(0)
+  for (const name of WELCOME_KEYFRAMES) expect(await anims()).not.toContain(name)
+  await build(page).getByRole('button', { name: 'Build my plan' }).click()
+  await expect(build(page).getByText('Step 1 of 4')).toBeVisible()
   await context.close()
 })
 
-test('a tap during the intro ends it at once and still lands on the answer', async ({ page }) => {
+test('a tap during the logo load settles the welcome screen at once without firing an invisible button', async ({ page }) => {
   await page.goto('/')
   await expect(build(page)).toBeVisible()
-  const days = build(page).getByRole('button', { name: /days a week/ }).first()
-  await days.click() // as early as a user can; the intro is ~0.8 s long
-  await expect(days).toHaveAttribute('aria-pressed', 'true')
-  await expect(build(page).locator('.intro-content')).not.toHaveAttribute('data-intro', /.+/)
+  // Tap the middle of the dialog during the early logo load.
+  await build(page).click({ position: { x: 195, y: 420 } })
+  await expect(build(page).locator('.welcome-screen')).not.toHaveAttribute('data-intro', /.+/)
+  await expect(build(page).getByRole('button', { name: 'Build my plan' })).toBeVisible()
+  // Trying the sample day closes onboarding and leaves Today.
+  await build(page).getByRole('button', { name: 'Try the sample day' }).click()
+  await expect(build(page)).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Upper A' })).toBeVisible()
 })
 
 const STEP_KEYFRAMES = ['step-head-next', 'step-head-back', 'step-rise', 'bar-fill']
@@ -70,7 +88,9 @@ const STEP_KEYFRAMES = ['step-head-next', 'step-head-back', 'step-rise', 'bar-fi
 test('step change: heading slides, answers rise, progress fills, and a tap during the entrance registers', async ({ page }) => {
   const anims = await recordAnimations(page)
   await page.goto('/')
-  await expect(build(page).locator('.mark-layer')).toHaveCount(0) // intro over
+  await expect(build(page).locator('.welcome-screen')).not.toHaveAttribute('data-intro', /.+/, { timeout: 4000 })
+  await build(page).getByRole('button', { name: 'Build my plan' }).click()
+  await expect(build(page).getByText('Step 1 of 4')).toBeVisible()
   await expect.poll(anims).toContain('step-head-next')
   await expect.poll(anims).toContain('step-rise')
   expect(await anims()).not.toContain('bar-fill') // first step: nothing newly reached
@@ -93,6 +113,8 @@ test('step change with reduced motion: opacity fades only, no movement', async (
   const page = await context.newPage()
   const anims = await recordAnimations(page)
   await page.goto('/')
+  await expect(build(page).locator('.welcome-screen')).not.toHaveAttribute('data-intro', /.+/)
+  await build(page).getByRole('button', { name: 'Build my plan' }).click()
   await build(page).getByRole('button', { name: /days a week/ }).first().click()
   await build(page).getByRole('button', { name: 'Next' }).click()
   await expect(build(page).getByText('Step 2 of 4')).toBeVisible()

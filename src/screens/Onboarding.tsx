@@ -44,7 +44,7 @@ const ImportSheet = lazy(() => import('./import/ImportSheet').then((m) => ({ def
 
 export interface OnboardingProps {
   open: boolean
-  /** First open: the logo plays at screen centre and lifts away as step 1 shows. Never adds a tap. */
+  /** First open: plays the 1.4 s logo load into a welcome CTA screen before step 1. */
   intro?: boolean
   onClose: () => void
   requireLegal: RequireLegal
@@ -101,7 +101,12 @@ const GOAL_OPTIONS: readonly ChoiceOption<GoalId>[] = GOALS.map((g) => ({
   description: GOAL_DESCRIPTIONS[g.id],
 }))
 
-function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<OnboardingProps, 'requireLegal' | 'onBuildOwn' | 'onSaved'>) {
+function OnboardingContent({
+  requireLegal,
+  onBuildOwn,
+  onSaved,
+  onImport,
+}: Pick<OnboardingProps, 'requireLegal' | 'onBuildOwn' | 'onSaved'> & { onImport: (leaves: boolean) => void }) {
   const topRef = useRef<HTMLDivElement>(null)
   const questionId = useId()
 
@@ -120,8 +125,6 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
   const [storedEquipment, setStoredEquipment] = useState<readonly string[] | null>(null)
   const [gymTouched, setGymTouched] = useState(false)
   const [skipOpen, setSkipOpen] = useState(false)
-  const [importOpen, setImportOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
-  const [importLeaves, setImportLeaves] = useState(true) // Skip menu: Done leaves the builder. Step-1 offer: Done returns to it.
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -275,8 +278,7 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
 
   const handleImport = (leaves: boolean) => {
     setSkipOpen(false)
-    setImportLeaves(leaves)
-    requireLegal(() => setImportOpen(true))
+    onImport(leaves)
   }
 
   const handleSave = () => {
@@ -463,63 +465,141 @@ function OnboardingContent({ requireLegal, onBuildOwn, onSaved }: Pick<Onboardin
           </Button>
         </div>
       </Sheet>
-      {importOpen !== null && (
-        <Suspense fallback={null}>
-          <ImportSheet open={importOpen} onClose={() => setImportOpen(false)} onDone={importLeaves ? onSaved : () => setImportOpen(false)} />
-        </Suspense>
-      )}
     </>
+  )
+}
+
+function WelcomeScreen({
+  phase,
+  onSettled,
+  onStart,
+  onImport,
+  onSample,
+}: {
+  phase: 'wait' | 'run' | undefined
+  onSettled: () => void
+  onStart: () => void
+  onImport: () => void
+  onSample: () => void
+}) {
+  return (
+    <div
+      className="welcome-screen flex min-h-[calc(100dvh-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col"
+      data-intro={phase}
+      onAnimationEnd={(e) => {
+        if (e.animationName === 'welcome-dock-in' || e.animationName === 'intro-fade') onSettled()
+      }}
+    >
+      <div className="flex flex-1 flex-col items-center justify-center px-2 text-center">
+        {/* Inline copy of public/logo.svg with the C ring in currentColor ink so both themes hold contrast. */}
+        <div className="welcome-mark text-ink" aria-hidden="true">
+          <svg viewBox="0 0 100 100">
+            <g className="mark-ring">
+              <path className="mark-c" pathLength="1" d="M64.78 27.02A30 30 0 1 0 64.78 72.98" fill="none" stroke="currentColor" strokeWidth="16" />
+            </g>
+            <rect className="mark-plate" x="73.5" y="16" width="11" height="30" rx="3" fill="#d7262e" />
+            <path className="mark-l" d="M73.5 54h11v20h8v10H73.5z" fill="#2e8b4f" />
+          </svg>
+        </div>
+        <div className="welcome-copy">
+          <h3 className="mt-6 t-display text-ink">C&apos; Lifts</h3>
+          <p className="mt-2.5 max-w-[260px] text-balance t-body text-muted">Offline strength log. No account, no tracking.</p>
+        </div>
+      </div>
+
+      <div className="welcome-dock flex flex-col pt-4">
+        <Button onClick={onStart}>Build my plan</Button>
+        <div className="mt-2 flex flex-col">
+          <Button variant="quiet" onClick={onImport}>
+            Import from Strong or Hevy
+          </Button>
+          <Button variant="quiet" onClick={onSample}>
+            Try the sample day
+          </Button>
+        </div>
+      </div>
+    </div>
   )
 }
 
 /** 4-step plan builder: days per week, experience, goal, gym. Previewing is free; saving goes through the legal gate. */
 export function Onboarding({ open, intro = false, onClose, requireLegal, onBuildOwn, onSaved }: OnboardingProps) {
-  const layerRef = useRef<HTMLDivElement>(null)
-  const [ended, setEnded] = useState(false)
+  const hostRef = useRef<HTMLDivElement>(null)
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false)
+  const [settled, setSettled] = useState(false)
   const [running, setRunning] = useState(false)
-  const playing = open && intro && !ended
+  const [importOpen, setImportOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
+  const [importLeaves, setImportLeaves] = useState(true) // Welcome & Skip: Done leaves the builder. Step-1 offer: Done returns to it.
 
-  // Start once the dialog is open. A tap anywhere ends the intro; it still reaches what is underneath, so the first tap stays an answer.
+  const showWelcome = open && intro && !welcomeDismissed
+  const playing = showWelcome && !settled
+
+  // Start once the dialog is open. A tap anywhere skips straight to the settled welcome CTA.
+  // Under full motion, taps before the dock fades in (~1450 ms) settle the intro without firing an invisible button (Close still works in 1 tap).
   useEffect(() => {
     if (!playing) return
     let dialog: HTMLDialogElement | null = null
     let timer = 0
-    const end = () => setEnded(true)
+    let startedAt = 0
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const end = () => setSettled(true)
+    const onDown = (e: PointerEvent) => {
+      const inHead = e.target instanceof Element && Boolean(e.target.closest('.sheet-head'))
+      const beforeReveal = !reduced && startedAt > 0 && performance.now() - startedAt < 1450
+      setSettled(true)
+      if (!inHead && beforeReveal && dialog) {
+        const stop = (ev: MouseEvent) => {
+          ev.preventDefault()
+          ev.stopPropagation()
+        }
+        dialog.addEventListener('click', stop, { capture: true, once: true })
+        window.setTimeout(() => dialog?.removeEventListener('click', stop, { capture: true }), 400)
+      }
+    }
     const id = requestAnimationFrame(() => {
-      dialog = layerRef.current?.closest('dialog') ?? null
-      dialog?.addEventListener('pointerdown', end, { capture: true, once: true })
+      dialog = hostRef.current?.closest('dialog') ?? null
+      startedAt = performance.now()
+      dialog?.addEventListener('pointerdown', onDown, { capture: true, once: true })
       setRunning(true)
-      timer = window.setTimeout(end, 1500) // fallback: the content can never stay hidden
+      timer = window.setTimeout(end, reduced ? 400 : 2200) // fallback: controls can never stay hidden
     })
     return () => {
       cancelAnimationFrame(id)
       clearTimeout(timer)
-      dialog?.removeEventListener('pointerdown', end, { capture: true })
+      dialog?.removeEventListener('pointerdown', onDown, { capture: true })
     }
   }, [playing])
 
   const phase = playing ? (running ? 'run' : 'wait') : undefined
 
+  const openImport = (leaves: boolean) => {
+    setImportLeaves(leaves)
+    requireLegal(() => setImportOpen(true))
+  }
+
   return (
-    <Sheet open={open} onClose={onClose} title="Build my plan" full>
-      {open && (
-        <div className="intro-content" data-intro={phase} onAnimationEnd={(e) => e.target === e.currentTarget && setEnded(true)}>
-          <OnboardingContent requireLegal={requireLegal} onBuildOwn={onBuildOwn} onSaved={onSaved} />
-        </div>
-      )}
-      {playing && (
-        // Centred over the screen, never parked in the header. Inline copy of public/logo.svg with the ink as currentColor.
-        <div ref={layerRef} className="mark-layer" data-intro={phase} aria-hidden="true">
-          <div className="mark-lift text-ink">
-            <svg viewBox="0 0 100 100">
-              <g className="mark-ring">
-                <path className="mark-c" pathLength="1" d="M64.78 27.02A30 30 0 1 0 64.78 72.98" fill="none" stroke="currentColor" strokeWidth="16" />
-              </g>
-              <rect className="mark-plate" x="73.5" y="16" width="11" height="30" rx="3" fill="#d7262e" />
-              <path className="mark-l" d="M73.5 54h11v20h8v10H73.5z" fill="#2e8b4f" />
-            </svg>
-          </div>
-        </div>
+    <Sheet open={open} onClose={onClose} title="Build my plan" full instant={intro} hideTitle={showWelcome}>
+      <div ref={hostRef}>
+        {open &&
+          (showWelcome ? (
+            <WelcomeScreen
+              phase={phase}
+              onSettled={() => setSettled(true)}
+              onStart={() => {
+                setSettled(true)
+                setWelcomeDismissed(true)
+              }}
+              onImport={() => openImport(true)}
+              onSample={onClose}
+            />
+          ) : (
+            <OnboardingContent requireLegal={requireLegal} onBuildOwn={onBuildOwn} onSaved={onSaved} onImport={openImport} />
+          ))}
+      </div>
+      {importOpen !== null && (
+        <Suspense fallback={null}>
+          <ImportSheet open={importOpen} onClose={() => setImportOpen(false)} onDone={importLeaves ? onSaved : () => setImportOpen(false)} />
+        </Suspense>
       )}
     </Sheet>
   )
