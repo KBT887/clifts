@@ -317,7 +317,7 @@ export function SetTimeline({
                 aria-label={`${rowTitle}, done`}
                 onAnimationEnd={() => pop.track.popped.has(set.id) && clearPop(set.id)}
                 className={`relative grid size-7 place-items-center rounded-full text-[12px] font-extrabold ${
-                  isWarm ? 'bg-surface-2 text-muted' : 'bg-ink text-on-ink'
+                  isWarm ? 'bg-surface-2 text-muted' : 'bg-sweep'
                 }${pop.track.popped.has(set.id) ? ' set-pop' : ''}`}
               >
                 {isWarm ? (

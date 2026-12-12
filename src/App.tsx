@@ -157,6 +157,8 @@ export default function App() {
     endFirstOpen()
     if (panelFromHash()) history.replaceState(null, '', location.pathname + location.search)
     setPanel(null)
+    // Sync display preferences (bodyFigure, firstName) saved inside Onboarding or other panels.
+    void getSettings().then(setSettings).catch(() => {})
   }
 
   const closeLegal = () => {
@@ -174,6 +176,7 @@ export default function App() {
         {tab === 'workout' ? (
           <Today
             settings={settings}
+            requireLegal={requireLegal}
             onOpenSettings={() => setSettingsOpen(true)}
             onDismissInstall={() => change({ installGuideDismissedAt: new Date().toISOString() })}
             onBackupSaved={(iso) => change({ lastBackupAt: iso })}

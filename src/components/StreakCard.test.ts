@@ -29,7 +29,8 @@ describe('StreakCard', () => {
     expect(html).toContain('role="progressbar"')
     expect(html).toContain('aria-valuemax="3"')
     expect(html).toContain('aria-valuenow="2"')
-    expect(html).toMatch(/translateX\(-33\.3/)
+    expect(html).toMatch(/scaleX\(0\.666/)
+    expect(html).toContain('bg-sweep')
     expect(html.match(/data-done="true"/g)).toHaveLength(2)
     expect(html.match(/data-done="false"/g)).toHaveLength(5)
     expect(html.match(/<svg /g)).toHaveLength(2)
@@ -54,12 +55,12 @@ describe('StreakCard', () => {
     expect(html).toContain('<h3 ')
     expect(html.match(/streak-node-pop/g)).toHaveLength(1)
     expect(html).toContain('streak-bar-advance')
-    expect(html).toContain('--streak-from:-33.3333')
-    expect(html).toContain('--streak-to:0%')
-    expect(html).toContain('translateX(0%)')
+    expect(html).toContain('--streak-from:0.6666')
+    expect(html).toContain('--streak-to:1')
+    expect(html).toContain('scaleX(1)')
   })
 
-  it('clamps progress bar values when workouts exceed target and stays strictly monochrome', () => {
+  it('clamps progress bar values when workouts exceed target and uses only the One sweep token class', () => {
     const html = renderToStaticMarkup(
       createElement(StreakCard, {
         streak: { weeks: 1, thisWeek: 5, target: 3, hasPlan: true, doneDays: [0, 1, 2, 3, 4], plannedDays: [0, 2, 4] },
@@ -69,8 +70,9 @@ describe('StreakCard', () => {
 
     expect(html).toContain('1 week')
     expect(html).toContain('aria-valuenow="3"')
-    expect(html).toContain('translateX(0%)')
-    // Direction E colour guard: zero plate colours or inline hex accents in the streak card.
+    expect(html).toContain('scaleX(1)')
+    expect(html).toContain('bg-sweep')
+    // Colour guard: zero plate colours or inline hex accents in the streak card.
     expect(html).not.toMatch(/plate-(red|blue|yellow|green)/i)
     expect(html).not.toMatch(/#[0-9a-f]{3,6}/i)
   })

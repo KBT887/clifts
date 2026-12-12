@@ -1,7 +1,7 @@
 import { EQUIPMENT } from '../../data/equipment'
 import { GYM_PRESETS } from '../../data/gymPresets'
 import { LIFTS } from '../../data/lifts'
-import type { Exercise, RoutineSlot, Settings } from '../../db'
+import type { BodyFigure, Exercise, RoutineSlot, Settings } from '../../db'
 import {
   DAY_OPTIONS,
   GOALS,
@@ -22,20 +22,21 @@ export interface OnboardingAnswers {
   gymId: string | null
 }
 
-export type StepId = 'days' | 'experience' | 'goal' | 'gym' | 'name'
+export type StepId = 'days' | 'experience' | 'goal' | 'gym' | 'figure' | 'name'
 
 export interface SurveyStep {
   id: StepId
   question: string
-  isComplete: (answers: OnboardingAnswers, resolvedGymId: string | null) => boolean
+  isComplete: (answers: OnboardingAnswers, resolvedGymId: string | null, selectedFigure?: BodyFigure | null) => boolean
 }
 
-/** Ordered survey steps: four training inputs followed by optional first name for coach greetings. */
+/** Ordered survey steps: four training inputs, muscle-map body preference (drawing only), and optional first name. */
 export const SURVEY_STEPS: readonly SurveyStep[] = [
   { id: 'days', question: 'How many days a week?', isComplete: (a) => a.days !== null },
   { id: 'experience', question: 'How much have you lifted?', isComplete: (a) => a.experience !== null },
   { id: 'goal', question: 'What is the priority?', isComplete: (a) => a.goal !== null },
   { id: 'gym', question: 'Where do you train?', isComplete: (_a, resolvedGymId) => resolvedGymId !== null },
+  { id: 'figure', question: 'Which body should the muscle map show?', isComplete: (_a, _g, fig) => fig !== null && fig !== undefined },
   { id: 'name', question: 'What should your coach call you?', isComplete: () => true },
 ]
 
@@ -94,6 +95,12 @@ export function parseDays(value: number): DaysPerWeek | null {
 
 export function parseGoal(value: string): GoalId | null {
   return GOALS.some((g) => g.id === value) ? (value as GoalId) : null
+}
+
+const BODY_FIGURES: readonly BodyFigure[] = ['female', 'mixed', 'male']
+
+export function parseBodyFigure(value: unknown): BodyFigure | null {
+  return typeof value === 'string' && (BODY_FIGURES as readonly string[]).includes(value) ? (value as BodyFigure) : null
 }
 
 /** Build the matcher input from training answers only (never includes display preferences such as bodyFigure). */
