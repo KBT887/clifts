@@ -36,6 +36,7 @@ import { WeekStrip } from './today/WeekStrip'
 const LiftDetailsSheet = lazy(() => import('./library/LiftDetailsSheet').then((m) => ({ default: m.LiftDetailsSheet })))
 const CoachSheet = lazy(() => import('../components/CoachSheet').then((m) => ({ default: m.CoachSheet })))
 const TodayNote = lazy(() => import('../components/TodayNote').then((m) => ({ default: m.TodayNote })))
+const BuildTodaySheet = lazy(() => import('./today/BuildTodaySheet').then((m) => ({ default: m.BuildTodaySheet })))
 
 const dateLabel = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
@@ -50,15 +51,18 @@ export interface TodayProps {
   onOpenGym: () => void
   onOpenPlan: () => void
   onOpenBuild: () => void
+  onStartAdhocWorkout: (routine: Routine) => void
   onResumeWorkout?: () => void
 }
 
-export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onResumeWorkout }: TodayProps) {
+export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onStartAdhocWorkout, onResumeWorkout }: TodayProps) {
   const [now] = useState(() => new Date())
   const [detailsLift, setDetailsLift] = useState<Exercise | null>(null)
   const [detailsMounted, setDetailsMounted] = useState(false)
   const [coachOpen, setCoachOpen] = useState(false)
   const [coachMounted, setCoachMounted] = useState(false)
+  const [buildTodayOpen, setBuildTodayOpen] = useState(false)
+  const [buildTodayMounted, setBuildTodayMounted] = useState(false)
   const date = dateLabel.format(now)
   const todayIdx = dayIndex(now)
   const sinceIso = weekStart(now).toISOString()
@@ -70,6 +74,10 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
   const openCoach = () => {
     setCoachMounted(true)
     setCoachOpen(true)
+  }
+  const openBuildToday = () => {
+    setBuildTodayMounted(true)
+    setBuildTodayOpen(true)
   }
 
   const figure = useLive(() => getSettings().then((s) => s.bodyFigure ?? 'mixed', () => 'mixed' as const), [])
@@ -125,6 +133,36 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
     <Suspense fallback={null}>
       <TodayNote {...noteProps} />
     </Suspense>
+  )
+
+  const plannedForSheet: Routine | null = hasPlan
+    ? currentRoutine
+    : {
+        id: 'sample_today',
+        name: T.title,
+        isTemplate: false,
+        scheduleDays: [],
+        slots: T.lifts.map((l, order) => ({
+          exerciseId: l.exerciseId,
+          order,
+          targetSets: l.targetSets,
+          repMin: l.repMin,
+          repMax: l.repMax,
+          restSeconds: l.restSeconds,
+        })),
+      }
+
+  const buildTodayTrigger = (
+    <button
+      type="button"
+      onClick={openBuildToday}
+      className="press hover-surface -mx-2 -my-1 flex min-h-12 w-[calc(100%+16px)] items-center justify-between gap-2 rounded-xl px-2 text-left t-strong text-muted"
+    >
+      <span>Short on time or build today</span>
+      <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 3.5L10.5 8L6 12.5" />
+      </svg>
+    </button>
   )
 
   return (
@@ -199,6 +237,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
                 <Chip key={f}>{f}</Chip>
               ))}
             </ul>
+            {buildTodayTrigger}
             <p className="t-small text-muted">Sample day. Build your own plan in under a minute.</p>
             <Button variant="secondary" onClick={onOpenBuild}>
               Build my plan
@@ -296,6 +335,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
               <Chip>{`${minutes} min`}</Chip>
               <Chip>{`${orderedSlots.length} ${orderedSlots.length === 1 ? 'lift' : 'lifts'}`}</Chip>
             </ul>
+            {buildTodayTrigger}
           </section>
 
           {noteCard}
@@ -368,6 +408,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
               Swap
             </Button>
           </div>
+          {buildTodayTrigger}
           {showCoach && (
             <div className="mt-4 flex justify-center">
               <CoachFigure
@@ -417,6 +458,22 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
             showCoach={showCoach}
             onChangeChoice={(nextChoice) => onChangeSettings({ coachChoice: nextChoice })}
             onToggleShow={(nextShow) => onChangeSettings({ showCoach: nextShow })}
+          />
+        </Suspense>
+      )}
+
+      {buildTodayMounted && (
+        <Suspense fallback={null}>
+          <BuildTodaySheet
+            open={buildTodayOpen}
+            onClose={() => setBuildTodayOpen(false)}
+            plannedRoutine={plannedForSheet}
+            gym={gym}
+            lifts={lifts}
+            recentSets={recentSets ?? []}
+            now={now}
+            hasActiveWorkout={activeLoggedCount > 0}
+            onStartWorkout={onStartAdhocWorkout}
           />
         </Suspense>
       )}
