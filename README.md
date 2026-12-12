@@ -18,7 +18,7 @@ Stack: React, TypeScript, Vite, Dexie (IndexedDB), as an installable PWA. See `C
 
 ## Coaching research
 
-The built-in Form cues sheet includes original, inclusive setup details and regressions informed by public fitness instruction. The plan preview also covers strength, hypertrophy, optional fat-loss context and individual adaptation. Sources, timestamps, limitations and the implementation map are in [the YouTube fitness research report](docs/research/youtube-fitness.md).
+The built-in Form cues sheet includes original, inclusive setup details and regressions informed by public fitness instruction. The plan preview also covers strength, hypertrophy, optional fat-loss context and individual adaptation.
 
 The app does not embed YouTube or contact YouTube automatically. Creator videos remain their owners' work; the app uses original paraphrases, not copied transcript text.
 
