@@ -449,7 +449,7 @@ function buildPlanAdvice(resolved: ResolvedPlan, days: readonly PlanDay[], tunin
     notes.push('Keep your working weights heavy; fewer sets for a few weeks is fine. Add sets back when your schedule settles.')
   }
 
-  // Two evidence-based lines distilled from public fitness-creator research (docs/research/fitness-creator-research.md).
+  // Two evidence-based lines from the research consensus on training volume, effort and recovery.
   // Deterministic: the same plan and tuning always pick the same two topics.
   const topics: InsightTopic[] = beginner
     ? ['beginner', 'undertraining']
