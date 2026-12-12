@@ -156,7 +156,7 @@ test('§11.4 tap budget (Auto Warm-up Sets ON) + deviations (weight step, add se
   await live.getByRole('button', { name: 'Replace' }).click()
   const replaceDlg = page.getByRole('dialog', { name: 'Replace lift' })
   await expect(replaceDlg).toBeVisible()
-  await replaceDlg.getByRole('button', { name: /Dumbbell bench press/ }).click()
+  await replaceDlg.getByRole('button', { name: /^Dumbbell bench press/ }).click()
   const confirmSwap = page.getByRole('dialog', { name: /Swap to Dumbbell bench press/ })
   await confirmSwap.getByRole('button', { name: 'Just today' }).click()
   await expect(live.getByRole('heading', { name: 'Dumbbell bench press' })).toBeVisible()
