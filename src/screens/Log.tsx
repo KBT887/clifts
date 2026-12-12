@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLive } from '../db'
 import { listSessions } from '../db/history'
 import { Button } from '../components/Button'
+import type { RequireLegal } from '../components/Legal'
 import { SessionSheet } from './log/SessionSheet'
 import { TrainingCalendar, type PickedDay } from './log/TrainingCalendar'
 import { daySessions } from './log/calendarData'
@@ -12,7 +13,7 @@ const monthName = new Intl.DateTimeFormat('en-US', { month: 'long' })
 const SOURCE_LABEL = { live: '', strong_csv: 'Imported from Strong', hevy_csv: 'Imported from Hevy' } as const
 
 /** Log tab: every finished workout, newest first, loaded 30 at a time so years of imports stay light. */
-export function Log() {
+export function Log({ requireLegal }: { requireLegal: RequireLegal }) {
   const [limit, setLimit] = useState(PAGE)
   const [openId, setOpenId] = useState<string | null>(null)
   const page = useLive(() => listSessions(limit), [limit])
@@ -59,7 +60,7 @@ export function Log() {
           Show older ({page.total - page.items.length} more)
         </Button>
       )}
-      <SessionSheet sessionId={openId} onClose={() => setOpenId(null)} />
+      <SessionSheet sessionId={openId} onClose={() => setOpenId(null)} requireLegal={requireLegal} />
     </div>
   )
 }

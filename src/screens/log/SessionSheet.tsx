@@ -1,15 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { getSettings, listLifts, useLive } from '../../db'
 import { deleteSession, getSessionDetail } from '../../db/history'
 import { Button } from '../../components/Button'
+import type { RequireLegal } from '../../components/Legal'
 import { Sheet } from '../../components/Sheet'
 import { SetRow } from './SetRow'
+import { buildRoutineDraft } from './routineDraft'
+
+const RoutineEditor = lazy(() => import('../RoutineEditor').then((m) => ({ default: m.RoutineEditor })))
 
 const when = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 
 /** One finished workout: sets grouped by lift, each editable, plus delete session. */
-export function SessionSheet({ sessionId, onClose }: { sessionId: string | null; onClose: () => void }) {
+export function SessionSheet({ sessionId, onClose, requireLegal }: { sessionId: string | null; onClose: () => void; requireLegal: RequireLegal }) {
   const [confirming, setConfirming] = useState(false)
+  const [editing, setEditing] = useState(false)
   const detail = useLive(() => (sessionId ? getSessionDetail(sessionId) : Promise.resolve(undefined)), [sessionId])
   const lifts = useLive(() => listLifts().catch(() => []), [])
   const unit = useLive(() => getSettings().then((s) => s.unitSystem))
@@ -22,7 +27,14 @@ export function SessionSheet({ sessionId, onClose }: { sessionId: string | null;
     else if (seen.current === sessionId) onClose()
   }, [detail, sessionId, onClose])
 
+  // Memoised so the editor keeps one draft while the sheet re-renders; nothing is written until the editor saves.
+  const draft = useMemo(
+    () => (detail && lifts ? buildRoutineDraft(detail.session, detail.sets, lifts) : undefined),
+    [detail, lifts],
+  )
+
   const close = () => {
+    setEditing(false)
     setConfirming(false)
     onClose()
   }
@@ -31,37 +43,57 @@ export function SessionSheet({ sessionId, onClose }: { sessionId: string | null;
   for (const s of detail?.sets ?? []) groups.set(s.exerciseId, [...(groups.get(s.exerciseId) ?? []), s])
 
   return (
-    <Sheet open={sessionId !== null} onClose={close} title={detail?.session.routineSnapshotName || 'Workout'}>
-      {detail && unit && (
-        <>
-          <p className="t-small text-muted">{when.format(new Date(detail.session.startedAt))}</p>
-          {[...groups].map(([id, sets]) => (
-            <section key={id} className="mt-4" aria-label={lifts?.find((l) => l.id === id)?.name ?? id}>
-              <h3 className="t-strong">{lifts?.find((l) => l.id === id)?.name ?? id}</h3>
-              <ul>
-                {sets.map((s, i) => {
-                  // Same numbering as the live screen: warm-ups are W, the rest count 1, 2, 3.
-                  const n = sets.slice(0, i + 1).filter((x) => x.setType !== 'warmup').length
-                  return <SetRow key={s.id} set={s} label={s.setType === 'warmup' ? 'Warm-up' : `Set ${n}`} unit={unit} />
-                })}
-              </ul>
-            </section>
-          ))}
-          <div className="mt-6">
-            {confirming ? (
-              <div role="alertdialog" aria-label="Delete workout">
-                <p className="t-body">Delete this workout and all {detail.sets.length} sets? This cannot be undone.</p>
-                <div className="mt-3 grid grid-cols-2 gap-3">
-                  <Button variant="small" onClick={() => setConfirming(false)}>Keep</Button>
-                  <Button variant="small" onClick={() => void deleteSession(detail.session.id).then(close)}>Delete workout</Button>
+    <>
+      <Sheet open={sessionId !== null} onClose={close} title={detail?.session.routineSnapshotName || 'Workout'}>
+        {detail && unit && (
+          <>
+            <p className="t-small text-muted">{when.format(new Date(detail.session.startedAt))}</p>
+            {[...groups].map(([id, sets]) => (
+              <section key={id} className="mt-4" aria-label={lifts?.find((l) => l.id === id)?.name ?? id}>
+                <h3 className="t-strong">{lifts?.find((l) => l.id === id)?.name ?? id}</h3>
+                <ul>
+                  {sets.map((s, i) => {
+                    // Same numbering as the live screen: warm-ups are W, the rest count 1, 2, 3.
+                    const n = sets.slice(0, i + 1).filter((x) => x.setType !== 'warmup').length
+                    return <SetRow key={s.id} set={s} label={s.setType === 'warmup' ? 'Warm-up' : `Set ${n}`} unit={unit} />
+                  })}
+                </ul>
+              </section>
+            ))}
+            <div className="mt-6 flex flex-col gap-3">
+              {!confirming && (
+                <div>
+                  <Button variant="secondary" disabled={!draft || draft.slots.length === 0} onClick={() => setEditing(true)}>
+                    Save as routine
+                  </Button>
+                  {draft && draft.slots.length === 0 && <p className="mt-2 t-small text-muted">None of these lifts exist any more.</p>}
+                  {draft && draft.slots.length > 0 && draft.leftOut > 0 && (
+                    <p className="mt-2 t-small text-muted">
+                      {draft.leftOut} {draft.leftOut === 1 ? 'lift was' : 'lifts were'} left out.
+                    </p>
+                  )}
                 </div>
-              </div>
-            ) : (
-              <Button variant="secondary" onClick={() => setConfirming(true)}>Delete workout</Button>
-            )}
-          </div>
-        </>
+              )}
+              {confirming ? (
+                <div role="alertdialog" aria-label="Delete workout">
+                  <p className="t-body">Delete this workout and all {detail.sets.length} sets? This cannot be undone.</p>
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    <Button variant="small" onClick={() => setConfirming(false)}>Keep</Button>
+                    <Button variant="small" onClick={() => void deleteSession(detail.session.id).then(close)}>Delete workout</Button>
+                  </div>
+                </div>
+              ) : (
+                <Button variant="secondary" onClick={() => setConfirming(true)}>Delete workout</Button>
+              )}
+            </div>
+          </>
+        )}
+      </Sheet>
+      {editing && draft && (
+        <Suspense fallback={null}>
+          <RoutineEditor routineId="new" draft={draft} onClose={() => setEditing(false)} requireLegal={requireLegal} />
+        </Suspense>
       )}
-    </Sheet>
+    </>
   )
 }
