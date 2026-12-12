@@ -134,7 +134,7 @@ export function Today({ settings, onOpenSettings, onDismissInstall, onBackupSave
                 <Chip key={f}>{f}</Chip>
               ))}
             </ul>
-            <p className="t-small text-muted">Sample day. Build your own plan in three questions.</p>
+            <p className="t-small text-muted">Sample day. Build your own plan in four questions.</p>
             <Button variant="secondary" onClick={onOpenBuild}>
               Build my plan
             </Button>

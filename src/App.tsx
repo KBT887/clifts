@@ -100,10 +100,10 @@ export default function App() {
   }
 
   useEffect(() => {
-    void Promise.all([getSettings(), safeRead(() => listRoutines(), [] as Routine[])]).then(([s, rs]) => {
+    void Promise.all([safeRead(() => getSettings(), DEFAULT_SETTINGS), safeRead(() => listRoutines(), [] as Routine[])]).then(([s, rs]) => {
       setSettings(s)
       setLoaded(true)
-      // First open only: no plan, builder never left, not a returning user. It opens by itself, with no extra tap.
+      // First open only: no plan, builder never left, not a returning user. Opens on the welcome intro.
       const fresh =
         rs.length === 0 && !s.firstBuilderDoneAt && !s.onboardingProfile && !s.legalAcceptedAt && s.completedWorkoutsCount === 0
       if (fresh && !panelFromHash() && !legalFromHash()) {
@@ -164,6 +164,9 @@ export default function App() {
     history.replaceState(null, '', location.pathname + location.search)
     setLegal(null)
   }
+
+  // Hold the canvas blank until stored settings load so Today never flashes ahead of the first-open intro.
+  if (!loaded) return <div className="h-dvh bg-canvas" aria-busy="true" />
 
   return (
     <div className="mx-auto flex h-dvh max-w-[520px] flex-col">
@@ -227,14 +230,16 @@ export default function App() {
         {mountedPanels.plan && (
           <Planner open={panel === 'plan'} onClose={closePanel} requireLegal={requireLegal} onOpenBuild={() => openPanel('build')} />
         )}
-        {mountedPanels.build && (
-          <Onboarding open={panel === 'build'} intro={firstOpen} onClose={closePanel} requireLegal={requireLegal} onBuildOwn={() => openPanel('routine')} onSaved={closePanel} />
-        )}
         {mountedPanels.lifts && <LiftLibrary open={panel === 'lifts'} onClose={closePanel} requireLegal={requireLegal} />}
         {mountedPanels.routine && (
           <RoutineEditor routineId={panel === 'routine' ? 'new' : null} onClose={() => openPanel('plan')} requireLegal={requireLegal} />
         )}
       </Suspense>
+      {mountedPanels.build && (
+        <Suspense fallback={firstOpen && panel === 'build' ? <div className="fixed inset-0 z-50 bg-canvas" aria-hidden="true" /> : null}>
+          <Onboarding open={panel === 'build'} intro={firstOpen} onClose={closePanel} requireLegal={requireLegal} onBuildOwn={() => openPanel('routine')} onSaved={closePanel} />
+        </Suspense>
+      )}
       <LegalPage slug={legal} onClose={closeLegal} />
     </div>
   )

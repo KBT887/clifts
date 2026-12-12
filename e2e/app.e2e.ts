@@ -115,7 +115,7 @@ test('Import backup also opens the clickwrap first', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Upper A' })).toBeVisible()
 })
 
-test('the clickwrap links open the legal pages, marked as drafts', async ({ page }) => {
+test('the clickwrap links open the legal pages with the published v1 version (no draft banner)', async ({ page }) => {
   await openApp(page)
   await page.getByRole('button', { name: 'Start workout' }).click()
   const gate = page.getByRole('dialog', { name: 'Before your first workout' })
@@ -123,7 +123,8 @@ test('the clickwrap links open the legal pages, marked as drafts', async ({ page
     await gate.getByRole('link', { name }).click()
     const doc = page.getByRole('dialog', { name })
     await expect(doc).toBeVisible()
-    await expect(doc.getByText('Draft pending owner review.', { exact: false })).toBeVisible()
+    await expect(doc.getByText('Version 2026-12-11')).toBeVisible()
+    await expect(doc.getByText('Draft pending owner review.', { exact: false })).toHaveCount(0)
     await doc.getByRole('button', { name: 'Close' }).click()
     await expect(doc).toBeHidden()
     await expect(gate).toBeVisible()

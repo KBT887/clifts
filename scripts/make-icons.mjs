@@ -10,8 +10,8 @@ const BG = '#1C1D1F'
 
 // scale = share of the canvas the logo fills. Maskable keeps it inside the 80% safe zone.
 const ICONS = [
-  { file: 'icon-192.png', size: 192, scale: 1, bg: null },
-  { file: 'icon-512.png', size: 512, scale: 1, bg: null },
+  { file: 'icon-192.png', size: 192, scale: 1, bg: BG },
+  { file: 'icon-512.png', size: 512, scale: 1, bg: BG }, // the mark has no disc of its own: a light C vanishes on a light launcher
   { file: 'icon-512-maskable.png', size: 512, scale: 0.72, bg: BG },
   { file: 'apple-touch-icon-180.png', size: 180, scale: 0.86, bg: BG },
 ]
