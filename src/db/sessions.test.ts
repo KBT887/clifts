@@ -2,6 +2,8 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   addDraftSet,
+  addSessionSlot,
+  createCustomLift,
   discardActiveSession,
   ensureGymProfiles,
   finishActiveSession,
@@ -12,11 +14,14 @@ import {
   listProgressionStates,
   listRoutines,
   logDraftSet,
+  moveSessionSlot,
+  removeSessionSlot,
   replaceSessionSlot,
   resolveSessionReset,
   saveRoutine,
   seedBuiltInLifts,
   startActiveSession,
+  startEmptySession,
   toggleSessionOffDay,
   updateDraftSet,
   updateRestTimer,
@@ -400,5 +405,295 @@ describe('live session persistence and atomic progression commits', () => {
 
     await discardActiveSession()
     expect(await getActiveSession()).toBeUndefined()
+  })
+})
+
+describe('quick workout and mid-session slot mutations', () => {
+  it('starts an empty quick workout, adds a lift, logs sets, and finishes as Quick workout', async () => {
+    const gym = (await getActiveGymProfile())!
+    const started = await startEmptySession({ gym, unit: 'lb', nowIso: '2026-12-12T10:00:00.000Z' })
+    expect(started.routineId).toBeNull()
+    expect(started.routineSnapshotName).toBe('Quick workout')
+    expect(started.slots).toEqual([])
+    expect(started.draftSets).toEqual([])
+    expect(started.activeSlotIndex).toBe(0)
+
+    // Calling startEmptySession again resumes the same active empty shell without clobbering startedAt.
+    const resumed = await startEmptySession({ gym, unit: 'lb', nowIso: '2026-12-12T10:05:00.000Z' })
+    expect(resumed.startedAt).toBe('2026-12-12T10:00:00.000Z')
+
+    const withBench = await addSessionSlot('barbell_bench_press', gym, 'lb')
+    expect(withBench.slots).toHaveLength(1)
+    expect(withBench.slots?.[0].exerciseId).toBe('barbell_bench_press')
+    expect(withBench.slots?.[0].slotIndex).toBe(0)
+    expect(withBench.activeSlotIndex).toBe(0)
+    expect(withBench.draftSets.filter((s) => s.slotIndex === 0)).toHaveLength(3)
+
+    const set1 = withBench.draftSets[0]
+    await logDraftSet(set1.id, Date.parse('2026-12-12T10:06:00.000Z'))
+    const finished = await finishActiveSession('Quick pump', '2026-12-12T10:20:00.000Z')
+    expect(finished.loggedCount).toBe(1)
+    expect(finished.session.routineId).toBeNull()
+    expect(finished.session.routineSnapshotName).toBe('Quick workout')
+    expect(await getActiveSession()).toBeUndefined()
+    expect((await getSettings()).completedWorkoutsCount).toBe(1)
+    const saved = await db.sessions.toArray()
+    expect(saved).toHaveLength(1)
+    expect(saved[0].routineSnapshotName).toBe('Quick workout')
+  })
+
+  it('adds a lift mid-workout using seeded progression weight and auto warm-ups', async () => {
+    const gym = (await getActiveGymProfile())!
+    await db.progressionState.put({
+      stateKey: 'barbell_bench_press::5-8',
+      exerciseId: 'barbell_bench_press',
+      repRangeKey: '5-8',
+      currentTargetWeightKg: 83.91,
+      currentTargetDisplayWeight: 185,
+      currentUnit: 'lb',
+      consecutiveMissCount: 0,
+      pendingResetConfirm: false,
+      tempRepMaxBonus: 0,
+      lastEvaluatedSessionId: null,
+      reasonSummary: 'Seeded 185 lb bench target.',
+    })
+
+    await startEmptySession({ gym, unit: 'lb' })
+    const afterFirst = await addSessionSlot('lat_pulldown', gym, 'lb')
+    expect(afterFirst.activeSlotIndex).toBe(0)
+
+    const afterBench = await addSessionSlot('barbell_bench_press', gym, 'lb')
+    expect(afterBench.slots).toHaveLength(2)
+    expect(afterBench.activeSlotIndex).toBe(1)
+    expect(afterBench.slots?.[1].reasonSummary).toBe('Seeded 185 lb bench target.')
+    const benchSets = afterBench.draftSets.filter((s) => s.slotIndex === 1)
+    const warmups = benchSets.filter((s) => s.setType === 'warmup')
+    const working = benchSets.filter((s) => s.setType === 'working')
+    expect(warmups.length).toBeGreaterThan(0)
+    expect(working.map((s) => s.weight)).toEqual([185, 185, 185])
+  })
+
+  it('applies break-restart lightening when adding a lift after a long training gap', async () => {
+    const gym = (await getActiveGymProfile())!
+    const oldDate = '2026-10-01T10:00:00.000Z'
+    await db.sessions.add({
+      id: 'sess_old',
+      startedAt: oldDate,
+      completedAt: oldDate,
+      routineId: null,
+      routineSnapshotName: 'Old',
+      isOffDayFrozen: false,
+      notes: '',
+      source: 'live',
+    })
+    await db.loggedSets.add({
+      id: 'old_1',
+      sessionId: 'sess_old',
+      exerciseId: 'barbell_bench_press',
+      repRangeKey: '5-8',
+      setOrder: 1,
+      setType: 'working',
+      weightKg: 90.72,
+      displayWeight: 200,
+      loggedUnit: 'lb',
+      reps: 6,
+      isOffDayFrozen: false,
+      completedAt: oldDate,
+    })
+    await db.progressionState.put({
+      stateKey: 'barbell_bench_press::5-8',
+      exerciseId: 'barbell_bench_press',
+      repRangeKey: '5-8',
+      currentTargetWeightKg: 90.72,
+      currentTargetDisplayWeight: 200,
+      currentUnit: 'lb',
+      consecutiveMissCount: 0,
+      pendingResetConfirm: false,
+      tempRepMaxBonus: 0,
+      lastEvaluatedSessionId: 'sess_old',
+      reasonSummary: 'Held 200 lb.',
+    })
+
+    await startEmptySession({ gym, unit: 'lb', nowIso: '2026-12-12T10:00:00.000Z' })
+    const added = await addSessionSlot('barbell_bench_press', gym, 'lb', '2026-12-12T10:00:00.000Z')
+    expect(added.slots?.[0].breakFromWeight).toBe(200)
+    const working = added.draftSets.filter((s) => s.slotIndex === 0 && s.setType === 'working')
+    expect(working[0].weight).toBeLessThan(200)
+  })
+
+  it('adds a custom lift mid-workout with its default rep range and rest', async () => {
+    const gym = (await getActiveGymProfile())!
+    const custom = await createCustomLift({
+      name: 'Landmine press',
+      equipment: 'barbell',
+      requiredEquipment: ['barbell'],
+      loadMode: 'external',
+      progressionCategory: 'upper_compound',
+      primaryMuscles: ['shoulders'],
+      secondaryMuscles: ['triceps'],
+      defaultRepRange: { min: 8, max: 12 },
+      defaultRestSeconds: 90,
+    })
+
+    await startEmptySession({ gym, unit: 'lb' })
+    const next = await addSessionSlot(custom.id, gym, 'lb')
+    expect(next.slots?.[0].exerciseId).toBe(custom.id)
+    expect(next.slots?.[0].repMin).toBe(8)
+    expect(next.slots?.[0].repMax).toBe(12)
+    expect(next.slots?.[0].restSeconds).toBe(90)
+    expect(next.draftSets).toHaveLength(3)
+  })
+
+  it('removes an unlogged lift mid-workout while re-indexing slots, sets, and swaps', async () => {
+    const gym = (await getActiveGymProfile())!
+    await startEmptySession({ gym, unit: 'lb' })
+    await addSessionSlot('barbell_bench_press', gym, 'lb')
+    await addSessionSlot('lat_pulldown', gym, 'lb')
+    let sess = await addSessionSlot('dumbbell_lateral_raise', gym, 'lb')
+
+    // Swap slot 2 and log Set 1 on slot 0 so both swappedSlots and logged sets must survive removal of slot 1.
+    sess = await replaceSessionSlot(2, 'cable_lateral_raise', false, gym, 'lb')
+    const benchSet1 = sess.draftSets.find((s) => s.slotIndex === 0)!
+    sess = await logDraftSet(benchSet1.id, 1_000_000)
+    expect(sess.restTimerEndAt).not.toBeNull()
+
+    const afterRemove = await removeSessionSlot(1)
+    expect(afterRemove.slots?.map((s) => [s.slotIndex, s.exerciseId])).toEqual([
+      [0, 'barbell_bench_press'],
+      [1, 'cable_lateral_raise'],
+    ])
+    expect(afterRemove.swappedSlots).toEqual([
+      { slotIndex: 1, fromExerciseId: 'dumbbell_lateral_raise', toExerciseId: 'cable_lateral_raise' },
+    ])
+    expect(afterRemove.draftSets.every((s) => s.slotIndex === 0 || s.slotIndex === 1)).toBe(true)
+    expect(afterRemove.draftSets.find((s) => s.id === benchSet1.id)?.completed).toBe(true)
+    expect(afterRemove.activeSlotIndex).toBe(0)
+    expect(afterRemove.restTimerEndAt).not.toBeNull()
+  })
+
+  it('removes a lift with logged sets and clears rest timer when no uncompleted sets remain', async () => {
+    const gym = (await getActiveGymProfile())!
+    await startEmptySession({ gym, unit: 'lb' })
+    await addSessionSlot('barbell_bench_press', gym, 'lb')
+    let sess = await addSessionSlot('lat_pulldown', gym, 'lb')
+
+    // Log all 3 sets on slot 0 -> auto-advances to slot 1 with rest timer running.
+    for (const s of sess.draftSets.filter((d) => d.slotIndex === 0)) {
+      sess = await logDraftSet(s.id, 1_000_000)
+    }
+    expect(sess.activeSlotIndex).toBe(1)
+    expect(sess.restTimerEndAt).not.toBeNull()
+
+    // Remove unlogged slot 1 -> no uncompleted sets remain, so rest timer clears and focus clamps to slot 0.
+    const afterRemoveUnlogged = await removeSessionSlot(1)
+    expect(afterRemoveUnlogged.slots).toHaveLength(1)
+    expect(afterRemoveUnlogged.activeSlotIndex).toBe(0)
+    expect(afterRemoveUnlogged.restTimerEndAt).toBeNull()
+    expect(afterRemoveUnlogged.restDurationSeconds).toBe(0)
+
+    // Add a new lift, then remove slot 0 (which has 3 logged sets) -> logged sets are removed cleanly.
+    await addSessionSlot('dumbbell_lateral_raise', gym, 'lb')
+    const afterRemoveLogged = await removeSessionSlot(0)
+    expect(afterRemoveLogged.slots?.map((s) => [s.slotIndex, s.exerciseId])).toEqual([
+      [0, 'dumbbell_lateral_raise'],
+    ])
+    expect(afterRemoveLogged.draftSets.every((s) => s.slotIndex === 0 && !s.completed)).toBe(true)
+    expect(afterRemoveLogged.activeSlotIndex).toBe(0)
+  })
+
+  it('removing the last lift empties slots/sets and clears the rest timer', async () => {
+    const gym = (await getActiveGymProfile())!
+    await startEmptySession({ gym, unit: 'lb' })
+    let sess = await addSessionSlot('barbell_bench_press', gym, 'lb')
+    sess = await logDraftSet(sess.draftSets[0].id, 1_000_000)
+    expect(sess.restTimerEndAt).not.toBeNull()
+
+    const emptied = await removeSessionSlot(0)
+    expect(emptied.slots).toEqual([])
+    expect(emptied.draftSets).toEqual([])
+    expect(emptied.activeSlotIndex).toBe(0)
+    expect(emptied.restTimerEndAt).toBeNull()
+    expect(emptied.restDurationSeconds).toBe(0)
+  })
+
+  it('reorders lifts while preserving completed sets, re-indexing swaps, and keeping focus on the moved slot', async () => {
+    const gym = (await getActiveGymProfile())!
+    await startEmptySession({ gym, unit: 'lb' })
+    await addSessionSlot('barbell_bench_press', gym, 'lb')
+    await addSessionSlot('lat_pulldown', gym, 'lb')
+    let sess = await addSessionSlot('dumbbell_lateral_raise', gym, 'lb')
+
+    // Swap slot 2 and log Set 1 on slot 1 (Lat pulldown).
+    sess = await replaceSessionSlot(2, 'cable_lateral_raise', false, gym, 'lb')
+    const latSet1 = sess.draftSets.find((s) => s.slotIndex === 1)!
+    await updateDraftSet(latSet1.id, { weight: 120, reps: 10 })
+    sess = await logDraftSet(latSet1.id, 2_000_000)
+
+    // Move slot 2 up to slot 1 -> [Bench (0), Cable lateral raise (1), Lat pulldown (2)].
+    const moved = await moveSessionSlot(2, 1)
+    expect(moved.slots?.map((s) => [s.slotIndex, s.exerciseId])).toEqual([
+      [0, 'barbell_bench_press'],
+      [1, 'cable_lateral_raise'],
+      [2, 'lat_pulldown'],
+    ])
+    expect(moved.activeSlotIndex).toBe(1)
+    expect(moved.swappedSlots).toEqual([
+      { slotIndex: 1, fromExerciseId: 'dumbbell_lateral_raise', toExerciseId: 'cable_lateral_raise' },
+    ])
+    const keptLatSet = moved.draftSets.find((s) => s.id === latSet1.id)
+    expect(keptLatSet?.slotIndex).toBe(2)
+    expect(keptLatSet?.completed).toBe(true)
+    expect(keptLatSet?.weight).toBe(120)
+    expect(keptLatSet?.reps).toBe(10)
+  })
+
+  it('clears orphaned superset tags on remove and reorder while preserving intact pairs', async () => {
+    const gym = (await getActiveGymProfile())!
+    const routine = await saveRoutine({
+      name: 'Two Pairs',
+      scheduleDays: [0],
+      slots: [
+        { exerciseId: 'barbell_bench_press', order: 0, targetSets: 2, repMin: 6, repMax: 8, restSeconds: 120, supersetGroup: 'ss_1' },
+        { exerciseId: 'cable_seated_row', order: 1, targetSets: 2, repMin: 8, repMax: 12, restSeconds: 90, supersetGroup: 'ss_1' },
+        { exerciseId: 'dumbbell_lateral_raise', order: 2, targetSets: 2, repMin: 10, repMax: 15, restSeconds: 60, supersetGroup: 'ss_2' },
+        { exerciseId: 'cable_triceps_pushdown', order: 3, targetSets: 2, repMin: 10, repMax: 15, restSeconds: 60, supersetGroup: 'ss_2' },
+      ],
+    })
+
+    // Removing A1 (slot 0) clears orphaned A2's tag while keeping pair B (ss_2) intact at slots 1 & 2.
+    await startActiveSession({ routine, gym, unit: 'lb' })
+    const afterRemove = await removeSessionSlot(0)
+    expect(afterRemove.slots?.map((s) => [s.slotIndex, s.exerciseId, s.supersetGroup])).toEqual([
+      [0, 'cable_seated_row', undefined],
+      [1, 'dumbbell_lateral_raise', 'ss_2'],
+      [2, 'cable_triceps_pushdown', 'ss_2'],
+    ])
+    await discardActiveSession()
+
+    // Reordering A2 (slot 1) past B1 (slot 2) splits both pairs -> cleanSupersets clears all tags.
+    await startActiveSession({ routine, gym, unit: 'lb' })
+    const afterMove = await moveSessionSlot(1, 2)
+    expect(afterMove.slots?.map((s) => [s.slotIndex, s.exerciseId, s.supersetGroup])).toEqual([
+      [0, 'barbell_bench_press', undefined],
+      [1, 'dumbbell_lateral_raise', undefined],
+      [2, 'cable_seated_row', undefined],
+      [3, 'cable_triceps_pushdown', undefined],
+    ])
+  })
+
+  it('discards or finishes a 0-set quick workout cleanly with no saved history', async () => {
+    const gym = (await getActiveGymProfile())!
+    await startEmptySession({ gym, unit: 'lb' })
+    await discardActiveSession()
+    expect(await getActiveSession()).toBeUndefined()
+    expect(await db.sessions.count()).toBe(0)
+    expect((await getSettings()).completedWorkoutsCount).toBe(0)
+
+    await startEmptySession({ gym, unit: 'lb' })
+    const finished = await finishActiveSession()
+    expect(finished.loggedCount).toBe(0)
+    expect(await getActiveSession()).toBeUndefined()
+    expect(await db.sessions.count()).toBe(0)
+    expect((await getSettings()).completedWorkoutsCount).toBe(0)
   })
 })

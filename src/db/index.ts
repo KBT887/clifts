@@ -22,15 +22,20 @@ export type {
 export { ensureGymProfiles, listGymProfiles, getActiveGymProfile, setActiveGymProfile, createGymProfile, updateGymProfile, deleteGymProfile, barAndPlates } from './gym'
 export { listRoutines, saveRoutine, deleteRoutine, assignDay, replacePlan } from './routines'
 export {
+  QUICK_WORKOUT_ROUTINE,
   getActiveSession,
   listProgressionStates,
   listExerciseHistory,
   lastSessionSets,
   startActiveSession,
+  startEmptySession,
   saveActiveSession,
   updateDraftSet,
   logDraftSet,
   addDraftSet,
+  addSessionSlot,
+  removeSessionSlot,
+  moveSessionSlot,
   toggleSessionOffDay,
   updateRestTimer,
   setActiveSlot,
