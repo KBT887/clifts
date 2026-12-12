@@ -52,6 +52,8 @@ import { db, PRIMARY_KEYS, TABLE_NAMES, type LoggedSet, type TableName } from '.
 import type { ScheduleTuning } from '../lib/matcher'
 import type { NudgePref } from '../lib/nudgeContract'
 import type { NudgeRecord } from '../lib/nudges'
+import { cleanProgressionRules, type ProgressionRule } from '../lib/progressionRules'
+export type { ProgressionRule }
 
 export type UnitSystem = 'lb' | 'kg'
 export type ThemePref = 'dark' | 'light' | 'system'
@@ -86,6 +88,8 @@ export interface Settings {
   nudgeNotify?: boolean // missing means false
   /** Lift ids the person never wants suggested in the swap sheet. Swap sheet only. */
   hiddenSwapLifts?: string[] // missing means none
+  /** Per-lift progression rule overrides keyed by exercise id. Missing means 'double' (Reps first). */
+  progressionRules?: Record<string, ProgressionRule>
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -109,6 +113,7 @@ export const DEFAULT_SETTINGS: Settings = {
   nudgeQuietUntil: null,
   nudgeNotify: false,
   hiddenSwapLifts: [], // listed so updateSettings accepts the key
+  progressionRules: {}, // listed so updateSettings accepts the key
 }
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024
@@ -119,6 +124,7 @@ export async function getSettings(): Promise<Settings> {
   const rows = await db.settings.toArray()
   const out: Record<string, unknown> = { ...DEFAULT_SETTINGS }
   for (const r of rows) if (SETTING_KEYS.includes(r.key as keyof Settings)) out[r.key] = r.value
+  out.progressionRules = cleanProgressionRules(out.progressionRules)
   return out as unknown as Settings
 }
 
@@ -126,7 +132,10 @@ export async function getSettings(): Promise<Settings> {
 export async function updateSettings(patch: Partial<Settings>): Promise<Settings> {
   const rows = Object.entries(patch)
     .filter(([k, v]) => v !== undefined && SETTING_KEYS.includes(k as keyof Settings))
-    .map(([key, value]) => ({ key, value }))
+    .map(([key, value]) => ({
+      key,
+      value: key === 'progressionRules' ? cleanProgressionRules(value) : value,
+    }))
   await db.settings.bulkPut(rows)
   return getSettings()
 }

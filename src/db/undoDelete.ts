@@ -1,3 +1,4 @@
+import { cleanProgressionRules, ruleForLift, withLiftRule, type ProgressionRule } from '../lib/progressionRules'
 import { db, type Exercise, type LiftNote, type LoggedSet, type Session } from './schema'
 import { deleteLoggedSet, deleteSession } from './history'
 import { deleteCustomLift } from './lifts'
@@ -41,11 +42,15 @@ function makeSessionUndo(sets: LoggedSet[], session: Session | undefined): Undoa
   })
 }
 
-function makeCustomLiftUndo(lift: Exercise, note: LiftNote | undefined): Undoable {
+function makeCustomLiftUndo(lift: Exercise, note: LiftNote | undefined, rule: ProgressionRule): Undoable {
   return make(async () => {
-    await db.transaction('rw', db.exercises, db.liftNotes, async () => {
+    await db.transaction('rw', db.exercises, db.liftNotes, db.settings, async () => {
       await db.exercises.put(lift)
       if (note) await db.liftNotes.put(note)
+      if (rule !== 'double') {
+        const rules = cleanProgressionRules((await db.settings.get('progressionRules'))?.value)
+        await db.settings.put({ key: 'progressionRules', value: withLiftRule(rules, lift.id, rule) })
+      }
     })
   })
 }
@@ -74,14 +79,16 @@ export async function deleteSessionUndoable(id: string): Promise<Undoable | null
   return kept && makeSessionUndo(kept.sets, kept.session)
 }
 
-/** Deletes a custom lift (and its note, if present) via `deleteCustomLift`, keeping both to restore atomically. */
+/** Deletes a custom lift (and its note/progression rule, if present) via `deleteCustomLift`, keeping them to restore atomically. */
 export async function deleteCustomLiftUndoable(id: string): Promise<Undoable | null> {
-  const kept = await db.transaction('rw', [db.exercises, db.liftNotes, db.routines, db.loggedSets], async () => {
+  const kept = await db.transaction('rw', [db.exercises, db.liftNotes, db.routines, db.loggedSets, db.settings], async () => {
     const lift = await db.exercises.get(id)
     if (!lift) return null
     const note = await db.liftNotes.get(id)
+    const rules = cleanProgressionRules((await db.settings.get('progressionRules'))?.value)
+    const rule = ruleForLift(rules, id)
     await deleteCustomLift(id)
-    return { lift, note }
+    return { lift, note, rule }
   })
-  return kept && makeCustomLiftUndo(kept.lift, kept.note)
+  return kept && makeCustomLiftUndo(kept.lift, kept.note, kept.rule)
 }

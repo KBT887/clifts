@@ -64,6 +64,36 @@ describe('backup', () => {
     expect((await db.routines.get('r1'))?.slots.every((s) => s.supersetGroup === undefined)).toBe(true)
   })
 
+  it('round trips progressionRules through backup, sanitizes dirty values, and restores older backups without it', async () => {
+    await updateSettings({
+      progressionRules: {
+        barbell_bench_press: 'linear',
+        pull_up: 'hold',
+      },
+    })
+    const blob = await exportBackupJson()
+    await Promise.all(db.tables.map((t) => t.clear()))
+    await importBackupJson(blob)
+    expect((await getSettings()).progressionRules).toEqual({
+      barbell_bench_press: 'linear',
+      pull_up: 'hold',
+    })
+
+    // Dirty values in a backup are sanitized cleanly
+    const dirty = JSON.parse(await text(blob))
+    dirty.tables.settings = [
+      { key: 'progressionRules', value: { barbell_bench_press: 'linear', bad_lift: 'rpe', bench_default: 'double' } },
+    ]
+    await importBackupJson(file(dirty))
+    expect((await getSettings()).progressionRules).toEqual({ barbell_bench_press: 'linear' })
+
+    // Older backup with no progressionRules setting restores cleanly to empty map
+    const legacy = JSON.parse(await text(blob))
+    legacy.tables.settings = []
+    await importBackupJson(file(legacy))
+    expect((await getSettings()).progressionRules).toEqual({})
+  })
+
   it('rejects bad files and leaves data intact', async () => {
     await updateSettings({ theme: 'light' })
     const good = JSON.parse(await text(await exportBackupJson()))

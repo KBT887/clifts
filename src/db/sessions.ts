@@ -14,6 +14,7 @@ import {
   STARTER_REASON,
   firstWeight,
 } from '../lib/progression'
+import { cleanProgressionRules, ruleForLift, type ProgressionRule } from '../lib/progressionRules'
 import { cleanSupersets, nextSupersetAction } from '../lib/supersets'
 import { displayWeightIn, makeStoredWeight, type Unit } from '../lib/units'
 import { getActiveGymProfile } from './gym'
@@ -214,6 +215,7 @@ function resolveSlotTarget(
   gym: GymProfile | undefined,
   unit: Unit,
   beginner: boolean,
+  rule: ProgressionRule = 'double',
 ): SlotWeightResolution {
   let workingWeight: number | null
   let reasonSummary: string
@@ -233,7 +235,7 @@ function resolveSlotTarget(
     workingWeight = ex && gym ? roundToGymWeight(rawWeight, ex, gym, unit, 'nearest') : rawWeight
     reasonSummary = st.reasonSummary
     tempRepMaxBonus = st.tempRepMaxBonus
-    if (st.pendingResetConfirm && ex && gym) {
+    if (st.pendingResetConfirm && ex && gym && rule !== 'hold') {
       pendingResetWeight = computeResetWeight(workingWeight, ex, gym, unit)
     }
   } else {
@@ -271,7 +273,13 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
     }
     const startedAt = nowIso ?? new Date().toISOString()
 
-    const [exercises, states, beginner] = await Promise.all([db.exercises.toArray(), db.progressionState.toArray(), readStarterBeginner()])
+    const [exercises, states, beginner, rulesRow] = await Promise.all([
+      db.exercises.toArray(),
+      db.progressionState.toArray(),
+      readStarterBeginner(),
+      db.settings.get('progressionRules'),
+    ])
+    const progressionRules = cleanProgressionRules(rulesRow?.value)
     const exById = new Map(exercises.map((e) => [e.id, e]))
     const stateByKey = new Map(states.map((st) => [st.stateKey, st]))
 
@@ -297,6 +305,7 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
         gym,
         unit,
         beginner,
+        ruleForLift(progressionRules, rawSlot.exerciseId),
       )
 
       const sessionSlot: SessionSlot = {
@@ -520,12 +529,14 @@ export async function replaceSessionSlot(
     const newEx = await db.exercises.get(newExerciseId)
     if (!newEx) throw new Error('Replacement lift not found.')
 
-    const [st, beginner, lastSets, gapDays] = await Promise.all([
+    const [st, beginner, lastSets, gapDays, rulesRow] = await Promise.all([
       db.progressionState.get(progressionStateKey(newExerciseId, slot.repMin, slot.repMax)),
       readStarterBeginner(),
       lastSessionSets(newExerciseId),
       daysSinceTrained(newExerciseId, new Date()),
+      db.settings.get('progressionRules'),
     ])
+    const progressionRules = cleanProgressionRules(rulesRow?.value)
     const resolved = resolveSlotTarget(
       { exerciseId: newExerciseId, repMin: slot.repMin, repMax: slot.repMax },
       newEx,
@@ -535,6 +546,7 @@ export async function replaceSessionSlot(
       gym,
       unit,
       beginner,
+      ruleForLift(progressionRules, newExerciseId),
     )
 
     const { breakFromWeight: _replaced, ...kept } = slot
@@ -604,14 +616,26 @@ export async function addSessionSlot(
     }
 
     const now = new Date(nowIso ?? Date.now())
-    const [st, beginner, lastSets, gapDays] = await Promise.all([
+    const [st, beginner, lastSets, gapDays, rulesRow] = await Promise.all([
       db.progressionState.get(progressionStateKey(exerciseId, rawSlot.repMin, rawSlot.repMax)),
       readStarterBeginner(),
       lastSessionSets(exerciseId),
       daysSinceTrained(exerciseId, now),
+      db.settings.get('progressionRules'),
     ])
 
-    const resolved = resolveSlotTarget(rawSlot, ex, st, lastSets, gapDays ?? 0, gym, unit, beginner)
+    const progressionRules = cleanProgressionRules(rulesRow?.value)
+    const resolved = resolveSlotTarget(
+      rawSlot,
+      ex,
+      st,
+      lastSets,
+      gapDays ?? 0,
+      gym,
+      unit,
+      beginner,
+      ruleForLift(progressionRules, exerciseId),
+    )
     const sessionSlot: SessionSlot = {
       slotIndex,
       exerciseId,
@@ -857,11 +881,13 @@ export async function finishActiveSession(notes = '', nowIso?: string): Promise<
         }
       })
 
-      const [exercises, prevStates, gym] = await Promise.all([
+      const [exercises, prevStates, gym, rulesRow] = await Promise.all([
         db.exercises.toArray(),
         db.progressionState.toArray(),
         getActiveGymProfile(),
+        db.settings.get('progressionRules'),
       ])
+      const progressionRules = cleanProgressionRules(rulesRow?.value)
       const exById = new Map(exercises.map((e) => [e.id, e]))
       const stateByKey = new Map(prevStates.map((st) => [st.stateKey, st]))
       const updatedStates: ProgressionState[] = []
@@ -894,6 +920,7 @@ export async function finishActiveSession(notes = '', nowIso?: string): Promise<
             isOffDayFrozen: current.isOffDayFrozen || group.slot.isOffDayFrozen,
             // The slots[0] fallback above is another lift; its lighter start must not carry over.
             breakFromWeight: group.slot.exerciseId === group.exerciseId ? group.slot.breakFromWeight : undefined,
+            rule: ruleForLift(progressionRules, ex.id),
           })
           if (nextState && outcome !== 'no_sets') updatedStates.push(nextState)
         }
