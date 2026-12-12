@@ -1,7 +1,8 @@
 import { defineConfig } from '@playwright/test'
 
 // Own port, so another worktree's preview is never reused by mistake.
-const PORT = 4317
+// E2E_PORT lets two worktrees run their e2e at the same time.
+const PORT = Number(process.env.E2E_PORT) || 4317
 
 export default defineConfig({
   testDir: 'e2e',
