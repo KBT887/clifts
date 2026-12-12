@@ -1,0 +1,78 @@
+import { useEffect, useMemo, useState } from 'react'
+import { listLoggedSetsSince } from '../../db'
+import type { Exercise, LoggedSet, Routine } from '../../db/schema'
+import { Segmented } from '../../components/Segmented'
+import { Sheet } from '../../components/Sheet'
+import { plannedPerWeek } from '../../lib/analytics'
+import { monthName, yearFacts, yearSentences } from '../../lib/recap'
+import type { Unit } from '../../lib/units'
+
+const W = 340
+const H = 150
+const M = { l: 6, r: 6, t: 20, b: 26 }
+const INITIALS = 'JFMAMJJASOND'
+
+/** Workouts per month as twelve ink bars. The figure itself is described once, in words, for screen readers. */
+function MonthBars({ months, year }: { months: readonly number[]; year: number }) {
+  const max = Math.max(...months, 1)
+  const slot = (W - M.l - M.r) / 12
+  const barW = slot * 0.6
+  const base = H - M.b
+  const summary = `Workouts per month in ${year}: ${months.map((n, m) => `${monthName(m)} ${n}`).join(', ')}.`
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary} className="block h-auto w-full" data-testid="year-chart">
+      <line x1={M.l} x2={W - M.r} y1={base} y2={base} className="stroke-line" strokeWidth="1" />
+      {months.map((n, m) => {
+        const cx = M.l + slot * m + slot / 2
+        const h = (n / max) * (base - M.t)
+        return (
+          <g key={m} aria-hidden="true">
+            {n > 0 && <rect x={cx - barW / 2} y={base - h} width={barW} height={h} rx="2" className="fill-ink" />}
+            {n > 0 && (
+              <text x={cx} y={base - h - 5} textAnchor="middle" className="fill-muted" fontSize="11" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                {n}
+              </text>
+            )}
+            <text x={cx} y={H - 8} textAnchor="middle" className="fill-muted" fontSize="11">
+              {INITIALS[m]}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+/** The yearly page: plain sentences and one chart. Reads the year's sets once, when the sheet first opens. */
+export function YearSheet({ open, onClose, years, dates, lifts, routines, unit }: { open: boolean; onClose: () => void; years: readonly number[]; dates: readonly string[]; lifts: readonly Exercise[]; routines: readonly Routine[]; unit: Unit }) {
+  const [year, setYear] = useState(years[0])
+  const [sets, setSets] = useState<LoggedSet[]>()
+  const oldest = years[years.length - 1]
+  useEffect(() => {
+    if (!open || sets) return
+    let live = true
+    listLoggedSetsSince(new Date(oldest, 0, 1).toISOString()).then((rows) => live && setSets(rows), () => live && setSets([]))
+    return () => {
+      live = false
+    }
+  }, [open, sets, oldest])
+  const facts = useMemo(() => (sets ? yearFacts({ year, dates, sets, lifts, unit, planned: plannedPerWeek(routines) }) : null), [sets, year, dates, lifts, unit, routines])
+  const lines = useMemo(() => (facts ? yearSentences(facts, unit) : []), [facts, unit])
+
+  return (
+    <Sheet open={open} onClose={onClose} title={`Your ${year}`}>
+      {years.length > 1 && <Segmented label="Year" hideLabel value={String(year)} options={years.map((y) => [String(y), String(y)] as [string, string])} onChange={(y) => setYear(Number(y))} className="mt-3" />}
+      {facts && (
+        <div className="mt-3 space-y-3 t-body" data-testid="year-recap">
+          {lines.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          <div className="pt-2">
+            <p className="t-small text-muted">Workouts per month</p>
+            <MonthBars months={facts.months} year={year} />
+          </div>
+        </div>
+      )}
+    </Sheet>
+  )
+}
