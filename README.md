@@ -22,6 +22,13 @@ The built-in Form cues sheet includes original, inclusive setup details and regr
 
 The app does not embed YouTube or contact YouTube automatically. Creator videos remain their owners' work; the app uses original paraphrases, not copied transcript text.
 
+## Quiet retention
+
+The app scores, on the device, how likely you are to come back, then leaves at most one calm note a day
+and only when it has something true to say. No accounts, no analytics, no location or Wi-Fi. The rules,
+the score, the on-device learning and what was deliberately left out of the Duolingo approach are in
+[the quiet retention notes](docs/retention.md).
+
 ## Licence
 
 Copyright (C) 2026 Kelvin Bonner.

@@ -31,6 +31,18 @@ import {
   type SetType,
 } from './schema'
 
+/**
+ * Every finished workout, oldest first. The retention note reads gaps and rhythm from this
+ * on the device; nothing leaves the phone.
+ */
+export async function listWorkoutTimes(): Promise<{ startedAt: string; completedAt: string }[]> {
+  const rows = await db.sessions.toArray()
+  return rows
+    .filter((s): s is Session & { completedAt: string } => s.completedAt !== null)
+    .map((s) => ({ startedAt: s.startedAt, completedAt: s.completedAt }))
+    .sort((a, b) => a.completedAt.localeCompare(b.completedAt))
+}
+
 function buildSlotSets(
   slotIndex: number,
   slot: Pick<RoutineSlot, 'exerciseId' | 'targetSets' | 'repMin' | 'repMax'>,

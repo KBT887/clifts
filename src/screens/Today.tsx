@@ -8,6 +8,7 @@ import {
   listLoggedSetsSince,
   listProgressionStates,
   listRoutines,
+  listWorkoutTimes,
   useLive,
   type ActiveSession,
   type Exercise,
@@ -23,6 +24,7 @@ import { InstallGuide } from '../components/InstallGuide'
 import type { RequireLegal } from '../components/Legal'
 import { PlannedLiftRow } from '../components/LiftRow'
 import { MuscleRow } from '../components/VolumeBar'
+
 import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY as T } from '../data/sample'
 import { firstWeight, isStarterBeginner, progressionStateKey } from '../lib/progression'
@@ -30,8 +32,10 @@ import { dayIndex, weekStart } from '../lib/week'
 import { FULL_DAY_NAMES, estimateMinutes, formatScheme, nextTrainingDay, safeRead, scheduledDays, todayPrimaryVolume, todayRoutine } from './today/helpers'
 import { WeekStrip } from './today/WeekStrip'
 
+
 const LiftDetailsSheet = lazy(() => import('./library/LiftDetailsSheet').then((m) => ({ default: m.LiftDetailsSheet })))
 const CoachSheet = lazy(() => import('../components/CoachSheet').then((m) => ({ default: m.CoachSheet })))
+const TodayNote = lazy(() => import('../components/TodayNote').then((m) => ({ default: m.TodayNote })))
 
 const dateLabel = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
@@ -58,6 +62,8 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
   const date = dateLabel.format(now)
   const todayIdx = dayIndex(now)
   const sinceIso = weekStart(now).toISOString()
+  // 42 days, so the note can point at a real gain over the last two weeks and still count this week's sets.
+  const since42Iso = new Date(now.getTime() - 42 * 86_400_000).toISOString()
   const unit = settings.unitSystem
   const coachChoice = settings.coachChoice ?? 'both'
   const showCoach = settings.showCoach !== false
@@ -70,7 +76,9 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
   const gym = useLive(() => safeRead(() => getActiveGymProfile(), undefined), [])
   const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
   const storedLifts = useLive(() => safeRead(() => listLifts(), [] as Exercise[]), [])
-  const loggedSets = useLive(() => safeRead(() => listLoggedSetsSince(sinceIso), [] as LoggedSet[]), [sinceIso])
+  const recentSets = useLive(() => safeRead(() => listLoggedSetsSince(since42Iso), [] as LoggedSet[]), [since42Iso])
+  const loggedSets = recentSets?.filter((s) => s.completedAt >= sinceIso)
+  const workouts = useLive(() => safeRead(() => listWorkoutTimes(), [] as { startedAt: string; completedAt: string }[]), [])
   const progressionStates = useLive(() => safeRead(() => listProgressionStates(), [] as ProgressionState[]), [])
   const activeSession = useLive(() => safeRead<ActiveSession | undefined>(() => getActiveSession(), undefined), [])
 
@@ -88,6 +96,21 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
   const minutes = currentRoutine ? estimateMinutes(orderedSlots) : 0
   const primaryVolume = currentRoutine ? todayPrimaryVolume(routines!, currentRoutine, lifts, loggedSets ?? [], now) : []
   const next = hasPlan && !currentRoutine ? nextTrainingDay(routines!, todayIdx) : null
+  const noteProps = {
+    settings,
+    onChangeSettings,
+    now,
+    ready: workouts !== undefined && routines !== undefined && recentSets !== undefined,
+    workouts: workouts ?? [],
+    routines: routines ?? [],
+    sets: recentSets ?? [],
+    lifts: liftById,
+    unit,
+    activeSession: Boolean(activeSession),
+    currentRoutine,
+    minutes,
+    onStart: () => onResumeWorkout?.(),
+  }
   const shownIds = (hasPlan ? orderedSlots : T.lifts).map((s) => s.exerciseId).join(',')
   const lastSetsByEx = useLive(
     () => safeRead(async () => new Map(await Promise.all(shownIds.split(',').filter(Boolean).map(async (id) => [id, await lastSessionSets(id)] as const))), new Map<string, LoggedSet[]>()),
@@ -96,6 +119,13 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
   // Same choice as the workout prefill: last logged session first, else a light start.
   const firstStart = (lift: Exercise | undefined, slot: { repMin: number; repMax: number }) =>
     lift && gym ? firstWeight(lastSetsByEx?.get(lift.id) ?? [], lift, slot, gym, unit, starterBeginner) : undefined
+
+  // Sits directly under the day's headline, never above it: the session stays the hero.
+  const noteCard = (
+    <Suspense fallback={null}>
+      <TodayNote {...noteProps} />
+    </Suspense>
+  )
 
   return (
     <div className="px-6 pt-3 pb-8">
@@ -174,6 +204,8 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
               Build my plan
             </Button>
           </section>
+
+          {noteCard}
 
           <section className="mt-6" aria-labelledby="volume-title">
             <div className="flex h-[26px] items-baseline justify-between">
@@ -266,6 +298,8 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
             </ul>
           </section>
 
+          {noteCard}
+
           {primaryVolume.length > 0 && (
             <section className="mt-6" aria-labelledby="volume-title">
               <div className="flex h-[26px] items-baseline justify-between">
@@ -348,6 +382,8 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
           )}
         </section>
       )}
+
+      {hasPlan && !currentRoutine && noteCard}
 
       <InstallGuide
         variant="card"
