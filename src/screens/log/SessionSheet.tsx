@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { getSettings, listLifts, useLive } from '../../db'
-import { deleteSession, getSessionDetail } from '../../db/history'
+import { getSessionDetail } from '../../db/history'
+import { deleteSessionUndoable } from '../../db/undoDelete'
 import { Button } from '../../components/Button'
 import type { RequireLegal } from '../../components/Legal'
 import { Sheet } from '../../components/Sheet'
+import { UndoToast, type UndoAction, type UndoToastItem } from '../../components/UndoToast'
 import { SetRow } from './SetRow'
 import { buildRoutineDraft } from './routineDraft'
 
@@ -12,8 +14,23 @@ const RoutineEditor = lazy(() => import('../RoutineEditor').then((m) => ({ defau
 const when = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 
 /** One finished workout: sets grouped by lift, each editable, plus delete session. */
-export function SessionSheet({ sessionId, onClose, requireLegal }: { sessionId: string | null; onClose: () => void; requireLegal: RequireLegal }) {
+export function SessionSheet({
+  sessionId,
+  onClose,
+  requireLegal,
+  onDeleted,
+  undoToast,
+  onDismissUndo,
+}: {
+  sessionId: string | null
+  onClose: () => void
+  requireLegal: RequireLegal
+  onDeleted: (action: UndoAction) => void
+  undoToast: UndoToastItem | null
+  onDismissUndo: () => void
+}) {
   const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [editing, setEditing] = useState(false)
   const detail = useLive(() => (sessionId ? getSessionDetail(sessionId) : Promise.resolve(undefined)), [sessionId])
   const lifts = useLive(() => listLifts().catch(() => []), [])
@@ -36,7 +53,20 @@ export function SessionSheet({ sessionId, onClose, requireLegal }: { sessionId: 
   const close = () => {
     setEditing(false)
     setConfirming(false)
+    setDeleting(false)
     onClose()
+  }
+
+  const removeSession = async () => {
+    if (!detail || deleting) return
+    setDeleting(true)
+    try {
+      const undone = await deleteSessionUndoable(detail.session.id)
+      if (undone) onDeleted({ label: 'Workout deleted.', undo: undone.undo })
+      close()
+    } finally {
+      setDeleting(false)
+    }
   }
   // Order lifts by first appearance in the session.
   const groups = new Map<string, NonNullable<typeof detail>['sets']>()
@@ -55,12 +85,20 @@ export function SessionSheet({ sessionId, onClose, requireLegal }: { sessionId: 
                   {sets.map((s, i) => {
                     // Same numbering as the live screen: warm-ups are W, the rest count 1, 2, 3.
                     const n = sets.slice(0, i + 1).filter((x) => x.setType !== 'warmup').length
-                    return <SetRow key={s.id} set={s} label={s.setType === 'warmup' ? 'Warm-up' : `Set ${n}`} unit={unit} />
+                    return (
+                      <SetRow
+                        key={s.id}
+                        set={s}
+                        label={s.setType === 'warmup' ? 'Warm-up' : `Set ${n}`}
+                        unit={unit}
+                        onDeleted={onDeleted}
+                      />
+                    )
                   })}
                 </ul>
               </section>
             ))}
-            <div className="mt-6 flex flex-col gap-3">
+            <div className={`mt-6 flex flex-col gap-3 ${undoToast ? 'pb-24' : ''}`}>
               {!confirming && (
                 <div>
                   <Button variant="secondary" disabled={!draft || draft.slots.length === 0} onClick={() => setEditing(true)}>
@@ -76,10 +114,14 @@ export function SessionSheet({ sessionId, onClose, requireLegal }: { sessionId: 
               )}
               {confirming ? (
                 <div role="alertdialog" aria-label="Delete workout">
-                  <p className="t-body">Delete this workout and all {detail.sets.length} sets? This cannot be undone.</p>
+                  <p className="t-body">
+                    {detail.sets.length === 1
+                      ? 'Delete this workout and its 1 set?'
+                      : `Delete this workout and all ${detail.sets.length} sets?`}
+                  </p>
                   <div className="mt-3 grid grid-cols-2 gap-3">
                     <Button variant="small" onClick={() => setConfirming(false)}>Keep</Button>
-                    <Button variant="small" onClick={() => void deleteSession(detail.session.id).then(close)}>Delete workout</Button>
+                    <Button variant="small" disabled={deleting} onClick={() => void removeSession()}>Delete workout</Button>
                   </div>
                 </div>
               ) : (
@@ -88,6 +130,7 @@ export function SessionSheet({ sessionId, onClose, requireLegal }: { sessionId: 
             </div>
           </>
         )}
+        <UndoToast item={sessionId !== null ? undoToast : null} onDismiss={onDismissUndo} placement="sheet" />
       </Sheet>
       {editing && draft && (
         <Suspense fallback={null}>
