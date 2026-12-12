@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { LoadedBarbell } from '../components/LoadedBarbell'
@@ -45,6 +45,8 @@ import { RestTimerDock } from './live/RestTimerDock'
 import { SessionClock } from './live/SessionClock'
 import { SetTimeline } from './live/SetTimeline'
 
+const StarSheet = lazy(() => import('../components/PostWorkout').then((m) => ({ default: m.StarSheet })))
+
 export interface LiveSessionProps {
   open: boolean
   onClose: () => void
@@ -80,6 +82,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
   const [cuesOpen, setCuesOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [replaceOpen, setReplaceOpen] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState<boolean | null>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [notes, setNotes] = useState('')
   const [nameDraft, setNameDraft] = useState('')
@@ -425,6 +428,16 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                     <p className="mt-1.5 t-small text-muted">Only used for encouragement. It stays on this phone.</p>
                   </div>
                 )}
+
+                <div className="border-t border-line pt-2 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setFeedbackOpen(true)}
+                    className="press hover-dim inline-flex min-h-12 items-center justify-center rounded-xl px-3 t-small text-muted underline underline-offset-4"
+                  >
+                    Enjoying C&apos; Lifts? Send feedback or star on GitHub
+                  </button>
+                </div>
               </section>
             ) : currentSlot && currentExercise ? (
               <>
@@ -660,6 +673,11 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
           void runMutation(() => replaceSessionSlot(currentSlot.slotIndex, newId, persist, gym, sessionUnit))
         }}
       />
+      {feedbackOpen !== null && (
+        <Suspense fallback={null}>
+          <StarSheet open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+        </Suspense>
+      )}
     </>
   )
 }

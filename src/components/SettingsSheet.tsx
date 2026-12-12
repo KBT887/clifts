@@ -11,6 +11,7 @@ import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
 
 const ImportSheet = lazy(() => import('../screens/import/ImportSheet').then((m) => ({ default: m.ImportSheet })))
+const StarSheet = lazy(() => import('./PostWorkout').then((m) => ({ default: m.StarSheet })))
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -52,6 +53,7 @@ export function SettingsSheet({
   const fileRef = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [installOpen, setInstallOpen] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState<boolean | null>(null) // null until first opened, so PostWorkout stays lazy
   const [csvOpen, setCsvOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
   const [deleting, setDeleting] = useState(false)
   const [confirmText, setConfirmText] = useState('')
@@ -200,6 +202,25 @@ export function SettingsSheet({
           )}
         </Section>
 
+        <Section title="Feedback">
+          <p className="mt-1 t-small text-muted">Hope you're enjoying C' Lifts. Share an idea, report a bug, or star the repo on GitHub.</p>
+          <div className="mt-3 flex flex-col gap-2">
+            <Button variant="secondary" onClick={() => setFeedbackOpen(true)}>
+              Send feedback
+            </Button>
+            {hasLink(GITHUB_URL) && (
+              <a
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="press hover-surface inline-flex min-h-12 w-full items-center justify-center rounded-xl border-[1.5px] border-line-strong px-4 t-strong"
+              >
+                Star C' Lifts on GitHub
+              </a>
+            )}
+          </div>
+        </Section>
+
         <Section title="Install on your phone">
           <Button variant="secondary" className="mt-3" onClick={() => setInstallOpen(true)}>
             Show install steps
@@ -235,6 +256,11 @@ export function SettingsSheet({
       <Sheet open={installOpen} onClose={() => setInstallOpen(false)} title="Install on your phone">
         <InstallGuide variant="sheet" completedWorkouts={settings.completedWorkoutsCount} />
       </Sheet>
+      {feedbackOpen !== null && (
+        <Suspense fallback={null}>
+          <StarSheet open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+        </Suspense>
+      )}
       {csvOpen !== null && (
         <Suspense fallback={null}>
           <ImportSheet open={csvOpen} onClose={() => setCsvOpen(false)} />
