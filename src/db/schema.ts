@@ -151,8 +151,23 @@ export interface BodyEntry {
   typedUnit: 'lb' | 'kg' | 'in' | 'cm'
   createdAt: string
 }
+/** One progress photo, re-drawn on a canvas before it is stored (no EXIF, no location). Kept on this device only. */
+export interface ProgressPhoto {
+  id: string
+  date: string // local YYYY-MM-DD
+  createdAt: string
+  image: Blob // JPEG, longest side at most 1600 px
+  thumb: Blob // JPEG, longest side about 320 px
+  width: number
+  height: number
+  bytes: number // image.size
+}
 
-/** Table name -> primary key field. Also drives backup validation. */
+/**
+ * Table name -> primary key field. Drives backup export and validation for every table listed.
+ * progressPhotos is left out on purpose: photos are never in the backup file, so import leaves them alone,
+ * while "Delete all data" still removes them because it deletes the whole database.
+ */
 export const PRIMARY_KEYS = {
   settings: 'key',
   gymProfiles: 'id',
@@ -177,6 +192,7 @@ export class CLiftsDB extends Dexie {
   declare loggedSets: Table<LoggedSet, string>
   declare progressionState: Table<ProgressionState, string>
   declare bodyLog: Table<BodyEntry, string>
+  declare progressPhotos: Table<ProgressPhoto, string>
 
   constructor() {
     super('CLiftsDB', { chromeTransactionDurability: 'strict' })
@@ -193,6 +209,8 @@ export class CLiftsDB extends Dexie {
     // v2 only adds a table; Dexie keeps every v1 table and row as they are.
     // Only the key is indexed: the log is read whole (a few rows a week) and grouped in memory.
     this.version(2).stores({ bodyLog: 'id' })
+    // v3 only adds the photo table (not in PRIMARY_KEYS, so never in the backup). Sorted in memory, so only the key is indexed.
+    this.version(3).stores({ progressPhotos: 'id' })
   }
 }
 

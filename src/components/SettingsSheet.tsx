@@ -1,7 +1,7 @@
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
 import { GITHUB_URL, hasLink } from '../config/links'
 import { BODY_FIGURE_OPTIONS } from '../data/bodyart'
-import { exportBackupJson, exportCsv, importBackupJson, wipeAllData, type Settings } from '../db'
+import { countProgressPhotos, exportBackupJson, exportCsv, importBackupJson, useLive, wipeAllData, type Settings } from '../db'
 import { COACH_CHOICE_OPTIONS } from '../lib/coach'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { THEME_KEY } from '../lib/theme'
@@ -61,6 +61,7 @@ export function SettingsSheet({
   const [csvOpen, setCsvOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
   const [deleting, setDeleting] = useState(false)
   const [confirmText, setConfirmText] = useState('')
+  const photoCount = useLive(countProgressPhotos) ?? 0
 
   async function run(task: () => Promise<void>) {
     setMessage(null)
@@ -177,6 +178,9 @@ export function SettingsSheet({
 
         <Section title="Your data">
           <p className="mt-1 t-small text-muted">Everything lives on this device. Keep a backup somewhere safe.</p>
+          {photoCount > 0 && (
+            <p className="mt-1 t-small text-muted">Progress photos are not in the backup file. Open each one on the Body tab and use Save to phone to keep a copy.</p>
+          )}
           <div className="mt-3 flex flex-col gap-2">
             <Button variant="secondary" onClick={() => void exportJson()}>
               Export backup

@@ -241,6 +241,9 @@ export async function wipeAllData(): Promise<void> {
   if (failure) throw failure
 }
 
+/** How many progress photos are stored, so the backup screens can say photos are not in the file. 0 when storage is blocked. */
+export const countProgressPhotos = () => db.progressPhotos.count().catch(() => 0)
+
 /** Sets completed at or after `iso`, for this week's working-set counts. */
 export async function listLoggedSetsSince(iso: string): Promise<LoggedSet[]> {
   // shortcut: scans the table because completedAt has no index of its own; add one when a log holds years of sets.
