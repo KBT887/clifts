@@ -88,12 +88,15 @@ export function TrainingCalendar({ selected, onSelect }: Props) {
                 const isToday = isCurrent && day === now.getDate()
                 const future = new Date(shown.year, shown.month, day) > now
                 const trained = info.get(day)
-                const ring = isToday ? ' ring-1 ring-ink ring-offset-2 ring-offset-canvas' : ''
+                const dot = isToday ? <span aria-hidden="true" className="absolute bottom-0.5 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-current" /> : null
                 if (!trained) {
                   return (
                     <td key={di} className="p-0 text-center">
                       <span aria-current={isToday ? 'date' : undefined} className={`mx-auto flex size-11 items-center justify-center t-body ${future ? 'text-muted' : 'text-ink'}`}>
-                        <span className={`flex size-9 items-center justify-center rounded-full${ring}`}>{day}</span>
+                        <span className="relative flex size-9 items-center justify-center rounded-full">
+                          {day}
+                          {dot}
+                        </span>
                       </span>
                     </td>
                   )
@@ -111,11 +114,12 @@ export function TrainingCalendar({ selected, onSelect }: Props) {
                       className="press mx-auto flex size-11 items-center justify-center rounded-full"
                     >
                       <span
-                        className={`flex size-9 items-center justify-center rounded-full t-strong${isSel ? '' : ring} ${
+                        className={`relative flex size-9 items-center justify-center rounded-full t-strong ${
                           trained.offOnly ? 'border-2 border-ink text-ink' : 'bg-ink text-on-ink'
                         } ${isSel ? 'ring-[3px] ring-ink ring-offset-2 ring-offset-canvas' : ''}`}
                       >
                         {day}
+                        {dot}
                       </span>
                     </button>
                   </td>
