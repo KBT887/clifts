@@ -31,6 +31,13 @@ export interface BuildTodaySheetProps {
 
 const TRIM_OPTIONS: readonly [`${TrimMinutes}`, string][] = TRIM_MINUTES.map((m) => [`${m}`, `${m} min`])
 const BUILD_OPTIONS: readonly [`${BuildMinutes}`, string][] = BUILD_MINUTES.map((m) => [`${m}`, `${m} min`])
+const EMPTY_QUICK_WORKOUT: Routine = {
+  id: 'adhoc_empty',
+  name: 'Quick workout',
+  isTemplate: false,
+  scheduleDays: [],
+  slots: [],
+}
 
 /** Lazy-loaded bottom sheet for Features 14 & 15: trim today's plan when short on time, or build a fresh workout offline. */
 export function BuildTodaySheet({
@@ -138,15 +145,23 @@ export function BuildTodaySheet({
             ) : null}
           </section>
 
-          <div className="sticky bottom-0 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] mt-4 border-t border-line bg-surface px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]">
+          <div className="sticky bottom-0 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] mt-4 flex flex-col gap-1.5 border-t border-line bg-surface px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]">
             {hasActiveWorkout && (
-              <p className="mb-2 t-small text-muted">Finish or discard your workout in progress first.</p>
+              <p className="mb-0.5 t-small text-muted">Finish or discard your workout in progress first.</p>
             )}
             <Button
               disabled={hasActiveWorkout || trimmed.routine.slots.length === 0}
               onClick={() => start(trimmed.routine)}
             >
               Start trimmed workout
+            </Button>
+            <Button
+              variant="quiet"
+              disabled={hasActiveWorkout}
+              className="disabled:opacity-40"
+              onClick={() => start(EMPTY_QUICK_WORKOUT)}
+            >
+              Start empty workout
             </Button>
           </div>
         </div>
@@ -210,15 +225,23 @@ export function BuildTodaySheet({
             </ol>
           </section>
 
-          <div className="sticky bottom-0 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] mt-4 border-t border-line bg-surface px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]">
+          <div className="sticky bottom-0 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] mt-4 flex flex-col gap-1.5 border-t border-line bg-surface px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]">
             {hasActiveWorkout && (
-              <p className="mb-2 t-small text-muted">Finish or discard your workout in progress first.</p>
+              <p className="mb-0.5 t-small text-muted">Finish or discard your workout in progress first.</p>
             )}
             <Button
               disabled={hasActiveWorkout || built.routine.slots.length === 0}
               onClick={() => start(built.routine)}
             >
               Start workout
+            </Button>
+            <Button
+              variant="quiet"
+              disabled={hasActiveWorkout}
+              className="disabled:opacity-40"
+              onClick={() => start(EMPTY_QUICK_WORKOUT)}
+            >
+              Start empty workout
             </Button>
           </div>
         </div>

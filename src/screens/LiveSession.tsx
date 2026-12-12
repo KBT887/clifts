@@ -10,6 +10,7 @@ import { FIGURE_PAIR } from '../data/bodyart'
 import { formatTargetMuscles, type MuscleId } from '../data/muscles'
 import {
   addDraftSet,
+  addSessionSlot,
   discardActiveSession,
   finishActiveSession,
   getActiveGymProfile,
@@ -19,6 +20,8 @@ import {
   listExerciseHistory,
   listRoutines,
   logDraftSet,
+  moveSessionSlot,
+  removeSessionSlot,
   replaceSessionSlot,
   resolveSessionReset,
   setActiveSlot,
@@ -47,12 +50,14 @@ import { dayIndex } from '../lib/week'
 import { primeRestAudio } from '../lib/restTimer'
 import { LiftDetailsSheet } from './library/LiftDetailsSheet'
 import { HistorySheet } from './live/HistorySheet'
+import { ManageLiftsSheet } from './live/ManageLiftsSheet'
 import { ReplaceSheet } from './live/ReplaceSheet'
 import { RestTimerDock } from './live/RestTimerDock'
 import { SessionClock } from './live/SessionClock'
 import { SetTimeline } from './live/SetTimeline'
 
 const StarSheet = lazy(() => import('../components/PostWorkout').then((m) => ({ default: m.StarSheet })))
+const LiftLibrary = lazy(() => import('./LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
 
 export interface LiveSessionProps {
   open: boolean
@@ -101,6 +106,9 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
   const [cuesOpen, setCuesOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [replaceOpen, setReplaceOpen] = useState(false)
+  const [manageOpen, setManageOpen] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerMounted, setPickerMounted] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState<boolean | null>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [notes, setNotes] = useState('')
@@ -337,12 +345,19 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
     void runMutation(() => updateRestTimer(endIso, currentSlot.restSeconds))
   }
 
+  const openLiftPicker = () => {
+    setPickerMounted(true)
+    setPickerOpen(true)
+  }
+
   const handleFinish = () => {
     if (busy) return
     void runMutation(async () => {
       await finishActiveSession(notes)
       setNotes('')
       setConfirmDiscard(false)
+      setManageOpen(false)
+      setPickerOpen(false)
       onClose()
     })
   }
@@ -352,11 +367,15 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
     void runMutation(async () => {
       await discardActiveSession()
       setConfirmDiscard(false)
+      setManageOpen(false)
+      setPickerOpen(false)
       onClose()
     })
   }
 
   const handleClose = () => {
+    setManageOpen(false)
+    setPickerOpen(false)
     // Minimizing an untouched 0-set session cleans up its empty shell so Today keeps "Start workout".
     if (activeSession && allCompletedCount === 0) {
       void discardActiveSession().finally(() => onClose())
@@ -395,7 +414,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                         All sets logged
                       </h3>
                       <p className="mt-1 t-body text-muted">
-                        {allCompletedCount} {allCompletedCount === 1 ? 'set' : 'sets'} across {slots.length} lifts · {formatDuration(activeSession.startedAt)}
+                        {allCompletedCount} {allCompletedCount === 1 ? 'set' : 'sets'} across {slots.length} {slots.length === 1 ? 'lift' : 'lifts'} · {formatDuration(activeSession.startedAt)}
                       </p>
                       {finishStats && finishStats.volume > 0 && (
                         <p className="mt-0.5 t-body text-muted tabular-nums" data-testid="finish-volume">
@@ -513,41 +532,64 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                   </button>
                 </div>
               </section>
+            ) : slots.length === 0 ? (
+              <section
+                className="mt-6 flex flex-col gap-3 rounded-xl border border-line bg-surface p-5"
+                aria-label="Empty quick workout"
+                data-testid="empty-quick-workout"
+              >
+                <p className="t-body text-muted">No lifts yet. Add a lift to start logging.</p>
+                <Button disabled={busy} onClick={openLiftPicker}>
+                  Add a lift
+                </Button>
+                <Button variant="quiet" disabled={busy} onClick={handleDiscard}>
+                  Discard workout
+                </Button>
+              </section>
             ) : currentSlot && currentExercise ? (
               <>
-                {/* Compact lift switcher strip (0 extra taps in normal flow; lets user jump freely if needed) */}
-                <div role="tablist" aria-label="Session lifts" className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
-                  {slots.map((sl) => {
-                    const slSets = draftSets.filter((s) => s.slotIndex === sl.slotIndex)
-                    const slDone = slSets.length > 0 && slSets.every((s) => s.completed)
-                    const selected = sl.slotIndex === currentSlot.slotIndex
-                    const exName = liftById.get(sl.exerciseId)?.name ?? sl.exerciseId
-                    const ssLabel = supersetLabelBySlot.get(sl.slotIndex)
-                    return (
-                      <button
-                        key={sl.slotIndex}
-                        type="button"
-                        role="tab"
-                        aria-selected={selected}
-                        onClick={() => void runMutation(() => setActiveSlot(sl.slotIndex))}
-                        className={`press inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-xl border px-3 t-small font-semibold ${
-                          selected
-                            ? 'border-ink bg-ink text-on-ink'
-                            : slDone
-                              ? 'border-line bg-surface-2 text-muted'
-                              : 'hover-surface border-line bg-surface text-ink'
-                        }`}
-                      >
-                        <span>{ssLabel ?? sl.slotIndex + 1}</span>
-                        {slDone && (
-                          <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M2.5 7.5L5.5 10.5L11.5 3.5" />
-                          </svg>
-                        )}
-                        <span className="max-w-[120px] truncate">{exName}</span>
-                      </button>
-                    )
-                  })}
+                {/* Compact lift switcher strip + inline Edit lifts pill (0 extra taps in normal flow; 0px height added) */}
+                <div className="mt-2 flex items-center gap-1.5 pb-1">
+                  <div role="tablist" aria-label="Session lifts" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
+                    {slots.map((sl) => {
+                      const slSets = draftSets.filter((s) => s.slotIndex === sl.slotIndex)
+                      const slDone = slSets.length > 0 && slSets.every((s) => s.completed)
+                      const selected = sl.slotIndex === currentSlot.slotIndex
+                      const exName = liftById.get(sl.exerciseId)?.name ?? sl.exerciseId
+                      const ssLabel = supersetLabelBySlot.get(sl.slotIndex)
+                      return (
+                        <button
+                          key={sl.slotIndex}
+                          type="button"
+                          role="tab"
+                          aria-selected={selected}
+                          onClick={() => void runMutation(() => setActiveSlot(sl.slotIndex))}
+                          className={`press inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-xl border px-3 t-small font-semibold ${
+                            selected
+                              ? 'border-ink bg-ink text-on-ink'
+                              : slDone
+                                ? 'border-line bg-surface-2 text-muted'
+                                : 'hover-surface border-line bg-surface text-ink'
+                          }`}
+                        >
+                          <span>{ssLabel ?? sl.slotIndex + 1}</span>
+                          {slDone && (
+                            <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M2.5 7.5L5.5 10.5L11.5 3.5" />
+                            </svg>
+                          )}
+                          <span className="max-w-[120px] truncate">{exName}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setManageOpen(true)}
+                    className="press hover-surface inline-flex min-h-12 shrink-0 items-center rounded-xl border border-line bg-surface px-3 t-small font-semibold text-muted"
+                  >
+                    Edit lifts
+                  </button>
                 </div>
 
                 {/* Active lift title + Form cues button */}
@@ -753,7 +795,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
           </div>
 
           {/* Sticky bottom dock: timestamp-driven Rest Timer + 1-tap Log Set / Finish CTA */}
-          {activeSession && (
+          {activeSession && slots.length > 0 && (
             <div className="sticky bottom-0 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] border-t border-line/60 bg-canvas px-6 pt-2 pb-[max(24px,env(safe-area-inset-bottom))]">
               <RestTimerDock
                 endAt={activeSession.restTimerEndAt}
@@ -802,6 +844,33 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
           void runMutation(() => replaceSessionSlot(currentSlot.slotIndex, newId, persist, gym, sessionUnit))
         }}
       />
+
+      <ManageLiftsSheet
+        open={manageOpen}
+        onClose={() => setManageOpen(false)}
+        slots={slots}
+        draftSets={draftSets}
+        liftById={liftById}
+        supersetLabelBySlot={supersetLabelBySlot}
+        busy={busy}
+        onMove={(from, to) => void runMutation(() => moveSessionSlot(from, to))}
+        onRemove={(slotIdx) => void runMutation(() => removeSessionSlot(slotIdx))}
+        onAddLift={openLiftPicker}
+      />
+
+      {pickerMounted && (
+        <Suspense fallback={null}>
+          <LiftLibrary
+            open={pickerOpen}
+            onClose={() => setPickerOpen(false)}
+            requireLegal={requireLegal}
+            onPick={(lift) => {
+              void runMutation(() => addSessionSlot(lift.id, gym, sessionUnit))
+            }}
+          />
+        </Suspense>
+      )}
+
       {feedbackOpen !== null && (
         <Suspense fallback={null}>
           <StarSheet open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
