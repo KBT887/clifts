@@ -1,4 +1,5 @@
 import type { Exercise, LoggedSet, RoutineSlot } from '../../db'
+import { cleanSupersets } from '../../lib/supersets'
 
 // Same limits as src/db/routines.ts, which still validates on save.
 const MAX_NAME = 40
@@ -40,6 +41,7 @@ export function buildRoutineDraft(
     }
     const working = own.filter((s) => s.setType !== 'warmup')
     const range = (working.length > 0 ? working : own).map((s) => parseRange(s.repRangeKey)).find(Boolean) ?? lift.defaultRepRange
+    const supersetGroup = own.map((s) => s.supersetGroup?.trim()).find(Boolean)
     slots.push({
       exerciseId: id,
       order: slots.length,
@@ -47,10 +49,11 @@ export function buildRoutineDraft(
       repMin: range.min,
       repMax: range.max,
       restSeconds: lift.defaultRestSeconds,
+      ...(supersetGroup ? { supersetGroup } : {}),
     })
   }
 
   const d = new Date(session.startedAt)
   const dated = `Workout on ${d.getDate()} ${d.toLocaleString('en-US', { month: 'short' })}`
-  return { name: (session.routineSnapshotName?.trim() || dated).slice(0, MAX_NAME), slots, leftOut }
+  return { name: (session.routineSnapshotName?.trim() || dated).slice(0, MAX_NAME), slots: cleanSupersets(slots), leftOut }
 }

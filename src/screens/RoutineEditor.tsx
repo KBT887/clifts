@@ -1,8 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { deleteRoutine, listLifts, listRoutines, saveRoutine, useLive, type Exercise, type Routine, type RoutineSlot } from '../db'
+import { listLifts, listRoutines, saveRoutine, useLive, type Exercise, type Routine, type RoutineSlot } from '../db'
+import { deleteRoutineUndoable } from '../db/undoDelete'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
+import type { UndoAction } from '../components/UndoToast'
 import { DAY_NAMES } from '../lib/week'
 import { primaryEquipmentId } from '../lib/liftEquipment'
 import { cleanSupersets, pairActionForSlot, supersetLabels, togglePairWithNext } from '../lib/supersets'
@@ -17,6 +19,8 @@ export interface RoutineEditorProps {
   routineId: string | 'new' | null
   onClose: () => void
   requireLegal: RequireLegal
+  /** Called with an undo action right after an existing routine is deleted. */
+  onDeleted?: (action: UndoAction) => void
   /** With 'new': start from this unsaved routine instead of an empty one. */
   draft?: { name: string; slots: readonly RoutineSlot[] }
 }
@@ -54,6 +58,7 @@ interface RoutineFormProps {
   otherRoutines: readonly Routine[]
   liftsById: ReadonlyMap<string, Exercise>
   onClose: () => void
+  onDeleted?: (action: UndoAction) => void
   requireLegal: RequireLegal
   onOpenPicker: (onPick: (lift: Exercise) => void) => void
   registerCloseGuard: (fn: (() => void) | null) => void
@@ -68,6 +73,7 @@ function RoutineForm({
   otherRoutines,
   liftsById,
   onClose,
+  onDeleted,
   requireLegal,
   onOpenPicker,
   registerCloseGuard,
@@ -190,7 +196,8 @@ function RoutineForm({
     setError(null)
     setSaving(true)
     try {
-      await deleteRoutine(existingId)
+      const undone = await deleteRoutineUndoable(existingId)
+      if (undone) onDeleted?.({ label: 'Routine deleted.', undo: undone.undo })
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not delete the routine.')
@@ -335,7 +342,7 @@ function RoutineForm({
 }
 
 /** Full-screen editor for one routine: name, lifts (add, remove, reorder), sets, rep range, rest and training days. */
-export function RoutineEditor({ routineId, onClose, requireLegal, draft }: RoutineEditorProps) {
+export function RoutineEditor({ routineId, onClose, onDeleted, requireLegal, draft }: RoutineEditorProps) {
   const bodyRef = useRef<HTMLDivElement>(null)
   const closeGuardRef = useRef<(() => void) | null>(null)
   const pickHandlerRef = useRef<((lift: Exercise) => void) | null>(null)
@@ -455,6 +462,7 @@ export function RoutineEditor({ routineId, onClose, requireLegal, draft }: Routi
                 otherRoutines={otherRoutines}
                 liftsById={liftsById}
                 onClose={finishClose}
+                onDeleted={onDeleted}
                 requireLegal={requireLegal}
                 onOpenPicker={handleOpenPicker}
                 registerCloseGuard={registerCloseGuard}

@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { getSettings, listLifts, useLive } from '../../db'
-import { getSessionDetail } from '../../db/history'
+import { getSessionDetail, listAllSessionTimes, listLiftSets } from '../../db/history'
 import { deleteSessionUndoable } from '../../db/undoDelete'
 import { Button } from '../../components/Button'
 import type { RequireLegal } from '../../components/Legal'
 import { Sheet } from '../../components/Sheet'
 import { UndoToast, type UndoAction, type UndoToastItem } from '../../components/UndoToast'
+import { sessionSetRecords, type RecordKind } from '../../lib/setRecords'
 import { SetRow } from './SetRow'
 import { buildRoutineDraft } from './routineDraft'
 
@@ -35,6 +36,28 @@ export function SessionSheet({
   const detail = useLive(() => (sessionId ? getSessionDetail(sessionId) : Promise.resolve(undefined)), [sessionId])
   const lifts = useLive(() => listLifts().catch(() => []), [])
   const unit = useLive(() => getSettings().then((s) => s.unitSystem))
+
+  const exerciseKey = useMemo(
+    () => (detail ? [...new Set(detail.sets.map((s) => s.exerciseId))].sort().join(',') : ''),
+    [detail],
+  )
+  const recordContext = useLive(async () => {
+    if (!sessionId || !exerciseKey) return undefined
+    const ids = exerciseKey.split(',')
+    const [sessions, liftSets] = await Promise.all([
+      listAllSessionTimes(),
+      Promise.all(ids.map(async (id) => [id, await listLiftSets(id)] as const)),
+    ])
+    return { sessionId, sessions, byLift: new Map(liftSets) }
+  }, [sessionId, exerciseKey])
+
+  const liftById = useMemo(() => new Map((lifts ?? []).map((l) => [l.id, l])), [lifts])
+  const records = useMemo<Map<string, RecordKind>>(() => {
+    if (!detail || !unit || !recordContext || recordContext.sessionId !== detail.session.id) {
+      return new Map()
+    }
+    return sessionSetRecords(detail.session, detail.sets, recordContext.byLift, recordContext.sessions, liftById, unit)
+  }, [detail, unit, recordContext, liftById])
 
   // Deleting a session's last set removes the session too: close the sheet instead of leaving it empty.
   const seen = useRef<string | null>(null)
@@ -91,6 +114,7 @@ export function SessionSheet({
                         set={s}
                         label={s.setType === 'warmup' ? 'Warm-up' : `Set ${n}`}
                         unit={unit}
+                        record={records.get(s.id)}
                         onDeleted={onDeleted}
                       />
                     )

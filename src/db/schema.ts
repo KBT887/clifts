@@ -132,6 +132,7 @@ export interface LoggedSet {
   reps: number
   isOffDayFrozen: boolean
   completedAt: string
+  supersetGroup?: string
 }
 export interface ProgressionState {
   stateKey: string

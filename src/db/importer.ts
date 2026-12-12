@@ -4,8 +4,9 @@ import type { ImportFormat, ImportWorkout } from '../lib/import/parse'
 import { evaluateProgression, MAX_LOGGABLE_WEIGHT, progressionStateKey, repRangeKey } from '../lib/progression'
 import { makeStoredWeight, type Unit } from '../lib/units'
 import { getActiveGymProfile } from './gym'
+import { MAX_NOTE } from './liftNotes'
 import { createCustomLift } from './lifts'
-import { db, type EquipmentKind, type Exercise, type LoggedSet, type ProgressionState, type RoutineSlot, type Session } from './schema'
+import { db, type EquipmentKind, type Exercise, type LiftNote, type LoggedSet, type ProgressionState, type RoutineSlot, type Session } from './schema'
 
 /** What to do with an exercise name the matcher could not place. Keyed by `nameKey(name)`. */
 export type LiftChoice = { kind: 'lift'; exerciseId: string } | { kind: 'new'; primaryMuscle: MuscleId } | { kind: 'skip' }
@@ -63,7 +64,7 @@ export async function importWorkouts(opts: ImportOptions): Promise<ImportResult>
   const source: Session['source'] = opts.format === 'strong' ? 'strong_csv' : 'hevy_csv'
   return db.transaction(
     'rw',
-    [db.sessions, db.loggedSets, db.progressionState, db.exercises, db.routines, db.gymProfiles, db.settings],
+    [db.sessions, db.loggedSets, db.progressionState, db.exercises, db.routines, db.gymProfiles, db.settings, db.liftNotes],
     async () => {
       // Resolve each distinct name once, before the loop: few awaits keep Dexie's transaction zone intact.
       const match = makeMatcher(await db.exercises.toArray())
@@ -84,19 +85,22 @@ export async function importWorkouts(opts: ImportOptions): Promise<ImportResult>
         }
       }
 
-      const [exercises, routines, existing] = await Promise.all([
+      const [exercises, routines, existing, existingNotes] = await Promise.all([
         db.exercises.toArray(),
         db.routines.toArray(),
         db.sessions.where('startedAt').anyOf(opts.workouts.map((w) => w.startedAt)).toArray(),
+        db.liftNotes.toArray(),
       ])
       const exById = new Map(exercises.map((e) => [e.id, e]))
       const seen = new Set(existing.filter((s) => s.source === source).map((s) => `${s.startedAt}|${s.routineSnapshotName}`))
+      const existingNoteIds = new Set(existingNotes.filter((n) => n.note.trim() !== '').map((n) => n.id))
       const slotByEx = new Map<string, RoutineSlot>()
       for (const r of routines) for (const s of r.slots) if (!slotByEx.has(s.exerciseId)) slotByEx.set(s.exerciseId, s)
       const rangeOf = (ex: Exercise) => slotByEx.get(ex.id) ?? { targetSets: 1, repMin: ex.defaultRepRange.min, repMax: ex.defaultRepRange.max }
 
       const sessions: Session[] = []
       const sets: LoggedSet[] = []
+      const importedNotes = new Map<string, string>()
       let duplicates = 0
       for (const w of opts.workouts) {
         const key = `${w.startedAt}|${w.name}`
@@ -107,7 +111,9 @@ export async function importWorkouts(opts: ImportOptions): Promise<ImportResult>
         seen.add(key)
         const sessionId = 'sess_' + crypto.randomUUID()
         const orderByEx = new Map<string, number>()
-        const before = sets.length
+        const sessionSets: LoggedSet[] = []
+        const exOrder: string[] = []
+        const exSupersetRaw = new Map<string, Set<string>>()
         for (const s of w.sets) {
           const exerciseId = idByKey.get(nameKey(s.exerciseName))
           const ex = exerciseId ? exById.get(exerciseId) : undefined
@@ -115,11 +121,26 @@ export async function importWorkouts(opts: ImportOptions): Promise<ImportResult>
           const unit: Unit = s.unit === 'unknown' ? opts.unknownUnit : s.unit
           const weight = Math.round((opts.halveDumbbells && ex.equipment === 'dumbbell' ? s.weight / 2 : s.weight) * 100) / 100
           if (weight > MAX_LOGGABLE_WEIGHT[unit]) continue // shortcut: silently drops impossible loads, same cap as live entry
+          if (s.note) {
+            const cleaned = s.note.trim().slice(0, MAX_NOTE).trim()
+            if (cleaned) importedNotes.set(ex.id, cleaned)
+          }
           const range = rangeOf(ex)
-          const setOrder = (orderByEx.get(ex.id) ?? 0) + 1
+          const prevOrder = orderByEx.get(ex.id) ?? 0
+          if (prevOrder === 0) exOrder.push(ex.id)
+          const setOrder = prevOrder + 1
           orderByEx.set(ex.id, setOrder)
-          sets.push({
-            id: 'set_' + crypto.randomUUID(),
+          if (opts.format === 'hevy' && s.supersetId) {
+            const raw = s.supersetId.trim()
+            if (raw) {
+              const bucket = exSupersetRaw.get(ex.id) ?? new Set<string>()
+              bucket.add(raw)
+              exSupersetRaw.set(ex.id, bucket)
+            }
+          }
+          sessionSets.push({
+            // Order-preserving suffix keeps imported lifts in their original CSV order when IndexedDB returns a session's sets.
+            id: `set_${sessionId}_${String(sessionSets.length).padStart(4, '0')}`,
             sessionId,
             exerciseId: ex.id,
             repRangeKey: repRangeKey(range.repMin, range.repMax),
@@ -131,7 +152,36 @@ export async function importWorkouts(opts: ImportOptions): Promise<ImportResult>
             completedAt: w.completedAt,
           })
         }
-        if (sets.length === before) continue
+        if (sessionSets.length === 0) continue
+        if (opts.format === 'hevy' && exSupersetRaw.size > 0) {
+          const byRaw = new Map<string, number[]>()
+          exOrder.forEach((exId, idx) => {
+            const rawSet = exSupersetRaw.get(exId)
+            if (!rawSet || rawSet.size !== 1) return
+            const [rawId] = rawSet
+            const list = byRaw.get(rawId)
+            if (list) list.push(idx)
+            else byRaw.set(rawId, [idx])
+          })
+          const validStarts: number[] = []
+          for (const idxs of byRaw.values()) {
+            if (idxs.length === 2 && idxs[1] === idxs[0] + 1) validStarts.push(idxs[0])
+          }
+          validStarts.sort((a, b) => a - b)
+          const groupByEx = new Map<string, string>()
+          validStarts.forEach((start, pairIndex) => {
+            const groupId = `ss_${pairIndex + 1}`
+            groupByEx.set(exOrder[start], groupId)
+            groupByEx.set(exOrder[start + 1], groupId)
+          })
+          if (groupByEx.size > 0) {
+            for (const ls of sessionSets) {
+              const groupId = groupByEx.get(ls.exerciseId)
+              if (groupId) ls.supersetGroup = groupId
+            }
+          }
+        }
+        sets.push(...sessionSets)
         sessions.push({
           id: sessionId,
           startedAt: w.startedAt,
@@ -144,8 +194,14 @@ export async function importWorkouts(opts: ImportOptions): Promise<ImportResult>
         })
       }
 
+      const notesToWrite: LiftNote[] = []
+      for (const [id, note] of importedNotes) {
+        if (!existingNoteIds.has(id)) notesToWrite.push({ id, note })
+      }
+
       await db.sessions.bulkAdd(sessions)
       await db.loggedSets.bulkAdd(sets)
+      if (notesToWrite.length > 0) await db.liftNotes.bulkPut(notesToWrite)
       const targetsSeeded = await seedTargets(sessions, sets, exById, rangeOf)
       return { workoutsAdded: sessions.length, duplicates, setsAdded: sets.length, liftsCreated, targetsSeeded }
     },

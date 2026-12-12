@@ -32,6 +32,7 @@ import {
   type TuningKey,
 } from '../lib/matcher'
 import { PlanPreview } from './onboarding/PlanPreview'
+import { cleanHidden } from './live/hiddenSwaps'
 import {
   EXPERIENCE_OPTIONS,
   FALLBACK_GYMS,
@@ -169,6 +170,9 @@ function OnboardingContent({
     }
   }, [])
 
+  const hiddenSwapLifts = useLive(() => getSettings().then((s) => cleanHidden(s.hiddenSwapLifts)).catch(() => [] as string[]), [])
+  const hiddenIds = useMemo(() => new Set(hiddenSwapLifts ?? []), [hiddenSwapLifts])
+
   // Preselect from stored settings once on open without overwriting a choice the user already tapped.
   useEffect(() => {
     let cancelled = false
@@ -233,12 +237,12 @@ function OnboardingContent({
   const planResult: PlanResult | null = useMemo(() => {
     if (view !== 'plan' || answers.days === null || answers.goal === null || !selectedGym) return null
     try {
-      const plan = matchRoutine(buildMatchInput(answers.days, answers.goal, selectedGym.equipmentIds, tuning))
+      const plan = matchRoutine(buildMatchInput(answers.days, answers.goal, selectedGym.equipmentIds, tuning, hiddenIds))
       return { ok: true, plan }
     } catch {
       return { ok: false }
     }
-  }, [view, answers.days, answers.goal, selectedGym, tuning])
+  }, [view, answers.days, answers.goal, selectedGym, tuning, hiddenIds])
 
   const currentStep = SURVEY_STEPS[stepIndex]
   const canAdvance = currentStep.isComplete(answers, selectedGym?.id ?? null, bodyFigure)

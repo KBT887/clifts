@@ -227,6 +227,33 @@ describe('buildFreshWorkout', () => {
     expect(afterBench).not.toContain('Chest')
     expect(afterBench).toContain('Quads')
   })
+
+  it('skips hidden lifts when alternatives exist and falls back safely when every doable lift is hidden', () => {
+    const base = buildFreshWorkout({ minutes: 30, focus: 'upper', gym: COMMERCIAL, lifts: LIFTS, recentSets: [], now: NOW })
+    const firstId = base.routine.slots[0].exerciseId
+    const withoutFirst = buildFreshWorkout({
+      minutes: 30,
+      focus: 'upper',
+      gym: COMMERCIAL,
+      lifts: LIFTS,
+      recentSets: [],
+      now: NOW,
+      hiddenIds: new Set([firstId]),
+    })
+    expect(withoutFirst.routine.slots.map((s) => s.exerciseId)).not.toContain(firstId)
+    expect(withoutFirst.routine.slots.length).toBeGreaterThanOrEqual(2)
+    expect(withoutFirst.minutes).toBeLessThanOrEqual(30)
+
+    // Safe fallback: hiding all lifts still builds a valid workout in both commercial and bodyweight gyms.
+    const allHidden = new Set(LIFTS.map((l) => l.id))
+    for (const gym of [COMMERCIAL, BODYWEIGHT]) {
+      for (const focus of ['fresh', 'push'] as const) {
+        const fallback = buildFreshWorkout({ minutes: 30, focus, gym, lifts: LIFTS, recentSets: [], now: NOW, hiddenIds: allHidden })
+        expect(fallback.routine.slots.length).toBeGreaterThanOrEqual(2)
+        expect(fallback.minutes).toBeLessThanOrEqual(30)
+      }
+    }
+  })
 })
 
 describe('trimRoutineForTime', () => {

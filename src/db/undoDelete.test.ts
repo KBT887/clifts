@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSettings, updateSettings } from './index'
 import { createCustomLift, seedBuiltInLifts, type CustomLiftInput } from './lifts'
 import { saveLiftNote } from './liftNotes'
-import { db, type LoggedSet, type Session } from './schema'
-import { deleteCustomLiftUndoable, deleteLoggedSetUndoable, deleteSessionUndoable } from './undoDelete'
+import { assignDay, saveRoutine } from './routines'
+import { db, type LoggedSet, type Routine, type Session } from './schema'
+import { deleteCustomLiftUndoable, deleteLoggedSetUndoable, deleteRoutineUndoable, deleteSessionUndoable } from './undoDelete'
 
 beforeEach(async () => {
   await db.delete()
@@ -220,5 +221,84 @@ describe('undo after a delete', () => {
     const results = await Promise.all([u!.undo(), u!.undo()])
     expect(results.sort()).toEqual([false, true])
     expect(await dump()).toEqual(before)
+  })
+
+  it('restores a deleted routine including its scheduleDays and slots atomically', async () => {
+    await seedBuiltInLifts()
+    const saved = await saveRoutine({
+      name: 'Upper A',
+      scheduleDays: [0, 3],
+      slots: [
+        { exerciseId: 'barbell_bench_press', order: 0, targetSets: 4, repMin: 5, repMax: 8, restSeconds: 180, supersetGroup: 'ss_1' },
+        { exerciseId: 'barbell_bent_over_row', order: 1, targetSets: 4, repMin: 6, repMax: 10, restSeconds: 150, supersetGroup: 'ss_1' },
+      ],
+    })
+    const before = await dump()
+    const u = await deleteRoutineUndoable(saved.id)
+    expect(await db.routines.get(saved.id)).toBeUndefined()
+    expect(await u?.undo()).toBe(true)
+    expect(await dump()).toEqual(before)
+    expect(await u?.undo()).toBe(false)
+  })
+
+  it('safely resolves conflicting scheduleDays when restoring a deleted routine', async () => {
+    await seedBuiltInLifts()
+    const upper = await saveRoutine({
+      name: 'Upper A',
+      scheduleDays: [0, 3],
+      slots: [{ exerciseId: 'barbell_bench_press', order: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120 }],
+    })
+    const lower = await saveRoutine({
+      name: 'Lower A',
+      scheduleDays: [1, 4],
+      slots: [{ exerciseId: 'barbell_back_squat', order: 0, targetSets: 3, repMin: 5, repMax: 8, restSeconds: 180 }],
+    })
+
+    const u = await deleteRoutineUndoable(upper.id)
+    // While Upper A is deleted, user reassigns Monday (0) to Lower A.
+    await assignDay(0, lower.id)
+    expect((await db.routines.get(lower.id))?.scheduleDays).toEqual([0, 1, 4])
+
+    // Undoing Upper A restores its [0, 3] and cleanly strips 0 from Lower A (one routine per day invariant).
+    expect(await u?.undo()).toBe(true)
+    expect((await db.routines.get(upper.id))?.scheduleDays).toEqual([0, 3])
+    expect((await db.routines.get(lower.id))?.scheduleDays).toEqual([1, 4])
+  })
+
+  it('returns null without retiring an active undo token when routine is missing or a template', async () => {
+    await seed()
+    const tpl: Routine = { id: 'tpl_1', name: 'Template', isTemplate: true, scheduleDays: [0], slots: [] }
+    await db.routines.put(tpl)
+    const active = await deleteSessionUndoable('b')
+    expect(await deleteRoutineUndoable('missing')).toBeNull()
+    expect(await deleteRoutineUndoable('tpl_1')).toBeNull()
+    expect(await db.routines.get('tpl_1')).toEqual(tpl)
+    expect(await active?.undo()).toBe(true)
+    expect(await db.sessions.get('b')).toBeDefined()
+  })
+
+  it('rolls back conflicting day changes atomically when routine restore fails', async () => {
+    await seedBuiltInLifts()
+    const upper = await saveRoutine({
+      name: 'Upper A',
+      scheduleDays: [0],
+      slots: [{ exerciseId: 'barbell_bench_press', order: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120 }],
+    })
+    const lower = await saveRoutine({
+      name: 'Lower A',
+      scheduleDays: [1],
+      slots: [{ exerciseId: 'barbell_back_squat', order: 0, targetSets: 3, repMin: 5, repMax: 8, restSeconds: 180 }],
+    })
+    const u = await deleteRoutineUndoable(upper.id)
+    await assignDay(0, lower.id)
+    const gone = await dump()
+
+    const spy = vi.spyOn(db.routines, 'put').mockRejectedValueOnce(new Error('QuotaExceededError'))
+    await expect(u?.undo()).rejects.toThrow()
+    spy.mockRestore()
+    expect(await dump()).toEqual(gone)
+    expect(await u?.undo()).toBe(true)
+    expect((await db.routines.get(upper.id))?.scheduleDays).toEqual([0])
+    expect((await db.routines.get(lower.id))?.scheduleDays).toEqual([1])
   })
 })
