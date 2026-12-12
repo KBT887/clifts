@@ -7,6 +7,7 @@ import { dayIndex } from '../lib/week'
 import { FULL_DAY_NAMES, formatScheduleDays } from './routine/days'
 
 const RoutineEditor = lazy(() => import('./RoutineEditor').then((m) => ({ default: m.RoutineEditor })))
+const PlanCatalogSheet = lazy(() => import('./planner/PlanCatalogSheet').then((m) => ({ default: m.PlanCatalogSheet })))
 
 export interface PlannerProps {
   open: boolean
@@ -30,6 +31,8 @@ function Chevron() {
 export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerProps) {
   const [editingId, setEditingId] = useState<string | 'new' | null>(null)
   const [pickingDay, setPickingDay] = useState<number | null>(null)
+  const [catalogOpen, setCatalogOpen] = useState(false)
+  const [catalogMounted, setCatalogMounted] = useState(false)
   const [assigning, setAssigning] = useState(false)
   const [assignError, setAssignError] = useState<string | null>(null)
 
@@ -48,8 +51,14 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerPro
   const handleClose = () => {
     setPickingDay(null)
     setEditingId(null)
+    setCatalogOpen(false)
     setAssignError(null)
     onClose()
+  }
+
+  const openCatalog = () => {
+    setCatalogMounted(true)
+    setCatalogOpen(true)
   }
 
   const handleAssign = async (day: number, routineId: string | null) => {
@@ -80,6 +89,9 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerPro
               <p className="t-body text-muted">No routines yet. Match a starter plan to your week, or build one from scratch.</p>
               <Button variant="primary" onClick={onOpenBuild}>
                 Build a plan with the matcher
+              </Button>
+              <Button variant="secondary" onClick={openCatalog}>
+                Browse ready-made plans
               </Button>
               <Button variant="secondary" onClick={() => setEditingId('new')}>
                 New routine
@@ -148,6 +160,9 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerPro
                   <Button variant="secondary" onClick={onOpenBuild}>
                     Build a plan with the matcher
                   </Button>
+                  <Button variant="secondary" onClick={openCatalog}>
+                    Browse ready-made plans
+                  </Button>
                 </div>
               </section>
             </>
@@ -214,6 +229,17 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerPro
       {editingId !== null && (
         <Suspense fallback={null}>
           <RoutineEditor routineId={open ? editingId : null} onClose={() => setEditingId(null)} requireLegal={requireLegal} />
+        </Suspense>
+      )}
+
+      {catalogMounted && (
+        <Suspense fallback={null}>
+          <PlanCatalogSheet
+            open={open && catalogOpen}
+            onClose={() => setCatalogOpen(false)}
+            requireLegal={requireLegal}
+            existingRoutineCount={routines.length}
+          />
         </Suspense>
       )}
     </>
