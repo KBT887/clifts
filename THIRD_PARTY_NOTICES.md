@@ -42,4 +42,4 @@ The lift demo clips and posters shown in C' Lifts by KB are MoveKit sample clips
 
 ## YouTube coaching research
 
-Public videos that informed original coaching paraphrases are linked and assessed in `docs/research/youtube-fitness.md`. The linked videos, captions, thumbnails and channel identities remain their respective owners' material and are not redistributed under the app's AGPL licence. C' Lifts does not embed YouTube media or make automatic YouTube requests.
+Public videos informed some original coaching paraphrases. Those videos, captions, thumbnails and channel identities remain their respective owners' material and are not redistributed under the app's AGPL licence. C' Lifts does not embed YouTube media or make automatic YouTube requests.
