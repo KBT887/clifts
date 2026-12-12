@@ -10,13 +10,17 @@ test('Coach shows on Today, Form cues, Onboarding step 1 and Finish (never activ
 
   await openApp(page)
 
-  // 1. Today shows tappable coach tile; tapping opens Coach sheet with picker, kit, brand credit, and 7-day strip.
+  // 1. Today shows tappable coach tile with real WebP art loaded; tapping opens Coach sheet with picker, kit, brand credit, and 7-day strip.
   const todayCoach = page.getByTestId('today-coach')
   await expect(todayCoach).toBeVisible()
+  const coachImg = todayCoach.locator('img')
+  await expect(coachImg).toHaveAttribute('src', /^\/coach\/[mf]-kit[1-8]\.webp$/)
+  await expect.poll(() => coachImg.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
   await todayCoach.click()
 
   const coachSheet = page.getByRole('dialog', { name: 'Coach' })
   await expect(coachSheet).toBeVisible()
+  await expect(coachSheet.getByText('Stand-in studio silhouette')).toHaveCount(0)
   await expect(coachSheet.getByText("Today's kit")).toBeVisible()
   await expect(coachSheet.getByText('Kit by Gym Buddies Athleisure')).toBeVisible()
   const viewKit = coachSheet.getByRole('link', { name: 'View kit' })
