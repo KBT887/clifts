@@ -43,6 +43,10 @@ test('a lift without a clip shows no player, but the muscle map and cues', async
   await expect(sheet.getByTestId('lift-demo')).toHaveCount(0)
   await expect(sheet.locator('svg[data-view="front"]').first()).toBeVisible()
   await expect(sheet.getByRole('heading', { name: 'Setup' })).toBeVisible()
+  await expect(sheet.getByRole('heading', { name: 'Make it work for you' })).toBeVisible()
+  await expect(sheet.getByRole('heading', { name: 'Refine your reps' })).toBeVisible()
+  await expect(sheet.getByRole('heading', { name: 'Easier or more comfortable' })).toBeVisible()
+  await expect(sheet.getByText(/no single required stance or depth/i)).toBeVisible()
 })
 
 test('reduced motion shows the poster and waits for a tap', async ({ page }) => {

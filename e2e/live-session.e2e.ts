@@ -363,7 +363,7 @@ test('Today shows target muscles and opens anatomy details; Live workout shows a
   const details = page.getByRole('dialog', { name: 'Barbell bench press' })
   await expect(details).toBeVisible()
   await expect(details.locator('svg[data-figure="male"]')).toHaveCount(2)
-  await expect(details.getByText('Setup')).toBeVisible()
+  await expect(details.getByRole('heading', { name: 'Setup' })).toBeVisible()
   await details.getByRole('button', { name: 'Close' }).click()
 
   // Live workout displays the front/back target-muscle anatomy card directly on screen.
