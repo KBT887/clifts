@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Button } from '../components/Button'
+import { InstallGuide } from '../components/InstallGuide'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
 import {
@@ -9,8 +10,11 @@ import {
   listRoutines,
   replacePlan,
   setActiveGymProfile,
+  updateSettings,
   useLive,
 } from '../db'
+import { cleanFirstName, MAX_NAME } from '../lib/encourage'
+import { useInstallState } from '../lib/install'
 import {
   DAY_OPTIONS,
   GOALS,
@@ -124,6 +128,8 @@ function OnboardingContent({
   const tuningTouchedRef = useRef(false)
   const [storedEquipment, setStoredEquipment] = useState<readonly string[] | null>(null)
   const [gymTouched, setGymTouched] = useState(false)
+  const [firstName, setFirstName] = useState('')
+  const nameTouchedRef = useRef(false)
   const [skipOpen, setSkipOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -159,6 +165,9 @@ function OnboardingContent({
     void getSettings()
       .then((settings) => {
         if (cancelled) return
+        if (settings.firstName && !nameTouchedRef.current) {
+          setFirstName(settings.firstName)
+        }
         if (!settings.onboardingProfile) return
         const { daysPerWeek, focus, equipment, tuning: savedTuning } = settings.onboardingProfile
         const savedDays = parseDays(daysPerWeek)
@@ -286,6 +295,7 @@ function OnboardingContent({
     const plan = planResult.plan
     const gym = selectedGym
     const profile = buildOnboardingProfile(answers.days, answers.goal, gym.equipmentIds, tuning)
+    const cleanedName = cleanFirstName(firstName)
     setSaveError(null)
     requireLegal(() => {
       void (async () => {
@@ -293,6 +303,7 @@ function OnboardingContent({
         setSaveError(null)
         try {
           await replacePlan(plan.days, profile)
+          if (cleanedName) await updateSettings({ firstName: cleanedName })
           try {
             await setActiveGymProfile(gym.id)
           } catch (err) {
@@ -326,6 +337,18 @@ function OnboardingContent({
                     type="button"
                     onClick={() => setSkipOpen(true)}
                     aria-label="Skip: import a Strong or Hevy CSV, or build my own"
+                    className="press hover-surface -mr-2 inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl px-3 t-strong text-muted"
+                  >
+                    Skip
+                  </button>
+                )}
+                {currentStep.id === 'name' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSaveError(null)
+                      setView('plan')
+                    }}
                     className="press hover-surface -mr-2 inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl px-3 t-strong text-muted"
                   >
                     Skip
@@ -397,6 +420,33 @@ function OnboardingContent({
                   <p className="mt-4 t-small text-muted">Fine-tune the equipment later under the gym name on Today.</p>
                 </>
               )}
+
+              {currentStep.id === 'name' && (
+                <form
+                  key="l-name"
+                  className="step-list mt-5 flex flex-col gap-3"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    handleNext()
+                  }}
+                >
+                  <input
+                    type="text"
+                    value={firstName}
+                    onChange={(e) => {
+                      nameTouchedRef.current = true
+                      setFirstName(e.target.value)
+                    }}
+                    maxLength={MAX_NAME}
+                    autoComplete="given-name"
+                    enterKeyHint="done"
+                    aria-labelledby={questionId}
+                    placeholder="First name"
+                    className="h-14 w-full rounded-xl border-[1.5px] border-line bg-surface px-4 t-body text-ink placeholder:text-muted focus:border-ink focus:outline-none"
+                  />
+                  <p className="t-small text-muted">Optional. Stays on this device and is only used to greet you.</p>
+                </form>
+              )}
             </>
           ) : (
             <PlanPreview
@@ -427,7 +477,7 @@ function OnboardingContent({
                 </Button>
                 <div className="min-w-0 flex-1">
                   <Button disabled={!canAdvance} onClick={handleNext}>
-                    Next
+                    {currentStep.id === 'name' ? 'See my plan' : 'Next'}
                   </Button>
                 </div>
               </div>
@@ -508,7 +558,7 @@ function WelcomeScreen({
       </div>
 
       <div className="welcome-dock flex flex-col pt-4">
-        <Button onClick={onStart}>Build my plan</Button>
+        <Button onClick={onStart}>Get started</Button>
         <div className="mt-2 flex flex-col">
           <Button variant="quiet" onClick={onImport}>
             Import from Strong or Hevy
@@ -522,16 +572,37 @@ function WelcomeScreen({
   )
 }
 
-/** 4-step plan builder: days per week, experience, goal, gym. Previewing is free; saving goes through the legal gate. */
+function InstallStep({ hasNativePrompt, onContinue }: { hasNativePrompt: boolean; onContinue: () => void }) {
+  return (
+    <div className="flex min-h-[calc(100dvh-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
+      <div className="flex-1 pt-4 pb-6">
+        <h3 className="step-head t-num-l">Install on your phone</h3>
+        <div className="step-list mt-4">
+          <InstallGuide variant="sheet" />
+        </div>
+      </div>
+      <div className="sticky bottom-0 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] border-t border-line bg-canvas px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]">
+        <Button variant={hasNativePrompt ? 'quiet' : 'secondary'} onClick={onContinue}>
+          Continue in browser
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** 5-step plan builder: days, experience, goal, gym, and optional first name. Previewing is free; saving goes through the legal gate. */
 export function Onboarding({ open, intro = false, onClose, requireLegal, onBuildOwn, onSaved }: OnboardingProps) {
   const hostRef = useRef<HTMLDivElement>(null)
-  const [welcomeDismissed, setWelcomeDismissed] = useState(false)
+  const { installed, promptEvent } = useInstallState()
+  const [stage, setStage] = useState<'welcome' | 'install' | 'builder'>('welcome')
   const [settled, setSettled] = useState(false)
   const [running, setRunning] = useState(false)
   const [importOpen, setImportOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
   const [importLeaves, setImportLeaves] = useState(true) // Welcome & Skip: Done leaves the builder. Step-1 offer: Done returns to it.
 
-  const showWelcome = open && intro && !welcomeDismissed
+  const activeStage: 'welcome' | 'install' | 'builder' = open && intro ? stage : 'builder'
+  const showWelcome = activeStage === 'welcome'
+  const showInstall = activeStage === 'install'
   const playing = showWelcome && !settled
 
   // Start once the dialog is open. A tap anywhere skips straight to the settled welcome CTA.
@@ -578,7 +649,7 @@ export function Onboarding({ open, intro = false, onClose, requireLegal, onBuild
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Build my plan" full instant={intro} hideTitle={showWelcome}>
+    <Sheet open={open} onClose={onClose} title="Build my plan" full instant={intro} hideTitle={showWelcome || showInstall}>
       <div ref={hostRef}>
         {open &&
           (showWelcome ? (
@@ -587,11 +658,13 @@ export function Onboarding({ open, intro = false, onClose, requireLegal, onBuild
               onSettled={() => setSettled(true)}
               onStart={() => {
                 setSettled(true)
-                setWelcomeDismissed(true)
+                setStage(installed ? 'builder' : 'install')
               }}
               onImport={() => openImport(true)}
               onSample={onClose}
             />
+          ) : showInstall ? (
+            <InstallStep hasNativePrompt={promptEvent !== null} onContinue={() => setStage('builder')} />
           ) : (
             <OnboardingContent requireLegal={requireLegal} onBuildOwn={onBuildOwn} onSaved={onSaved} onImport={openImport} />
           ))}

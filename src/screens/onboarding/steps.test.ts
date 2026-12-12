@@ -65,13 +65,14 @@ describe('profile parsing and step completion', () => {
     }
   })
 
-  it('lists all 4 survey steps in order with plain questions', () => {
-    expect(SURVEY_STEPS.map((s) => s.id)).toEqual(['days', 'experience', 'goal', 'gym'])
+  it('lists all 5 survey steps in order with plain questions', () => {
+    expect(SURVEY_STEPS.map((s) => s.id)).toEqual(['days', 'experience', 'goal', 'gym', 'name'])
     expect(SURVEY_STEPS.map((s) => s.question)).toEqual([
       'How many days a week?',
       'How much have you lifted?',
       'What is the priority?',
       'Where do you train?',
+      'What should your coach call you?',
     ])
     const empty = { days: null, experience: null, goal: null, gymId: null }
     expect(SURVEY_STEPS[0].isComplete(empty, null)).toBe(false)
@@ -82,6 +83,8 @@ describe('profile parsing and step completion', () => {
     expect(SURVEY_STEPS[2].isComplete({ ...empty, goal: 'balanced' }, null)).toBe(true)
     expect(SURVEY_STEPS[3].isComplete(empty, null)).toBe(false)
     expect(SURVEY_STEPS[3].isComplete(empty, 'gym_home')).toBe(true)
+    // Optional first-name step is always skippable / complete even when blank.
+    expect(SURVEY_STEPS[4].isComplete(empty, null)).toBe(true)
   })
 
   it('offers three experience levels', () => {
