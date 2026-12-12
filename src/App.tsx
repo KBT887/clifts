@@ -201,7 +201,7 @@ export default function App() {
             <Body requireLegal={requireLegal} />
           </Suspense>
         ) : (
-          <Suspense fallback={null}>{tab === 'progress' ? <Progress /> : <Log />}</Suspense>
+          <Suspense fallback={null}>{tab === 'progress' ? <Progress /> : <Log requireLegal={requireLegal} />}</Suspense>
         )}
       </main>
 

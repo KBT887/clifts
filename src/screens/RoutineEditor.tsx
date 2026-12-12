@@ -15,6 +15,8 @@ export interface RoutineEditorProps {
   routineId: string | 'new' | null
   onClose: () => void
   requireLegal: RequireLegal
+  /** With 'new': start from this unsaved routine instead of an empty one. */
+  draft?: { name: string; slots: readonly RoutineSlot[] }
 }
 
 type LoadResult<T> = { ok: true; data: T } | { ok: false; error: string }
@@ -318,7 +320,7 @@ function RoutineForm({
 }
 
 /** Full-screen editor for one routine: name, lifts (add, remove, reorder), sets, rep range, rest and training days. */
-export function RoutineEditor({ routineId, onClose, requireLegal }: RoutineEditorProps) {
+export function RoutineEditor({ routineId, onClose, requireLegal, draft }: RoutineEditorProps) {
   const bodyRef = useRef<HTMLDivElement>(null)
   const closeGuardRef = useRef<(() => void) | null>(null)
   const pickHandlerRef = useRef<((lift: Exercise) => void) | null>(null)
@@ -398,9 +400,9 @@ export function RoutineEditor({ routineId, onClose, requireLegal }: RoutineEdito
             <RoutineForm
               key="new"
               existingId={null}
-              initialName="New routine"
+              initialName={draft?.name ?? 'New routine'}
               initialDays={[]}
-              initialSlots={[]}
+              initialSlots={draft?.slots ?? []}
               otherRoutines={otherRoutines}
               liftsById={liftsById}
               onClose={finishClose}

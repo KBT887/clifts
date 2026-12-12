@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest'
+import type { Exercise, LoggedSet } from '../../db'
+import { buildRoutineDraft } from './routineDraft'
+
+const lift = (id: string, min = 8, max = 12, rest = 90): Exercise =>
+  ({ id, name: id, defaultRepRange: { min, max }, defaultRestSeconds: rest }) as Exercise
+const set = (exerciseId: string, over: Partial<LoggedSet> = {}): LoggedSet =>
+  ({ id: Math.random().toString(), exerciseId, repRangeKey: '5-8', setType: 'working', ...over }) as LoggedSet
+const lifts = [lift('bench'), lift('row'), lift('squat', 5, 5, 180)]
+const session = { routineSnapshotName: 'Push', startedAt: '2026-12-05T10:00:00' }
+
+describe('buildRoutineDraft', () => {
+  it('keeps lifts in the order first done, one slot each, with the session name', () => {
+    const d = buildRoutineDraft(session, [set('row'), set('bench'), set('row')], lifts)
+    expect(d.name).toBe('Push')
+    expect(d.slots.map((s) => s.exerciseId)).toEqual(['row', 'bench'])
+    expect(d.slots.map((s) => s.order)).toEqual([0, 1])
+    expect(d.leftOut).toBe(0)
+  })
+
+  it('does not count warm-ups, but keeps at least one set', () => {
+    const d = buildRoutineDraft(session, [set('bench', { setType: 'warmup' }), set('bench'), set('bench'), set('row', { setType: 'warmup' })], lifts)
+    expect(d.slots.map((s) => s.targetSets)).toEqual([2, 1])
+  })
+
+  it('merges a lift done in two separate blocks into one slot', () => {
+    const d = buildRoutineDraft(session, [set('bench'), set('row'), set('bench')], lifts)
+    expect(d.slots.map((s) => [s.exerciseId, s.targetSets])).toEqual([['bench', 2], ['row', 1]])
+  })
+
+  it('takes the rep range from the logged sets, else the lift default and rest', () => {
+    const d = buildRoutineDraft(session, [set('bench', { repRangeKey: '6-10' }), set('squat', { repRangeKey: 'junk' }), set('row', { repRangeKey: '12-8' })], lifts)
+    expect(d.slots.map((s) => [s.repMin, s.repMax])).toEqual([[6, 10], [5, 5], [8, 12]])
+    expect(d.slots.map((s) => s.restSeconds)).toEqual([90, 180, 90])
+  })
+
+  it('leaves out lifts that no longer exist and counts them', () => {
+    const d = buildRoutineDraft(session, [set('gone'), set('bench'), set('gone2')], lifts)
+    expect(d.slots.map((s) => s.exerciseId)).toEqual(['bench'])
+    expect(d.leftOut).toBe(2)
+  })
+
+  it('returns no slots when nothing is left', () => {
+    const d = buildRoutineDraft(session, [set('gone')], lifts)
+    expect(d.slots).toEqual([])
+    expect(d.leftOut).toBe(1)
+  })
+
+  it('falls back to a dated name when the workout has none, and trims long names', () => {
+    expect(buildRoutineDraft({ routineSnapshotName: '', startedAt: '2026-12-05T10:00:00' }, [], lifts).name).toBe('Workout on 5 Dec')
+    expect(buildRoutineDraft({ routineSnapshotName: 'x'.repeat(60), startedAt: '2026-12-05T10:00:00' }, [], lifts).name).toHaveLength(40)
+  })
+
+  it('caps sets at 10 and lifts at 20', () => {
+    const many = Array.from({ length: 25 }, (_, i) => lift(`l${i}`))
+    const d = buildRoutineDraft(session, [...many.map((l) => set(l.id)), ...Array.from({ length: 12 }, () => set('l0'))], many)
+    expect(d.slots).toHaveLength(20)
+    expect(d.slots[0].targetSets).toBe(10)
+    expect(d.leftOut).toBe(5)
+  })
+})
