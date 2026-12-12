@@ -84,7 +84,14 @@ describe('catalog references and rules', () => {
       const { min, max } = l.defaultRepRange
       expect(min, l.id).toBeLessThan(max)
       const r = l.defaultRestSeconds
-      if (l.progressionCategory === 'isolation') {
+      if (l.trackingMode === 'seconds') {
+        expect(min, l.id).toBeGreaterThanOrEqual(15)
+        expect(min, l.id).toBeLessThanOrEqual(60)
+        expect(max, l.id).toBeGreaterThanOrEqual(30)
+        expect(max, l.id).toBeLessThanOrEqual(120)
+        expect(r, l.id).toBeGreaterThanOrEqual(45)
+        expect(r, l.id).toBeLessThanOrEqual(120)
+      } else if (l.progressionCategory === 'isolation') {
         expect(min, l.id).toBeGreaterThanOrEqual(8)
         expect(min, l.id).toBeLessThanOrEqual(15)
         expect(max, l.id).toBeGreaterThanOrEqual(12)
@@ -143,7 +150,7 @@ describe('catalog coverage', () => {
   })
 
   it('has at least nine rep-based lifts that need no equipment, covering the key muscles', () => {
-    const free = LIFTS.filter((l) => l.requiredEquipment.length === 0)
+    const free = LIFTS.filter((l) => l.requiredEquipment.length === 0 && l.trackingMode !== 'seconds')
     expect(free.length).toBeGreaterThanOrEqual(9)
     for (const m of ['chest', 'shoulders', 'quads', 'glutes', 'calves', 'upper_back', 'lower_back']) {
       expect(free.some((l) => first(l) === m), m).toBe(true)
@@ -152,6 +159,11 @@ describe('catalog coverage', () => {
     expect(free.some((l) => first(l) === 'hamstrings' || first(l) === 'glutes')).toBe(true)
     expect(free.some((l) => /hold|plank|hang\b/i.test(l.name)), 'no timed holds').toBe(false)
     expect(free.some((l) => first(l) === 'lats' || first(l) === 'biceps')).toBe(false)
+  })
+
+  it('includes the built-in timed lifts with seconds tracking mode', () => {
+    const timed = LIFTS.filter((l) => l.trackingMode === 'seconds')
+    expect(timed.map((l) => l.id)).toEqual(['forearm_plank', 'dumbbell_farmers_carry', 'dead_hang'])
   })
 
   it('includes the named staples with the right equipment and load mode', () => {

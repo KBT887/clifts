@@ -557,7 +557,7 @@ export async function resolveSessionReset(
       return next
     }
 
-    const nextState = confirm ? applyResetConfirm(st, ex, slot, gym, unit) : dismissResetConfirm(st, unit)
+    const nextState = confirm ? applyResetConfirm(st, ex, slot, gym, unit) : dismissResetConfirm(st, unit, ex)
     await db.progressionState.put(nextState)
 
     const nextWeight = displayWeightIn(

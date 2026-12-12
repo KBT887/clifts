@@ -9,10 +9,12 @@ import {
   type Exercise,
   type LoadMode,
   type ProgressionCategory,
+  type TrackingMode,
 } from '../db'
 import { Button } from './Button'
 import { EquipmentIcon } from './EquipmentIcon'
 import type { RequireLegal } from './Legal'
+import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
 
 export interface LiftFormProps {
@@ -45,6 +47,11 @@ const PROGRESSION_CATEGORIES: readonly { value: ProgressionCategory; label: stri
   { value: 'isolation', label: 'Isolation', hint: 'Single-joint work like curls, raises and extensions.' },
 ]
 
+const TRACKING_MODES: readonly [TrackingMode, string][] = [
+  ['reps', 'Reps'],
+  ['seconds', 'Seconds'],
+]
+
 const CATEGORY_LABELS: Record<EquipmentCategory, string> = {
   free_weights: 'Free weights',
   benches_racks: 'Benches and racks',
@@ -68,6 +75,7 @@ export function LiftForm({ open, onClose, requireLegal, lift = null, onSaved }: 
   const [requiredEquipment, setRequiredEquipment] = useState<EquipmentId[]>([])
   const [loadMode, setLoadMode] = useState<LoadMode>('external')
   const [progressionCategory, setProgressionCategory] = useState<ProgressionCategory>('upper_compound')
+  const [trackingMode, setTrackingMode] = useState<TrackingMode>('reps')
   const [equipOpen, setEquipOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -85,6 +93,7 @@ export function LiftForm({ open, onClose, requireLegal, lift = null, onSaved }: 
       setRequiredEquipment(lift ? [...lift.requiredEquipment] : [])
       setLoadMode(lift?.loadMode ?? 'external')
       setProgressionCategory(lift?.progressionCategory ?? 'upper_compound')
+      setTrackingMode(lift?.trackingMode === 'seconds' ? 'seconds' : 'reps')
       setEquipOpen(Boolean(lift && lift.requiredEquipment.length > 0))
       setError(null)
       setSaving(false)
@@ -102,6 +111,8 @@ export function LiftForm({ open, onClose, requireLegal, lift = null, onSaved }: 
     if (saving) return
     setError(null)
 
+    const prevTimed = lift?.trackingMode === 'seconds'
+    const nextTimed = trackingMode === 'seconds'
     const payload: CustomLiftInput = {
       name,
       equipment,
@@ -109,6 +120,16 @@ export function LiftForm({ open, onClose, requireLegal, lift = null, onSaved }: 
       loadMode,
       progressionCategory,
       primaryMuscles: [primaryMuscle],
+      trackingMode,
+      ...(!lift && nextTimed ? { defaultRepRange: { min: 30, max: 60 }, defaultRestSeconds: 60 } : {}),
+      ...(lift && prevTimed !== nextTimed
+        ? nextTimed
+          ? { defaultRepRange: { min: 30, max: 60 }, defaultRestSeconds: 60 }
+          : {
+              defaultRepRange: progressionCategory === 'isolation' ? { min: 10, max: 15 } : { min: 6, max: 10 },
+              defaultRestSeconds: progressionCategory === 'isolation' ? 90 : 150,
+            }
+        : {}),
     }
 
     requireLegal(() => {
@@ -184,6 +205,20 @@ export function LiftForm({ open, onClose, requireLegal, lift = null, onSaved }: 
               </option>
             ))}
           </select>
+        </div>
+
+        <div>
+          <Segmented
+            label="Track by"
+            value={trackingMode}
+            options={TRACKING_MODES}
+            onChange={setTrackingMode}
+            track="bg-surface"
+            className=""
+          />
+          {trackingMode === 'seconds' && (
+            <p className="mt-1.5 t-small text-muted">Defaults to 30–60s holds with an inline hold timer.</p>
+          )}
         </div>
 
         <fieldset>

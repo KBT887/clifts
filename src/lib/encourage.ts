@@ -1,5 +1,6 @@
 import { epley, liftSeries, type SetRow } from './analytics'
 import type { Exercise } from '../db/schema'
+import { isTimedLift } from './timed'
 import { displayWeightIn, type Unit } from './units'
 
 /** Longest first name kept. */
@@ -21,10 +22,10 @@ export interface HistoryFacts {
 }
 
 /** Reduce `listExerciseHistory` output (newest first) to what the rest line needs. */
-export function historyFacts(entries: readonly { sets: readonly SetRow[] }[], lift: Pick<Exercise, 'loadMode'>, unit: Unit): HistoryFacts {
+export function historyFacts(entries: readonly { sets: readonly SetRow[] }[], lift: Pick<Exercise, 'loadMode' | 'trackingMode'>, unit: Unit): HistoryFacts {
   const working = (sets: readonly SetRow[]) => sets.filter((s) => (s.setType === 'working' || s.setType === 'failure') && s.reps >= 1)
   const lastSession = working(entries[0]?.sets ?? []).map((s) => ({ weight: displayWeightIn(s, unit), reps: s.reps }))
-  const series = lift.loadMode === 'external' ? liftSeries(entries.flatMap((e) => e.sets), lift, unit) : []
+  const series = lift.loadMode === 'external' && !isTimedLift(lift) ? liftSeries(entries.flatMap((e) => e.sets), lift, unit) : []
   return { lastSession, bestE1rm: series.length ? Math.max(...series.map((p) => p.value)) : null }
 }
 
@@ -40,6 +41,7 @@ export interface RestLineInput {
   /** Undefined while history is still loading. */
   history?: HistoryFacts
   external: boolean
+  timed?: boolean
   /** Working sets still to do at this lift. */
   liftSetsLeft: number
   doneTotal: number
@@ -77,6 +79,7 @@ const FACTS = {
   pr: [['New best estimate for this lift.', 'That is your strongest set yet.'], ['New best for you, {name}.', 'Your strongest set yet, {name}.']],
   heavier: [['Heavier than last time.', 'More weight than last session.'], ['Heavier than last time, {name}.', 'More weight than last time. Nice, {name}.']],
   reps: [['More reps than last time.', "You beat last time's reps."], ['More reps than last time, {name}.', "You beat last time's reps, {name}."]],
+  hold: [['Longer hold than last time.', "You beat last time's hold."], ['Longer hold than last time, {name}.', "You beat last time's hold, {name}."]],
   lastSet: [['Last set of this lift.', 'Final set here. Finish it clean.'], ['Last set of this lift, {name}.', 'Final set here, {name}.']],
   half: [['Halfway through the workout.', 'Half done. Keep going.'], ['Halfway there, {name}.', 'Half done, {name}.']],
 } as const
@@ -121,7 +124,7 @@ export function restLine(input: RestLineInput): string {
     const topWeight = Math.max(...prev.map((s) => s.weight))
     if (weight > topWeight && weight > 0) return fact('heavier')
     const sameLoad = prev.filter((s) => s.weight === weight)
-    if (sameLoad.length && reps > Math.max(...sameLoad.map((s) => s.reps))) return fact('reps')
+    if (sameLoad.length && reps > Math.max(...sameLoad.map((s) => s.reps))) return fact(input.timed ? 'hold' : 'reps')
   }
   if (input.liftSetsLeft === 0) return fact('lastSet')
   if (input.totalSets >= 4 && input.doneTotal === Math.ceil(input.totalSets / 2)) return fact('half')

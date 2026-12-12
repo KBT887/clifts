@@ -25,8 +25,9 @@ export function equipmentKindLabel(kind: EquipmentKind): string {
   return KIND_LABELS[kind]
 }
 
-export function formatGuidance(lift: Pick<Exercise, 'defaultRepRange' | 'defaultRestSeconds'>): string {
-  return `${lift.defaultRepRange.min} to ${lift.defaultRepRange.max} reps, ${lift.defaultRestSeconds} s rest`
+export function formatGuidance(lift: Pick<Exercise, 'defaultRepRange' | 'defaultRestSeconds' | 'trackingMode'>): string {
+  const unit = lift.trackingMode === 'seconds' ? 's' : 'reps'
+  return `${lift.defaultRepRange.min} to ${lift.defaultRepRange.max} ${unit}, ${lift.defaultRestSeconds} s rest`
 }
 
 export function liftCountLabel(count: number): string {

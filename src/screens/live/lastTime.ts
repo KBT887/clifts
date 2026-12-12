@@ -1,7 +1,8 @@
 import type { DraftSet, Exercise, LoggedSet, UnitSystem } from '../../db'
+import { formatSeconds, isTimedLift } from '../../lib/timed'
 import { displayWeightIn } from '../../lib/units'
 
-type LoadInfo = Pick<Exercise, 'equipment' | 'loadMode'>
+type LoadInfo = Pick<Exercise, 'equipment' | 'loadMode' | 'trackingMode'>
 
 export function formatWeightShort(weight: number | null, unit: UnitSystem, exercise: LoadInfo): string {
   if (weight === null) return `— ${unit}`
@@ -34,11 +35,14 @@ export function lastTimeLabels(
     const p = pools[kind][seen[kind]++]
     if (!p) continue
     const w = displayWeightIn(p, unit)
+    const timed = isTimedLift(exercise)
     out.set(
       d.id,
       exercise.loadMode === 'bodyweight_plus_extra' && w === 0
-        ? `Last: ${p.reps} reps`
-        : `Last: ${formatWeightShort(w, unit, exercise)} × ${p.reps}`,
+        ? timed
+          ? `Last: ${formatSeconds(p.reps)}`
+          : `Last: ${p.reps} reps`
+        : `Last: ${formatWeightShort(w, unit, exercise)} × ${timed ? formatSeconds(p.reps) : p.reps}`,
     )
   }
   return out

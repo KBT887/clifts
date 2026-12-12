@@ -2,6 +2,7 @@ import type { EquipmentId } from '../../data/equipment'
 import type { RoutineSlot } from '../../db'
 import { EquipmentIcon } from '../../components/EquipmentIcon'
 import { Stepper } from '../../components/Stepper'
+import { formatTargetRange } from '../../lib/timed'
 
 export interface DraftSlot extends RoutineSlot {
   uid: string
@@ -15,6 +16,14 @@ const REP_PRESETS: readonly [number, number][] = [
   [12, 15],
 ]
 
+const SECONDS_PRESETS: readonly [number, number][] = [
+  [20, 30],
+  [30, 45],
+  [30, 60],
+  [45, 60],
+  [60, 90],
+]
+
 function formatRest(seconds: number): string {
   const m = Math.floor(seconds / 60)
   const s = seconds % 60
@@ -26,6 +35,7 @@ export interface SlotCardProps {
   index: number
   total: number
   name: string
+  timed?: boolean
   equipmentId?: EquipmentId | null
   supersetLabel?: string | null
   pairAction?: 'pair' | 'unpair' | null
@@ -43,6 +53,7 @@ export function SlotCard({
   index,
   total,
   name,
+  timed = false,
   equipmentId,
   supersetLabel,
   pairAction,
@@ -123,13 +134,17 @@ export function SlotCard({
 
       <div className="mt-3 border-t border-line pt-3">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="t-strong">Rep range</span>
-          <span className="t-small text-muted">
-            {slot.repMin === slot.repMax ? `${slot.repMin} reps` : `${slot.repMin}-${slot.repMax} reps`}
+          <span className="t-strong">{timed ? 'Hold time' : 'Rep range'}</span>
+          <span className="t-small text-muted tabular-nums">
+            {timed
+              ? formatTargetRange(slot.repMin, slot.repMax, true)
+              : slot.repMin === slot.repMax
+                ? `${slot.repMin} reps`
+                : `${slot.repMin}-${slot.repMax} reps`}
           </span>
         </div>
-        <div role="group" aria-label="Rep range quick picks" className="mt-2 grid grid-cols-5 gap-1.5">
-          {REP_PRESETS.map(([min, max]) => {
+        <div role="group" aria-label={timed ? 'Hold time quick picks' : 'Rep range quick picks'} className="mt-2 grid grid-cols-5 gap-1.5">
+          {(timed ? SECONDS_PRESETS : REP_PRESETS).map(([min, max]) => {
             const active = slot.repMin === min && slot.repMax === max
             return (
               <button
@@ -137,34 +152,38 @@ export function SlotCard({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onChange({ repMin: min, repMax: max })}
-                className={`press min-h-12 rounded-xl border-[1.5px] px-1 t-small font-semibold whitespace-nowrap ${
+                className={`press min-h-12 rounded-xl border-[1.5px] px-0.5 t-small font-semibold whitespace-nowrap tabular-nums ${
                   active ? 'border-ink bg-ink text-on-ink' : 'border-line bg-canvas text-muted hover-surface'
                 }`}
               >
-                {min}-{max}
+                {timed ? `${min}–${max}s` : `${min}-${max}`}
               </button>
             )
           })}
         </div>
         <div className="mt-2.5 grid grid-cols-2 gap-2.5">
           <div className="flex flex-col gap-1">
-            <span className="t-small text-muted">Min reps</span>
+            <span className="t-small text-muted">{timed ? 'Min sec' : 'Min reps'}</span>
             <Stepper
               value={slot.repMin}
-              min={1}
-              max={50}
-              label="Min reps"
+              min={timed ? 5 : 1}
+              max={timed ? 600 : 50}
+              step={timed ? 5 : 1}
+              label={timed ? 'Min sec' : 'Min reps'}
+              format={timed ? (v) => `${v}s` : undefined}
               className="w-full"
               onChange={(repMin) => onChange({ repMin, repMax: Math.max(repMin, slot.repMax) })}
             />
           </div>
           <div className="flex flex-col gap-1">
-            <span className="t-small text-muted">Max reps</span>
+            <span className="t-small text-muted">{timed ? 'Max sec' : 'Max reps'}</span>
             <Stepper
               value={slot.repMax}
-              min={1}
-              max={50}
-              label="Max reps"
+              min={timed ? 5 : 1}
+              max={timed ? 600 : 50}
+              step={timed ? 5 : 1}
+              label={timed ? 'Max sec' : 'Max reps'}
+              format={timed ? (v) => `${v}s` : undefined}
               className="w-full"
               onChange={(repMax) => onChange({ repMax, repMin: Math.min(repMax, slot.repMin) })}
             />

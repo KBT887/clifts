@@ -1,4 +1,5 @@
 import type { DraftSet, Exercise } from '../db/schema'
+import { formatSeconds, isTimedLift } from './timed'
 import type { Unit } from './units'
 
 /** Elapsed session time as m:ss, or h:mm:ss from one hour. */
@@ -16,7 +17,7 @@ export const elapsedLabel = (ms: number): string => {
   return `Elapsed ${mins} ${mins === 1 ? 'minute' : 'minutes'}`
 }
 
-type NextLift = Pick<Exercise, 'name' | 'equipment' | 'loadMode'>
+type NextLift = Pick<Exercise, 'name' | 'equipment' | 'loadMode' | 'trackingMode'>
 
 /** Weight as the set rows show it (BW, BW + 10 lb, 40 lb ea, 30 lb assist). */
 function weightText(weight: number | null, unit: Unit, lift: NextLift | undefined): string {
@@ -65,5 +66,8 @@ export function nextUp(
   }
   const load = weightText(next.weight, unit, lift)
   const text = `${label[0].toUpperCase()}${label.slice(1)}`
+  if (isTimedLift(lift)) {
+    return `Next: ${text} · ${load ? `${load} × ${formatSeconds(next.reps)}` : formatSeconds(next.reps)}`
+  }
   return `Next: ${text} · ${load ? `${load} × ${next.reps}` : `${next.reps} reps`}`
 }
