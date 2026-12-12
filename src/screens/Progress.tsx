@@ -11,6 +11,7 @@ import { weeklyVolume } from '../lib/volume'
 import { dayIndex, weekStart } from '../lib/week'
 import { StrengthRatio } from './progress/StrengthRatio'
 import { TrendChart } from './progress/TrendChart'
+import { WeekRecap } from './progress/WeekRecap'
 
 const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const RANGES: readonly [Range, string][] = [['1M', '1M'], ['3M', '3M'], ['1Y', '1Y'], ['All', 'All']]
@@ -116,6 +117,8 @@ export function Progress() {
           </ul>
         )}
       </section>
+
+      <WeekRecap lifts={lifts ?? []} routines={routines ?? []} dates={dates} unit={unit} />
     </div>
   )
 }
