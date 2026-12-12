@@ -58,17 +58,22 @@ export function localDate(d: Date = new Date()): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
-/** True for a real YYYY-MM-DD calendar date that is today or earlier (local time). */
-export function isPastDate(s: unknown): s is string {
+/** True for a real YYYY-MM-DD calendar date no later than today plus `slackDays` (local time). */
+export function isPastDate(s: unknown, slackDays = 0): s is string {
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
   const [y, m, d] = s.split('-').map(Number)
-  return localDate(new Date(y, m - 1, d)) === s && s <= localDate()
+  const latest = new Date()
+  latest.setDate(latest.getDate() + slackDays)
+  return localDate(new Date(y, m - 1, d)) === s && s <= localDate(latest)
 }
 
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
-/** The first invalid field of a body log row, or null when the row is sound. Used at the backup import boundary and on save. */
-export function badBodyField(input: object): string | null {
+/**
+ * The first invalid field of a body log row, or null when the row is sound. Used on save (slack 0) and at the
+ * backup import boundary (slack 1, so a backup made in a timezone ahead of this phone still restores).
+ */
+export function badBodyField(input: object, dateSlackDays = 0): string | null {
   const row = input as Record<string, unknown>
   const kind = row.kind as BodyKind
   if (!BODY_KINDS.includes(kind)) return 'kind'
@@ -77,7 +82,7 @@ export function badBodyField(input: object): string | null {
   if (!fin(row.typedValue) || row.typedValue <= 0) return 'typedValue'
   const units = kind === 'weight' ? ['lb', 'kg'] : ['in', 'cm']
   if (!units.includes(row.typedUnit as string)) return 'typedUnit'
-  if (!isPastDate(row.date)) return 'date'
+  if (!isPastDate(row.date, dateSlackDays)) return 'date'
   if (typeof row.createdAt !== 'string') return 'createdAt'
   return null
 }

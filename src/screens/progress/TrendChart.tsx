@@ -7,7 +7,7 @@ const M = { l: 46, r: 14, t: 12, b: 30 }
 const date = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' })
 
 /** Hand-drawn trend line with the One sweep progress gradient; grey grid, no chart library. */
-export function TrendChart({ points, unitLabel, label, noun = ['session', 'sessions'] }: { points: readonly Point[]; unitLabel: string; label: string; noun?: readonly [string, string] }) {
+export function TrendChart({ points, unitLabel, label, noun = ['session', 'sessions'], plain = false }: { points: readonly Point[]; unitLabel: string; label: string; noun?: readonly [string, string]; /** Ink line and dots instead of the sweep: for values where up or down is not better. */ plain?: boolean }) {
   const gradId = useId()
   const vals = points.map((p) => p.value)
   const lo = Math.floor(Math.min(...vals))
@@ -39,9 +39,9 @@ export function TrendChart({ points, unitLabel, label, noun = ['session', 'sessi
           </text>
         </g>
       ))}
-      {points.length > 1 && <path d={path} fill="none" stroke={`url(#${gradId})`} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
+      {points.length > 1 && <path d={path} fill="none" stroke={plain ? undefined : `url(#${gradId})`} className={plain ? 'stroke-ink' : undefined} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
       {points.length <= 40 && points.slice(0, -1).map((p) => <circle key={p.t} cx={x(p.t)} cy={y(p.value)} r="2.5" className="fill-ink" />)}
-      <circle cx={x(last.t)} cy={y(last.value)} r="4.5" fill="#5bb576" stroke="var(--bg-canvas)" strokeWidth="1.5" />
+      <circle cx={x(last.t)} cy={y(last.value)} r="4.5" fill={plain ? undefined : '#5bb576'} className={plain ? 'fill-ink' : undefined} stroke="var(--bg-canvas)" strokeWidth="1.5" />
       <text x={M.l} y={H - 8} className="fill-muted" fontSize="11">
         {date.format(t0)}
       </text>

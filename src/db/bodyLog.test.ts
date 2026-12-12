@@ -202,6 +202,49 @@ describe('backup', () => {
     await expect(importBackupJson(file({ ...good, tables: { ...good.tables, bodyLog: 'x' } }))).rejects.toThrow(/"bodyLog" table is missing/)
     expect(await db.bodyLog.count()).toBe(1)
   })
+  it('accepts a date one day ahead on import only (a backup from a timezone ahead), never two', async () => {
+    const ahead = (days: number) => {
+      const d = new Date()
+      d.setDate(d.getDate() + days)
+      return localDate(d)
+    }
+    const good = JSON.parse(await (await exportBackupJson()).text())
+    const withDate = (date: string) => file({ ...good, tables: { ...good.tables, bodyLog: [entry({ date })] } })
+    await importBackupJson(withDate(ahead(1)))
+    expect((await db.bodyLog.toArray()).map((e) => e.date)).toEqual([ahead(1)])
+    await expect(importBackupJson(withDate(ahead(2)))).rejects.toThrow(/valid date/)
+    // The entry sheet's save path still refuses tomorrow.
+    await expect(saveBodyEntry({ kind: 'weight', date: ahead(1), typedValue: 80, typedUnit: 'kg' })).rejects.toThrow(/date/)
+  })
+})
+
+describe('rollback to the version 1 app', () => {
+  // Documents what happens if an older build (Dexie 4, schema version 1 only) opens a phone already on version 2.
+  it('opens a version 2 database and reads the session, and the body log survives', async () => {
+    await saveBodyEntry({ kind: 'weight', date: '2026-12-01', typedValue: 80, typedUnit: 'kg' })
+    await db.sessions.put({ id: 's1', startedAt: '2026-12-01T10:00:00.000Z', completedAt: null, routineId: null, routineSnapshotName: 'A', isOffDayFrozen: false, notes: '', source: 'live' })
+    db.close()
+    const old = new Dexie('CLiftsDB')
+    old.version(1).stores({
+      settings: 'key',
+      gymProfiles: 'id',
+      exercises: 'id, equipment, loadMode, *requiredEquipment, *primaryMuscles, *aliases',
+      routines: 'id',
+      activeSession: 'id',
+      sessions: 'id, startedAt, completedAt, routineId',
+      loggedSets: 'id, sessionId, [exerciseId+completedAt]',
+      progressionState: 'stateKey, exerciseId',
+    })
+    const outcome = await old.table('sessions').get('s1').then(
+      (row) => ({ ok: true, row }),
+      (e: Error) => ({ ok: false, name: e.name }),
+    )
+    old.close()
+    await db.open()
+    // Dexie 4.4 opens the newer database at its stored version instead of throwing VersionError.
+    expect(outcome).toMatchObject({ ok: true, row: { id: 's1' } })
+    expect(await db.bodyLog.count()).toBe(1) // the old build left the new table alone
+  })
 })
 
 describe('wipe', () => {

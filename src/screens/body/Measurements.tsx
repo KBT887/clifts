@@ -56,7 +56,7 @@ export function Measurements({ requireLegal }: { requireLegal: RequireLegal }) {
             <Segmented label="Chart range" hideLabel track="bg-surface" className="mt-4" value={range} options={RANGES} onChange={setRange} />
             {shown.length > 0 ? (
               <div className="mt-3">
-                <TrendChart points={shown} unitLabel={unit} label="Body weight" noun={['entry', 'entries']} />
+                <TrendChart points={shown} unitLabel={unit} label="Body weight" noun={['entry', 'entries']} plain />
               </div>
             ) : (
               <p className="mt-4 t-body text-muted">No entries in this range.</p>

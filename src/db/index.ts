@@ -173,7 +173,7 @@ export async function importBackupJson(file: Blob): Promise<void> {
       if (!isObj(row) || typeof row[pk] !== 'string' || row[pk] === '') {
         throw new Error(`This backup is damaged: a row in "${name}" has no valid ${pk}.`)
       }
-      const bad = name === 'bodyLog' ? badBodyField(row) : null
+      const bad = name === 'bodyLog' ? badBodyField(row, 1) : null
       if (bad) throw new Error(`This backup is damaged: a row in "${name}" has no valid ${bad}.`)
     }
   }
