@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useLive } from '../db'
 import { listSessions } from '../db/history'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
+import { UndoToast, type UndoAction, type UndoToastItem } from '../components/UndoToast'
 import { SessionSheet } from './log/SessionSheet'
 import { TrainingCalendar, type PickedDay } from './log/TrainingCalendar'
 import { daySessions } from './log/calendarData'
@@ -16,6 +17,12 @@ const SOURCE_LABEL = { live: '', strong_csv: 'Imported from Strong', hevy_csv: '
 export function Log({ requireLegal }: { requireLegal: RequireLegal }) {
   const [limit, setLimit] = useState(PAGE)
   const [openId, setOpenId] = useState<string | null>(null)
+  const [undo, setUndo] = useState<UndoToastItem | null>(null)
+  const nextUndoId = useRef(0)
+  const showUndo = useCallback((action: UndoAction) => {
+    setUndo({ id: ++nextUndoId.current, ...action })
+  }, [])
+  const dismissUndo = useCallback(() => setUndo(null), [])
   const page = useLive(() => listSessions(limit), [limit])
   const [picked, setPicked] = useState<PickedDay | null>(null)
   const dayKey = picked ? `${picked.year}-${picked.month}-${picked.day}` : ''
@@ -24,7 +31,7 @@ export function Log({ requireLegal }: { requireLegal: RequireLegal }) {
   const items = picked && dayItems ? dayItems : page?.items
 
   return (
-    <div className="px-6 pt-4 pb-8">
+    <div className={`px-6 pt-4 ${undo && openId === null ? 'pb-24' : 'pb-8'}`}>
       <h1 className="t-display">Log</h1>
       {page && page.total === 0 && <p className="mt-4 t-body text-muted">Finished workouts are listed here.</p>}
       {page && page.total > 0 && <TrainingCalendar selected={picked} onSelect={setPicked} />}
@@ -60,7 +67,15 @@ export function Log({ requireLegal }: { requireLegal: RequireLegal }) {
           Show older ({page.total - page.items.length} more)
         </Button>
       )}
-      <SessionSheet sessionId={openId} onClose={() => setOpenId(null)} requireLegal={requireLegal} />
+      <SessionSheet
+        sessionId={openId}
+        onClose={() => setOpenId(null)}
+        requireLegal={requireLegal}
+        onDeleted={showUndo}
+        undoToast={undo}
+        onDismissUndo={dismissUndo}
+      />
+      <UndoToast item={openId === null ? undo : null} onDismiss={dismissUndo} placement="page" />
     </div>
   )
 }

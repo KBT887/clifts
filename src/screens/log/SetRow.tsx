@@ -1,22 +1,35 @@
 import { useState } from 'react'
-import { deleteLoggedSet, updateLoggedSet } from '../../db/history'
+import { updateLoggedSet } from '../../db/history'
+import { deleteLoggedSetUndoable } from '../../db/undoDelete'
 import type { LoggedSet, SetType } from '../../db'
 import { Button } from '../../components/Button'
 import { Segmented } from '../../components/Segmented'
 import { Stepper } from '../../components/Stepper'
+import type { UndoAction } from '../../components/UndoToast'
 import { displayWeightIn, type Unit } from '../../lib/units'
 
 const TYPES: readonly [SetType, string][] = [['warmup', 'Warm-up'], ['working', 'Working'], ['drop', 'Drop'], ['failure', 'Failure']]
 const typeName = (t: SetType) => TYPES.find(([v]) => v === t)?.[1] ?? t
 
 /** One logged set. Tap Edit for Stepper controls; deleting asks first. */
-export function SetRow({ set, label, unit }: { set: LoggedSet; label: string; unit: Unit }) {
+export function SetRow({
+  set,
+  label,
+  unit,
+  onDeleted,
+}: {
+  set: LoggedSet
+  label: string
+  unit: Unit
+  onDeleted: (action: UndoAction) => void
+}) {
   const shown = displayWeightIn(set, unit)
   const [editing, setEditing] = useState(false)
   const [weight, setWeight] = useState(shown)
   const [reps, setReps] = useState(set.reps)
   const [type, setType] = useState(set.setType)
   const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   if (!editing) {
     return (
@@ -38,6 +51,17 @@ export function SetRow({ set, label, unit }: { set: LoggedSet; label: string; un
     setEditing(false)
   }
 
+  const remove = async () => {
+    if (deleting) return
+    setDeleting(true)
+    try {
+      const undone = await deleteLoggedSetUndoable(set.id)
+      if (undone) onDeleted({ label: 'Set deleted.', undo: undone.undo })
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   return (
     <li className="border-b border-line py-3" aria-label={`Editing ${label.toLowerCase()}`}>
       <div className="flex flex-wrap items-center gap-3">
@@ -47,10 +71,10 @@ export function SetRow({ set, label, unit }: { set: LoggedSet; label: string; un
       <Segmented label="Set type" hideLabel className="mt-3" value={type} options={TYPES} onChange={setType} />
       {confirming ? (
         <div role="alertdialog" aria-label="Delete set" className="mt-3">
-          <p className="t-body">Delete this set? This cannot be undone.</p>
+          <p className="t-body">Delete this set?</p>
           <div className="mt-2 grid grid-cols-2 gap-3">
             <Button variant="small" onClick={() => setConfirming(false)}>Keep</Button>
-            <Button variant="small" onClick={() => void deleteLoggedSet(set.id)}>Delete set</Button>
+            <Button variant="small" disabled={deleting} onClick={() => void remove()}>Delete set</Button>
           </div>
         </div>
       ) : (

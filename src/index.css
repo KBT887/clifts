@@ -561,7 +561,35 @@ dialog.sheet:has(.welcome-screen[data-intro='run']) .sheet-head {
   }
 }
 
+/* Undo toast: <= 220 ms transform + opacity enter/exit; reduced motion keeps a short fade only. */
+.undo-toast {
+  opacity: 1;
+  transform: translateY(0);
+  transition: transform 200ms var(--ease-out), opacity 180ms var(--ease-out);
+}
+.undo-toast[data-state='closed'] {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: transform 160ms var(--ease-out), opacity 150ms var(--ease-out);
+}
+@starting-style {
+  .undo-toast[data-state='open'] {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .undo-toast,
+  .undo-toast[data-state='closed'] {
+    transform: none;
+    transition: opacity 150ms linear;
+  }
+  @starting-style {
+    .undo-toast[data-state='open'] {
+      transform: none;
+    }
+  }
   .streak-bar-fill {
     transition: opacity 140ms linear;
   }

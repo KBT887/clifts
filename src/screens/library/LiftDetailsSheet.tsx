@@ -5,11 +5,13 @@ import { CoachFigure } from '../../components/CoachFigure'
 import type { RequireLegal } from '../../components/Legal'
 import { Sheet } from '../../components/Sheet'
 import { EquipmentIcon } from '../../components/EquipmentIcon'
+import type { UndoAction } from '../../components/UndoToast'
 import { FIGURE_PAIR } from '../../data/bodyart'
 import { liftCoachingFor } from '../../data/coaching'
 import { demoFor } from '../../data/demos'
 import type { MuscleId } from '../../data/muscles'
-import { deleteCustomLift, getSettings, useLive, type BodyFigure, type CoachChoice, type Exercise } from '../../db'
+import { getSettings, useLive, type BodyFigure, type CoachChoice, type Exercise } from '../../db'
+import { deleteCustomLiftUndoable } from '../../db/undoDelete'
 import { DemoFrame } from './DemoFrame'
 import { equipmentName, formatGuidance, muscleName } from './filter'
 import { LiftNoteBlock } from './LiftNoteBlock'
@@ -26,6 +28,8 @@ export interface LiftDetailsSheetProps {
   /** Optional coach preference; falls back to stored settings when omitted (e.g. LiftLibrary). */
   coachChoice?: CoachChoice
   showCoach?: boolean
+  /** Called with an undo action after deleting a custom lift so the host screen can show UndoToast. */
+  onDeleted?: (action: UndoAction) => void
 }
 
 function CustomLiftActions({
@@ -33,11 +37,13 @@ function CustomLiftActions({
   onClose,
   onEdit,
   requireLegal,
+  onDeleted,
 }: {
   lift: Exercise
   onClose: () => void
   onEdit: (lift: Exercise) => void
   requireLegal: RequireLegal
+  onDeleted?: (action: UndoAction) => void
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -51,7 +57,8 @@ function CustomLiftActions({
       void (async () => {
         setDeleting(true)
         try {
-          await deleteCustomLift(targetId)
+          const undone = await deleteCustomLiftUndoable(targetId)
+          if (undone) onDeleted?.({ label: 'Lift deleted.', undo: undone.undo })
           onClose()
         } catch (err) {
           setDeleteError(err instanceof Error ? err.message : 'Could not delete the lift.')
@@ -87,7 +94,9 @@ function CustomLiftActions({
         </div>
       ) : (
         <div className="rounded-xl border-[1.5px] border-line-strong bg-canvas p-3.5">
-          <p className="t-strong">Delete &ldquo;{lift.name}&rdquo;? This cannot be undone.</p>
+          <p className="t-strong">
+            Delete &ldquo;{lift.name}&rdquo;?{!onDeleted && ' This cannot be undone.'}
+          </p>
           <div className="mt-3 flex flex-col gap-2">
             <Button disabled={deleting} onClick={handleDelete}>
               {deleting ? 'Deleting...' : 'Delete lift'}
@@ -109,7 +118,7 @@ function CustomLiftActions({
 }
 
 /** Bottom sheet with lift muscles, equipment, default guidance, form cues and custom lift actions. */
-export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure, coachChoice, showCoach }: LiftDetailsSheetProps) {
+export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure, coachChoice, showCoach, onDeleted }: LiftDetailsSheetProps) {
   const [frontFigure, backFigure] = figure ? FIGURE_PAIR[figure] : []
   const storedCoach = useLive(
     () =>
@@ -226,7 +235,7 @@ export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure, 
           )}
 
           {lift.isCustom && (
-            <CustomLiftActions key={lift.id} lift={lift} onClose={onClose} onEdit={onEdit} requireLegal={requireLegal} />
+            <CustomLiftActions key={lift.id} lift={lift} onClose={onClose} onEdit={onEdit} requireLegal={requireLegal} onDeleted={onDeleted} />
           )}
 
           <p className="border-t border-line pt-3 t-small text-muted">
