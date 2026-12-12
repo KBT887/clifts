@@ -79,7 +79,15 @@ const CATEGORIES: readonly [FeedbackCategory, string][] = [
   ['lift-request', 'Missing lift'],
 ]
 
-function StarSheet({ onClose }: { onClose: () => void }) {
+export function StarSheet({
+  open = true,
+  intro = "Hope you're enjoying C' Lifts. It is free, with no ads and no account. Star it on GitHub or send feedback below.",
+  onClose,
+}: {
+  open?: boolean
+  intro?: string
+  onClose: () => void
+}) {
   const [category, setCategory] = useState<FeedbackCategory>('bug')
   const [message, setMessage] = useState('')
   const [website, setWebsite] = useState('')
@@ -99,8 +107,8 @@ function StarSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Sheet open onClose={onClose} title="Help shape C' Lifts">
-      <p className="mt-1 t-body text-muted">A few workouts in. C' Lifts is free, with no ads and no account. If it helps you, here is how to help it back.</p>
+    <Sheet open={open} onClose={onClose} title="Help shape C' Lifts">
+      <p className="mt-1 t-body text-muted">{intro}</p>
       {(hasLink(GITHUB_URL) || hasLink(COMMUNITY_URL)) && (
         <div className="mt-4 flex flex-col gap-2">
           {hasLink(GITHUB_URL) && (
@@ -195,6 +203,7 @@ export default function PostWorkout({ settings, onChange, onDone }: { settings: 
   if (kind === 'star')
     return (
       <StarSheet
+        intro="A few workouts in — hope you're enjoying C' Lifts. It is free, with no ads and no account. Star it on GitHub or send feedback below."
         onClose={() => {
           onChange({ starPromptDismissedAt: new Date().toISOString() })
           onDone()
