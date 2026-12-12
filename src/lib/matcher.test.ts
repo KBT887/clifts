@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { COACH_INSIGHTS } from '../data/coachInsights'
 import { EQUIPMENT, type EquipmentId } from '../data/equipment'
 import { GYM_PRESETS } from '../data/gymPresets'
 import { LIFTS } from '../data/lifts'
@@ -570,6 +571,19 @@ describe('schedule tuning and deterministic advice', () => {
           const allText = [plan.advice.why, ...plan.advice.notes, ...TUNING_OPTIONS.map((o) => `${o.label} ${o.hint}`)].join(' ')
           expect(allText).not.toMatch(forbidden)
         }
+      }
+    }
+  })
+
+  it('appends two distinct coach-insight lines to every plan, drawn from the research knowledge base', () => {
+    const insightSet = new Set(Object.values(COACH_INSIGHTS).map((i) => i.note))
+    for (const days of DAY_OPTIONS) {
+      for (const { id: goal } of GOALS) {
+        const notes = matchRoutine({ days, goal, equipment: commercial }).advice.notes
+        const injected = notes.filter((n) => insightSet.has(n))
+        expect(injected).toHaveLength(2)
+        expect(new Set(injected).size).toBe(2)
+        expect(new Set(notes).size).toBe(notes.length)
       }
     }
   })
