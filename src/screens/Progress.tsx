@@ -9,6 +9,7 @@ import { MUSCLES } from '../data/muscles'
 import { inRange, liftPrs, liftSeries, metricFor, streakNote, weeklyStreak, type Range } from '../lib/analytics'
 import { weeklyVolume } from '../lib/volume'
 import { dayIndex, weekStart } from '../lib/week'
+import { StrengthRatio } from './progress/StrengthRatio'
 import { TrendChart } from './progress/TrendChart'
 
 const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -90,6 +91,7 @@ export function Progress() {
                 </li>
               ))}
             </ul>
+            <StrengthRatio lift={lift} e1rm={prs.find((p) => p.label === 'Best e1RM')?.value} unit={unit} />
           </>
         ) : (
           <p className="mt-4 t-body text-muted">No working sets logged for this lift yet.</p>

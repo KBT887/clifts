@@ -1,0 +1,33 @@
+import { useState } from 'react'
+import { useLive } from '../../db'
+import { bodyValueIn, byKind, listBodyEntries, shortDate } from '../../db/bodyLog'
+import type { Exercise } from '../../db/schema'
+import type { Unit } from '../../lib/units'
+import { bodyWeightAgeDays, strengthRatio } from './ratioMath'
+
+const STALE_DAYS = 90
+
+/** A lift's best e1RM next to the person's own body weight, with the next round mark. No scales, labels or comparisons. */
+export function StrengthRatio({ lift, e1rm, unit }: { lift: Pick<Exercise, 'loadMode' | 'equipment'>; e1rm: number | undefined; unit: Unit }) {
+  const [now] = useState(() => Date.now())
+  const entries = useLive(() => listBodyEntries(), [])
+  if (lift.loadMode !== 'external' || !entries) return null
+
+  const latest = byKind(entries).weight.at(-1)
+  if (!latest) return <p className="mt-4 t-small text-muted" data-testid="strength-ratio">Log your body weight on the Body tab to see this lift next to it.</p>
+
+  const body = bodyValueIn(latest, unit)
+  const result = strengthRatio({ e1rm, unit, bodyWeight: body, bodyUnit: unit })
+  if (!result) return null
+  // Dumbbell loads are logged per hand, so the number is never doubled.
+  const each = lift.equipment === 'dumbbell' ? ' each hand' : ''
+
+  return (
+    <div className="mt-4" data-testid="strength-ratio">
+      <p className="t-strong">{result.ratio}x body weight</p>
+      <p className="mt-1 t-small text-muted">Best estimated one-rep max, {e1rm} {unit}{each}, next to your {body} {unit} body weight.</p>
+      {result.next && <p className="mt-2 t-body">Next mark: {result.next.mark}x, which is {result.next.weight} {unit}{each}.</p>}
+      {bodyWeightAgeDays(latest.date, now) > STALE_DAYS && <p className="mt-1 t-small text-muted">Body weight from {shortDate(latest.date)}</p>}
+    </div>
+  )
+}
