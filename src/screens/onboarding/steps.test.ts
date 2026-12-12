@@ -15,6 +15,7 @@ import {
   formatSwap,
   gymSubtitle,
   liftName,
+  parseBodyFigure,
   parseDays,
   parseGoal,
   replacePlanNotice,
@@ -52,11 +53,15 @@ describe('sameEquipmentSet and findMatchingGymId', () => {
 })
 
 describe('profile parsing and step completion', () => {
-  it('accepts valid days and goals and rejects unknown values', () => {
+  it('accepts valid days, goals, and body figures and rejects unknown values', () => {
     expect(parseDays(4)).toBe(4)
     expect(parseDays(7)).toBeNull()
     expect(parseGoal('lower')).toBe('lower')
     expect(parseGoal('unknown')).toBeNull()
+    expect(parseBodyFigure('male')).toBe('male')
+    expect(parseBodyFigure('female')).toBe('female')
+    expect(parseBodyFigure('mixed')).toBe('mixed')
+    expect(parseBodyFigure('other')).toBeNull()
   })
 
   it('covers every goal with a non-empty plain description', () => {
@@ -65,13 +70,14 @@ describe('profile parsing and step completion', () => {
     }
   })
 
-  it('lists all 5 survey steps in order with plain questions', () => {
-    expect(SURVEY_STEPS.map((s) => s.id)).toEqual(['days', 'experience', 'goal', 'gym', 'name'])
+  it('lists all 6 survey steps in order with plain questions', () => {
+    expect(SURVEY_STEPS.map((s) => s.id)).toEqual(['days', 'experience', 'goal', 'gym', 'figure', 'name'])
     expect(SURVEY_STEPS.map((s) => s.question)).toEqual([
       'How many days a week?',
       'How much have you lifted?',
       'What is the priority?',
       'Where do you train?',
+      'Which body should the muscle map show?',
       'What should your coach call you?',
     ])
     const empty = { days: null, experience: null, goal: null, gymId: null }
@@ -83,8 +89,11 @@ describe('profile parsing and step completion', () => {
     expect(SURVEY_STEPS[2].isComplete({ ...empty, goal: 'balanced' }, null)).toBe(true)
     expect(SURVEY_STEPS[3].isComplete(empty, null)).toBe(false)
     expect(SURVEY_STEPS[3].isComplete(empty, 'gym_home')).toBe(true)
+    // Body figure step requires an explicit choice (or Skip in header) so users never land on the wrong silhouette by accident.
+    expect(SURVEY_STEPS[4].isComplete(empty, null, null)).toBe(false)
+    expect(SURVEY_STEPS[4].isComplete(empty, null, 'male')).toBe(true)
     // Optional first-name step is always skippable / complete even when blank.
-    expect(SURVEY_STEPS[4].isComplete(empty, null)).toBe(true)
+    expect(SURVEY_STEPS[5].isComplete(empty, null)).toBe(true)
   })
 
   it('offers three experience levels', () => {

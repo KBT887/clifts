@@ -90,7 +90,7 @@ export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line, 
       <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-line-strong" aria-hidden="true" />
       <div className="mb-2.5 h-[5px] overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
         <div
-          className="h-full origin-left bg-ink transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
+          className="h-full origin-left bg-sweep transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
           style={{ transform: `scaleX(${ratio})` }}
         />
       </div>

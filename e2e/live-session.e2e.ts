@@ -346,3 +346,39 @@ test('§11.2 iPhone Safari tab rule: offers backup file right after Workout #1 a
 
   await ctx.close()
 })
+
+test('Today shows target muscles and opens anatomy details; Live workout shows active muscle anatomy matching chosen body map', async ({ page }) => {
+  await openApp(page)
+
+  // Switch body map to Male from Settings and confirm it persists.
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await settings.getByRole('group', { name: 'Body map' }).getByRole('button', { name: 'Male', exact: true }).click()
+  await settings.getByRole('button', { name: 'Close' }).click()
+
+  // Today lift rows display primary + secondary muscles and open LiftDetailsSheet with male silhouettes on tap.
+  const benchRow = page.getByRole('button', { name: /Barbell bench press, Chest · Triceps, Shoulders/i })
+  await expect(benchRow).toBeVisible()
+  await benchRow.click()
+  const details = page.getByRole('dialog', { name: 'Barbell bench press' })
+  await expect(details).toBeVisible()
+  await expect(details.locator('svg[data-figure="male"]')).toHaveCount(2)
+  await expect(details.getByText('Setup')).toBeVisible()
+  await details.getByRole('button', { name: 'Close' }).click()
+
+  // Live workout displays the front/back target-muscle anatomy card directly on screen.
+  await page.getByRole('button', { name: 'Start workout' }).click()
+  await acceptClickwrapIfOpen(page)
+  const live = page.getByRole('dialog', { name: 'Upper A' })
+  const muscleCard = live.getByTestId('live-muscle-card')
+  await expect(muscleCard).toBeVisible()
+  await expect(muscleCard.getByText('Chest', { exact: true })).toBeVisible()
+  await expect(muscleCard.getByText('Secondary: Triceps, Shoulders')).toBeVisible()
+  await expect(muscleCard.locator('svg[data-figure="male"]')).toHaveCount(2)
+
+  // Tapping the anatomy card opens the full form cues sheet.
+  await muscleCard.click()
+  const liveDetails = page.getByRole('dialog', { name: 'Barbell bench press' })
+  await expect(liveDetails).toBeVisible()
+  await expect(liveDetails.getByText('Common mistake')).toBeVisible()
+})

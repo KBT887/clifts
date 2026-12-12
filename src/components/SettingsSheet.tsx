@@ -1,5 +1,6 @@
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
 import { GITHUB_URL, hasLink } from '../config/links'
+import { BODY_FIGURE_OPTIONS } from '../data/bodyart'
 import { exportBackupJson, exportCsv, importBackupJson, wipeAllData, type Settings } from '../db'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { THEME_KEY } from '../lib/theme'
@@ -120,6 +121,12 @@ export function SettingsSheet({
             ['kg', 'kg'],
           ]}
           onChange={(unitSystem) => onChange({ unitSystem })}
+        />
+        <Segmented
+          label="Body map"
+          value={settings.bodyFigure ?? 'mixed'}
+          options={BODY_FIGURE_OPTIONS}
+          onChange={(bodyFigure) => onChange({ bodyFigure })}
         />
 
         <div className="mt-5">

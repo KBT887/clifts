@@ -39,7 +39,7 @@ test('first open in browser: logo loads ~1.4 s into welcome CTA, Get started sho
   await expect(build(page).getByRole('heading', { name: 'Install on your phone' })).toBeVisible()
   await build(page).getByRole('button', { name: 'Continue in browser' }).click()
 
-  await expect(build(page).getByText('Step 1 of 5')).toBeVisible()
+  await expect(build(page).getByText('Step 1 of 6')).toBeVisible()
   const days = build(page).getByRole('button', { name: /days a week/ }).first()
   await days.click()
   await expect(days).toHaveAttribute('aria-pressed', 'true')
@@ -55,7 +55,7 @@ test('first open in browser: logo loads ~1.4 s into welcome CTA, Get started sho
 
   // Reopening from Today skips Welcome and Install, landing straight on step 1.
   await page.getByRole('button', { name: 'Build my plan' }).click()
-  await expect(build(page).getByText('Step 1 of 5')).toBeVisible()
+  await expect(build(page).getByText('Step 1 of 6')).toBeVisible()
   await expect(build(page).locator('.welcome-screen')).toHaveCount(0)
   for (const name of WELCOME_KEYFRAMES) expect(await anims()).not.toContain(name)
 })
@@ -75,7 +75,7 @@ test('first open on iPhone Safari shows 4-step Add to Home Screen guide before s
   await expect(build(page).getByText('Add to Home Screen')).toBeVisible()
   await expect(build(page).getByText('Open as Web App')).toBeVisible()
   await build(page).getByRole('button', { name: 'Continue in browser' }).click()
-  await expect(build(page).getByText('Step 1 of 5')).toBeVisible()
+  await expect(build(page).getByText('Step 1 of 6')).toBeVisible()
   await context.close()
 })
 
@@ -87,7 +87,7 @@ test('first open when already installed skips the Install step and goes straight
   await expect(build(page).locator('.welcome-screen')).not.toHaveAttribute('data-intro', /.+/, { timeout: 4000 })
   await build(page).getByRole('button', { name: 'Get started' }).click()
   await expect(build(page).getByRole('heading', { name: 'Install on your phone' })).toHaveCount(0)
-  await expect(build(page).getByText('Step 1 of 5')).toBeVisible()
+  await expect(build(page).getByText('Step 1 of 6')).toBeVisible()
 })
 
 test('first open with reduced motion: short fade into the welcome CTA, no transform animation', async ({ browser }) => {
@@ -100,7 +100,7 @@ test('first open with reduced motion: short fade into the welcome CTA, no transf
   for (const name of WELCOME_KEYFRAMES) expect(await anims()).not.toContain(name)
   await build(page).getByRole('button', { name: 'Get started' }).click()
   await build(page).getByRole('button', { name: 'Continue in browser' }).click()
-  await expect(build(page).getByText('Step 1 of 5')).toBeVisible()
+  await expect(build(page).getByText('Step 1 of 6')).toBeVisible()
   await context.close()
 })
 
@@ -125,13 +125,13 @@ test('step change: heading slides, answers rise, progress fills, and a tap durin
   await expect(build(page).locator('.welcome-screen')).not.toHaveAttribute('data-intro', /.+/, { timeout: 4000 })
   await build(page).getByRole('button', { name: 'Get started' }).click()
   await build(page).getByRole('button', { name: 'Continue in browser' }).click()
-  await expect(build(page).getByText('Step 1 of 5')).toBeVisible()
+  await expect(build(page).getByText('Step 1 of 6')).toBeVisible()
   await expect.poll(anims).toContain('step-head-next')
   await expect.poll(anims).toContain('step-rise')
   expect(await anims()).not.toContain('bar-fill') // first step: nothing newly reached
   await build(page).getByRole('button', { name: /days a week/ }).first().click()
   await build(page).getByRole('button', { name: 'Next' }).click()
-  await expect(build(page).getByText('Step 2 of 5')).toBeVisible()
+  await expect(build(page).getByText('Step 2 of 6')).toBeVisible()
   await expect.poll(anims).toContain('bar-fill')
   // Straight away, while the entrance still plays: the tap lands.
   const first = build(page).getByRole('group').getByRole('button').first()
@@ -139,7 +139,7 @@ test('step change: heading slides, answers rise, progress fills, and a tap durin
   await expect(first).toHaveAttribute('aria-pressed', 'true')
   expect(await anims()).not.toContain('step-head-back')
   await build(page).getByRole('button', { name: 'Back', exact: true }).click()
-  await expect(build(page).getByText('Step 1 of 5')).toBeVisible()
+  await expect(build(page).getByText('Step 1 of 6')).toBeVisible()
   await expect.poll(anims).toContain('step-head-back')
 })
 
@@ -153,7 +153,7 @@ test('step change with reduced motion: opacity fades only, no movement', async (
   await build(page).getByRole('button', { name: 'Continue in browser' }).click()
   await build(page).getByRole('button', { name: /days a week/ }).first().click()
   await build(page).getByRole('button', { name: 'Next' }).click()
-  await expect(build(page).getByText('Step 2 of 5')).toBeVisible()
+  await expect(build(page).getByText('Step 2 of 6')).toBeVisible()
   await expect.poll(anims).toContain('step-fade')
   for (const name of STEP_KEYFRAMES) expect(await anims()).not.toContain(name)
   await context.close()

@@ -258,34 +258,41 @@ test('Body muscle picker filters lifts and custom lifts can be created offline',
   await expect(lib.getByText('Belt squat')).toBeVisible()
 })
 
-test('5-step plan builder previews cold, gates save behind clickwrap, and updates Today', async ({ page }) => {
+test('6-step plan builder picks body figure, previews target muscles, gates save behind clickwrap, and updates Today', async ({ page }) => {
   await openApp(page)
   await page.getByRole('button', { name: 'Build my plan' }).click()
   const dialog = page.getByRole('dialog', { name: 'Build my plan' })
   await expect(dialog).toBeVisible()
 
-  await expect(dialog.getByText('Step 1 of 5')).toBeVisible()
+  await expect(dialog.getByText('Step 1 of 6')).toBeVisible()
   await dialog.getByRole('button', { name: /3 days a week/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
-  await expect(dialog.getByText('Step 2 of 5')).toBeVisible()
+  await expect(dialog.getByText('Step 2 of 6')).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'How much have you lifted?' })).toBeVisible()
   await dialog.getByRole('button', { name: /^Experienced/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
-  await expect(dialog.getByText('Step 3 of 5')).toBeVisible()
+  await expect(dialog.getByText('Step 3 of 6')).toBeVisible()
   await dialog.getByRole('button', { name: /Balanced/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
-  await expect(dialog.getByText('Step 4 of 5')).toBeVisible()
+  await expect(dialog.getByText('Step 4 of 6')).toBeVisible()
   await dialog.getByRole('button', { name: /^Hotel \/ Travel/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
-  await expect(dialog.getByText('Step 5 of 5')).toBeVisible()
+  await expect(dialog.getByText('Step 5 of 6')).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'Which body should the muscle map show?' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Next' })).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Male', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Next' })).toBeEnabled()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await expect(dialog.getByText('Step 6 of 6')).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'What should your coach call you?' })).toBeVisible()
   await dialog.getByPlaceholder('First name').fill('Sam')
   await dialog.getByRole('button', { name: 'See my plan' }).click()
 
-  // Preview works before legal acceptance, renders cleanly with no raw escapes, and lets schedule chips re-tune live.
+  // Preview works before legal acceptance, shows target muscles, renders cleanly with no raw escapes, and lets schedule chips re-tune live.
   await expect(dialog.getByText('3-Day Full Body')).toBeVisible()
   await expect(dialog.getByText('Why this plan')).toBeVisible()
   await expect(dialog.getByText(/\d+ lifts? matched to your gym/)).toBeVisible()
+  await expect(dialog.getByText(/Shoulders|Chest|Quads/).first()).toBeVisible()
   await expect(dialog).not.toContainText('\\u')
   const shortChip = dialog.getByRole('button', { name: 'Short sessions (40 min or less)' })
   await expect(shortChip).toHaveAttribute('aria-pressed', 'false')
@@ -307,6 +314,10 @@ test('5-step plan builder previews cold, gates save behind clickwrap, and update
   await expect(page.getByRole('button', { name: /Hotel \/ Travel/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Build my plan' })).toBeHidden()
   await expect(page.getByRole('button', { name: 'Open week plan' })).toBeVisible()
+
+  // Body tab reflects the chosen Male body map immediately.
+  await page.getByRole('button', { name: 'Body', exact: true }).click()
+  await expect(page.getByRole('group', { name: 'Muscle map figure' }).getByRole('button', { name: 'Male', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('iPhone Safari gets the Add to Home Screen steps', async ({ browser }) => {

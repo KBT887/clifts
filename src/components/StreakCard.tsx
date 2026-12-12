@@ -40,11 +40,12 @@ export function StreakCard({
   const doneSet = new Set(streak.doneDays)
   const plannedSet = new Set(streak.plannedDays)
   const ratio = streak.target > 0 ? clampRatio(streak.thisWeek / streak.target) : 0
-  const toX = `${(ratio - 1) * 100}%`
   const animateBar = previousRatio !== undefined && clampRatio(previousRatio) < ratio
-  const fromX = animateBar ? `${(clampRatio(previousRatio) - 1) * 100}%` : toX
+  const fromScale = animateBar ? clampRatio(previousRatio) : ratio
   const barStyle = (
-    animateBar ? { transform: `translateX(${toX})`, '--streak-from': fromX, '--streak-to': toX } : { transform: `translateX(${toX})` }
+    animateBar
+      ? { transform: `scaleX(${ratio})`, '--streak-from': String(fromScale), '--streak-to': String(ratio) }
+      : { transform: `scaleX(${ratio})` }
   ) as CSSProperties
   const Heading = headingAs
   const weekLabel = `${streak.weeks} ${streak.weeks === 1 ? 'week' : 'weeks'}`
@@ -71,7 +72,7 @@ export function StreakCard({
             const isPlanned = plannedSet.has(idx)
             const isPop = isDone && highlightDay === idx
             const nodeClass = isDone
-              ? `border-ink bg-ink text-on-ink${isPop ? ' streak-node-pop' : ''}`
+              ? `border-transparent bg-sweep${isPop ? ' streak-node-pop' : ''}`
               : isToday
                 ? 'border-line-strong bg-surface-2 text-ink'
                 : isPlanned
@@ -132,7 +133,7 @@ export function StreakCard({
           >
             <span
               aria-hidden="true"
-              className={`block h-full w-full rounded-full bg-ink ${animateBar ? 'streak-bar-advance' : 'streak-bar-fill'}`}
+              className={`block h-full w-full rounded-full bg-sweep ${animateBar ? 'streak-bar-advance' : 'streak-bar-fill'}`}
               style={barStyle}
             />
           </span>
