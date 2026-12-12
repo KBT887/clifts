@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getSettings, updateSettings } from './index'
 import { createCustomLift, seedBuiltInLifts, type CustomLiftInput } from './lifts'
 import { saveLiftNote } from './liftNotes'
 import { db, type LoggedSet, type Session } from './schema'
@@ -92,6 +93,17 @@ describe('undo after a delete', () => {
     const u = await deleteCustomLiftUndoable(lift.id)
     expect(await db.exercises.get(lift.id)).toBeUndefined()
     expect(await db.liftNotes.get(lift.id)).toBeUndefined()
+    expect(await u?.undo()).toBe(true)
+    expect(await dump()).toEqual(before)
+  })
+
+  it('cleans and restores a custom lift progression rule atomically on undo', async () => {
+    const lift = await createCustomLift(customInput({ name: 'Pendlay row' }))
+    await updateSettings({ progressionRules: { [lift.id]: 'hold', barbell_bench_press: 'linear' } })
+    const before = await dump()
+    const u = await deleteCustomLiftUndoable(lift.id)
+    expect(await db.exercises.get(lift.id)).toBeUndefined()
+    expect((await getSettings()).progressionRules).toEqual({ barbell_bench_press: 'linear' })
     expect(await u?.undo()).toBe(true)
     expect(await dump()).toEqual(before)
   })

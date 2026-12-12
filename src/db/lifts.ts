@@ -2,6 +2,7 @@ import Dexie from 'dexie'
 import { EQUIPMENT, type EquipmentId } from '../data/equipment'
 import { LIFTS } from '../data/lifts'
 import { MUSCLES, type MuscleId } from '../data/muscles'
+import { cleanProgressionRules, withLiftRule } from '../lib/progressionRules'
 import { db, type EquipmentKind, type Exercise, type LoadMode, type ProgressionCategory, type TrackingMode } from './schema'
 
 export interface CustomLiftInput {
@@ -138,8 +139,13 @@ export async function deleteCustomLift(id: string): Promise<void> {
   if (routine) throw new Error(`"${row.name}" is used in the routine "${routine.name}". Remove it from the routine first.`)
   const logged = await db.loggedSets.where('[exerciseId+completedAt]').between([id, Dexie.minKey], [id, Dexie.maxKey]).count()
   if (logged > 0) throw new Error(`"${row.name}" has logged sets, so deleting it would break your history. Rename it instead.`)
-  await db.transaction('rw', db.exercises, db.liftNotes, async () => {
+  await db.transaction('rw', db.exercises, db.liftNotes, db.settings, async () => {
     await db.exercises.delete(id)
     await db.liftNotes.delete(id) // a note never outlives its custom lift
+    const rulesRow = await db.settings.get('progressionRules')
+    const rules = cleanProgressionRules(rulesRow?.value)
+    if (Object.prototype.hasOwnProperty.call(rules, id)) {
+      await db.settings.put({ key: 'progressionRules', value: withLiftRule(rules, id, 'double') })
+    }
   })
 }

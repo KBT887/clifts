@@ -406,6 +406,63 @@ describe('live session persistence and atomic progression commits', () => {
     await discardActiveSession()
     expect(await getActiveSession()).toBeUndefined()
   })
+
+  it('applies per-lift progression rules (linear and hold) on finishActiveSession and suppresses reset prompts under hold', async () => {
+    const gym = (await getActiveGymProfile())!
+    const routine = await saveRoutine({
+      name: 'Rule test',
+      scheduleDays: [0],
+      slots: [
+        { exerciseId: 'barbell_bench_press', order: 0, targetSets: 3, repMin: 5, repMax: 8, restSeconds: 120 },
+        { exerciseId: 'barbell_bent_over_row', order: 1, targetSets: 2, repMin: 6, repMax: 10, restSeconds: 120 },
+      ],
+    })
+    await updateSettings({
+      progressionRules: {
+        barbell_bench_press: 'linear',
+        barbell_bent_over_row: 'hold',
+      },
+    })
+    // Seed a pending reset on row to verify Hold steady suppresses stall resets on start too.
+    await db.progressionState.put({
+      stateKey: 'barbell_bent_over_row::6-10',
+      exerciseId: 'barbell_bent_over_row',
+      repRangeKey: '6-10',
+      currentTargetWeightKg: 61.23,
+      currentTargetDisplayWeight: 135,
+      currentUnit: 'lb',
+      consecutiveMissCount: 2,
+      pendingResetConfirm: true,
+      tempRepMaxBonus: 0,
+      lastEvaluatedSessionId: 'prev',
+      reasonSummary: 'Below 6 reps twice.',
+    })
+
+    const started = await startActiveSession({ routine, gym, unit: 'lb' })
+    expect(started.slots?.[1].pendingResetWeight).toBeNull()
+
+    // Log bench at repMin (5) across all 3 working sets at 185 lb -> linear increases to 190 lb
+    for (const s of started.draftSets.filter((d) => d.slotIndex === 0 && d.setType === 'working')) {
+      await updateDraftSet(s.id, { weight: 185, reps: 5 })
+      await logDraftSet(s.id)
+    }
+    // Log row above repMax (12) at 135 lb -> hold keeps 135 lb and clears miss/reset state
+    for (const s of started.draftSets.filter((d) => d.slotIndex === 1 && d.setType === 'working')) {
+      await updateDraftSet(s.id, { weight: 135, reps: 12 })
+      await logDraftSet(s.id)
+    }
+
+    await finishActiveSession()
+    const states = await listProgressionStates()
+    const bench = states.find((s) => s.stateKey === 'barbell_bench_press::5-8')
+    const row = states.find((s) => s.stateKey === 'barbell_bent_over_row::6-10')
+    expect(bench?.currentTargetDisplayWeight).toBe(190)
+    expect(bench?.reasonSummary).toBe('Every-session rule: hit 3×5 @ 185 lb → +5 lb.')
+    expect(row?.currentTargetDisplayWeight).toBe(135)
+    expect(row?.consecutiveMissCount).toBe(0)
+    expect(row?.pendingResetConfirm).toBe(false)
+    expect(row?.reasonSummary).toBe('Hold steady: weight stays at 135 lb until you change it.')
+  })
 })
 
 describe('quick workout and mid-session slot mutations', () => {

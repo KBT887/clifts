@@ -1,8 +1,9 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useId, useMemo, useState } from 'react'
 import { BodyMap } from '../../components/BodyMap'
 import { Button } from '../../components/Button'
 import { CoachFigure } from '../../components/CoachFigure'
 import type { RequireLegal } from '../../components/Legal'
+import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
 import { EquipmentIcon } from '../../components/EquipmentIcon'
 import type { UndoAction } from '../../components/UndoToast'
@@ -10,8 +11,9 @@ import { FIGURE_PAIR } from '../../data/bodyart'
 import { liftCoachingFor } from '../../data/coaching'
 import { demoFor } from '../../data/demos'
 import type { MuscleId } from '../../data/muscles'
-import { getSettings, useLive, type BodyFigure, type CoachChoice, type Exercise } from '../../db'
+import { getSettings, updateSettings, useLive, type BodyFigure, type CoachChoice, type Exercise, type ProgressionRule } from '../../db'
 import { deleteCustomLiftUndoable } from '../../db/undoDelete'
+import { PROGRESSION_RULE_OPTIONS, PROGRESSION_RULES, ruleForLift, withLiftRule } from '../../lib/progressionRules'
 import { DemoFrame } from './DemoFrame'
 import { equipmentName, formatGuidance, muscleName } from './filter'
 import { LiftNoteBlock } from './LiftNoteBlock'
@@ -30,6 +32,52 @@ export interface LiftDetailsSheetProps {
   showCoach?: boolean
   /** Called with an undo action after deleting a custom lift so the host screen can show UndoToast. */
   onDeleted?: (action: UndoAction) => void
+}
+
+function ProgressionRuleBlock({
+  exerciseId,
+  requireLegal,
+}: {
+  exerciseId: string
+  requireLegal: RequireLegal
+}) {
+  const headingId = useId()
+  const rules = useLive(() => getSettings().then((s) => s.progressionRules ?? {}, () => ({})), [])
+  if (rules === undefined) return null
+  const current = ruleForLift(rules, exerciseId)
+  const meta = PROGRESSION_RULES.find((r) => r.value === current) ?? PROGRESSION_RULES[0]
+
+  const onChange = (nextRule: ProgressionRule) => {
+    if (nextRule === current) return
+    requireLegal(() => {
+      void (async () => {
+        const fresh = await getSettings()
+        await updateSettings({
+          progressionRules: withLiftRule(fresh.progressionRules, exerciseId, nextRule),
+        })
+      })()
+    })
+  }
+
+  return (
+    <section className="rounded-xl border border-line bg-canvas p-3.5" aria-labelledby={headingId}>
+      <h3 id={headingId} className="t-title">
+        Progression rule
+      </h3>
+      <Segmented
+        label="Progression rule"
+        hideLabel
+        value={current}
+        options={PROGRESSION_RULE_OPTIONS}
+        onChange={onChange}
+        className="mt-2.5 [&_button]:px-1.5 [&_button]:text-[13.5px] [&_button]:leading-tight min-[420px]:[&_button]:text-[15px]"
+        track="bg-surface"
+      />
+      <p data-testid="progression-rule-description" className="mt-2.5 t-small text-muted">
+        {meta.description}
+      </p>
+    </section>
+  )
 }
 
 function CustomLiftActions({
@@ -221,6 +269,8 @@ export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure, 
               </div>
             </div>
           )}
+
+          <ProgressionRuleBlock key={`rule-${lift.id}`} exerciseId={lift.id} requireLegal={requireLegal} />
 
           <LiftNoteBlock key={lift.id} exerciseId={lift.id} />
 

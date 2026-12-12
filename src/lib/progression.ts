@@ -2,6 +2,7 @@ import { barAndPlates } from '../db/gym'
 import type { Exercise, GymProfile, LoggedSet, ProgressionCategory, ProgressionState, RoutineSlot } from '../db/schema'
 import { epley } from './analytics'
 import { loadBar } from './plates'
+import type { ProgressionRule } from './progressionRules'
 import { formatSeconds, isTimedLift } from './timed'
 import { displayWeightIn, LB_PER_KG, makeStoredWeight, type Unit } from './units'
 
@@ -397,6 +398,8 @@ export interface EvaluateProgressionInput {
   isOffDayFrozen: boolean
   /** Target before a lighter after-break start (session unit); absent when the slot was not lightened. */
   breakFromWeight?: number
+  /** Per-lift progression rule (defaults to `'double'`, Reps first). */
+  rule?: ProgressionRule
 }
 
 export type ProgressionOutcome = 'no_sets' | 'frozen' | 'increase' | 'bonus_reps' | 'hold' | 'miss' | 'reset_pending'
@@ -481,6 +484,7 @@ export function evaluateProgression(input: EvaluateProgressionInput): EvaluatePr
 
   const prevBonus = prevState?.tempRepMaxBonus ?? 0
   const from = input.breakFromWeight
+  const rule: ProgressionRule = input.rule ?? 'double'
   // A lighter after-break day: no increase, no miss, back to the old target next time. At or past it: a normal day.
   if (from !== undefined && (exercise.loadMode === 'assisted' ? maxWeight > from : minWeight < from)) {
     return {
@@ -494,6 +498,28 @@ export function evaluateProgression(input: EvaluateProgressionInput): EvaluatePr
       }),
     }
   }
+
+  // Hold steady: keep the current working weight, never increase load or trigger a stall reset.
+  if (rule === 'hold') {
+    const kept = minWeight
+    const reason =
+      exercise.loadMode === 'assisted'
+        ? `Hold steady: weight stays at ${kept} ${unit} assist until you change it.`
+        : exercise.loadMode === 'bodyweight_plus_extra' && kept === 0
+          ? 'Hold steady: weight stays at bodyweight until you change it.'
+          : `Hold steady: weight stays at ${kept} ${unit}${ea} until you change it.`
+    return {
+      outcome: 'hold',
+      nextState: makeState(exercise.id, slot, kept, unit, {
+        consecutiveMissCount: 0,
+        pendingResetConfirm: false,
+        tempRepMaxBonus: 0,
+        sessionId,
+        reasonSummary: reason,
+      }),
+    }
+  }
+
   const effectiveMax = slot.repMax + prevBonus
   const missed = evaluated.some((s) => s.reps < slot.repMin)
 
@@ -523,6 +549,55 @@ export function evaluateProgression(input: EvaluateProgressionInput): EvaluatePr
         tempRepMaxBonus: prevBonus,
         sessionId,
         reasonSummary: reason,
+      }),
+    }
+  }
+
+  if (rule === 'linear') {
+    if (evaluated.length >= slot.targetSets) {
+      const nextWeight = nextProgressionWeight(minWeight, exercise, gym, unit, slot.incrementOverrideKg)
+      const delta = clean(nextWeight - minWeight)
+      const repText = timed
+        ? repsList.every((r) => r === repsList[0])
+          ? `${evaluated.length}×${formatSeconds(repsList[0])}`
+          : scored
+        : repsList.every((r) => r === repsList[0])
+          ? `${evaluated.length}×${repsList[0]}`
+          : repsList.join(', ')
+      const verb = timed ? 'held' : 'hit'
+      let reason: string
+      if (exercise.loadMode === 'assisted') {
+        reason =
+          minWeight === 0
+            ? `Every-session rule: ${verb} ${repText} @ 0 ${unit} assist. Ready for unassisted ${timed ? 'holds' : 'reps'}.`
+            : `Every-session rule: ${verb} ${repText} @ ${minWeight} ${unit} assist → ${nextWeight} ${unit} assist.`
+      } else if (exercise.loadMode === 'bodyweight_plus_extra' && minWeight === 0) {
+        reason = `Every-session rule: ${verb} ${repText} at bodyweight → add ${nextWeight} ${unit}.`
+      } else {
+        reason = `Every-session rule: ${verb} ${repText} @ ${minWeight} ${unit}${ea} → +${delta} ${unit}${ea}.`
+      }
+      return {
+        outcome: 'increase',
+        nextState: makeState(exercise.id, slot, nextWeight, unit, {
+          consecutiveMissCount: 0,
+          pendingResetConfirm: false,
+          tempRepMaxBonus: 0,
+          sessionId,
+          reasonSummary: reason,
+        }),
+      }
+    }
+
+    return {
+      outcome: 'hold',
+      nextState: makeState(exercise.id, slot, minWeight, unit, {
+        consecutiveMissCount: 0,
+        pendingResetConfirm: false,
+        tempRepMaxBonus: 0,
+        sessionId,
+        reasonSummary: timed
+          ? `Every-session rule: held ${scored} at ${loadText(minWeight)}. Complete all ${slot.targetSets} sets at ${formatSeconds(slot.repMin)}+ to add weight.`
+          : `Every-session rule: got ${repsList.join(', ')} at ${minWeight} ${unit}${ea}. Complete all ${slot.targetSets} sets at ${slot.repMin}+ reps to add weight.`,
       }),
     }
   }
