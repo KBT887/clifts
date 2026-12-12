@@ -28,7 +28,7 @@ test('Coach shows on Today, Form cues, Onboarding step 1 and Finish (never activ
   await expect(viewKit).not.toHaveAttribute('href', /utm_/)
 
   // Switching to Male updates the coach asset immediately.
-  await coachSheet.getByRole('group', { name: 'Coach figure' }).getByRole('button', { name: 'Male', exact: true }).click()
+  await coachSheet.getByRole('group', { name: 'Coach figure' }).getByRole('button', { name: 'Theo', exact: true }).click()
   await expect(todayCoach).toHaveAttribute('data-coach-asset', /^m-kit[1-8]$/)
 
   // Turning Show the coach OFF hides it from Today; Settings can bring it back ON.
@@ -78,4 +78,30 @@ test('Coach shows on Today, Form cues, Onboarding step 1 and Finish (never activ
   await expect(live.locator('[data-coach-asset]')).toHaveCount(0)
 
   expect(errors).toEqual([])
+})
+
+test('Onboarding name step: coaches introduce themselves live, and the plan preview greets by name', async ({ page }) => {
+  await openApp(page)
+  await page.getByRole('button', { name: 'Build my plan' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Build my plan' })
+  await dialog.getByRole('button', { name: /3 days a week/ }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: /^Experienced/ }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: /Balanced/ }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: /^Hotel \/ Travel/ }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: 'Male', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await expect(dialog.getByRole('heading', { name: 'What should your coach call you?' })).toBeVisible()
+
+  const line = dialog.getByTestId('coach-intro-line')
+  await expect(dialog.getByTestId('onboarding-coach-intro')).toBeVisible()
+  await expect(line).toHaveText("I'm Theo, this is Tess. We take turns coaching you.")
+  await dialog.getByPlaceholder('First name').fill('Kelvin')
+  await expect(line).toHaveText("Good to meet you, Kelvin. I'm Theo, this is Tess. We take turns coaching you.")
+
+  await dialog.getByRole('button', { name: 'See my plan' }).click()
+  await expect(dialog.getByText("Kelvin, here's your plan.")).toBeVisible()
 })

@@ -11,9 +11,10 @@ export interface PlanPreviewProps {
   gymName: string
   tuning: ScheduleTuning
   onToggleTuning: (key: TuningKey) => void
+  firstName?: string
 }
 
-export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning }: PlanPreviewProps) {
+export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning, firstName }: PlanPreviewProps) {
   if (!plan) {
     return (
       <div className="pt-4">
@@ -30,6 +31,7 @@ export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning
 
   return (
     <div className="pt-2">
+      {firstName && <p className="t-body text-muted">{firstName}, here&apos;s your plan.</p>}
       <h3 className="t-num-l">{plan.templateName}</h3>
       <p className="mt-1 t-body text-muted">
         {daysPerWeek} days a week{gymName ? ` \u00b7 ${gymName}` : ''}{' \u00b7 '}

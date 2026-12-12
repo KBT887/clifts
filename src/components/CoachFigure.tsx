@@ -1,4 +1,4 @@
-import { coachAssetFor, type CoachAsset, type CoachPose, type CoachSex } from '../lib/coach'
+import { COACH_NAMES, coachAssetFor, type CoachAsset, type CoachPose, type CoachSex } from '../lib/coach'
 import type { CoachChoice } from '../db'
 
 export interface CoachFigureProps {
@@ -121,7 +121,7 @@ export function CoachFigure({
       <button
         type="button"
         onClick={onClick}
-        aria-label={ariaLabel ?? "Coach and today's kit"}
+        aria-label={ariaLabel ?? `${COACH_NAMES[asset.sex]}, your coach, in today's kit`}
         data-testid={testId}
         data-coach-asset={asset.assetId}
         className={`press block min-h-12 min-w-12 shrink-0 ${tileClass}`}

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { APPAREL_PARTNER, FEMALE_COACH_KITS, getCoachKit, MALE_COACH_KITS } from '../data/coachKits'
 import {
+  COACH_NAMES,
   coachArtUrl,
+  coachIntroLine,
   coachAssetFor,
   FEMALE_KIT_COUNT,
   MALE_KIT_COUNT,
@@ -75,5 +77,19 @@ describe('coach wardrobe data hygiene', () => {
       }
       expect(getCoachKit(kit.sex, kit.kitNumber).id).toBe(kit.id)
     }
+  })
+})
+
+describe('coach names and intro', () => {
+  it('names the coaches', () => {
+    expect(COACH_NAMES).toEqual({ male: 'Theo', female: 'Tess' })
+  })
+
+  it('introduces one or both coaches, with or without a name', () => {
+    expect(coachIntroLine('both', '')).toBe("I'm Theo, this is Tess. We take turns coaching you.")
+    expect(coachIntroLine('male', '')).toBe("I'm Theo. I'll be coaching you.")
+    expect(coachIntroLine('female', '')).toBe("I'm Tess. I'll be coaching you.")
+    expect(coachIntroLine('both', 'Kelvin')).toBe("Good to meet you, Kelvin. I'm Theo, this is Tess. We take turns coaching you.")
+    expect(coachIntroLine('female', 'Kelvin')).toBe("Good to meet you, Kelvin. I'm Tess. I'll be coaching you.")
   })
 })

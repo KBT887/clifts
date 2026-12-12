@@ -18,6 +18,7 @@ import {
   type BodyFigure,
   type CoachChoice,
 } from '../db'
+import { coachIntroLine, COACH_NAMES } from '../lib/coach'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { useInstallState } from '../lib/install'
 import {
@@ -513,6 +514,24 @@ function OnboardingContent({
                     handleNext()
                   }}
                 >
+                  {coachPref.show && (
+                    <div data-testid="onboarding-coach-intro" className="flex items-center gap-3">
+                      <div className="flex shrink-0 gap-1.5">
+                        {(coachPref.choice === 'both' ? (['male', 'female'] as const) : [coachPref.choice]).map((sex) => (
+                          <CoachFigure
+                            key={sex}
+                            choice={sex}
+                            pose="ready"
+                            ariaLabel={`${COACH_NAMES[sex]}, your coach`}
+                            className="h-[72px] w-[54px]"
+                          />
+                        ))}
+                      </div>
+                      <p data-testid="coach-intro-line" className="t-body text-ink">
+                        {coachIntroLine(coachPref.choice, cleanFirstName(firstName))}
+                      </p>
+                    </div>
+                  )}
                   <input
                     type="text"
                     value={firstName}
@@ -538,6 +557,7 @@ function OnboardingContent({
               gymName={selectedGym?.name ?? ''}
               tuning={tuning}
               onToggleTuning={toggleTuning}
+              firstName={cleanFirstName(firstName)}
             />
           )}
         </div>
