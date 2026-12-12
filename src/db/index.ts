@@ -163,6 +163,8 @@ export async function importBackupJson(file: Blob): Promise<void> {
   }
   const tables = parsed.tables
   if (!isObj(tables)) throw new Error('This backup is damaged: its data tables are missing.')
+  tables.bodyLog ??= [] // backups made before the body log have no such table
+  const { badBodyField } = await import('./bodyLog') // loaded on demand to keep the entry bundle small
   for (const name of TABLE_NAMES) {
     const rows = tables[name]
     if (!Array.isArray(rows)) throw new Error(`This backup is damaged: the "${name}" table is missing.`)
@@ -171,6 +173,8 @@ export async function importBackupJson(file: Blob): Promise<void> {
       if (!isObj(row) || typeof row[pk] !== 'string' || row[pk] === '') {
         throw new Error(`This backup is damaged: a row in "${name}" has no valid ${pk}.`)
       }
+      const bad = name === 'bodyLog' ? badBodyField(row, 1) : null
+      if (bad) throw new Error(`This backup is damaged: a row in "${name}" has no valid ${bad}.`)
     }
   }
   try {

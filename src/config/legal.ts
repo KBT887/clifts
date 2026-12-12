@@ -76,7 +76,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         heading: 'What is stored, and where',
         body: [
-          'Your settings, gym profiles, routines and logged sets are stored in your browser on this device (IndexedDB). Nothing in it is sent to a server.',
+          'Your settings, gym profiles, routines, logged sets, body weight and measurements are stored in your browser on this device (IndexedDB). Nothing in it is sent to a server.',
           'Your first name is optional. If you add one, it stays on this device and is used only to greet you.',
           "The app keeps a short local record of the notes it showed you and what you did next, so it can stay quiet when you ignore them. It is never sent anywhere, and no location, Wi-Fi or device identifier is read.", 
           "The app files are cached on your device so C' Lifts works offline.",
