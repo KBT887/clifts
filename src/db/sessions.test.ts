@@ -317,4 +317,52 @@ describe('live session persistence and atomic progression commits', () => {
     // 5 templates across 2..6 training days = 20 days × 2 warm-up modes × (history, first exposure) = 80 full session runs.
     expect(checkedRuns).toBeGreaterThanOrEqual(72)
   })
+
+  it('copies supersetGroup, alternates A1->A2 (no rest) -> A2->A1 (rest) in logDraftSet, and preserves pairing across replaceSessionSlot', async () => {
+    const gym = (await getActiveGymProfile())!
+    const routine = await saveRoutine({
+      name: 'Superset Day',
+      scheduleDays: [0],
+      slots: [
+        { exerciseId: 'barbell_bench_press', order: 0, targetSets: 2, repMin: 6, repMax: 8, restSeconds: 120, supersetGroup: 'ss_1' },
+        { exerciseId: 'cable_seated_row', order: 1, targetSets: 2, repMin: 8, repMax: 12, restSeconds: 90, supersetGroup: 'ss_1' },
+        { exerciseId: 'dumbbell_lateral_raise', order: 2, targetSets: 1, repMin: 10, repMax: 15, restSeconds: 60 },
+      ],
+    })
+
+    let sess = await startActiveSession({ routine, gym, unit: 'lb' })
+    expect(sess.slots?.map((s) => s.supersetGroup)).toEqual(['ss_1', 'ss_1', undefined])
+    expect(sess.activeSlotIndex).toBe(0)
+
+    // Round 1: log A1 Set 1 -> auto-advances straight to A2 with NO rest timer
+    const a1s1 = sess.draftSets.find((s) => s.slotIndex === 0 && !s.completed)!
+    sess = await logDraftSet(a1s1.id, 1_000_000)
+    expect(sess.activeSlotIndex).toBe(1)
+    expect(sess.restTimerEndAt).toBeNull()
+    expect(sess.restDurationSeconds).toBe(0)
+
+    // Mid-session swap of A2 preserves supersetGroup on both active session and saved routine
+    sess = await replaceSessionSlot(1, 'dumbbell_one_arm_row', true, gym, 'lb')
+    expect(sess.slots?.[1].supersetGroup).toBe('ss_1')
+    const savedRoutine = (await listRoutines()).find((r) => r.id === routine.id)
+    expect(savedRoutine?.slots[1].supersetGroup).toBe('ss_1')
+
+    // Log swapped A2 Set 1 -> starts 90s rest timer and cues A1 as next
+    const a2s1 = sess.draftSets.find((s) => s.slotIndex === 1 && !s.completed)!
+    sess = await logDraftSet(a2s1.id, 1_060_000)
+    expect(sess.activeSlotIndex).toBe(0)
+    expect(sess.restTimerEndAt).toBe(new Date(1_060_000 + 90_000).toISOString())
+
+    // Round 2: log A1 Set 2 early while rest timer is still ticking -> clears rest timer and jumps to A2
+    const a1s2 = sess.draftSets.find((s) => s.slotIndex === 0 && !s.completed)!
+    sess = await logDraftSet(a1s2.id, 1_080_000)
+    expect(sess.activeSlotIndex).toBe(1)
+    expect(sess.restTimerEndAt).toBeNull()
+
+    // Log A2 Set 2 -> pair finished -> advances to solo slot 2 with rest timer
+    const a2s2 = sess.draftSets.find((s) => s.slotIndex === 1 && !s.completed)!
+    sess = await logDraftSet(a2s2.id, 1_120_000)
+    expect(sess.activeSlotIndex).toBe(2)
+    expect(sess.restTimerEndAt).toBe(new Date(1_120_000 + 90_000).toISOString())
+  })
 })

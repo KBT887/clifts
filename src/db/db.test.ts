@@ -33,9 +33,19 @@ describe('persistence', () => {
 })
 
 describe('backup', () => {
-  it('round trips every table', async () => {
+  it('round trips every table including supersetGroup and restores older backups without it', async () => {
     await updateSettings({ theme: 'light' })
     await db.exercises.add({ id: 'bench', name: 'Bench Press', aliases: [], equipment: 'barbell', requiredEquipment: ['barbell', 'flat_bench'], loadMode: 'external', progressionCategory: 'upper_compound', primaryMuscles: ['chest'], secondaryMuscles: [], defaultRepRange: { min: 5, max: 8 }, defaultRestSeconds: 180, cues: null, isCustom: false })
+    await db.routines.add({
+      id: 'r1',
+      name: 'Paired Upper',
+      isTemplate: false,
+      scheduleDays: [0],
+      slots: [
+        { exerciseId: 'bench', order: 0, targetSets: 3, repMin: 6, repMax: 8, restSeconds: 120, supersetGroup: 'ss_1' },
+        { exerciseId: 'bench', order: 1, targetSets: 3, repMin: 8, repMax: 12, restSeconds: 90, supersetGroup: 'ss_1' },
+      ],
+    })
     await db.loggedSets.add(set('a'))
     const blob = await exportBackupJson()
     const parsed = JSON.parse(await text(blob))
@@ -45,6 +55,13 @@ describe('backup', () => {
     await importBackupJson(blob)
     expect((await getSettings()).theme).toBe('light')
     expect(await db.loggedSets.get('a')).toEqual(set('a'))
+    expect((await db.routines.get('r1'))?.slots.map((s) => s.supersetGroup)).toEqual(['ss_1', 'ss_1'])
+
+    // Older backup with no supersetGroup field restores cleanly
+    const legacy = JSON.parse(await text(blob))
+    legacy.tables.routines[0].slots.forEach((sl: Record<string, unknown>) => delete sl.supersetGroup)
+    await importBackupJson(file(legacy))
+    expect((await db.routines.get('r1'))?.slots.every((s) => s.supersetGroup === undefined)).toBe(true)
   })
 
   it('rejects bad files and leaves data intact', async () => {

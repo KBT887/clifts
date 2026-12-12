@@ -14,6 +14,7 @@ import {
   STARTER_REASON,
   firstWeight,
 } from '../lib/progression'
+import { cleanSupersets, nextSupersetAction } from '../lib/supersets'
 import { displayWeightIn, makeStoredWeight, type Unit } from '../lib/units'
 import { getActiveGymProfile } from './gym'
 import type { Settings } from './index'
@@ -198,8 +199,9 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
     const draftSets: DraftSet[] = []
 
     // No plan yet: the first-visit sample day, built like any routine (history or light start, never fake weights).
-    const ordered: readonly Pick<RoutineSlot, 'exerciseId' | 'targetSets' | 'repMin' | 'repMax' | 'restSeconds' | 'incrementOverrideKg'>[] =
+    const rawOrdered: readonly Pick<RoutineSlot, 'exerciseId' | 'targetSets' | 'repMin' | 'repMax' | 'restSeconds' | 'incrementOverrideKg' | 'supersetGroup'>[] =
       routine ? [...routine.slots].sort((a, b) => a.order - b.order) : SAMPLE_TODAY.lifts
+    const ordered = cleanSupersets(rawOrdered)
     const ids = [...new Set(ordered.map((sl) => sl.exerciseId))]
     const lastByEx = new Map(await Promise.all(ids.map(async (id) => [id, await lastSessionSets(id)] as const)))
     const gapByEx = new Map(await Promise.all(ids.map(async (id) => [id, await daysSinceTrained(id, new Date(startedAt))] as const)))
@@ -254,6 +256,7 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
         pendingResetWeight,
         tempRepMaxBonus,
         ...(breakFromWeight !== undefined ? { breakFromWeight } : {}),
+        ...(rawSlot.supersetGroup !== undefined ? { supersetGroup: rawSlot.supersetGroup } : {}),
       }
       slots.push(sessionSlot)
       draftSets.push(...buildSlotSets(slotIndex, rawSlot, ex, workingWeight, gym, unit))
@@ -337,22 +340,12 @@ export async function logDraftSet(setId: string, nowMs: number = Date.now()): Pr
 
     const slots = current.slots ?? []
     const currentSlot = slots.find((sl) => sl.slotIndex === target.slotIndex)
-    const remainingInSlot = draftSets.some((s) => s.slotIndex === target.slotIndex && !s.completed)
-    const remainingAnywhere = draftSets.find((s) => !s.completed)
-
-    let nextSlotIndex = current.activeSlotIndex ?? target.slotIndex
-    if (!remainingInSlot && remainingAnywhere) {
-      // Auto-advance to the next slot with uncompleted sets (prefer forward, then wrap).
-      const forward = slots.find(
-        (sl) => sl.slotIndex > target.slotIndex && draftSets.some((s) => s.slotIndex === sl.slotIndex && !s.completed),
-      )
-      const fallback = slots.find((sl) => draftSets.some((s) => s.slotIndex === sl.slotIndex && !s.completed))
-      nextSlotIndex = forward?.slotIndex ?? fallback?.slotIndex ?? nextSlotIndex
-    }
+    const loggedTarget = draftSets.find((s) => s.id === setId)!
+    const action = nextSupersetAction(slots, draftSets, loggedTarget)
 
     let restDurationSeconds = current.restDurationSeconds ?? 0
     let restTimerEndAt = current.restTimerEndAt
-    if (!remainingAnywhere) {
+    if (!action.startRest) {
       restTimerEndAt = null
       restDurationSeconds = 0
     } else if (currentSlot && currentSlot.restSeconds > 0) {
@@ -363,7 +356,7 @@ export async function logDraftSet(setId: string, nowMs: number = Date.now()): Pr
     const next: ActiveSession = {
       ...current,
       draftSets,
-      activeSlotIndex: nextSlotIndex,
+      activeSlotIndex: action.nextSlotIndex,
       restTimerEndAt,
       restDurationSeconds,
     }

@@ -40,6 +40,7 @@ import { SAMPLE_TODAY } from '../data/sample'
 import { cleanFirstName, finishLine, historyFacts, MAX_NAME, restLine } from '../lib/encourage'
 import { newRecord, sessionVolume, streakNote, weeklyStreak, type SetRow } from '../lib/analytics'
 import { nextUp } from '../lib/liveExtras'
+import { supersetLabels } from '../lib/supersets'
 import { makeStoredWeight } from '../lib/units'
 import { dayIndex } from '../lib/week'
 import { primeRestAudio } from '../lib/restTimer'
@@ -123,10 +124,21 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
   const liftById = useMemo(() => new Map(lifts.map((l) => [l.id, l])), [lifts])
 
   const slots = useMemo(() => activeSession?.slots ?? [], [activeSession?.slots])
+  const supersetLabelBySlot = useMemo(() => {
+    const ordered = [...slots].sort((a, b) => a.slotIndex - b.slotIndex)
+    const labels = supersetLabels(ordered)
+    const map = new Map<number, string>()
+    ordered.forEach((sl, i) => {
+      const lbl = labels[i]
+      if (lbl) map.set(sl.slotIndex, lbl)
+    })
+    return map
+  }, [slots])
   const draftSets = useMemo(() => activeSession?.draftSets ?? [], [activeSession?.draftSets])
   const sessionUnit: UnitSystem = activeSession?.unit ?? unit
   const activeSlotIndex = activeSession?.activeSlotIndex ?? 0
   const currentSlot = slots.find((s) => s.slotIndex === activeSlotIndex) ?? slots[0]
+  const currentSupersetLabel = currentSlot ? (supersetLabelBySlot.get(currentSlot.slotIndex) ?? null) : null
 
   useEffect(() => {
     if (!open) return
@@ -188,8 +200,14 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
   }, [restEndAt, sessionStartedAt, lastDone, historyLoad, encourageSettings, liftById, allCompletedCount, draftSets, sessionUnit])
 
   const restNext = useMemo(
-    () => (restEndAt ? nextUp(draftSets, lastDone?.slotIndex ?? null, sessionUnit, (id) => liftById.get(id)) : null),
-    [restEndAt, draftSets, lastDone, sessionUnit, liftById],
+    () =>
+      restEndAt
+        ? nextUp(draftSets, lastDone?.slotIndex ?? null, sessionUnit, (id) => liftById.get(id), {
+            activeSlotIndex,
+            labelOf: (slotIndex) => supersetLabelBySlot.get(slotIndex) ?? null,
+          })
+        : null,
+    [restEndAt, draftSets, lastDone, sessionUnit, liftById, activeSlotIndex, supersetLabelBySlot],
   )
 
   // Finish screen: volume and records. Earlier completed sessions only (the active session is still a draft).
@@ -402,11 +420,15 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                   <ul className="mt-3 divide-y divide-line border-t border-line">
                     {slots.map((sl) => {
                       const ex = liftById.get(sl.exerciseId)
+                      const ssLabel = supersetLabelBySlot.get(sl.slotIndex)
                       const warmDone = draftSets.filter((s) => s.slotIndex === sl.slotIndex && s.completed && s.setType === 'warmup').length
                       const workDone = draftSets.filter((s) => s.slotIndex === sl.slotIndex && s.completed && s.setType !== 'warmup').length
                       return (
                         <li key={sl.slotIndex} className="flex items-baseline justify-between gap-2 py-2.5 last:pb-0">
-                          <span className="min-w-0 truncate t-strong">{ex?.name ?? sl.exerciseId}</span>
+                          <span className="min-w-0 truncate t-strong">
+                            {ssLabel ? `${ssLabel} · ` : ''}
+                            {ex?.name ?? sl.exerciseId}
+                          </span>
                           <span className="shrink-0 t-small text-muted">
                             {warmDone > 0 ? `${warmDone}W + ` : ''}
                             {workDone} {workDone === 1 ? 'set' : 'sets'}
@@ -490,6 +512,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                     const slDone = slSets.length > 0 && slSets.every((s) => s.completed)
                     const selected = sl.slotIndex === currentSlot.slotIndex
                     const exName = liftById.get(sl.exerciseId)?.name ?? sl.exerciseId
+                    const ssLabel = supersetLabelBySlot.get(sl.slotIndex)
                     return (
                       <button
                         key={sl.slotIndex}
@@ -505,7 +528,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                               : 'hover-surface border-line bg-surface text-ink'
                         }`}
                       >
-                        <span>{sl.slotIndex + 1}</span>
+                        <span>{ssLabel ?? sl.slotIndex + 1}</span>
                         {slDone && (
                           <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M2.5 7.5L5.5 10.5L11.5 3.5" />
@@ -521,13 +544,23 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                 <div className="mt-3 flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <h3 className="t-title text-[20px] leading-[24px]">{currentExercise.name}</h3>
-                    <p className="mt-0.5 t-small text-muted">
-                      {activeSet
-                        ? activeSet.setType === 'warmup'
-                          ? 'Warm-up ramp'
-                          : `Set ${Math.min(workingDoneInSlot + 1, workingTotalInSlot)} of ${workingTotalInSlot}`
-                        : `Completed ${workingDoneInSlot} of ${workingTotalInSlot} sets`}
-                      {offDayActive ? ' · Off day (progression frozen)' : ''}
+                    <p className="mt-0.5 flex min-w-0 items-center gap-1.5 t-small text-muted" data-testid="live-set-subtitle">
+                      {currentSupersetLabel && (
+                        <span
+                          data-testid="live-superset-badge"
+                          className="inline-flex h-[18px] shrink-0 items-center rounded-md px-1.5 text-[11px] font-bold leading-none whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--line-strong)]"
+                        >
+                          {currentSupersetLabel} · Superset
+                        </span>
+                      )}
+                      <span className="min-w-0 truncate">
+                        {activeSet
+                          ? activeSet.setType === 'warmup'
+                            ? 'Warm-up ramp'
+                            : `Set ${Math.min(workingDoneInSlot + 1, workingTotalInSlot)} of ${workingTotalInSlot}`
+                          : `Completed ${workingDoneInSlot} of ${workingTotalInSlot} sets`}
+                        {offDayActive ? ' · Off day (progression frozen)' : ''}
+                      </span>
                     </p>
                   </div>
                   <Button variant="small" className="shrink-0" onClick={() => setCuesOpen(true)}>

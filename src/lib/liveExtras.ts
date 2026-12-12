@@ -26,21 +26,43 @@ function weightText(weight: number | null, unit: Unit, lift: NextLift | undefine
   return `${weight} ${unit}${lift?.equipment === 'dumbbell' && lift.loadMode === 'external' ? ' ea' : ''}`
 }
 
+export interface NextUpOptions {
+  activeSlotIndex?: number
+  labelOf?: (slotIndex: number) => string | null
+}
+
 /**
  * The line shown while resting: the next pending set after the one just logged (`fromSlot`).
- * Same lift: "Next: Set 3 · 185 lb x 6". Another lift: "Next: Lift name, set 1". Nothing pending: null.
+ * Same lift: "Next: Set 3 · 185 lb x 6". Another lift: "Next: Lift name, set 1".
+ * Paired superset partner: "Up next: A1 Lift name, set 2". Nothing pending: null.
  */
-export function nextUp(draftSets: readonly DraftSet[], fromSlot: number | null, unit: Unit, liftOf: (exerciseId: string) => NextLift | undefined): string | null {
+export function nextUp(
+  draftSets: readonly DraftSet[],
+  fromSlot: number | null,
+  unit: Unit,
+  liftOf: (exerciseId: string) => NextLift | undefined,
+  opts?: NextUpOptions,
+): string | null {
   const pending = draftSets.filter((s) => !s.completed)
   const slots = [...new Set(pending.map((s) => s.slotIndex))].sort((a, b) => a - b)
-  // Stay on the current lift while it has sets left; otherwise the next lift up, wrapping to an earlier one.
-  const slot = fromSlot !== null && slots.includes(fromSlot) ? fromSlot : (slots.find((i) => fromSlot === null || i > fromSlot) ?? slots[0])
+  // Follow activeSlotIndex when it still has pending sets (e.g. superset resting after A2 with A1 cued next);
+  // otherwise stay on the current lift while it has sets left, or advance to the next pending lift.
+  const slot =
+    opts?.activeSlotIndex !== undefined && slots.includes(opts.activeSlotIndex)
+      ? opts.activeSlotIndex
+      : fromSlot !== null && slots.includes(fromSlot)
+        ? fromSlot
+        : (slots.find((i) => fromSlot === null || i > fromSlot) ?? slots[0])
   if (slot === undefined) return null
   const next = pending.filter((s) => s.slotIndex === slot).sort((a, b) => a.setOrder - b.setOrder)[0]
   const lift = liftOf(next.exerciseId)
   const inSlot = draftSets.filter((s) => s.slotIndex === slot).sort((a, b) => a.setOrder - b.setOrder)
   const label = next.setType === 'warmup' ? 'warm-up' : `set ${inSlot.filter((s) => s.setType !== 'warmup').findIndex((s) => s.id === next.id) + 1}`
-  if (slot !== fromSlot) return `Next: ${lift?.name ?? 'Next lift'}, ${label}`
+  if (slot !== fromSlot) {
+    const ssLabel = opts?.labelOf?.(slot)
+    if (ssLabel) return `Up next: ${ssLabel} ${lift?.name ?? 'Next lift'}, ${label}`
+    return `Next: ${lift?.name ?? 'Next lift'}, ${label}`
+  }
   const load = weightText(next.weight, unit, lift)
   const text = `${label[0].toUpperCase()}${label.slice(1)}`
   return `Next: ${text} · ${load ? `${load} × ${next.reps}` : `${next.reps} reps`}`

@@ -5,6 +5,7 @@ import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
 import { DAY_NAMES } from '../lib/week'
 import { primaryEquipmentId } from '../lib/liftEquipment'
+import { cleanSupersets, pairActionForSlot, supersetLabels, togglePairWithNext } from '../lib/supersets'
 import { FULL_DAY_NAMES } from './routine/days'
 import { SlotCard, type DraftSlot } from './routine/SlotCard'
 
@@ -25,22 +26,21 @@ let slotUidCounter = 0
 const makeUid = () => `slot_${++slotUidCounter}`
 
 function toDraftSlots(slots: readonly RoutineSlot[]): DraftSlot[] {
-  return [...slots]
-    .sort((a, b) => a.order - b.order)
-    .map((s) => ({ ...s, uid: makeUid() }))
+  return cleanSupersets([...slots].sort((a, b) => a.order - b.order)).map((s) => ({ ...s, uid: makeUid() }))
 }
 
 function serializeDraft(name: string, scheduleDays: readonly number[], slots: readonly RoutineSlot[]): string {
   return JSON.stringify({
     name,
     scheduleDays: [...scheduleDays].sort((a, b) => a - b),
-    slots: slots.map((s) => ({
+    slots: cleanSupersets(slots).map((s) => ({
       exerciseId: s.exerciseId,
       targetSets: s.targetSets,
       repMin: s.repMin,
       repMax: s.repMax,
       restSeconds: s.restSeconds,
       incrementOverrideKg: s.incrementOverrideKg,
+      supersetGroup: s.supersetGroup,
     })),
   })
 }
@@ -119,13 +119,19 @@ function RoutineForm({
       const next = [...prev]
       const [item] = next.splice(index, 1)
       next.splice(target, 0, item)
-      return next
+      return cleanSupersets(next)
     })
   }
 
   const removeSlot = (uid: string) => {
-    setSlots((prev) => prev.filter((s) => s.uid !== uid))
+    setSlots((prev) => cleanSupersets(prev.filter((s) => s.uid !== uid)))
   }
+
+  const togglePair = (index: number) => {
+    setSlots((prev) => togglePairWithNext(prev, index))
+  }
+
+  const slotLabels = useMemo(() => supersetLabels(slots), [slots])
 
   const openPicker = () => {
     onOpenPicker((lift) => {
@@ -151,7 +157,7 @@ function RoutineForm({
     setError(null)
     setSaving(true)
     try {
-      const payloadSlots: RoutineSlot[] = slots.map((s, index) => {
+      const payloadSlots: RoutineSlot[] = cleanSupersets(slots).map((s, index) => {
         const slot: RoutineSlot = {
           exerciseId: s.exerciseId,
           order: index,
@@ -161,6 +167,7 @@ function RoutineForm({
           restSeconds: s.restSeconds,
         }
         if (s.incrementOverrideKg !== undefined) slot.incrementOverrideKg = s.incrementOverrideKg
+        if (s.supersetGroup !== undefined) slot.supersetGroup = s.supersetGroup
         return slot
       })
       await saveRoutine({
@@ -253,9 +260,11 @@ function RoutineForm({
         {slots.length === 0 ? (
           <p className="mt-2 t-body text-muted">No lifts yet. Add lifts now, or save and fill it in later.</p>
         ) : (
-          <ol className="mt-3 flex flex-col gap-3">
+          <ol className="mt-3 flex flex-col">
             {slots.map((slot, index) => {
               const lift = liftsById.get(slot.exerciseId)
+              const nextSlot = slots[index + 1]
+              const nextLift = nextSlot ? liftsById.get(nextSlot.exerciseId) : undefined
               return (
                 <SlotCard
                   key={slot.uid}
@@ -264,6 +273,10 @@ function RoutineForm({
                   total={slots.length}
                   name={lift?.name ?? 'Unknown lift'}
                   equipmentId={primaryEquipmentId(lift)}
+                  supersetLabel={slotLabels[index]}
+                  pairAction={pairActionForSlot(slots, index)}
+                  nextName={nextLift?.name}
+                  onTogglePair={() => togglePair(index)}
                   onChange={(patch) => updateSlot(slot.uid, patch)}
                   onMoveUp={() => moveSlot(index, -1)}
                   onMoveDown={() => moveSlot(index, 1)}
