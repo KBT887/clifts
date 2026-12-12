@@ -7,7 +7,7 @@ const M = { l: 46, r: 14, t: 12, b: 30 }
 const date = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' })
 
 /** Hand-drawn trend line with the One sweep progress gradient; grey grid, no chart library. */
-export function TrendChart({ points, unitLabel, label }: { points: readonly Point[]; unitLabel: string; label: string }) {
+export function TrendChart({ points, unitLabel, label, noun = ['session', 'sessions'] }: { points: readonly Point[]; unitLabel: string; label: string; noun?: readonly [string, string] }) {
   const gradId = useId()
   const vals = points.map((p) => p.value)
   const lo = Math.floor(Math.min(...vals))
@@ -21,7 +21,7 @@ export function TrendChart({ points, unitLabel, label }: { points: readonly Poin
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.value).toFixed(1)}`).join('')
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}: ${points.length} ${points.length === 1 ? 'session' : 'sessions'}, latest ${last.value} ${unitLabel}`} className="block h-auto w-full">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}: ${points.length} ${noun[points.length === 1 ? 0 : 1]}, latest ${last.value} ${unitLabel}`} className="block h-auto w-full">
       <defs>
         <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
           <stop offset="0%" stopColor="#ff6b63" />

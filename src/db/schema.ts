@@ -140,6 +140,17 @@ export interface ProgressionState {
   lastEvaluatedSessionId: string | null
   reasonSummary: string
 }
+export type BodyKind = 'weight' | 'waist' | 'chest' | 'hips' | 'arm' | 'thigh'
+/** One body log entry. `value` is canonical (kg for weight, cm for lengths); typedValue/typedUnit are what was entered. */
+export interface BodyEntry {
+  id: string
+  kind: BodyKind
+  date: string // local YYYY-MM-DD
+  value: number
+  typedValue: number
+  typedUnit: 'lb' | 'kg' | 'in' | 'cm'
+  createdAt: string
+}
 
 /** Table name -> primary key field. Also drives backup validation. */
 export const PRIMARY_KEYS = {
@@ -151,6 +162,7 @@ export const PRIMARY_KEYS = {
   sessions: 'id',
   loggedSets: 'id',
   progressionState: 'stateKey',
+  bodyLog: 'id',
 } as const
 export type TableName = keyof typeof PRIMARY_KEYS
 export const TABLE_NAMES = Object.keys(PRIMARY_KEYS) as TableName[]
@@ -164,6 +176,7 @@ export class CLiftsDB extends Dexie {
   declare sessions: Table<Session, string>
   declare loggedSets: Table<LoggedSet, string>
   declare progressionState: Table<ProgressionState, string>
+  declare bodyLog: Table<BodyEntry, string>
 
   constructor() {
     super('CLiftsDB', { chromeTransactionDurability: 'strict' })
@@ -177,6 +190,9 @@ export class CLiftsDB extends Dexie {
       loggedSets: 'id, sessionId, [exerciseId+completedAt]',
       progressionState: 'stateKey, exerciseId',
     })
+    // v2 only adds a table; Dexie keeps every v1 table and row as they are.
+    // Only the key is indexed: the log is read whole (a few rows a week) and grouped in memory.
+    this.version(2).stores({ bodyLog: 'id' })
   }
 }
 
