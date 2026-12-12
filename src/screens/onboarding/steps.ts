@@ -22,7 +22,7 @@ export interface OnboardingAnswers {
   gymId: string | null
 }
 
-export type StepId = 'days' | 'experience' | 'goal' | 'gym'
+export type StepId = 'days' | 'experience' | 'goal' | 'gym' | 'name'
 
 export interface SurveyStep {
   id: StepId
@@ -30,12 +30,13 @@ export interface SurveyStep {
   isComplete: (answers: OnboardingAnswers, resolvedGymId: string | null) => boolean
 }
 
-/** Ordered survey steps: four training inputs (spec §11.3 allows 4 Routine Matcher taps; workout length stays a preview chip). */
+/** Ordered survey steps: four training inputs followed by optional first name for coach greetings. */
 export const SURVEY_STEPS: readonly SurveyStep[] = [
   { id: 'days', question: 'How many days a week?', isComplete: (a) => a.days !== null },
   { id: 'experience', question: 'How much have you lifted?', isComplete: (a) => a.experience !== null },
   { id: 'goal', question: 'What is the priority?', isComplete: (a) => a.goal !== null },
   { id: 'gym', question: 'Where do you train?', isComplete: (_a, resolvedGymId) => resolvedGymId !== null },
+  { id: 'name', question: 'What should your coach call you?', isComplete: () => true },
 ]
 
 export interface ChoiceOption<T extends string> {
