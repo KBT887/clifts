@@ -165,6 +165,12 @@ export interface ProgressPhoto {
   bytes: number // image.size
 }
 
+/** One note a person keeps on a lift ("seat height 4"), keyed by the lift id. Its own table so re-seeding lifts never touches it. */
+export interface LiftNote {
+  id: string // the exercise id
+  note: string // trimmed, 1 to 280 characters
+}
+
 /**
  * Table name -> primary key field. Drives backup export and validation for every table listed.
  * progressPhotos is left out on purpose: photos are never in the backup file, so import leaves them alone,
@@ -180,6 +186,7 @@ export const PRIMARY_KEYS = {
   loggedSets: 'id',
   progressionState: 'stateKey',
   bodyLog: 'id',
+  liftNotes: 'id',
 } as const
 export type TableName = keyof typeof PRIMARY_KEYS
 export const TABLE_NAMES = Object.keys(PRIMARY_KEYS) as TableName[]
@@ -195,6 +202,7 @@ export class CLiftsDB extends Dexie {
   declare progressionState: Table<ProgressionState, string>
   declare bodyLog: Table<BodyEntry, string>
   declare progressPhotos: Table<ProgressPhoto, string>
+  declare liftNotes: Table<LiftNote, string>
 
   constructor() {
     super('CLiftsDB', { chromeTransactionDurability: 'strict' })
@@ -213,6 +221,8 @@ export class CLiftsDB extends Dexie {
     this.version(2).stores({ bodyLog: 'id' })
     // v3 only adds the photo table (not in PRIMARY_KEYS, so never in the backup). Sorted in memory, so only the key is indexed.
     this.version(3).stores({ progressPhotos: 'id' })
+    // v4 only adds the lift notes table (in PRIMARY_KEYS, so in the backup). Read by id, so only the key is indexed.
+    this.version(4).stores({ liftNotes: 'id' })
   }
 }
 

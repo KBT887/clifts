@@ -116,5 +116,8 @@ export async function deleteCustomLift(id: string): Promise<void> {
   if (routine) throw new Error(`"${row.name}" is used in the routine "${routine.name}". Remove it from the routine first.`)
   const logged = await db.loggedSets.where('[exerciseId+completedAt]').between([id, Dexie.minKey], [id, Dexie.maxKey]).count()
   if (logged > 0) throw new Error(`"${row.name}" has logged sets, so deleting it would break your history. Rename it instead.`)
-  await db.exercises.delete(id)
+  await db.transaction('rw', db.exercises, db.liftNotes, async () => {
+    await db.exercises.delete(id)
+    await db.liftNotes.delete(id) // a note never outlives its custom lift
+  })
 }

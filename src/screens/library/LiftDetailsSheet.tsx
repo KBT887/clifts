@@ -12,6 +12,7 @@ import type { MuscleId } from '../../data/muscles'
 import { deleteCustomLift, getSettings, useLive, type BodyFigure, type CoachChoice, type Exercise } from '../../db'
 import { DemoFrame } from './DemoFrame'
 import { equipmentName, formatGuidance, muscleName } from './filter'
+import { LiftNoteBlock } from './LiftNoteBlock'
 
 const LiftDemo = lazy(() => import('./LiftDemo'))
 
@@ -211,6 +212,8 @@ export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure, 
               </div>
             </div>
           )}
+
+          <LiftNoteBlock key={lift.id} exerciseId={lift.id} />
 
           {coaching && (
             <section className="rounded-xl border border-line bg-canvas p-3.5" aria-labelledby="researched-coaching-title">

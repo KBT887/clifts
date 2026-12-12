@@ -104,7 +104,7 @@ describe('upgrade from version 2', () => {
     v2.close()
 
     await db.open()
-    expect(db.verno).toBe(3)
+    expect(db.verno).toBe(4)
     expect(await db.bodyLog.toArray()).toEqual([body])
     expect(await db.settings.get('unitSystem')).toEqual({ key: 'unitSystem', value: 'kg' })
     expect(await db.progressPhotos.count()).toBe(0)

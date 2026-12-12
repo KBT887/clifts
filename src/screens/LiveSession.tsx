@@ -34,6 +34,7 @@ import {
   type UnitSystem,
 } from '../db'
 import { listWorkoutDates } from '../db/history'
+import { getLiftNote } from '../db/liftNotes'
 import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY } from '../data/sample'
 import { cleanFirstName, finishLine, historyFacts, MAX_NAME, restLine } from '../lib/encourage'
@@ -132,6 +133,8 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
     bodyRef.current?.closest('dialog')?.scrollTo({ top: 0 })
   }, [open, activeSlotIndex])
   const currentExercise = currentSlot ? liftById.get(currentSlot.exerciseId) : undefined
+  const currentLiftId = currentExercise?.id
+  const liftNote = useLive(() => (currentLiftId ? getLiftNote(currentLiftId) : Promise.resolve(undefined)), [currentLiftId])
   const [frontFigure, backFigure] = figure ? FIGURE_PAIR[figure] : []
   const muscleLevels = useMemo(() => {
     const m: Partial<Record<MuscleId, number>> = {}
@@ -547,7 +550,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                     type="button"
                     data-testid="live-muscle-card"
                     onClick={() => setCuesOpen(true)}
-                    aria-label={`Target muscles: ${muscleLabels.summary}. Open form cues`}
+                    aria-label={`Target muscles: ${muscleLabels.summary}.${liftNote ? ` Your note: ${liftNote}.` : ''} Open form cues`}
                     className="press hover-surface mt-2.5 flex min-h-12 w-full items-center gap-3 rounded-xl border border-line bg-surface p-2.5 text-left"
                   >
                     <span className="flex shrink-0 items-center gap-1 rounded-lg bg-canvas px-2 py-1.5" aria-hidden="true">
@@ -575,8 +578,8 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                       {muscleLabels.primary && muscleLabels.secondary && (
                         <span className="t-small leading-[17px] text-muted">Secondary: {muscleLabels.secondary}</span>
                       )}
-                      <span className="mt-0.5 line-clamp-2 t-small text-muted">
-                        {currentExercise.cues?.setup ?? 'Tap for form cues and setup.'}
+                      <span className="mt-0.5 line-clamp-2 break-words t-small text-muted">
+                        {liftNote ? `Note: ${liftNote}` : (currentExercise.cues?.setup ?? 'Tap for form cues and setup.')}
                       </span>
                     </span>
                   </button>
