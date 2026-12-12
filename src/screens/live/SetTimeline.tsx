@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { listExerciseHistory, useLive, type DraftSet, type Exercise, type GymProfile, type SessionSlot, type SetType, type UnitSystem } from '../../db'
 import { formatWeightShort, lastTimeLabels } from './lastTime'
 import { nextPopTrack, startPopTrack } from './justLogged'
 import { MAX_LOGGABLE_WEIGHT, stepWeight, weightStepHint } from '../../lib/progression'
+import { RECORD_LABEL, setRecords, type RecordKind } from '../../lib/setRecords'
+import { listPriorSets } from './priorSets'
 
 const TYPE_CYCLE: readonly SetType[] = ['working', 'failure', 'drop', 'warmup']
 const TYPE_NAME: Record<SetType, string> = {
@@ -65,6 +67,13 @@ export function SetTimeline({
     [exercise.id],
   )
   const lastLabels = lastTimeLabels(prevSets ?? [], sets, unit, exercise)
+
+  // All earlier sets of this lift, read once when the lift becomes active; tagged so a stale result for the previous lift is never used.
+  const prior = useLive(() => listPriorSets(exercise.id).then((rows) => ({ id: exercise.id, rows })).catch(() => ({ id: exercise.id, rows: [] })), [exercise.id])
+  const records = useMemo(
+    () => (prior?.id === exercise.id ? setRecords(prior.rows, sets, exercise, unit) : new Map<string, RecordKind>()),
+    [prior, exercise, sets, unit],
+  )
 
   const effectiveMax = slot.repMax + slot.tempRepMaxBonus
   const targetRepText =
@@ -337,6 +346,15 @@ export function SetTimeline({
               >
                 <span>
                   {rowTitle}
+                  {records.has(set.id) && (
+                    <span
+                      role="img"
+                      aria-label={`Record: ${RECORD_LABEL[records.get(set.id)!].toLowerCase()}`}
+                      className="record-tag ml-2 inline-block rounded-md px-1.5 align-middle t-small font-semibold leading-[18px] whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--text-ink)]"
+                    >
+                      {RECORD_LABEL[records.get(set.id)!]}
+                    </span>
+                  )}
                   {lastLabels.has(set.id) && <span className="block t-small font-normal text-muted">{lastLabels.get(set.id)}</span>}
                 </span>
                 <span className={isWarm ? 'font-semibold' : 'font-bold'}>
