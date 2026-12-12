@@ -785,7 +785,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
         currentExercise={currentExercise}
         allLifts={lifts}
         gym={gym}
-        canPersistRoutine={Boolean(activeSession?.routineId)}
+        canPersistRoutine={Boolean(activeSession?.routineId && activeSession.routineId !== 'adhoc_today')}
         onConfirm={(newId, persist) => {
           if (!currentSlot) return
           void runMutation(() => replaceSessionSlot(currentSlot.slotIndex, newId, persist, gym, sessionUnit))

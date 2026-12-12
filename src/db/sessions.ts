@@ -264,7 +264,7 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
 
     const session: ActiveSession = {
       id: 'current',
-      routineId: routine?.id ?? null,
+      routineId: routine && routine.id !== 'adhoc_today' ? routine.id : null,
       routineSnapshotName: routine?.name ?? SAMPLE_TODAY.title,
       startedAt,
       isOffDayFrozen: false,

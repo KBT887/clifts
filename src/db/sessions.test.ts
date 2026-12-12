@@ -365,4 +365,40 @@ describe('live session persistence and atomic progression commits', () => {
     expect(sess.activeSlotIndex).toBe(2)
     expect(sess.restTimerEndAt).toBe(new Date(1_120_000 + 90_000).toISOString())
   })
+
+  it('starts an adhoc_today routine without touching saved routines and discards cleanly with 0 logged sets', async () => {
+    const gym = (await getActiveGymProfile())!
+    const saved = await saveRoutine({
+      name: 'Upper A',
+      scheduleDays: [0],
+      slots: [
+        { exerciseId: 'barbell_bench_press', order: 0, targetSets: 3, repMin: 5, repMax: 8, restSeconds: 180 },
+        { exerciseId: 'pull_up', order: 1, targetSets: 3, repMin: 5, repMax: 8, restSeconds: 150 },
+      ],
+    })
+
+    const adhoc = {
+      id: 'adhoc_today',
+      name: 'Upper body',
+      isTemplate: false,
+      scheduleDays: [],
+      slots: [
+        { exerciseId: 'barbell_bench_press', order: 0, targetSets: 2, repMin: 5, repMax: 8, restSeconds: 120 },
+        { exerciseId: 'barbell_bent_over_row', order: 1, targetSets: 2, repMin: 6, repMax: 10, restSeconds: 120 },
+      ],
+    }
+
+    const started = await startActiveSession({ routine: adhoc, gym, unit: 'lb' })
+    expect(started.routineId).toBeNull()
+    expect(started.routineSnapshotName).toBe('Upper body')
+    expect(started.slots?.map((s) => s.exerciseId)).toEqual(['barbell_bench_press', 'barbell_bent_over_row'])
+
+    // Even a swap call with persistToRoutine=true never modifies saved routines.
+    await replaceSessionSlot(0, 'dumbbell_bench_press', true, gym, 'lb')
+    const afterSwap = await listRoutines()
+    expect(afterSwap).toEqual([saved])
+
+    await discardActiveSession()
+    expect(await getActiveSession()).toBeUndefined()
+  })
 })

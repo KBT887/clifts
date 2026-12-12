@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   DEFAULT_SETTINGS,
+  discardActiveSession,
   getActiveSession,
   getSettings,
   listRoutines,
@@ -54,6 +55,7 @@ export default function App() {
   const [gateOpen, setGateOpen] = useState(false)
   const [liveMode, setLiveMode] = useState<'auto' | 'open' | 'closed'>('auto')
   const [liveMountedUser, setLiveMountedUser] = useState(false)
+  const [adhocRoutine, setAdhocRoutine] = useState<Routine | null>(null)
   const [afterFinish, setAfterFinish] = useState<Settings | null>(null)
   const [legal, setLegal] = useState(legalFromHash)
   const [panel, setPanel] = useState(panelFromHash)
@@ -80,6 +82,7 @@ export default function App() {
 
   const closeLive = () => {
     setLiveMode('closed')
+    setAdhocRoutine(null)
     const before = settings.completedWorkoutsCount
     void getSettings().then((fresh) => {
       setSettings(fresh)
@@ -87,6 +90,16 @@ export default function App() {
       if (fresh.completedWorkoutsCount > before) setAfterFinish(fresh)
     })
   }
+
+  const startAdhocWorkout = (r: Routine) =>
+    requireLegal(() => {
+      setAdhocRoutine(r)
+      if (activeSession && activeLoggedCount === 0) {
+        void discardActiveSession().finally(openLive)
+      } else {
+        openLive()
+      }
+    })
 
   // Leaving the builder in any way (close, build my own, save) ends the first open for good.
   const endFirstOpen = () => {
@@ -194,6 +207,7 @@ export default function App() {
             onOpenGym={() => openPanel('gym')}
             onOpenPlan={() => openPanel('plan')}
             onOpenBuild={() => openPanel('build')}
+            onStartAdhocWorkout={startAdhocWorkout}
             onResumeWorkout={openLive}
           />
         ) : tab === 'body' ? (
@@ -232,7 +246,7 @@ export default function App() {
           <LiveSession
             open={liveOpen}
             onClose={closeLive}
-            routine={currentRoutine}
+            routine={adhocRoutine ?? currentRoutine}
             unit={settings.unitSystem}
             requireLegal={requireLegal}
           />
