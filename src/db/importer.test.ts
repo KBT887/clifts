@@ -161,7 +161,8 @@ describe('importWorkouts', () => {
       currentUnit: 'lb' as const, consecutiveMissCount: 0, pendingResetConfirm: false, tempRepMaxBonus: 0, lastEvaluatedSessionId: null, reasonSummary: 'live',
     }
     await db.progressionState.put(live)
-    const again = await startActiveSession({ routine, gym, unit: 'lb' })
+    // Started days after the import, so the after-break lighter start (from 14 days away) stays out of this check.
+    const again = await startActiveSession({ routine, gym, unit: 'lb', nowIso: '2024-01-20T12:00:00' })
     expect([first(again, 0), again.slots?.[0].reasonSummary]).toEqual([175, 'live'])
     expect(await db.progressionState.get(live.stateKey)).toEqual(live)
   })

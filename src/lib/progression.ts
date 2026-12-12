@@ -325,6 +325,39 @@ export function computeResetWeight(
   return stepWeight(current, -1, exercise, gym, unit)
 }
 
+/**
+ * One-off lighter start after `gapDays` away from a lift: 10% from 14 days, 20% from 28 (more assistance for
+ * assisted lifts), gym-rounded and never under the lightest loadable weight. Null when nothing changes.
+ */
+export function breakRestart(
+  current: number,
+  gapDays: number,
+  exercise: Pick<Exercise, 'name' | 'equipment' | 'loadMode' | 'progressionCategory'>,
+  gym: GymProfile,
+  unit: Unit,
+): { weight: number; reason: string } | null {
+  const pct = gapDays >= 28 ? 20 : gapDays >= 14 ? 10 : 0
+  if (!pct) return null
+  const f = pct / 100
+  const assisted = exercise.loadMode === 'assisted'
+  let w: number
+  if (assisted) {
+    const step = unit === 'lb' ? 5 : 2.5
+    w = roundToStep(Math.min(MAX_LOGGABLE_WEIGHT[unit], Math.max(current + step, current * (1 + f))), step, 'up')
+  } else if (exercise.loadMode === 'bodyweight_plus_extra') {
+    const step = fallbackStep(exercise, unit)
+    w = clean(Math.max(0, Math.min(roundToStep(current * (1 - f), step, 'nearest'), current - step)))
+  } else {
+    w = roundToGymWeight(current * (1 - f), exercise, gym, unit, 'nearest')
+    if (w >= current) w = stepWeight(current, -1, exercise, gym, unit)
+    w = Math.max(w, stepWeight(null, 1, exercise, gym, unit))
+  }
+  if (assisted ? w <= current : w >= current) return null
+  const how = assisted ? `with ${pct}% more assistance` : `${pct}% lighter`
+  const name = exercise.name.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())
+  return { weight: w, reason: `${gapDays} days since your last ${name}. Starting ${how} today; change it if it feels easy.` }
+}
+
 export interface WarmupSetSpec {
   weight: number
   reps: number
@@ -362,6 +395,8 @@ export interface EvaluateProgressionInput {
   prevState: ProgressionState | null
   loggedSets: readonly Pick<LoggedSet, 'setType' | 'weightKg' | 'displayWeight' | 'loggedUnit' | 'reps' | 'isOffDayFrozen'>[]
   isOffDayFrozen: boolean
+  /** Target before a lighter after-break start (session unit); absent when the slot was not lightened. */
+  breakFromWeight?: number
 }
 
 export type ProgressionOutcome = 'no_sets' | 'frozen' | 'increase' | 'bonus_reps' | 'hold' | 'miss' | 'reset_pending'
@@ -441,6 +476,20 @@ export function evaluateProgression(input: EvaluateProgressionInput): EvaluatePr
   }
 
   const prevBonus = prevState?.tempRepMaxBonus ?? 0
+  const from = input.breakFromWeight
+  // A lighter after-break day: no increase, no miss, back to the old target next time. At or past it: a normal day.
+  if (from !== undefined && (exercise.loadMode === 'assisted' ? maxWeight > from : minWeight < from)) {
+    return {
+      outcome: 'hold',
+      nextState: makeState(exercise.id, slot, from, unit, {
+        consecutiveMissCount: prevState?.consecutiveMissCount ?? 0,
+        pendingResetConfirm: false,
+        tempRepMaxBonus: prevBonus,
+        sessionId,
+        reasonSummary: `Lighter restart done. Back to ${from} ${unit}${exercise.loadMode === 'assisted' ? ' assist' : ea} next time.`,
+      }),
+    }
+  }
   const effectiveMax = slot.repMax + prevBonus
   const missed = evaluated.some((s) => s.reps < slot.repMin)
 
