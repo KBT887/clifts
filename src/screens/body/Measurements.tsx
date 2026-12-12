@@ -7,6 +7,7 @@ import { Segmented } from '../../components/Segmented'
 import { inRange, type Range } from '../../lib/analytics'
 import { TrendChart } from '../progress/TrendChart'
 import { BodyEntrySheet } from './BodyEntrySheet'
+import { Photos } from './Photos'
 
 const RANGES: readonly [Range, string][] = [['1M', '1M'], ['3M', '3M'], ['1Y', '1Y'], ['All', 'All']]
 const LENGTHS = BODY_KINDS.filter((k) => k !== 'weight')
@@ -108,6 +109,8 @@ export function Measurements({ requireLegal }: { requireLegal: RequireLegal }) {
       </section>
 
       <p className="mt-6 t-small text-muted">Stays on this phone.</p>
+
+      <Photos requireLegal={requireLegal} />
 
       {sheet && (
         <BodyEntrySheet
