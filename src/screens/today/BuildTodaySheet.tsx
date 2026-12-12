@@ -3,7 +3,8 @@ import { Button } from '../../components/Button'
 import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
 import { muscleName } from '../../data/muscles'
-import type { Exercise, GymProfile, LoggedSet, Routine } from '../../db/schema'
+import { getSettings, useLive, type Exercise, type GymProfile, type LoggedSet, type Routine } from '../../db'
+import { cleanHidden } from '../live/hiddenSwaps'
 import {
   BUILD_MINUTES,
   FOCUS_OPTIONS,
@@ -71,9 +72,12 @@ export function BuildTodaySheet({
     [plannedRoutine, trimMinutes, lifts],
   )
 
+  const hiddenSwapLifts = useLive(() => getSettings().then((s) => cleanHidden(s.hiddenSwapLifts)).catch(() => [] as string[]), [])
+  const hiddenIds = useMemo(() => new Set(hiddenSwapLifts ?? []), [hiddenSwapLifts])
+
   const built = useMemo(
-    () => buildFreshWorkout({ minutes: buildMinutes, focus, gym, lifts, recentSets, now }),
-    [buildMinutes, focus, gym, lifts, recentSets, now],
+    () => buildFreshWorkout({ minutes: buildMinutes, focus, gym, lifts, recentSets, now, hiddenIds }),
+    [buildMinutes, focus, gym, lifts, recentSets, now, hiddenIds],
   )
 
   const start = (routine: Routine) => {

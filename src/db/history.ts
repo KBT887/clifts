@@ -79,6 +79,11 @@ export async function listLiftsWithHistory(): Promise<string[]> {
   return [...last].sort((a, b) => b[1].localeCompare(a[1])).map(([id]) => id)
 }
 
+/** Minimal timing metadata for all sessions, used to judge historical set records chronologically. */
+export async function listAllSessionTimes(): Promise<Pick<Session, 'id' | 'startedAt' | 'completedAt'>[]> {
+  return (await db.sessions.toArray()).map(({ id, startedAt, completedAt }) => ({ id, startedAt, completedAt }))
+}
+
 export async function listLiftSets(exerciseId: string): Promise<LoggedSet[]> {
   return db.loggedSets.where('[exerciseId+completedAt]').between([exerciseId, ''], [exerciseId, '￿']).toArray()
 }

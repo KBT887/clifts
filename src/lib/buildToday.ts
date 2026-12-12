@@ -30,6 +30,8 @@ export interface BuildFreshInput {
   lifts?: readonly Exercise[]
   recentSets?: readonly LoggedSet[]
   now?: Date
+  /** Optional lift ids the user hid; skipped whenever non-hidden doable lifts are available. */
+  hiddenIds?: ReadonlySet<string>
 }
 
 export interface BuiltWorkout {
@@ -342,7 +344,7 @@ export function buildFreshWorkout(input: BuildFreshInput): BuiltWorkout {
   const statusOf = buildStatusMap(groups)
   const freshnessHint = formatFreshnessHint(recentSets, lifts, now)
 
-  const doable = (
+  const allDoable = (
     input.gym
       ? (() => {
           const avail = availableEquipment(input.gym.equipmentIds)
@@ -351,29 +353,46 @@ export function buildFreshWorkout(input: BuildFreshInput): BuiltWorkout {
       : [...lifts]
   ).sort(canonicalOrder)
 
-  const limit = Math.min(6, Math.max(Math.min(2, doable.length), targetLiftCount(input.minutes)))
+  const hidden = input.hiddenIds && input.hiddenIds.size > 0 ? input.hiddenIds : null
+  const doable = hidden ? allDoable.filter((l) => !hidden.has(l.id)) : allDoable
+
+  const limit = Math.min(6, Math.max(Math.min(2, allDoable.length), targetLiftCount(input.minutes)))
   const picked: Exercise[] = []
   const pickedIds = new Set<string>()
   const coveredPrimary = new Set<MuscleId>()
 
-  if (input.focus === 'fresh') {
-    const freshClean = doable.filter((l) => primaryStatus(l, statusOf) === 'fresh' && !touchesJustWorked(l, statusOf))
-    const freshAny = doable.filter((l) => primaryStatus(l, statusOf) === 'fresh')
-    const recovering = doable.filter((l) => primaryStatus(l, statusOf) === 'recovering')
-    const rest = doable
+  const pickFresh = (pool: readonly Exercise[]) => {
+    if (picked.length >= limit || pool.length === 0) return
+    const freshClean = pool.filter((l) => primaryStatus(l, statusOf) === 'fresh' && !touchesJustWorked(l, statusOf))
+    const freshAny = pool.filter((l) => primaryStatus(l, statusOf) === 'fresh')
+    const recovering = pool.filter((l) => primaryStatus(l, statusOf) === 'recovering')
 
     pickFromPool(freshClean, FRESH_MUSCLE_ORDER, statusOf, picked, pickedIds, coveredPrimary, limit, false)
     pickFromPool(freshAny, FRESH_MUSCLE_ORDER, statusOf, picked, pickedIds, coveredPrimary, limit, false)
     pickFromPool(recovering, FRESH_MUSCLE_ORDER, statusOf, picked, pickedIds, coveredPrimary, limit, false)
-    pickFromPool(rest, FRESH_MUSCLE_ORDER, statusOf, picked, pickedIds, coveredPrimary, limit, false)
+    pickFromPool(pool, FRESH_MUSCLE_ORDER, statusOf, picked, pickedIds, coveredPrimary, limit, false)
+  }
+
+  if (input.focus === 'fresh') {
+    pickFresh(doable)
+    if (hidden && picked.length < limit) pickFresh(allDoable)
   } else {
     const focusOrder = FOCUS_MUSCLES[input.focus]
     const focusSet = new Set<MuscleId>(focusOrder)
     const inFocus = doable.filter((l) => l.primaryMuscles[0] !== undefined && focusSet.has(l.primaryMuscles[0]))
     pickFromPool(inFocus, focusOrder, statusOf, picked, pickedIds, coveredPrimary, limit, true)
+    // Fall back to hidden lifts within the chosen focus before leaving the focus.
+    if (hidden && picked.length < limit) {
+      const inFocusAll = allDoable.filter((l) => l.primaryMuscles[0] !== undefined && focusSet.has(l.primaryMuscles[0]))
+      pickFromPool(inFocusAll, focusOrder, statusOf, picked, pickedIds, coveredPrimary, limit, true)
+    }
     // Only fall back outside the focus if a sparse gym cannot supply at least 2 lifts in that focus.
-    if (picked.length < Math.min(2, doable.length)) {
-      pickFromPool(doable, FRESH_MUSCLE_ORDER, statusOf, picked, pickedIds, coveredPrimary, Math.min(2, doable.length), true)
+    const minNeeded = Math.min(2, allDoable.length)
+    if (picked.length < minNeeded) {
+      pickFromPool(doable, FRESH_MUSCLE_ORDER, statusOf, picked, pickedIds, coveredPrimary, minNeeded, true)
+      if (hidden && picked.length < minNeeded) {
+        pickFromPool(allDoable, FRESH_MUSCLE_ORDER, statusOf, picked, pickedIds, coveredPrimary, minNeeded, true)
+      }
     }
   }
 

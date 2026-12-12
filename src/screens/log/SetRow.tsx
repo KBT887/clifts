@@ -6,6 +6,7 @@ import { Button } from '../../components/Button'
 import { Segmented } from '../../components/Segmented'
 import { Stepper } from '../../components/Stepper'
 import type { UndoAction } from '../../components/UndoToast'
+import { RECORD_LABEL, type RecordKind } from '../../lib/setRecords'
 import { displayWeightIn, type Unit } from '../../lib/units'
 
 const TYPES: readonly [SetType, string][] = [['warmup', 'Warm-up'], ['working', 'Working'], ['drop', 'Drop'], ['failure', 'Failure']]
@@ -16,11 +17,13 @@ export function SetRow({
   set,
   label,
   unit,
+  record,
   onDeleted,
 }: {
   set: LoggedSet
   label: string
   unit: Unit
+  record?: RecordKind
   onDeleted: (action: UndoAction) => void
 }) {
   const shown = displayWeightIn(set, unit)
@@ -33,12 +36,21 @@ export function SetRow({
 
   if (!editing) {
     return (
-      <li className="flex min-h-14 items-center justify-between gap-3 border-b border-line">
-        <span className="t-body">
+      <li className="flex min-h-14 items-center justify-between gap-3 border-b border-line py-2">
+        <span className="min-w-0 t-body">
           <span className="t-num-m">{shown} {unit} x {set.reps}</span>
           <span className="text-muted"> · {label}{(set.setType === 'drop' || set.setType === 'failure') && ` · ${typeName(set.setType)}`}</span>
+          {record && (
+            <span
+              role="img"
+              aria-label={`Record: ${RECORD_LABEL[record].toLowerCase()}`}
+              className="record-tag ml-2 inline-block rounded-md px-1.5 align-middle t-small font-semibold leading-[18px] whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--text-ink)]"
+            >
+              {RECORD_LABEL[record]}
+            </span>
+          )}
         </span>
-        <Button variant="small" aria-label={`Edit ${label.toLowerCase()}`} onClick={() => { setWeight(shown); setReps(set.reps); setType(set.setType); setEditing(true) }}>
+        <Button variant="small" className="shrink-0" aria-label={`Edit ${label.toLowerCase()}`} onClick={() => { setWeight(shown); setReps(set.reps); setType(set.setType); setEditing(true) }}>
           Edit
         </Button>
       </li>

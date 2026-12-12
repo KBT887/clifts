@@ -109,6 +109,7 @@ export function buildMatchInput(
   goal: GoalId,
   equipment: readonly string[],
   tuning: ScheduleTuning,
+  hiddenIds?: ReadonlySet<string>,
 ): MatchInput {
   const savedTuning = normalizeTuning(tuning)
   return {
@@ -116,6 +117,7 @@ export function buildMatchInput(
     goal,
     equipment,
     ...(savedTuning ? { tuning: savedTuning } : {}),
+    ...(hiddenIds && hiddenIds.size > 0 ? { hiddenIds } : {}),
   }
 }
 

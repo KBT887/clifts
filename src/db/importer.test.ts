@@ -4,8 +4,11 @@ import { nameKey } from '../lib/import/match'
 import { HISTORY_REASON, STARTER_REASON } from '../lib/progression'
 import { parseImportCsv, type ImportWorkout } from '../lib/import/parse'
 import { importWorkouts, type LiftChoice } from './importer'
-import { discardActiveSession, ensureGymProfiles, getActiveGymProfile, saveRoutine, seedBuiltInLifts, startActiveSession } from './index'
+import { discardActiveSession, ensureGymProfiles, getActiveGymProfile, listLifts, saveRoutine, seedBuiltInLifts, startActiveSession } from './index'
+import { getLiftNote, MAX_NOTE, saveLiftNote } from './liftNotes'
 import { db } from './schema'
+import { buildRoutineDraft } from '../screens/log/routineDraft'
+import { supersetLabels } from '../lib/supersets'
 import manifestText from '../lib/import/fixtures/manifest.json?raw'
 
 const files = import.meta.glob<string>('../lib/import/fixtures/*.csv', { query: '?raw', import: 'default', eager: true })
@@ -166,5 +169,61 @@ describe('importWorkouts', () => {
     const again = await startActiveSession({ routine, gym, unit: 'lb', nowIso: '2024-01-20T12:00:00' })
     expect([first(again, 0), again.slots?.[0].reasonSummary]).toEqual([175, 'live'])
     expect(await db.progressionState.get(live.stateKey)).toEqual(live)
+  })
+
+  it('imports Strong per-set notes and truncates to MAX_NOTE without overwriting an existing user note', async () => {
+    await saveLiftNote('barbell_back_squat', 'User note stays')
+    const longNote = 'x'.repeat(320)
+    const csv = [
+      STRONG_HEAD,
+      `2024-04-01 18:00:00,"Upper",1h,"Bench Press (Barbell)",1,185,8,0,0,"  Pin 4, eyes under bar  ","",`,
+      `2024-04-01 18:00:00,"Upper",1h,"Squat (Barbell)",1,225,5,0,0,"Imported squat note","",`,
+      `2024-04-01 18:00:00,"Upper",1h,"Bent Over Row (Barbell)",1,155,8,0,0,"${longNote}","",`,
+    ].join('\n')
+    const r = await parse(csv)
+    await importWorkouts({ format: r.format, workouts: r.workouts, unknownUnit: 'lb', halveDumbbells: false, choices: {} })
+
+    expect(await getLiftNote('barbell_bench_press')).toBe('Pin 4, eyes under bar')
+    expect(await getLiftNote('barbell_back_squat')).toBe('User note stays')
+    expect(await getLiftNote('barbell_bent_over_row')).toHaveLength(MAX_NOTE)
+  })
+
+  it('imports Hevy exercise_notes and 2-lift superset_id pairs (round-tripping through buildRoutineDraft) while dropping 3-lift giant sets', async () => {
+    const csv = [
+      'title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_lbs,reps',
+      // Valid 2-lift superset (superset_id = 0): Bench + Barbell Row
+      '"Upper Superset","10 May 2026, 18:00","10 May 2026, 18:45","","Bench Press (Barbell)",0,"Bench seat flat, ring finger on ring",0,"normal",185,8',
+      '"Upper Superset","10 May 2026, 18:00","10 May 2026, 18:45","","Bench Press (Barbell)",0,"Bench seat flat, ring finger on ring",1,"normal",185,8',
+      '"Upper Superset","10 May 2026, 18:00","10 May 2026, 18:45","","Bent Over Row (Barbell)",0,"Pull to lower ribs",0,"normal",155,8',
+      '"Upper Superset","10 May 2026, 18:00","10 May 2026, 18:45","","Bent Over Row (Barbell)",0,"Pull to lower ribs",1,"normal",155,8',
+      // 3-lift giant set (superset_id = 1): must NOT survive as a superset
+      '"Upper Superset","10 May 2026, 18:00","10 May 2026, 18:45","","Lateral Raise (Dumbbell)",1,"",0,"normal",20,12',
+      '"Upper Superset","10 May 2026, 18:00","10 May 2026, 18:45","","Bicep Curl (Dumbbell)",1,"",0,"normal",30,10',
+      '"Upper Superset","10 May 2026, 18:00","10 May 2026, 18:45","","Triceps Pushdown",1,"",0,"normal",50,12',
+    ].join('\n')
+    const r = await parse(csv)
+    await importWorkouts({ format: r.format, workouts: r.workouts, unknownUnit: 'lb', halveDumbbells: false, choices: {} })
+
+    expect(await getLiftNote('barbell_bench_press')).toBe('Bench seat flat, ring finger on ring')
+    expect(await getLiftNote('barbell_bent_over_row')).toBe('Pull to lower ribs')
+
+    const [session] = await db.sessions.toArray()
+    const logged = await db.loggedSets.where('sessionId').equals(session.id).toArray()
+    const lifts = await listLifts()
+    const draft = buildRoutineDraft(session, logged, lifts)
+
+    expect(draft.slots.map((s) => s.exerciseId)).toEqual([
+      'barbell_bench_press',
+      'barbell_bent_over_row',
+      'dumbbell_lateral_raise',
+      'dumbbell_curl',
+      'cable_triceps_pushdown',
+    ])
+    expect(supersetLabels(draft.slots)).toEqual(['A1', 'A2', null, null, null])
+    expect(draft.slots[0].supersetGroup).toBeDefined()
+    expect(draft.slots[0].supersetGroup).toBe(draft.slots[1].supersetGroup)
+    expect(draft.slots[2].supersetGroup).toBeUndefined()
+    expect(draft.slots[3].supersetGroup).toBeUndefined()
+    expect(draft.slots[4].supersetGroup).toBeUndefined()
   })
 })

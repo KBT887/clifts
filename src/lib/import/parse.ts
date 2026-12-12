@@ -10,6 +10,8 @@ export interface ImportSet {
   weight: number
   unit: ImportUnit
   reps: number
+  note?: string
+  supersetId?: string
 }
 
 export interface ImportWorkout {
@@ -93,7 +95,10 @@ async function parse(text: string): Promise<ParseResult> {
   const col = (name: string) => header.indexOf(name)
 
   let format: ImportFormat
-  let c: Record<'date' | 'end' | 'name' | 'notes' | 'exercise' | 'order' | 'weight' | 'unit' | 'reps' | 'distance' | 'seconds' | 'duration', number>
+  let c: Record<
+    'date' | 'end' | 'name' | 'notes' | 'exercise' | 'order' | 'weight' | 'unit' | 'reps' | 'distance' | 'seconds' | 'duration' | 'setNotes' | 'superset',
+    number
+  >
   let fileUnit: ImportUnit = 'unknown'
   if (col('exercise_title') >= 0 && col('start_time') >= 0 && (col('weight_lbs') >= 0 || col('weight_kg') >= 0)) {
     format = 'hevy'
@@ -102,6 +107,7 @@ async function parse(text: string): Promise<ParseResult> {
       date: col('start_time'), end: col('end_time'), name: col('title'), notes: col('description'),
       exercise: col('exercise_title'), order: col('set_type'), weight: col(fileUnit === 'kg' ? 'weight_kg' : 'weight_lbs'),
       unit: -1, reps: col('reps'), distance: Math.max(col('distance_km'), col('distance_miles')), seconds: col('duration_seconds'), duration: -1,
+      setNotes: col('exercise_notes'), superset: col('superset_id'),
     }
   } else if (col('exercise name') >= 0 && col('date') >= 0 && col('set order') >= 0 && col('weight') >= 0 && col('reps') >= 0) {
     format = 'strong'
@@ -109,6 +115,7 @@ async function parse(text: string): Promise<ParseResult> {
       date: col('date'), end: -1, name: col('workout name'), notes: col('workout notes'),
       exercise: col('exercise name'), order: col('set order'), weight: col('weight'), unit: col('weight unit'),
       reps: col('reps'), distance: col('distance'), seconds: col('seconds'), duration: Math.max(col('duration'), col('workout duration')),
+      setNotes: col('notes'), superset: -1,
     }
   } else return { ok: false, error: NOT_EXPORT }
 
@@ -157,7 +164,17 @@ async function parse(text: string): Promise<ParseResult> {
       w = { startedAt, completedAt, name, notes: get(r, c.notes).trim(), sets: [] }
       byKey.set(key, w)
     }
-    w.sets.push({ exerciseName, setType, weight: Math.round(weight * 100) / 100, unit, reps: Math.round(reps) })
+    const note = c.setNotes >= 0 ? get(r, c.setNotes).trim() : ''
+    const supersetId = c.superset >= 0 ? get(r, c.superset).trim() : ''
+    w.sets.push({
+      exerciseName,
+      setType,
+      weight: Math.round(weight * 100) / 100,
+      unit,
+      reps: Math.round(reps),
+      ...(note ? { note } : {}),
+      ...(supersetId ? { supersetId } : {}),
+    })
   }
 
   if (byKey.size === 0) {

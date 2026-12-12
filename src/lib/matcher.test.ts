@@ -587,4 +587,21 @@ describe('schedule tuning and deterministic advice', () => {
       }
     }
   })
+
+  it('skips hidden lifts when a doable non-hidden alternative exists, and falls back safely when none exists', () => {
+    const hidden = new Set(['barbell_bench_press', 'barbell_back_squat'])
+    const plan = assertValid({ days: 4, goal: 'balanced', equipment: commercial, hiddenIds: hidden })
+    const pickedIds = plan.days.flatMap((d) => d.slots.map((s) => s.exerciseId))
+    expect(pickedIds).not.toContain('barbell_bench_press')
+    expect(pickedIds).not.toContain('barbell_back_squat')
+    expect(plan.swaps.some((s) => s.wantedId === 'barbell_bench_press' && s.gotId !== null)).toBe(true)
+    expect(plan.swaps.some((s) => s.wantedId === 'barbell_back_squat' && s.gotId !== null)).toBe(true)
+
+    // Safe fallback: hiding every lift in the catalog still yields a valid 3..6-lift plan with zero failures.
+    const allHidden = new Set(LIFTS.map((l) => l.id))
+    for (const equip of [commercial, [] as readonly string[]]) {
+      const fallback = assertValid({ days: 3, goal: 'balanced', equipment: equip, hiddenIds: allHidden })
+      expect(fallback.days.every((d) => d.slots.length >= MIN_LIFTS_PER_DAY)).toBe(true)
+    }
+  })
 })

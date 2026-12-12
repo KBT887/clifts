@@ -17,6 +17,7 @@ import {
 import { formatTargetMuscles } from '../../data/muscles'
 import {
   getActiveGymProfile,
+  getSettings,
   listLifts,
   replacePlan,
   useLive,
@@ -25,6 +26,7 @@ import {
 } from '../../db'
 import { primaryEquipmentId } from '../../lib/liftEquipment'
 import { DAY_NAMES } from '../../lib/week'
+import { cleanHidden } from '../live/hiddenSwaps'
 
 export interface PlanCatalogSheetProps {
   open: boolean
@@ -117,6 +119,8 @@ export function PlanCatalogSheet({ open, onClose, requireLegal, existingRoutineC
 
   const activeGym = useLive(() => getActiveGymProfile().catch(() => undefined), [])
   const storedLifts = useLive(() => listLifts().catch(() => [] as Exercise[]), [])
+  const hiddenSwapLifts = useLive(() => getSettings().then((s) => cleanHidden(s.hiddenSwapLifts)).catch(() => [] as string[]), [])
+  const hiddenIds = useMemo(() => new Set(hiddenSwapLifts ?? []), [hiddenSwapLifts])
 
   const gym = activeGym ?? GYM_PRESETS[0]
   const lifts: readonly Exercise[] = storedLifts && storedLifts.length > 0 ? storedLifts : LIFTS
@@ -129,8 +133,8 @@ export function PlanCatalogSheet({ open, onClose, requireLegal, existingRoutineC
     [selectedId],
   )
   const adapted = useMemo(
-    () => (selectedPlan ? adaptCatalogPlan(selectedPlan, gym, lifts) : null),
-    [selectedPlan, gym, lifts],
+    () => (selectedPlan ? adaptCatalogPlan(selectedPlan, gym, lifts, hiddenIds) : null),
+    [selectedPlan, gym, lifts, hiddenIds],
   )
 
   const swapSourceByDayAndTo = useMemo(() => {

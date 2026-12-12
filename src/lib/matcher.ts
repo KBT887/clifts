@@ -41,6 +41,8 @@ export interface MatchInput {
   equipment: readonly string[]
   /** Optional schedule adjustments toggled on the plan preview; omitting keeps the base 3-step match. */
   tuning?: ScheduleTuning
+  /** Optional lift ids the user hid; skipped whenever a non-hidden doable alternative exists. */
+  hiddenIds?: ReadonlySet<string>
 }
 
 /** A lift the template wanted that this gym cannot do. `gotId` is null when the slot was dropped. */
@@ -465,6 +467,7 @@ export function matchRoutine(input: MatchInput): MatchedPlan {
   if (!resolved) throw new Error(`Unsupported schedule or goal: ${String(input.days)} days, ${String(input.goal)}.`)
 
   const available = availableEquipment(input.equipment)
+  const hidden = input.hiddenIds && input.hiddenIds.size > 0 ? input.hiddenIds : null
   const days: PlanDay[] = []
   const swaps: Swap[] = []
   const maxSlots = tuning?.shortSessions ? 5 : MAX_LIFTS_PER_DAY
@@ -478,15 +481,36 @@ export function matchRoutine(input: MatchInput): MatchedPlan {
       const spec = day.slots[s]
       let chosen: Exercise | null = null
 
+      // Prefer non-hidden lifts first; fall back to hidden lifts only if hiding leaves zero doable choices.
       for (let c = 0; c < spec.candidates.length; c++) {
         const candidate = spec.candidates[c]
-        if (canDo(candidate, available) && !hasLift(slots, candidate.id)) {
+        if (canDo(candidate, available) && !hasLift(slots, candidate.id) && !(hidden && hidden.has(candidate.id))) {
           chosen = candidate
           break
         }
       }
 
       if (!chosen) {
+        for (let c = 0; c < spec.primaryCatalog.length; c++) {
+          const candidate = spec.primaryCatalog[c]
+          if (canDo(candidate, available) && !hasLift(slots, candidate.id) && !(hidden && hidden.has(candidate.id))) {
+            chosen = candidate
+            break
+          }
+        }
+      }
+
+      if (!chosen && hidden) {
+        for (let c = 0; c < spec.candidates.length; c++) {
+          const candidate = spec.candidates[c]
+          if (canDo(candidate, available) && !hasLift(slots, candidate.id)) {
+            chosen = candidate
+            break
+          }
+        }
+      }
+
+      if (!chosen && hidden) {
         for (let c = 0; c < spec.primaryCatalog.length; c++) {
           const candidate = spec.primaryCatalog[c]
           if (canDo(candidate, available) && !hasLift(slots, candidate.id)) {
@@ -518,7 +542,7 @@ export function matchRoutine(input: MatchInput): MatchedPlan {
     if (slots.length < MIN_LIFTS_PER_DAY) {
       for (let i = 0; i < LIFTS.length && slots.length < MIN_LIFTS_PER_DAY; i++) {
         const candidate = LIFTS[i]
-        if (canDo(candidate, available) && !hasLift(slots, candidate.id)) {
+        if (canDo(candidate, available) && !hasLift(slots, candidate.id) && !(hidden && hidden.has(candidate.id))) {
           slots.push({
             exerciseId: candidate.id,
             order: slots.length,
@@ -527,6 +551,21 @@ export function matchRoutine(input: MatchInput): MatchedPlan {
             repMax: candidate.defaultRepRange.max,
             restSeconds: tuning?.shortSessions ? Math.min(candidate.defaultRestSeconds, 90) : candidate.defaultRestSeconds,
           })
+        }
+      }
+      if (hidden && slots.length < MIN_LIFTS_PER_DAY) {
+        for (let i = 0; i < LIFTS.length && slots.length < MIN_LIFTS_PER_DAY; i++) {
+          const candidate = LIFTS[i]
+          if (canDo(candidate, available) && !hasLift(slots, candidate.id)) {
+            slots.push({
+              exerciseId: candidate.id,
+              order: slots.length,
+              targetSets: tuned ? 2 : 3,
+              repMin: candidate.defaultRepRange.min,
+              repMax: candidate.defaultRepRange.max,
+              restSeconds: tuning?.shortSessions ? Math.min(candidate.defaultRestSeconds, 90) : candidate.defaultRestSeconds,
+            })
+          }
         }
       }
     }

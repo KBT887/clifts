@@ -58,4 +58,37 @@ describe('buildRoutineDraft', () => {
     expect(d.slots[0].targetSets).toBe(10)
     expect(d.leftOut).toBe(5)
   })
+
+  it('carries valid adjacent 2-lift supersetGroup tags and drops 3-lift giant sets and orphaned pairs', () => {
+    const pair = buildRoutineDraft(
+      session,
+      [
+        set('bench', { supersetGroup: 'ss_1' }),
+        set('row', { supersetGroup: 'ss_1' }),
+        set('squat'),
+      ],
+      lifts,
+    )
+    expect(pair.slots.map((s) => s.supersetGroup)).toEqual(['ss_1', 'ss_1', undefined])
+
+    const giant = buildRoutineDraft(
+      session,
+      [
+        set('bench', { supersetGroup: 'ss_1' }),
+        set('row', { supersetGroup: 'ss_1' }),
+        set('squat', { supersetGroup: 'ss_1' }),
+      ],
+      lifts,
+    )
+    expect(giant.slots.map((s) => s.supersetGroup)).toEqual([undefined, undefined, undefined])
+
+    // If one lift of a 2-lift pair was deleted, cleanSupersets drops the orphan tag cleanly.
+    const orphan = buildRoutineDraft(
+      session,
+      [set('bench', { supersetGroup: 'ss_1' }), set('gone', { supersetGroup: 'ss_1' })],
+      lifts,
+    )
+    expect(orphan.slots).toHaveLength(1)
+    expect(orphan.slots[0].supersetGroup).toBeUndefined()
+  })
 })

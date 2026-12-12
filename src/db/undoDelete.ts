@@ -1,7 +1,8 @@
 import { cleanProgressionRules, ruleForLift, withLiftRule, type ProgressionRule } from '../lib/progressionRules'
-import { db, type Exercise, type LiftNote, type LoggedSet, type Session } from './schema'
+import { db, type Exercise, type LiftNote, type LoggedSet, type Routine, type Session } from './schema'
 import { deleteLoggedSet, deleteSession } from './history'
 import { deleteCustomLift } from './lifts'
+import { deleteRoutine } from './routines'
 
 /** What a delete removed, kept so "Undo" can put it back. */
 export interface Undoable {
@@ -55,6 +56,28 @@ function makeCustomLiftUndo(lift: Exercise, note: LiftNote | undefined, rule: Pr
   })
 }
 
+function makeRoutineUndo(routine: Routine): Undoable {
+  return make(async () => {
+    await db.transaction('rw', db.routines, async () => {
+      // One routine per day: strip any scheduleDays another routine claimed while this one was deleted.
+      if (routine.scheduleDays.length > 0) {
+        const claimed = new Set(routine.scheduleDays)
+        const others = await db.routines.toArray()
+        const displaced: Routine[] = []
+        for (const other of others) {
+          if (other.id === routine.id || other.isTemplate) continue
+          const nextDays = other.scheduleDays.filter((d) => !claimed.has(d))
+          if (nextDays.length !== other.scheduleDays.length) {
+            displaced.push({ ...other, scheduleDays: nextDays })
+          }
+        }
+        if (displaced.length > 0) await db.routines.bulkPut(displaced)
+      }
+      await db.routines.put(routine)
+    })
+  })
+}
+
 /** Deletes one set (and its session if that was the last set), keeping what is needed to restore both. */
 export async function deleteLoggedSetUndoable(id: string): Promise<Undoable | null> {
   const kept = await db.transaction('rw', db.sessions, db.loggedSets, async () => {
@@ -91,4 +114,15 @@ export async function deleteCustomLiftUndoable(id: string): Promise<Undoable | n
     return { lift, note, rule }
   })
   return kept && makeCustomLiftUndo(kept.lift, kept.note, kept.rule)
+}
+
+/** Deletes a user routine, keeping a snapshot (including its scheduleDays) to restore atomically on undo. */
+export async function deleteRoutineUndoable(id: string): Promise<Undoable | null> {
+  const kept = await db.transaction('rw', db.routines, async () => {
+    const routine = await db.routines.get(id)
+    if (!routine || routine.isTemplate) return null
+    await deleteRoutine(id)
+    return routine
+  })
+  return kept && makeRoutineUndo(kept)
 }

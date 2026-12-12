@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Exercise } from '../db/schema'
-import { setRecords, type PriorSet, type RecordSet } from './setRecords'
+import type { Exercise, LoggedSet } from '../db/schema'
+import { RECORD_LABEL, sessionSetRecords, setRecords, type HistoricalSession, type PriorSet, type RecordSet } from './setRecords'
 import { makeStoredWeight } from './units'
 
 const bench = { loadMode: 'external' } as const
@@ -113,5 +113,106 @@ describe('setRecords', () => {
     const set = draft(110, 5)
     expect(setRecords(history, [set], bench, 'kg').get(set.id)).toBe('weight')
     expect(setRecords(history, [{ ...set, weight: 100 }], bench, 'kg').has(set.id)).toBe(false)
+  })
+
+  it('marks best volume when weight and estimate do not rise (e.g. high-rep sets above 12 reps)', () => {
+    // 100 x 5 (e1RM 116.7, vol 500) and 80 x 12 (e1RM 112, vol 960).
+    // 70 x 15 has weight 70 <= 100, e1RM null (>12 reps), volume 1050 > 960 -> 'volume'.
+    const history = [prior(100, 5), prior(80, 12)]
+    expect(marks(history, [draft(70, 15)])).toEqual(['volume'])
+    expect(RECORD_LABEL.volume).toBe('Best volume')
+  })
+})
+
+describe('sessionSetRecords (Log history)', () => {
+  const mkSession = (id: string, startedAt: string, completedAt: string | null = startedAt): HistoricalSession => ({
+    id,
+    startedAt,
+    completedAt,
+  })
+  const mkLogged = (
+    id: string,
+    sessionId: string,
+    exerciseId: string,
+    setOrder: number,
+    weight: number,
+    reps: number,
+    completedAt: string,
+    extra: Partial<LoggedSet> = {},
+  ): LoggedSet => ({
+    id,
+    sessionId,
+    exerciseId,
+    repRangeKey: '5-8',
+    setOrder,
+    setType: 'working',
+    ...makeStoredWeight(weight, 'lb'),
+    reps,
+    isOffDayFrozen: false,
+    completedAt,
+    ...extra,
+  })
+  const lifts = new Map<string, Pick<Exercise, 'loadMode'>>([
+    ['bench', bench],
+    ['pullup', pullup],
+  ])
+
+  it('marks records strictly against earlier completed sessions and ignores later or incomplete sessions', () => {
+    const s1 = mkSession('s1', '2026-01-01T10:00:00.000Z', '2026-01-01T11:00:00.000Z')
+    const s2 = mkSession('s2', '2026-01-08T10:00:00.000Z', '2026-01-08T11:00:00.000Z')
+    const s3 = mkSession('s3', '2026-01-15T10:00:00.000Z', '2026-01-15T11:00:00.000Z')
+    const incomplete = mkSession('s0', '2025-12-25T10:00:00.000Z', null)
+
+    const s0Sets = [mkLogged('z1', 's0', 'bench', 1, 300, 10, '2025-12-25T10:30:00.000Z')]
+    const s1Sets = [
+      mkLogged('a1', 's1', 'bench', 1, 185, 5, '2026-01-01T10:15:00.000Z'),
+      mkLogged('a2', 's1', 'pullup', 2, 0, 8, '2026-01-01T10:25:00.000Z'),
+    ]
+    const s2Sets = [
+      mkLogged('b0', 's2', 'bench', 1, 225, 5, '2026-01-08T10:10:00.000Z', { setType: 'warmup' }),
+      mkLogged('b1', 's2', 'bench', 2, 185, 5, '2026-01-08T10:15:00.000Z'), // tie -> no mark
+      mkLogged('b2', 's2', 'bench', 3, 195, 5, '2026-01-08T10:20:00.000Z'), // beats s1 185 -> Best weight
+      mkLogged('b3', 's2', 'pullup', 4, 0, 10, '2026-01-08T10:30:00.000Z'), // beats s1 8 -> Most reps
+    ]
+    const s3Sets = [
+      mkLogged('c1', 's3', 'bench', 1, 135, 15, '2026-01-15T10:15:00.000Z'), // vol 2025 > 195*5 (975) -> Best volume
+    ]
+
+    const allSessions = [s3, s1, incomplete, s2] // intentionally unsorted
+    const byLift = new Map<string, LoggedSet[]>([
+      ['bench', [...s0Sets, ...s1Sets.filter((x) => x.exerciseId === 'bench'), ...s2Sets.filter((x) => x.exerciseId === 'bench'), ...s3Sets]],
+      ['pullup', [...s1Sets.filter((x) => x.exerciseId === 'pullup'), ...s2Sets.filter((x) => x.exerciseId === 'pullup')]],
+    ])
+
+    // First completed session has no earlier completed sessions (incomplete s0 is excluded) -> zero marks.
+    expect([...sessionSetRecords(s1, s1Sets, byLift, allSessions, lifts, 'lb')]).toEqual([])
+
+    // Second session compares only against s1 (ignores s3 and incomplete s0), skips warm-up and ties.
+    const r2 = sessionSetRecords(s2, s2Sets, byLift, allSessions, lifts, 'lb')
+    expect(r2.has('b0')).toBe(false)
+    expect(r2.has('b1')).toBe(false)
+    expect(r2.get('b2')).toBe('weight')
+    expect(r2.get('b3')).toBe('reps')
+
+    // Third session compares against s1 + s2 -> high-rep volume record.
+    const r3 = sessionSetRecords(s3, s3Sets, byLift, allSessions, lifts, 'lb')
+    expect(r3.get('c1')).toBe('volume')
+  })
+
+  it('orders sets strictly by setOrder inside the session even if passed unsorted', () => {
+    const s1 = mkSession('s1', '2026-01-01T10:00:00.000Z', '2026-01-01T11:00:00.000Z')
+    const s2 = mkSession('s2', '2026-01-08T10:00:00.000Z', '2026-01-08T11:00:00.000Z')
+    const s1Sets = [mkLogged('a1', 's1', 'bench', 1, 185, 5, '2026-01-01T10:15:00.000Z')]
+    // Set 1 is 195, set 2 is 195 (tie with set 1), set 3 is 205 (beats set 1). Passed reversed.
+    const s2Sets = [
+      mkLogged('b3', 's2', 'bench', 3, 205, 5, '2026-01-08T10:25:00.000Z'),
+      mkLogged('b2', 's2', 'bench', 2, 195, 5, '2026-01-08T10:20:00.000Z'),
+      mkLogged('b1', 's2', 'bench', 1, 195, 5, '2026-01-08T10:15:00.000Z'),
+    ]
+    const byLift = new Map<string, LoggedSet[]>([['bench', [...s1Sets, ...s2Sets]]])
+    const res = sessionSetRecords(s2, s2Sets, byLift, [s1, s2], lifts, 'lb')
+    expect(res.get('b1')).toBe('weight')
+    expect(res.has('b2')).toBe(false)
+    expect(res.get('b3')).toBe('weight')
   })
 })

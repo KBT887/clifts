@@ -200,6 +200,23 @@ describe('adaptCatalogPlan', () => {
     expect(first).toEqual(second)
     expect(JSON.stringify(plan)).toBe(snapshot)
   })
+
+  it('skips hidden lifts when an alternative exists and falls back cleanly when all lifts are hidden', () => {
+    const plan = MORE_PLANS.find((p) => p.id === 'upper_lower_4')!
+    const hidden = new Set(['barbell_bench_press', 'barbell_back_squat'])
+    const adapted = adaptCatalogPlan(plan, COMMERCIAL_GYM, LIFTS, hidden)
+    assertNoUnusableLifts(adapted, COMMERCIAL_GYM.equipmentIds, 'Commercial hidden')
+    const picked = adapted.days.flatMap((d) => d.slots.map((s) => s.exerciseId))
+    expect(picked).not.toContain('barbell_bench_press')
+    expect(picked).not.toContain('barbell_back_squat')
+    expect(adapted.swaps.some((s) => s.from === 'barbell_bench_press' && s.to !== null)).toBe(true)
+
+    // Safe fallback: when every lift is hidden, the original doable plan lifts remain usable (zero empty days).
+    const allHidden = new Set(LIFTS.map((l) => l.id))
+    const fallback = adaptCatalogPlan(plan, COMMERCIAL_GYM, LIFTS, allHidden)
+    assertNoUnusableLifts(fallback, COMMERCIAL_GYM.equipmentIds, 'Commercial all hidden')
+    expect(fallback.days.every((d) => d.slots.length >= 5)).toBe(true)
+  })
 })
 
 describe('filtering, duration estimates, copy guard, and DB save', () => {

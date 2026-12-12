@@ -503,18 +503,35 @@ export function estimateCatalogMinutes(days: readonly { slots: readonly Pick<Cat
 
 /**
  * Pure and deterministic: adapts a ready-made catalog plan to the active gym's equipment.
- * Any lift the gym cannot do is swapped to the closest available lift sharing primaryMuscles[0]
- * (or training that primary muscle if none share primaryMuscles[0]), with swaps recorded for preview.
+ * Any lift the gym cannot do (or that the user hid) is swapped to the closest available non-hidden lift
+ * sharing primaryMuscles[0] (or training that primary muscle if none share primaryMuscles[0]), falling back
+ * to a hidden lift only when hiding would leave zero available lifts for that slot.
  */
 export function adaptCatalogPlan(
   plan: CatalogPlan,
   gym: { readonly equipmentIds: readonly string[] } | undefined,
   lifts: readonly Exercise[] = LIFTS,
+  hiddenIds?: ReadonlySet<string>,
 ): AdaptedCatalogPlan {
   const byId = new Map(lifts.map((l) => [l.id, l]))
   const available = gym ? availableEquipment(gym.equipmentIds) : null
+  const hidden = hiddenIds && hiddenIds.size > 0 ? hiddenIds : null
+  const isHidden = (id: string) => hidden !== null && hidden.has(id)
+  const canDoLift = (l: Exercise) => !available || canDo(l, available)
   const swaps: CatalogSwap[] = []
   const days: PlanDay[] = []
+
+  const pickReplacement = (wanted: Exercise, usedIds: ReadonlySet<string>, allowHidden: boolean): Exercise | null => {
+    const primary = wanted.primaryMuscles[0]
+    const ok = (l: Exercise) => l.id !== wanted.id && !usedIds.has(l.id) && canDoLift(l) && (allowHidden || !isHidden(l.id))
+    const samePrimary = lifts.filter((l) => ok(l) && l.primaryMuscles[0] === primary)
+    if (samePrimary.length > 0) return rankSimilar(wanted, samePrimary)[0]!.lift
+    if (primary) {
+      const related = lifts.filter((l) => ok(l) && (l.primaryMuscles.includes(primary) || l.secondaryMuscles.includes(primary)))
+      if (related.length > 0) return rankSimilar(wanted, related)[0]!.lift
+    }
+    return null
+  }
 
   for (const day of plan.days) {
     const usedIds = new Set<string>()
@@ -525,26 +542,14 @@ export function adaptCatalogPlan(
       if (!wanted) continue
 
       let chosen: Exercise | null = null
-      if ((!available || canDo(wanted, available)) && !usedIds.has(wanted.id)) {
+      if (canDoLift(wanted) && !usedIds.has(wanted.id) && !isHidden(wanted.id)) {
         chosen = wanted
-      } else if (available) {
-        const primary = wanted.primaryMuscles[0]
-        const samePrimary = lifts.filter(
-          (l) => l.id !== wanted.id && !usedIds.has(l.id) && canDo(l, available) && l.primaryMuscles[0] === primary,
-        )
-        if (samePrimary.length > 0) {
-          chosen = rankSimilar(wanted, samePrimary)[0]!.lift
-        } else if (primary) {
-          const related = lifts.filter(
-            (l) =>
-              l.id !== wanted.id &&
-              !usedIds.has(l.id) &&
-              canDo(l, available) &&
-              (l.primaryMuscles.includes(primary) || l.secondaryMuscles.includes(primary)),
-          )
-          if (related.length > 0) {
-            chosen = rankSimilar(wanted, related)[0]!.lift
-          }
+      } else {
+        chosen = pickReplacement(wanted, usedIds, false)
+        if (!chosen && hidden) {
+          // Safe fallback: keep the wanted lift if doable, else allow a hidden replacement so no slot fails unnecessarily.
+          if (canDoLift(wanted) && !usedIds.has(wanted.id)) chosen = wanted
+          else chosen = pickReplacement(wanted, usedIds, true)
         }
       }
 
@@ -567,10 +572,11 @@ export function adaptCatalogPlan(
     }
 
     // Safety net so a sparse gym never ends up with an empty training day.
-    if (slots.length === 0 && available) {
+    if (slots.length === 0) {
       const firstWanted = byId.get(day.slots[0]?.exerciseId ?? '')
-      const doable = lifts.filter((l) => !usedIds.has(l.id) && canDo(l, available))
-      const fallback = rankSimilar(firstWanted, doable)[0]?.lift
+      const doablePreferred = lifts.filter((l) => !usedIds.has(l.id) && canDoLift(l) && !isHidden(l.id))
+      const doableFallback = doablePreferred.length > 0 ? doablePreferred : lifts.filter((l) => !usedIds.has(l.id) && canDoLift(l))
+      const fallback = rankSimilar(firstWanted, doableFallback)[0]?.lift
       if (fallback) {
         usedIds.add(fallback.id)
         slots.push({
