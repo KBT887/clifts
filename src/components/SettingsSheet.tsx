@@ -2,6 +2,7 @@ import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
 import { GITHUB_URL, hasLink } from '../config/links'
 import { BODY_FIGURE_OPTIONS } from '../data/bodyart'
 import { exportBackupJson, exportCsv, importBackupJson, wipeAllData, type Settings } from '../db'
+import { COACH_CHOICE_OPTIONS } from '../lib/coach'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { THEME_KEY } from '../lib/theme'
 import notices from '../../THIRD_PARTY_NOTICES.md?raw'
@@ -128,6 +129,34 @@ export function SettingsSheet({
           options={BODY_FIGURE_OPTIONS}
           onChange={(bodyFigure) => onChange({ bodyFigure })}
         />
+        <Segmented
+          label="Coach"
+          value={settings.coachChoice ?? 'both'}
+          options={COACH_CHOICE_OPTIONS}
+          onChange={(coachChoice) => onChange({ coachChoice })}
+        />
+        <div className="mt-4 flex min-h-12 items-center justify-between gap-3">
+          <span id="settings-show-coach-label" className="t-strong">
+            Show the coach
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={settings.showCoach !== false}
+            aria-labelledby="settings-show-coach-label"
+            onClick={() => onChange({ showCoach: settings.showCoach === false })}
+            className={`press relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors ${
+              settings.showCoach !== false ? 'border-ink bg-ink' : 'border-line-strong bg-surface-2'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`block size-5 rounded-full transition-transform duration-200 ease-[var(--ease-out)] ${
+                settings.showCoach !== false ? 'translate-x-[23px] bg-on-ink' : 'translate-x-[3px] bg-muted'
+              }`}
+            />
+          </button>
+        </div>
 
         <div className="mt-5">
           <label htmlFor="first-name" className="block t-strong">

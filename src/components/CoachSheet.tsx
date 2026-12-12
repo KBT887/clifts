@@ -1,0 +1,138 @@
+import { useMemo, useState } from 'react'
+import { APPAREL_PARTNER, getCoachKit } from '../data/coachKits'
+import type { CoachChoice } from '../db'
+import { COACH_CHOICE_OPTIONS, coachAssetFor, weekCoachSchedule } from '../lib/coach'
+import { CoachFigure } from './CoachFigure'
+import { Sheet } from './Sheet'
+
+export interface CoachSheetProps {
+  open: boolean
+  onClose: () => void
+  coachChoice: CoachChoice
+  showCoach: boolean
+  onChangeChoice: (choice: CoachChoice) => void
+  onToggleShow: (show: boolean) => void
+}
+
+/**
+ * Coach bottom sheet (Figma Frame 6): Female / Both / Male picker, Show the coach switch,
+ * Today's kit with Gym Buddies Athleisure link (no tracking tags), and 7-day rotation strip.
+ */
+export function CoachSheet({ open, onClose, coachChoice, showCoach, onChangeChoice, onToggleShow }: CoachSheetProps) {
+  const [today] = useState(() => new Date())
+  const current = useMemo(() => coachAssetFor(coachChoice, 'kit', today), [coachChoice, today])
+  const kit = useMemo(() => getCoachKit(current.sex, current.kitNumber), [current.sex, current.kitNumber])
+  const week = useMemo(() => weekCoachSchedule(coachChoice, today), [coachChoice, today])
+  const hasRealArt = current.artUrl !== null
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Coach">
+      {/* 3-card Coach picker: Female / Both / Male */}
+      <div role="group" aria-label="Coach figure" className="mt-3 grid grid-cols-3 gap-2.5">
+        {COACH_CHOICE_OPTIONS.map(([id, label]) => {
+          const selected = coachChoice === id
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => onChangeChoice(id)}
+              className={`press hover-surface flex min-h-12 flex-col items-center gap-1.5 rounded-xl border-[1.5px] bg-canvas p-1.5 pb-2 ${
+                selected ? 'border-ink' : 'border-line'
+              }`}
+              style={selected ? { boxShadow: 'inset 0 0 0 1.5px var(--text-ink)' } : undefined}
+            >
+              {id === 'both' ? (
+                <span aria-hidden="true" className="coach-tile flex h-[64px] w-full items-center justify-center rounded-lg px-0.5">
+                  <CoachFigure asset={coachAssetFor('female', 'kit', today)} plain className="h-[58px] w-[38px]" />
+                  <CoachFigure asset={coachAssetFor('male', 'kit', today)} plain className="h-[58px] w-[38px]" />
+                </span>
+              ) : (
+                <CoachFigure asset={coachAssetFor(id, 'kit', today)} className="h-[64px] w-full rounded-lg border-0" />
+              )}
+              <span className={`t-small ${selected ? 'font-bold text-ink' : 'text-muted'}`}>{label}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Show the coach toggle */}
+      <div className="mt-4 flex min-h-12 items-center justify-between gap-3 border-y border-line py-2.5">
+        <span id="show-coach-label" className="t-strong">
+          Show the coach
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={showCoach}
+          aria-labelledby="show-coach-label"
+          onClick={() => onToggleShow(!showCoach)}
+          className={`press relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors ${
+            showCoach ? 'border-ink bg-ink' : 'border-line-strong bg-surface-2'
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`block size-5 rounded-full transition-transform duration-200 ease-[var(--ease-out)] ${
+              showCoach ? 'translate-x-[23px] bg-on-ink' : 'translate-x-[3px] bg-muted'
+            }`}
+          />
+        </button>
+      </div>
+
+      {/* Today's kit + brand credit + clean external link */}
+      <section className="mt-4" aria-labelledby="todays-kit-heading">
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 id="todays-kit-heading" className="t-strong">
+            Today&apos;s kit
+          </h3>
+          <span className="t-small text-muted">Changes each day</span>
+        </div>
+
+        <ul className="mt-2.5 divide-y divide-line rounded-xl border border-line bg-canvas px-3.5">
+          {kit.items.map((item) => (
+            <li key={`${item.title}-${item.colour}`} className="flex items-baseline justify-between gap-3 py-2.5">
+              <span className="min-w-0 flex-1 t-small font-semibold text-ink">{item.title}</span>
+              <span className="shrink-0 t-small text-muted">{item.colour}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <span className="t-small text-muted">Kit by {APPAREL_PARTNER.brand}</span>
+          <a
+            href={kit.items[0]?.url ?? APPAREL_PARTNER.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="press hover-surface inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-line-strong px-4 t-strong text-ink"
+          >
+            View kit
+          </a>
+        </div>
+      </section>
+
+      {/* 7-day weekly kit preview strip */}
+      <section className="mt-5 border-t border-line pt-4" aria-labelledby="week-kits-heading">
+        <h3 id="week-kits-heading" className="sr-only">
+          This week&apos;s coach rotation
+        </h3>
+        <ol className="grid grid-cols-7 gap-1.5">
+          {week.map((day) => (
+            <li key={day.label} className="flex flex-col items-center gap-1">
+              <span className={`t-tab ${day.isToday ? 'font-bold text-ink' : 'text-muted'}`}>{day.label}</span>
+              <CoachFigure
+                asset={day.asset}
+                className={`h-[56px] w-full rounded-lg ${day.isToday ? 'border-[1.5px] border-ink' : ''}`}
+              />
+            </li>
+          ))}
+        </ol>
+        {!hasRealArt && (
+          <p className="mt-3 t-small text-muted">
+            Stand-in studio silhouette shown while the redrawn coach art is being prepared.
+          </p>
+        )}
+      </section>
+    </Sheet>
+  )
+}

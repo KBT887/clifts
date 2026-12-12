@@ -177,6 +177,7 @@ export default function App() {
           <Today
             settings={settings}
             requireLegal={requireLegal}
+            onChangeSettings={change}
             onOpenSettings={() => setSettingsOpen(true)}
             onDismissInstall={() => change({ installGuideDismissedAt: new Date().toISOString() })}
             onBackupSaved={(iso) => change({ lastBackupAt: iso })}

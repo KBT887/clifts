@@ -1,13 +1,14 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { BodyMap } from '../../components/BodyMap'
 import { Button } from '../../components/Button'
+import { CoachFigure } from '../../components/CoachFigure'
 import type { RequireLegal } from '../../components/Legal'
 import { Sheet } from '../../components/Sheet'
 import { EquipmentIcon } from '../../components/EquipmentIcon'
 import { FIGURE_PAIR } from '../../data/bodyart'
 import { demoFor } from '../../data/demos'
 import type { MuscleId } from '../../data/muscles'
-import { deleteCustomLift, type BodyFigure, type Exercise } from '../../db'
+import { deleteCustomLift, getSettings, useLive, type BodyFigure, type CoachChoice, type Exercise } from '../../db'
 import { DemoFrame } from './DemoFrame'
 import { equipmentName, formatGuidance, muscleName } from './filter'
 
@@ -20,6 +21,9 @@ export interface LiftDetailsSheetProps {
   requireLegal: RequireLegal
   /** Saved body figure choice; undefined while settings load. */
   figure: BodyFigure | undefined
+  /** Optional coach preference; falls back to stored settings when omitted (e.g. LiftLibrary). */
+  coachChoice?: CoachChoice
+  showCoach?: boolean
 }
 
 function CustomLiftActions({
@@ -103,8 +107,20 @@ function CustomLiftActions({
 }
 
 /** Bottom sheet with lift muscles, equipment, default guidance, form cues and custom lift actions. */
-export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure }: LiftDetailsSheetProps) {
+export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure, coachChoice, showCoach }: LiftDetailsSheetProps) {
   const [frontFigure, backFigure] = figure ? FIGURE_PAIR[figure] : []
+  const storedCoach = useLive(
+    () =>
+      coachChoice !== undefined && showCoach !== undefined
+        ? Promise.resolve({ coachChoice, showCoach })
+        : getSettings().then(
+            (s) => ({ coachChoice: s.coachChoice ?? ('both' as const), showCoach: s.showCoach !== false }),
+            () => ({ coachChoice: 'both' as const, showCoach: true }),
+          ),
+    [coachChoice, showCoach],
+  )
+  const resolvedChoice = coachChoice ?? storedCoach?.coachChoice ?? 'both'
+  const resolvedShowCoach = showCoach ?? storedCoach?.showCoach ?? true
   const levels = useMemo(() => {
     const m: Partial<Record<MuscleId, number>> = {}
     for (const id of lift?.secondaryMuscles ?? []) m[id] = 0.45
@@ -173,18 +189,23 @@ export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure }
           </dl>
 
           {lift.cues && (
-            <div className="flex flex-col gap-3">
-              <div>
-                <h3 className="t-strong">Setup</h3>
-                <p className="mt-0.5 t-body text-muted">{lift.cues.setup}</p>
-              </div>
-              <div>
-                <h3 className="t-strong">Execution</h3>
-                <p className="mt-0.5 t-body text-muted">{lift.cues.execution}</p>
-              </div>
-              <div>
-                <h3 className="t-strong">Common mistake</h3>
-                <p className="mt-0.5 t-body text-muted">{lift.cues.mistake}</p>
+            <div className="flex items-start gap-3.5">
+              {resolvedShowCoach && (
+                <CoachFigure choice={resolvedChoice} pose="form" testId="cues-coach" className="h-[124px] w-[86px]" />
+              )}
+              <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <div>
+                  <h3 className="t-strong">Setup</h3>
+                  <p className="mt-0.5 t-body text-muted">{lift.cues.setup}</p>
+                </div>
+                <div>
+                  <h3 className="t-strong">Execution</h3>
+                  <p className="mt-0.5 t-body text-muted">{lift.cues.execution}</p>
+                </div>
+                <div>
+                  <h3 className="t-strong">Common mistake</h3>
+                  <p className="mt-0.5 t-body text-muted">{lift.cues.mistake}</p>
+                </div>
               </div>
             </div>
           )}
