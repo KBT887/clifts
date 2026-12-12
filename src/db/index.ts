@@ -78,6 +78,8 @@ export interface Settings {
   nudgeQuietUntil?: string | null
   /** Opt-in OS notification when you leave the app with a note still unopened. */
   nudgeNotify?: boolean // missing means false
+  /** Lift ids the person never wants suggested in the swap sheet. Swap sheet only. */
+  hiddenSwapLifts?: string[] // missing means none
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -100,6 +102,7 @@ export const DEFAULT_SETTINGS: Settings = {
   nudgeLog: [], // same
   nudgeQuietUntil: null,
   nudgeNotify: false,
+  hiddenSwapLifts: [], // listed so updateSettings accepts the key
 }
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024
