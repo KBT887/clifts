@@ -1,9 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { BodyMap } from '../components/BodyMap'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { LoadedBarbell } from '../components/LoadedBarbell'
 import { Sheet } from '../components/Sheet'
 import { StreakCard } from '../components/StreakCard'
+import { FIGURE_PAIR } from '../data/bodyart'
+import { formatTargetMuscles, type MuscleId } from '../data/muscles'
 import {
   addDraftSet,
   discardActiveSession,
@@ -116,6 +119,17 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
     bodyRef.current?.closest('dialog')?.scrollTo({ top: 0 })
   }, [open, activeSlotIndex])
   const currentExercise = currentSlot ? liftById.get(currentSlot.exerciseId) : undefined
+  const [frontFigure, backFigure] = figure ? FIGURE_PAIR[figure] : []
+  const muscleLevels = useMemo(() => {
+    const m: Partial<Record<MuscleId, number>> = {}
+    for (const id of currentExercise?.secondaryMuscles ?? []) m[id] = 0.45
+    for (const id of currentExercise?.primaryMuscles ?? []) m[id] = 1
+    return m
+  }, [currentExercise])
+  const muscleLabels = useMemo(
+    () => (currentExercise ? formatTargetMuscles(currentExercise.primaryMuscles, currentExercise.secondaryMuscles) : null),
+    [currentExercise],
+  )
 
   const currentSlotSets = useMemo(
     () => (currentSlot ? draftSets.filter((s) => s.slotIndex === currentSlot.slotIndex) : []),
@@ -501,6 +515,47 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                   gym={gym}
                   onSnapWeight={activeSet ? (w) => handleUpdateSet(activeSet.id, { weight: w }) : undefined}
                 />
+
+                {/* Visible target-muscle anatomy card (uses user's chosen body map; opens full form guide on tap) */}
+                {muscleLabels && muscleLabels.summary && (
+                  <button
+                    type="button"
+                    data-testid="live-muscle-card"
+                    onClick={() => setCuesOpen(true)}
+                    aria-label={`Target muscles: ${muscleLabels.summary}. Open form cues`}
+                    className="press hover-surface mt-2.5 flex min-h-12 w-full items-center gap-3 rounded-xl border border-line bg-surface p-2.5 text-left"
+                  >
+                    <span className="flex shrink-0 items-center gap-1 rounded-lg bg-canvas px-2 py-1.5" aria-hidden="true">
+                      <BodyMap figure={frontFigure} view="front" levels={muscleLevels} className="h-[88px] w-[44px]" />
+                      <BodyMap figure={backFigure} view="back" levels={muscleLevels} className="h-[88px] w-[44px]" />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="truncate t-strong text-ink">{muscleLabels.primary || muscleLabels.secondary}</span>
+                        <svg
+                          width="15"
+                          height="15"
+                          viewBox="0 0 16 16"
+                          className="shrink-0 text-muted"
+                          aria-hidden="true"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M6 3.5L10.5 8L6 12.5" />
+                        </svg>
+                      </span>
+                      {muscleLabels.primary && muscleLabels.secondary && (
+                        <span className="t-small leading-[17px] text-muted">Secondary: {muscleLabels.secondary}</span>
+                      )}
+                      <span className="mt-0.5 line-clamp-2 t-small text-muted">
+                        {currentExercise.cues?.setup ?? 'Tap for form cues and setup.'}
+                      </span>
+                    </span>
+                  </button>
+                )}
 
                 {/* Quick actions: Rest, History, Replace, Off day */}
                 <div role="group" aria-label="Exercise options" className="mt-3 flex gap-2 overflow-x-auto pb-0.5">

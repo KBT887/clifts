@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import {
   getActiveGymProfile,
   getActiveSession,
+  getSettings,
   lastSessionSets,
   listLifts,
   listLoggedSetsSince,
@@ -18,6 +19,7 @@ import {
 import { Button } from '../components/Button'
 import { Chip } from '../components/Chip'
 import { InstallGuide } from '../components/InstallGuide'
+import type { RequireLegal } from '../components/Legal'
 import { PlannedLiftRow } from '../components/LiftRow'
 import { MuscleRow } from '../components/VolumeBar'
 import { LIFTS } from '../data/lifts'
@@ -27,11 +29,14 @@ import { dayIndex, weekStart } from '../lib/week'
 import { FULL_DAY_NAMES, estimateMinutes, formatScheme, nextTrainingDay, safeRead, scheduledDays, todayPrimaryVolume, todayRoutine } from './today/helpers'
 import { WeekStrip } from './today/WeekStrip'
 
+const LiftDetailsSheet = lazy(() => import('./library/LiftDetailsSheet').then((m) => ({ default: m.LiftDetailsSheet })))
+
 const dateLabel = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
 /** Figma "01 Today": real gym, plan and weekly sets when a plan is saved; sample preview on a first visit. */
 export interface TodayProps {
   settings: Settings
+  requireLegal: RequireLegal
   onOpenSettings: () => void
   onDismissInstall: () => void
   onBackupSaved?: (iso: string) => void
@@ -41,13 +46,16 @@ export interface TodayProps {
   onResumeWorkout?: () => void
 }
 
-export function Today({ settings, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onResumeWorkout }: TodayProps) {
+export function Today({ settings, requireLegal, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onResumeWorkout }: TodayProps) {
   const [now] = useState(() => new Date())
+  const [detailsLift, setDetailsLift] = useState<Exercise | null>(null)
+  const [detailsMounted, setDetailsMounted] = useState(false)
   const date = dateLabel.format(now)
   const todayIdx = dayIndex(now)
   const sinceIso = weekStart(now).toISOString()
   const unit = settings.unitSystem
 
+  const figure = useLive(() => getSettings().then((s) => s.bodyFigure ?? 'mixed', () => 'mixed' as const), [])
   const gym = useLive(() => safeRead(() => getActiveGymProfile(), undefined), [])
   const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
   const storedLifts = useLive(() => safeRead(() => listLifts(), [] as Exercise[]), [])
@@ -172,10 +180,21 @@ export function Today({ settings, onOpenSettings, onDismissInstall, onBackupSave
                     scheme={l.scheme}
                     equipment={lift?.equipment ?? 'bodyweight'}
                     loadMode={lift?.loadMode ?? 'external'}
+                    primaryMuscles={lift?.primaryMuscles}
+                    secondaryMuscles={lift?.secondaryMuscles}
+                    figure={figure}
                     unit={unit}
                     gym={gym}
                     progression={prog}
                     starter={prog ? undefined : firstStart(lift, l)}
+                    onSelect={
+                      lift
+                        ? () => {
+                            setDetailsMounted(true)
+                            setDetailsLift(lift)
+                          }
+                        : undefined
+                    }
                   />
                 )
               })}
@@ -238,10 +257,21 @@ export function Today({ settings, onOpenSettings, onDismissInstall, onBackupSave
                     scheme={formatScheme(slot)}
                     equipment={lift?.equipment ?? 'bodyweight'}
                     loadMode={lift?.loadMode ?? 'external'}
+                    primaryMuscles={lift?.primaryMuscles}
+                    secondaryMuscles={lift?.secondaryMuscles}
+                    figure={figure}
                     unit={unit}
                     gym={gym}
                     progression={prog}
                     starter={prog ? undefined : firstStart(lift, slot)}
+                    onSelect={
+                      lift
+                        ? () => {
+                            setDetailsMounted(true)
+                            setDetailsLift(lift)
+                          }
+                        : undefined
+                    }
                   />
                 )
               })}
@@ -272,6 +302,12 @@ export function Today({ settings, onOpenSettings, onDismissInstall, onBackupSave
         onDismiss={onDismissInstall}
         onBackupSaved={onBackupSaved}
       />
+
+      {detailsMounted && (
+        <Suspense fallback={null}>
+          <LiftDetailsSheet lift={detailsLift} onClose={() => setDetailsLift(null)} onEdit={() => {}} requireLegal={requireLegal} figure={figure} />
+        </Suspense>
+      )}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { EquipmentIcon } from '../../components/EquipmentIcon'
+import { formatTargetMuscles } from '../../data/muscles'
 import { primaryEquipmentId } from '../../lib/liftEquipment'
 import { TUNING_OPTIONS, type DaysPerWeek, type MatchedPlan, type ScheduleTuning, type TuningKey } from '../../lib/matcher'
 import { DAY_NAMES } from '../../lib/week'
@@ -106,7 +107,9 @@ export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning
               </div>
               <ol className="mt-2.5 divide-y divide-line border-t border-line">
                 {slots.map((slot) => {
-                  const equipId = primaryEquipmentId(liftById(slot.exerciseId))
+                  const lift = liftById(slot.exerciseId)
+                  const equipId = primaryEquipmentId(lift)
+                  const muscles = lift ? formatTargetMuscles(lift.primaryMuscles, lift.secondaryMuscles) : null
                   return (
                     <li key={`${slot.order}-${slot.exerciseId}`} className="flex items-center justify-between gap-2.5 py-2.5 last:pb-0">
                       <span className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -119,7 +122,10 @@ export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning
                             )}
                           </span>
                         )}
-                        <span className="min-w-0 flex-1 t-body">{liftName(slot.exerciseId)}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block t-body">{liftName(slot.exerciseId)}</span>
+                          {muscles?.summary && <span className="block t-small text-muted">{muscles.summary}</span>}
+                        </span>
                       </span>
                       <span className="shrink-0 whitespace-nowrap t-strong text-muted">{formatScheme(slot)}</span>
                     </li>

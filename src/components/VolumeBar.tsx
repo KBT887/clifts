@@ -1,11 +1,11 @@
 import { formatSets } from '../lib/formatSets'
 
-/** Weekly working sets, done / target. Grey ramp only: colour is reserved for plates. */
+/** Weekly working sets, done / target. Uses the full One sweep progress gradient left to right (never a slice). */
 export function VolumeBar({ done, target }: { done: number; target: number }) {
   const ratio = target > 0 ? Math.min(done / target, 1) : 0
   return (
     <span className="relative block h-2 w-24 shrink-0 overflow-hidden rounded bg-line" aria-hidden="true">
-      <span className="absolute inset-y-0 left-0 w-full origin-left rounded bg-ink" style={{ transform: `scaleX(${ratio})` }} />
+      <span className="absolute inset-y-0 left-0 w-full origin-left rounded bg-sweep" style={{ transform: `scaleX(${ratio})` }} />
     </span>
   )
 }

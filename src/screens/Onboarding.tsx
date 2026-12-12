@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { BodyMap } from '../components/BodyMap'
 import { Button } from '../components/Button'
 import { InstallGuide } from '../components/InstallGuide'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
+import { BODY_FIGURE_OPTIONS, FIGURE_PAIR } from '../data/bodyart'
 import {
   getActiveGymProfile,
   getSettings,
@@ -12,6 +14,7 @@ import {
   setActiveGymProfile,
   updateSettings,
   useLive,
+  type BodyFigure,
 } from '../db'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { useInstallState } from '../lib/install'
@@ -35,6 +38,7 @@ import {
   buildOnboardingProfile,
   findMatchingGymId,
   gymSubtitle,
+  parseBodyFigure,
   parseDays,
   parseGoal,
   replacePlanNotice,
@@ -128,6 +132,8 @@ function OnboardingContent({
   const tuningTouchedRef = useRef(false)
   const [storedEquipment, setStoredEquipment] = useState<readonly string[] | null>(null)
   const [gymTouched, setGymTouched] = useState(false)
+  const [bodyFigure, setBodyFigure] = useState<BodyFigure | null>(null)
+  const figureTouchedRef = useRef(false)
   const [firstName, setFirstName] = useState('')
   const nameTouchedRef = useRef(false)
   const [skipOpen, setSkipOpen] = useState(false)
@@ -167,6 +173,11 @@ function OnboardingContent({
         if (cancelled) return
         if (settings.firstName && !nameTouchedRef.current) {
           setFirstName(settings.firstName)
+        }
+        const savedFigure = parseBodyFigure(settings.bodyFigure)
+        // Fresh installs default to 'mixed' in DEFAULT_SETTINGS; only preselect if the user already chose a figure or saved a plan.
+        if (savedFigure && !figureTouchedRef.current && (settings.onboardingProfile || savedFigure !== 'mixed')) {
+          setBodyFigure(savedFigure)
         }
         if (!settings.onboardingProfile) return
         const { daysPerWeek, focus, equipment, tuning: savedTuning } = settings.onboardingProfile
@@ -225,7 +236,7 @@ function OnboardingContent({
   }, [view, answers.days, answers.goal, selectedGym, tuning])
 
   const currentStep = SURVEY_STEPS[stepIndex]
-  const canAdvance = currentStep.isComplete(answers, selectedGym?.id ?? null)
+  const canAdvance = currentStep.isComplete(answers, selectedGym?.id ?? null, bodyFigure)
   const replaceNotice = replacePlanNotice(existingRoutines?.length ?? 0)
 
   const selectDays = (days: DaysPerWeek) => setAnswers((a) => ({ ...a, days }))
@@ -239,6 +250,11 @@ function OnboardingContent({
     setGymTouched(true)
     setAnswers((a) => ({ ...a, gymId }))
   }
+  const selectFigure = (figure: BodyFigure) => {
+    figureTouchedRef.current = true
+    setBodyFigure(figure)
+    void updateSettings({ bodyFigure: figure }).catch(() => {})
+  }
   const toggleTuning = (key: TuningKey) => {
     tuningTouchedRef.current = true
     setTuning((prev) => ({ ...prev, [key]: !prev[key] }))
@@ -250,6 +266,9 @@ function OnboardingContent({
       // Lock in the preselected gym so going back preserves it.
       setGymTouched(true)
       setAnswers((a) => ({ ...a, gymId: selectedGym.id }))
+    }
+    if (currentStep.id === 'figure' && bodyFigure) {
+      void updateSettings({ bodyFigure }).catch(() => {})
     }
     if (stepIndex < SURVEY_STEPS.length - 1) {
       setDir('next')
@@ -342,6 +361,18 @@ function OnboardingContent({
                     Skip
                   </button>
                 )}
+                {currentStep.id === 'figure' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDir('next')
+                      setStepIndex((i) => i + 1)
+                    }}
+                    className="press hover-surface -mr-2 inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl px-3 t-strong text-muted"
+                  >
+                    Skip
+                  </button>
+                )}
                 {currentStep.id === 'name' && (
                   <button
                     type="button"
@@ -356,12 +387,12 @@ function OnboardingContent({
                 )}
               </div>
 
-              <div className="flex gap-1.5" aria-hidden="true">
-                {SURVEY_STEPS.map((step, i) => (
-                  <span key={step.id} className="h-1 flex-1 overflow-hidden rounded-full bg-line">
-                    {i <= stepIndex && <span className={`block h-full bg-ink ${dir === 'next' && i === stepIndex ? 'bar-fill' : ''}`} />}
-                  </span>
-                ))}
+              <div className="h-1 w-full overflow-hidden rounded-full bg-line" aria-hidden="true">
+                <span
+                  key={dir === 'next' ? `bar-${stepIndex}` : 'bar'}
+                  className={`block h-full rounded-full bg-sweep ${dir === 'next' ? 'bar-fill' : ''}`}
+                  style={{ width: `${((stepIndex + 1) / SURVEY_STEPS.length) * 100}%` }}
+                />
               </div>
 
               <h3 key={`h-${currentStep.id}`} id={questionId} className="step-head mt-5 t-num-l">
@@ -418,6 +449,47 @@ function OnboardingContent({
                     })}
                   </div>
                   <p className="mt-4 t-small text-muted">Fine-tune the equipment later under the gym name on Today.</p>
+                </>
+              )}
+
+              {currentStep.id === 'figure' && (
+                <>
+                  <div key="l-figure" role="group" aria-labelledby={questionId} className="step-list mt-5 grid grid-cols-3 gap-2">
+                    {BODY_FIGURE_OPTIONS.map(([id, label]) => {
+                      const selected = bodyFigure === id
+                      const [frontFigure, backFigure] = FIGURE_PAIR[id]
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => selectFigure(id)}
+                          className={`press hover-surface flex min-h-12 min-w-12 flex-col items-center gap-2 rounded-xl border-[1.5px] bg-surface p-1 pb-2.5 ${
+                            selected ? 'border-ink' : 'border-line'
+                          }`}
+                          style={selected ? { boxShadow: 'inset 0 0 0 1.5px var(--text-ink)' } : undefined}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="flex h-[164px] w-full items-center justify-center rounded-[9px] bg-canvas md:h-[204px]"
+                          >
+                            {id === 'mixed' ? (
+                              <span className="flex items-center justify-center gap-0.5 md:gap-1">
+                                <BodyMap figure={frontFigure} view="front" className="h-[88px] w-[44px] shrink-0 md:h-[124px] md:w-[62px]" />
+                                <BodyMap figure={backFigure} view="back" className="h-[88px] w-[44px] shrink-0 md:h-[124px] md:w-[62px]" />
+                              </span>
+                            ) : (
+                              <BodyMap figure={frontFigure} view="front" className="h-[144px] w-[72px] shrink-0 md:h-[184px] md:w-[92px]" />
+                            )}
+                          </span>
+                          <span className={`t-body ${selected ? 'font-bold' : ''}`}>{label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <p className="mt-4 t-small text-muted">
+                    Only changes the muscle drawings on your workouts and Body tab. Your plan stays the same, and you can switch anytime.
+                  </p>
                 </>
               )}
 
@@ -590,7 +662,7 @@ function InstallStep({ hasNativePrompt, onContinue }: { hasNativePrompt: boolean
   )
 }
 
-/** 5-step plan builder: days, experience, goal, gym, and optional first name. Previewing is free; saving goes through the legal gate. */
+/** 6-step plan builder: days, experience, goal, gym, body map figure, and optional first name. Previewing is free; saving goes through the legal gate. */
 export function Onboarding({ open, intro = false, onClose, requireLegal, onBuildOwn, onSaved }: OnboardingProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const { installed, promptEvent } = useInstallState()
