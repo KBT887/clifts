@@ -1,5 +1,6 @@
 import { Sheet } from '../../components/Sheet'
 import { listExerciseHistory, useLive, type UnitSystem } from '../../db'
+import { formatSeconds } from '../../lib/timed'
 import { displayWeightIn } from '../../lib/units'
 
 const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -10,10 +11,11 @@ export interface HistorySheetProps {
   exerciseId: string | null
   exerciseName: string
   unit: UnitSystem
+  timed?: boolean
 }
 
 /** Past logged sessions for the active lift inside the Live Set screen. */
-export function HistorySheet({ open, onClose, exerciseId, exerciseName, unit }: HistorySheetProps) {
+export function HistorySheet({ open, onClose, exerciseId, exerciseName, unit, timed = false }: HistorySheetProps) {
   const entries = useLive(
     () => (open && exerciseId ? listExerciseHistory(exerciseId, 8).catch(() => []) : Promise.resolve([])),
     [open, exerciseId],
@@ -51,8 +53,8 @@ export function HistorySheet({ open, onClose, exerciseId, exerciseName, unit }: 
                                 ? 'Failure'
                                 : `Set ${s.setOrder}`}
                         </span>
-                        <span className="font-semibold text-ink">
-                          {displayWeightIn(s, unit)} {unit} × {s.reps}
+                        <span className="font-semibold text-ink tabular-nums">
+                          {displayWeightIn(s, unit)} {unit} × {timed ? formatSeconds(s.reps) : s.reps}
                         </span>
                       </li>
                     ))}

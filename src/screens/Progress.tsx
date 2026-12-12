@@ -7,6 +7,7 @@ import { VolumeBar } from '../components/VolumeBar'
 import { formatSets } from '../lib/formatSets'
 import { MUSCLES } from '../data/muscles'
 import { inRange, liftPrs, liftSeries, metricFor, streakNote, weeklyStreak, type Range } from '../lib/analytics'
+import { formatSeconds } from '../lib/timed'
 import { weeklyVolume } from '../lib/volume'
 import { dayIndex, weekStart } from '../lib/week'
 import { StrengthRatio } from './progress/StrengthRatio'
@@ -74,10 +75,20 @@ export function Progress() {
         </select>
         {lift && series.length > 0 ? (
           <>
-            <p className="mt-4 t-small text-muted">{metricFor(lift) === 'e1rm' ? `Estimated one-rep max (${unit}), best set each session` : 'Most reps in a set each session'}</p>
+            <p className="mt-4 t-small text-muted">
+              {metricFor(lift) === 'seconds'
+                ? 'Longest hold (sec), best set each session'
+                : metricFor(lift) === 'e1rm'
+                  ? `Estimated one-rep max (${unit}), best set each session`
+                  : 'Most reps in a set each session'}
+            </p>
             <Segmented label="Chart range" hideLabel track="bg-surface" className="mt-2" value={range} options={RANGES} onChange={setRange} />
             {shown.length > 0 ? (
-              <TrendChart points={shown} unitLabel={metricFor(lift) === 'e1rm' ? unit : 'reps'} label={lift.name} />
+              <TrendChart
+                points={shown}
+                unitLabel={metricFor(lift) === 'seconds' ? 'sec' : metricFor(lift) === 'e1rm' ? unit : 'reps'}
+                label={lift.name}
+              />
             ) : (
               <p className="mt-4 t-body text-muted">No sessions in this range.</p>
             )}
@@ -88,7 +99,7 @@ export function Progress() {
                     <span className="block t-strong">{p.label}</span>
                     <span className="block t-small text-muted">{p.detail} on {day.format(p.at)}</span>
                   </span>
-                  <span className="t-num-m">{p.value} {p.suffix}</span>
+                  <span className="t-num-m tabular-nums">{p.suffix === 's' ? formatSeconds(p.value) : `${p.value} ${p.suffix}`}</span>
                 </li>
               ))}
             </ul>

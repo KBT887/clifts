@@ -1,7 +1,7 @@
 import { cleanSupersets } from '../lib/supersets'
 import { normalizeTuning } from '../lib/tuning'
 import type { Settings } from './index'
-import { db, type PlanDay, type Routine, type RoutineSlot } from './schema'
+import { db, type Exercise, type PlanDay, type Routine, type RoutineSlot } from './schema'
 
 const MAX_NAME = 40
 const MAX_SLOTS = 20
@@ -32,18 +32,21 @@ function checkScheduleDays(days: unknown): number[] {
   return checked.sort((a, b) => a - b)
 }
 
-function checkSlots(slots: unknown, validExerciseIds: ReadonlySet<string>): RoutineSlot[] {
+function checkSlots(slots: unknown, exercisesById: ReadonlyMap<string, Exercise>): RoutineSlot[] {
   if (!Array.isArray(slots)) throw new Error('The routine lifts must be a list.')
   if (slots.length > MAX_SLOTS) throw new Error(`A routine can hold at most ${MAX_SLOTS} lifts.`)
   const checked = slots.map((raw, index) => {
     if (typeof raw !== 'object' || raw === null) throw new Error('One of the lifts in this routine is invalid.')
     const s = raw as RoutineSlot
-    if (typeof s.exerciseId !== 'string' || !validExerciseIds.has(s.exerciseId)) {
+    const ex = typeof s.exerciseId === 'string' ? exercisesById.get(s.exerciseId) : undefined
+    if (!ex) {
       throw new Error('One of the lifts in this routine no longer exists.')
     }
     if (typeof s.targetSets !== 'number' || !Number.isInteger(s.targetSets) || s.targetSets < 1 || s.targetSets > 10) {
       throw new Error('Working sets must be a whole number from 1 to 10.')
     }
+    const timed = ex.trackingMode === 'seconds'
+    const maxAllowed = timed ? 600 : 50
     if (
       typeof s.repMin !== 'number' ||
       typeof s.repMax !== 'number' ||
@@ -51,9 +54,13 @@ function checkSlots(slots: unknown, validExerciseIds: ReadonlySet<string>): Rout
       !Number.isInteger(s.repMax) ||
       s.repMin < 1 ||
       s.repMin > s.repMax ||
-      s.repMax > 50
+      s.repMax > maxAllowed
     ) {
-      throw new Error('The rep range must be whole numbers from 1 to 50, with the low end no higher than the high end.')
+      throw new Error(
+        timed
+          ? 'The time range must be whole seconds from 1 to 600, with the low end no higher than the high end.'
+          : 'The rep range must be whole numbers from 1 to 50, with the low end no higher than the high end.',
+      )
     }
     if (typeof s.restSeconds !== 'number' || !Number.isInteger(s.restSeconds) || s.restSeconds < 0 || s.restSeconds > 600) {
       throw new Error('Rest must be a whole number from 0 to 600 seconds.')
@@ -79,9 +86,9 @@ function checkSlots(slots: unknown, validExerciseIds: ReadonlySet<string>): Rout
   return cleanSupersets(checked)
 }
 
-async function exerciseIdSet(): Promise<Set<string>> {
+async function exerciseMap(): Promise<Map<string, Exercise>> {
   const rows = await db.exercises.toArray()
-  return new Set(rows.map((e) => e.id))
+  return new Map(rows.map((e) => [e.id, e]))
 }
 
 /** The user's routines (isTemplate false), ordered by their earliest schedule day (unscheduled last), then by name. */
@@ -96,10 +103,10 @@ export async function listRoutines(): Promise<Routine[]> {
  */
 export async function saveRoutine(input: Omit<Routine, 'id' | 'isTemplate'> & { id?: string }): Promise<Routine> {
   return db.transaction('rw', db.routines, db.exercises, async () => {
-    const validIds = await exerciseIdSet()
+    const exercisesById = await exerciseMap()
     const name = checkName(input.name)
     const scheduleDays = checkScheduleDays(input.scheduleDays)
-    const slots = checkSlots(input.slots, validIds)
+    const slots = checkSlots(input.slots, exercisesById)
 
     const all = await db.routines.toArray()
     let id: string
@@ -168,7 +175,7 @@ export async function replacePlan(days: readonly PlanDay[], profile: NonNullable
     if (!profile || typeof profile.daysPerWeek !== 'number' || typeof profile.focus !== 'string' || !Array.isArray(profile.equipment)) {
       throw new Error('The plan settings are incomplete.')
     }
-    const validIds = await exerciseIdSet()
+    const exercisesById = await exerciseMap()
     const seenDays = new Set<number>()
     const created: Routine[] = []
 
@@ -177,7 +184,7 @@ export async function replacePlan(days: readonly PlanDay[], profile: NonNullable
       const scheduleDay = checkDay(d.scheduleDay)
       if (seenDays.has(scheduleDay)) throw new Error('Each training day in a plan can be used once.')
       seenDays.add(scheduleDay)
-      const slots = checkSlots(d.slots, validIds)
+      const slots = checkSlots(d.slots, exercisesById)
       created.push({
         id: 'routine_' + crypto.randomUUID(),
         name,

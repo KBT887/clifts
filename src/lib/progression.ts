@@ -2,6 +2,7 @@ import { barAndPlates } from '../db/gym'
 import type { Exercise, GymProfile, LoggedSet, ProgressionCategory, ProgressionState, RoutineSlot } from '../db/schema'
 import { epley } from './analytics'
 import { loadBar } from './plates'
+import { formatSeconds, isTimedLift } from './timed'
 import { displayWeightIn, LB_PER_KG, makeStoredWeight, type Unit } from './units'
 
 export const MAX_LOGGABLE_WEIGHT: Record<Unit, number> = { lb: 1500, kg: 700 }
@@ -222,12 +223,12 @@ export const HISTORY_REASON = 'From your last logged session.'
  */
 export function weightFromHistory(
   lastSessionSets: readonly Pick<LoggedSet, 'setType' | 'weightKg' | 'displayWeight' | 'loggedUnit' | 'reps'>[],
-  exercise: Pick<Exercise, 'equipment' | 'loadMode' | 'progressionCategory'>,
+  exercise: Pick<Exercise, 'equipment' | 'loadMode' | 'progressionCategory' | 'trackingMode'>,
   slot: Pick<RoutineSlot, 'repMin' | 'repMax'>,
   gym: GymProfile,
   unit: Unit,
 ): number | null {
-  if (exercise.loadMode !== 'external') return null
+  if (exercise.loadMode !== 'external' || isTimedLift(exercise)) return null
   const counting = lastSessionSets
     .filter((s) => s.setType === 'working' || s.setType === 'failure')
     .map((s) => ({ w: displayWeightIn(s, unit), reps: s.reps, e1rm: epley(displayWeightIn(s, unit), s.reps) }))
@@ -242,7 +243,7 @@ export function weightFromHistory(
 /** The one first-exposure choice (workout prefill and Today): logged history when usable, else the light start. */
 export function firstWeight(
   lastSessionSets: Parameters<typeof weightFromHistory>[0],
-  exercise: Pick<Exercise, 'equipment' | 'loadMode' | 'progressionCategory'>,
+  exercise: Pick<Exercise, 'equipment' | 'loadMode' | 'progressionCategory' | 'trackingMode'>,
   slot: Pick<RoutineSlot, 'repMin' | 'repMax'>,
   gym: GymProfile,
   unit: Unit,
@@ -386,7 +387,7 @@ export function generateWarmups(
 }
 
 export interface EvaluateProgressionInput {
-  exercise: Pick<Exercise, 'id' | 'equipment' | 'loadMode' | 'progressionCategory'>
+  exercise: Pick<Exercise, 'id' | 'equipment' | 'loadMode' | 'progressionCategory' | 'trackingMode'>
   slot: Pick<RoutineSlot, 'targetSets' | 'repMin' | 'repMax' | 'incrementOverrideKg'>
   gym: GymProfile
   unit: Unit
@@ -448,6 +449,10 @@ export function evaluateProgression(input: EvaluateProgressionInput): EvaluatePr
   const minWeight = Math.min(...weights)
   const maxWeight = Math.max(...weights)
   const ea = exercise.equipment === 'dumbbell' && exercise.loadMode === 'external' ? ' ea' : ''
+  const timed = isTimedLift(exercise)
+  const scored = timed ? repsList.map(formatSeconds).join(', ') : repsList.join(', ')
+  const targetMinText = timed ? formatSeconds(slot.repMin) : `${slot.repMin} reps`
+  const loadText = (w: number) => (exercise.loadMode === 'bodyweight_plus_extra' && w === 0 ? 'bodyweight' : `${w} ${unit}${ea}`)
 
   // Off-day freeze: log volume normally, never penalise misses or shift progression baselines.
   const frozen = isOffDayFrozen || evaluated.some((s) => s.isOffDayFrozen)
@@ -499,12 +504,14 @@ export function evaluateProgression(input: EvaluateProgressionInput): EvaluatePr
     let reason: string
     if (pendingReset) {
       if (exercise.loadMode === 'bodyweight_plus_extra' && maxWeight === 0) {
-        reason = `Below ${slot.repMin} reps twice at bodyweight. Reset target to ${slot.repMin} reps and rebuild.`
+        reason = `Below ${targetMinText} twice at bodyweight. Reset target to ${targetMinText} and rebuild.`
       } else if (exercise.loadMode === 'assisted') {
-        reason = `Below ${slot.repMin} reps twice at ${maxWeight} ${unit} assist. Consider +10% assist (${proposed} ${unit}).`
+        reason = `Below ${targetMinText} twice at ${maxWeight} ${unit} assist. Consider +10% assist (${proposed} ${unit}).`
       } else {
-        reason = `Below ${slot.repMin} reps twice at ${maxWeight} ${unit}${ea}. Consider a 10% reset to ${proposed} ${unit}${ea}.`
+        reason = `Below ${targetMinText} twice at ${maxWeight} ${unit}${ea}. Consider a 10% reset to ${proposed} ${unit}${ea}.`
       }
+    } else if (timed) {
+      reason = `Held ${scored} at ${loadText(maxWeight)}. Hold weight and aim for ${targetMinText} across all sets.`
     } else {
       reason = `Got ${repsList.join(', ')} at ${maxWeight} ${unit}${ea}. Hold weight and aim for ${slot.repMin} reps across all sets.`
     }
@@ -522,19 +529,22 @@ export function evaluateProgression(input: EvaluateProgressionInput): EvaluatePr
 
   const hitTop = evaluated.length >= slot.targetSets && evaluated.every((s) => s.reps >= effectiveMax)
   if (hitTop) {
-    // Small dumbbell rule (spec §3.8): when next dumbbell jump exceeds 12%, expand rep ceiling by +2 first.
+    // Small dumbbell rule (spec §3.8): when next dumbbell jump exceeds 12%, expand ceiling first.
     if (exercise.equipment === 'dumbbell' && exercise.loadMode === 'external' && minWeight > 0 && prevBonus === 0) {
       const nextDb = nextDumbbellWeight(minWeight, gym, unit)
       const jump = clean(nextDb - minWeight)
       if (jump / minWeight > SMALL_DUMBBELL_JUMP_RATIO) {
+        const bonus = timed ? 10 : SMALL_DUMBBELL_REP_BONUS
         return {
           outcome: 'bonus_reps',
           nextState: makeState(exercise.id, slot, minWeight, unit, {
             consecutiveMissCount: 0,
             pendingResetConfirm: false,
-            tempRepMaxBonus: SMALL_DUMBBELL_REP_BONUS,
+            tempRepMaxBonus: bonus,
             sessionId,
-            reasonSummary: `Hit ${repsList.join(', ')} at ${minWeight} ${unit} ea. Next jump (+${jump} ${unit}) is over 12%, so build to ${slot.repMax + SMALL_DUMBBELL_REP_BONUS} reps first.`,
+            reasonSummary: timed
+              ? `Held ${scored} at ${minWeight} ${unit} ea. Next jump (+${jump} ${unit}) is over 12%, so build to ${formatSeconds(slot.repMax + bonus)} first.`
+              : `Hit ${repsList.join(', ')} at ${minWeight} ${unit} ea. Next jump (+${jump} ${unit}) is over 12%, so build to ${slot.repMax + SMALL_DUMBBELL_REP_BONUS} reps first.`,
           }),
         }
       }
@@ -542,16 +552,17 @@ export function evaluateProgression(input: EvaluateProgressionInput): EvaluatePr
 
     const nextWeight = nextProgressionWeight(minWeight, exercise, gym, unit, slot.incrementOverrideKg)
     const delta = clean(nextWeight - minWeight)
+    const verb = timed ? 'Held' : 'Hit'
     let reason: string
     if (exercise.loadMode === 'assisted') {
       reason =
         minWeight === 0
-          ? `Hit ${repsList.join(', ')} at 0 ${unit} assist. Ready for unassisted reps.`
-          : `Hit ${repsList.join(', ')} at ${minWeight} ${unit} assist → ${nextWeight} ${unit} assist.`
+          ? `${verb} ${scored} at 0 ${unit} assist. Ready for unassisted ${timed ? 'holds' : 'reps'}.`
+          : `${verb} ${scored} at ${minWeight} ${unit} assist → ${nextWeight} ${unit} assist.`
     } else if (exercise.loadMode === 'bodyweight_plus_extra' && minWeight === 0) {
-      reason = `Hit ${repsList.join(', ')} at bodyweight → add ${nextWeight} ${unit}.`
+      reason = `${verb} ${scored} at bodyweight → add ${nextWeight} ${unit}.`
     } else {
-      reason = `Hit ${repsList.join(', ')} at ${minWeight} ${unit}${ea} → +${delta} ${unit}${ea}.`
+      reason = `${verb} ${scored} at ${minWeight} ${unit}${ea} → +${delta} ${unit}${ea}.`
     }
 
     return {
@@ -573,7 +584,9 @@ export function evaluateProgression(input: EvaluateProgressionInput): EvaluatePr
       pendingResetConfirm: false,
       tempRepMaxBonus: prevBonus,
       sessionId,
-      reasonSummary: `Got ${repsList.join(', ')} at ${minWeight} ${unit}${ea}. Same weight, beat one set by a rep.`,
+      reasonSummary: timed
+        ? `Held ${scored} at ${loadText(minWeight)}. Same weight, add a few seconds to one set.`
+        : `Got ${repsList.join(', ')} at ${minWeight} ${unit}${ea}. Same weight, beat one set by a rep.`,
     }),
   }
 }
@@ -581,7 +594,7 @@ export function evaluateProgression(input: EvaluateProgressionInput): EvaluatePr
 /** Apply a user-confirmed -10% stall reset (or +10% assist / rep reset at 0 BW). */
 export function applyResetConfirm(
   state: ProgressionState,
-  exercise: Pick<Exercise, 'equipment' | 'loadMode' | 'progressionCategory'>,
+  exercise: Pick<Exercise, 'equipment' | 'loadMode' | 'progressionCategory' | 'trackingMode'>,
   slot: Pick<RoutineSlot, 'repMin' | 'repMax'>,
   gym: GymProfile,
   unit: Unit,
@@ -596,12 +609,15 @@ export function applyResetConfirm(
   )
   const reset = computeResetWeight(current, exercise, gym, unit)
   const ea = exercise.equipment === 'dumbbell' && exercise.loadMode === 'external' ? ' ea' : ''
+  const timed = isTimedLift(exercise)
   const reason =
     exercise.loadMode === 'bodyweight_plus_extra' && current === 0
-      ? `Reset target to ${slot.repMin} reps at bodyweight. Rebuild clean sets.`
+      ? timed
+        ? `Reset target to ${formatSeconds(slot.repMin)} at bodyweight. Rebuild solid holds.`
+        : `Reset target to ${slot.repMin} reps at bodyweight. Rebuild clean sets.`
       : exercise.loadMode === 'assisted'
-        ? `Reset assistance to ${reset} ${unit}. Build clean reps back up.`
-        : `Reset 10% to ${reset} ${unit}${ea}. Build clean reps back up.`
+        ? `Reset assistance to ${reset} ${unit}. Build ${timed ? 'solid holds' : 'clean reps'} back up.`
+        : `Reset 10% to ${reset} ${unit}${ea}. Build ${timed ? 'solid holds' : 'clean reps'} back up.`
   return makeState(state.exerciseId, slot, reset, unit, {
     consecutiveMissCount: 0,
     pendingResetConfirm: false,
@@ -612,7 +628,11 @@ export function applyResetConfirm(
 }
 
 /** Dismiss a pending reset prompt while keeping the current working weight. */
-export function dismissResetConfirm(state: ProgressionState, unit: Unit): ProgressionState {
+export function dismissResetConfirm(
+  state: ProgressionState,
+  unit: Unit,
+  exercise?: Pick<Exercise, 'trackingMode'>,
+): ProgressionState {
   const current = displayWeightIn(
     {
       weightKg: state.currentTargetWeightKg,
@@ -625,6 +645,8 @@ export function dismissResetConfirm(state: ProgressionState, unit: Unit): Progre
     ...state,
     consecutiveMissCount: 0,
     pendingResetConfirm: false,
-    reasonSummary: `Keeping ${current} ${unit}. Focus on crisp reps.`,
+    reasonSummary: isTimedLift(exercise)
+      ? `Keeping ${current} ${unit}. Focus on steady holds.`
+      : `Keeping ${current} ${unit}. Focus on crisp reps.`,
   }
 }

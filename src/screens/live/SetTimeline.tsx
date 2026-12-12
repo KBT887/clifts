@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { listExerciseHistory, useLive, type DraftSet, type Exercise, type GymProfile, type SessionSlot, type SetType, type UnitSystem } from '../../db'
 import { formatWeightShort, lastTimeLabels } from './lastTime'
 import { nextPopTrack, startPopTrack } from './justLogged'
 import { MAX_LOGGABLE_WEIGHT, stepWeight, weightStepHint } from '../../lib/progression'
 import { RECORD_LABEL, setRecords, type RecordKind } from '../../lib/setRecords'
+import { formatHoldClock, formatSeconds, formatSetScore, formatTargetRange, isTimedLift } from '../../lib/timed'
 import { listPriorSets } from './priorSets'
 
 const TYPE_CYCLE: readonly SetType[] = ['working', 'failure', 'drop', 'warmup']
@@ -55,7 +56,31 @@ export function SetTimeline({
   const [editingField, setEditingField] = useState<'reps' | 'weight' | null>(null)
   const [draftText, setDraftText] = useState('')
   const [editingCompletedId, setEditingCompletedId] = useState<string | null>(null)
+  const [holdTimer, setHoldTimer] = useState<{ setId: string; startedAt: number } | null>(null)
+  const [nowMs, setNowMs] = useState(() => Date.now())
   const inputRef = useRef<HTMLInputElement>(null)
+  const timed = isTimedLift(exercise)
+
+  const activeHoldStart =
+    holdTimer && (holdTimer.setId === activeSetId || holdTimer.setId === editingCompletedId) ? holdTimer.startedAt : null
+
+  useEffect(() => {
+    if (activeHoldStart === null) return
+    const id = window.setInterval(() => setNowMs(Date.now()), 250)
+    return () => window.clearInterval(id)
+  }, [activeHoldStart])
+
+  const handleToggleHold = (setId: string) => {
+    const now = Date.now()
+    if (holdTimer && holdTimer.setId === setId) {
+      const elapsed = Math.min(600, Math.max(1, Math.round((now - holdTimer.startedAt) / 1000)))
+      setHoldTimer(null)
+      onUpdateSet(setId, { reps: elapsed })
+    } else {
+      setNowMs(now)
+      setHoldTimer({ setId, startedAt: now })
+    }
+  }
   // Which badge pops: only a set logged since the last render (see justLogged.ts).
   const [pop, setPop] = useState(() => ({ sets, track: startPopTrack(sets) }))
   if (pop.sets !== sets) setPop({ sets, track: nextPopTrack(pop.track, sets) })
@@ -76,8 +101,11 @@ export function SetTimeline({
   )
 
   const effectiveMax = slot.repMax + slot.tempRepMaxBonus
-  const targetRepText =
-    slot.tempRepMaxBonus > 0
+  const targetRepText = timed
+    ? slot.tempRepMaxBonus > 0
+      ? `Target ${formatTargetRange(slot.repMin, effectiveMax, true)} (+${slot.tempRepMaxBonus}s)`
+      : `Target ${formatTargetRange(slot.repMin, slot.repMax, true)}`
+    : slot.tempRepMaxBonus > 0
       ? `Target ${slot.repMin}–${effectiveMax} reps (+${slot.tempRepMaxBonus})`
       : slot.repMin === slot.repMax
         ? `Target ${slot.repMin} reps`
@@ -103,7 +131,7 @@ export function SetTimeline({
     if (editingField === 'reps') {
       const n = Number(trimmed)
       if (Number.isFinite(n) && n >= 0) {
-        onUpdateSet(set.id, { reps: Math.min(100, Math.round(n)) })
+        onUpdateSet(set.id, { reps: timed ? Math.min(600, Math.max(1, Math.round(n))) : Math.min(100, Math.round(n)) })
       }
     } else {
       if (trimmed === '') {
@@ -140,6 +168,8 @@ export function SetTimeline({
               : `Set ${workNum}`
 
         if (isActive) {
+          const isHolding = timed && holdTimer !== null && holdTimer.setId === set.id
+          const runningSec = isHolding ? Math.max(0, Math.floor((nowMs - holdTimer.startedAt) / 1000)) : 0
           return (
             <li key={set.id} className="relative grid grid-cols-[28px_1fr] gap-3 pb-3">
               <span aria-hidden="true" className="absolute top-7 bottom-0 left-[13px] w-[2px] bg-line" />
@@ -165,14 +195,18 @@ export function SetTimeline({
                 {lastLabels.has(set.id) && <p className="t-small text-muted">{lastLabels.get(set.id)}</p>}
 
                 <div className="mt-1.5 rounded-xl border border-line bg-surface px-3 py-1">
-                  {/* Reps stepper */}
+                  {/* Reps or Seconds stepper */}
                   <div className="grid min-h-[60px] grid-cols-[1fr_48px_82px_48px] items-center gap-1">
-                    <span className="t-strong">Reps</span>
+                    <span className="t-strong">{timed ? 'Seconds' : 'Reps'}</span>
                     <button
                       type="button"
-                      disabled={busy || set.reps <= 0}
-                      onClick={() => onUpdateSet(set.id, { reps: Math.max(0, set.reps - 1) })}
-                      aria-label="One rep fewer"
+                      disabled={busy || set.reps <= (timed ? 5 : 0)}
+                      onClick={() =>
+                        onUpdateSet(set.id, {
+                          reps: timed ? Math.max(5, set.reps - 5) : Math.max(0, set.reps - 1),
+                        })
+                      }
+                      aria-label={timed ? '5 seconds fewer' : 'One rep fewer'}
                       className="press hover-surface grid size-12 place-items-center rounded-xl bg-surface-2 disabled:opacity-35"
                     >
                       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
@@ -184,7 +218,7 @@ export function SetTimeline({
                         ref={inputRef}
                         type="text"
                         inputMode="numeric"
-                        aria-label="Reps value"
+                        aria-label={timed ? 'Seconds value' : 'Reps value'}
                         value={draftText}
                         onChange={(e) => setDraftText(e.target.value)}
                         onBlur={() => commitEditor(set)}
@@ -199,17 +233,21 @@ export function SetTimeline({
                         type="button"
                         disabled={busy}
                         onClick={() => openEditor('reps', set.reps)}
-                        aria-label={`Reps: ${set.reps}. Tap to type`}
-                        className="hover-surface min-h-12 rounded-xl text-center t-num-l"
+                        aria-label={timed ? `Seconds: ${set.reps}. Tap to type` : `Reps: ${set.reps}. Tap to type`}
+                        className="hover-surface min-h-12 rounded-xl text-center t-num-l tabular-nums"
                       >
-                        {set.reps}
+                        {timed ? formatSeconds(set.reps) : set.reps}
                       </button>
                     )}
                     <button
                       type="button"
-                      disabled={busy || set.reps >= 100}
-                      onClick={() => onUpdateSet(set.id, { reps: Math.min(100, set.reps + 1) })}
-                      aria-label="One rep more"
+                      disabled={busy || set.reps >= (timed ? 600 : 100)}
+                      onClick={() =>
+                        onUpdateSet(set.id, {
+                          reps: timed ? Math.min(600, set.reps + 5) : Math.min(100, set.reps + 1),
+                        })
+                      }
+                      aria-label={timed ? '5 seconds more' : 'One rep more'}
                       className="press hover-surface grid size-12 place-items-center rounded-xl bg-surface-2 disabled:opacity-35"
                     >
                       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
@@ -217,6 +255,39 @@ export function SetTimeline({
                       </svg>
                     </button>
                   </div>
+
+                  {/* Inline hold timer for timed lifts only (0 px impact on rep-based lifts) */}
+                  {timed && (
+                    <div className="border-t border-line py-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-pressed={isHolding}
+                        data-testid="hold-timer-button"
+                        onClick={() => handleToggleHold(set.id)}
+                        className={`press flex h-12 min-h-12 w-full items-center justify-center gap-2 rounded-xl border-[1.5px] px-3 t-strong tabular-nums ${
+                          isHolding
+                            ? 'border-ink bg-ink text-on-ink'
+                            : 'hover-surface border-line-strong bg-canvas text-ink'
+                        } disabled:opacity-40`}
+                      >
+                        {isHolding ? (
+                          <>
+                            <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-current" />
+                            <span>Stop · {formatHoldClock(runningSec)}</span>
+                          </>
+                        ) : (
+                          <>
+                            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <circle cx="8" cy="9" r="5.5" />
+                              <path d="M8 6.5V9L9.8 10.2M6.2 1.8H9.8" />
+                            </svg>
+                            <span>Start hold</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
 
                   {/* Weight stepper */}
                   <div className="grid min-h-[60px] grid-cols-[1fr_48px_82px_48px] items-center gap-1 border-t border-line">
@@ -357,8 +428,8 @@ export function SetTimeline({
                   )}
                   {lastLabels.has(set.id) && <span className="block t-small font-normal text-muted">{lastLabels.get(set.id)}</span>}
                 </span>
-                <span className={isWarm ? 'font-semibold' : 'font-bold'}>
-                  {formatWeightShort(set.weight, unit, exercise)} × {set.reps}
+                <span className={`${isWarm ? 'font-semibold' : 'font-bold'} tabular-nums`}>
+                  {timed ? formatSetScore(set.weight, unit, set.reps, true, exercise) : `${formatWeightShort(set.weight, unit, exercise)} × ${set.reps}`}
                 </span>
               </button>
             </li>
@@ -382,8 +453,15 @@ export function SetTimeline({
                 <span className={isWarm ? 't-small' : 't-body'}>{rowTitle}</span>
                 {lastLabels.has(set.id) && <span className="block t-small">{lastLabels.get(set.id)}</span>}
               </span>
-              <span className="t-small font-semibold">
-                {formatWeightShort(set.weight, unit, exercise)} × {isWarm ? set.reps : `${slot.repMin}–${effectiveMax}`}
+              <span className="t-small font-semibold tabular-nums">
+                {formatWeightShort(set.weight, unit, exercise)} ×{' '}
+                {timed
+                  ? isWarm
+                    ? formatSeconds(set.reps)
+                    : formatTargetRange(slot.repMin, effectiveMax, true)
+                  : isWarm
+                    ? set.reps
+                    : `${slot.repMin}–${effectiveMax}`}
               </span>
             </div>
           </li>

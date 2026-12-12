@@ -6,6 +6,7 @@ import { Sheet } from '../components/Sheet'
 import { DAY_NAMES } from '../lib/week'
 import { primaryEquipmentId } from '../lib/liftEquipment'
 import { cleanSupersets, pairActionForSlot, supersetLabels, togglePairWithNext } from '../lib/supersets'
+import { isTimedLift } from '../lib/timed'
 import { FULL_DAY_NAMES } from './routine/days'
 import { SlotCard, type DraftSlot } from './routine/SlotCard'
 
@@ -272,6 +273,7 @@ function RoutineForm({
                   index={index}
                   total={slots.length}
                   name={lift?.name ?? 'Unknown lift'}
+                  timed={isTimedLift(lift)}
                   equipmentId={primaryEquipmentId(lift)}
                   supersetLabel={slotLabels[index]}
                   pairAction={pairActionForSlot(slots, index)}

@@ -41,6 +41,7 @@ import { cleanFirstName, finishLine, historyFacts, MAX_NAME, restLine } from '..
 import { newRecord, sessionVolume, streakNote, weeklyStreak, type SetRow } from '../lib/analytics'
 import { nextUp } from '../lib/liveExtras'
 import { supersetLabels } from '../lib/supersets'
+import { formatSeconds, isTimedLift } from '../lib/timed'
 import { makeStoredWeight } from '../lib/units'
 import { dayIndex } from '../lib/week'
 import { primeRestAudio } from '../lib/restTimer'
@@ -192,7 +193,8 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
       weight: lastDone.weight,
       reps: lastDone.reps,
       history: lift ? historyFacts(historyLoad.entries, lift, sessionUnit) : undefined,
-      external: lift?.loadMode === 'external',
+      external: lift?.loadMode === 'external' && !isTimedLift(lift),
+      timed: isTimedLift(lift),
       liftSetsLeft: draftSets.filter((s) => s.slotIndex === lastDone.slotIndex && s.setType !== 'warmup' && !s.completed).length,
       doneTotal: allCompletedCount,
       totalSets: draftSets.length,
@@ -234,9 +236,17 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
     for (const [id, current] of rows) {
       const lift = liftById.get(id)
       if (!lift) continue
-      if (lift.loadMode === 'external') volume += sessionVolume(current, sessionUnit)
+      if (lift.loadMode === 'external' && !isTimedLift(lift)) volume += sessionVolume(current, sessionUnit)
       const rec = priorLoad?.[id] && newRecord(current, priorLoad[id], lift, sessionUnit)
-      if (rec) records.push(`${lift.name} · ${rec.metric === 'e1rm' ? `new best e1RM ${rec.value} ${sessionUnit}` : `most reps ${rec.value}`}`)
+      if (rec) {
+        const desc =
+          rec.metric === 'e1rm'
+            ? `new best e1RM ${rec.value} ${sessionUnit}`
+            : rec.metric === 'seconds'
+              ? `longest hold ${formatSeconds(rec.value)}`
+              : `most reps ${rec.value}`
+        records.push(`${lift.name} · ${desc}`)
+      }
     }
     return { volume: Math.round(volume), records }
   }, [allDone, draftSets, liftById, priorLoad, sessionUnit])
@@ -661,7 +671,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                 {currentSlot.pendingResetWeight !== null && gym && (
                   <div role="region" aria-label="Weight reset suggestion" className="mt-3 rounded-xl border-[1.5px] border-line-strong bg-surface p-3.5">
                     <p className="t-strong">
-                      Missed target reps twice. Reset to {currentSlot.pendingResetWeight} {sessionUnit}?
+                      Missed target {isTimedLift(currentExercise) ? 'time' : 'reps'} twice. Reset to {currentSlot.pendingResetWeight} {sessionUnit}?
                     </p>
                     <p className="mt-1 t-small text-muted">{currentSlot.reasonSummary}</p>
                     <div className="mt-3 flex gap-2">
@@ -777,6 +787,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
         exerciseId={currentExercise?.id ?? null}
         exerciseName={currentExercise?.name ?? ''}
         unit={sessionUnit}
+        timed={isTimedLift(currentExercise)}
       />
 
       <ReplaceSheet

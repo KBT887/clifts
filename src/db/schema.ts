@@ -19,6 +19,7 @@ export interface GymProfile {
 export type EquipmentKind = 'barbell' | 'dumbbell' | 'cable' | 'machine' | 'bodyweight'
 export type LoadMode = 'external' | 'bodyweight_plus_extra' | 'assisted'
 export type ProgressionCategory = 'lower_compound' | 'upper_compound' | 'isolation'
+export type TrackingMode = 'reps' | 'seconds'
 export interface Exercise {
   id: string // built-in: stable snake_case slug; custom: 'custom_' + crypto.randomUUID()
   name: string
@@ -31,6 +32,7 @@ export interface Exercise {
   secondaryMuscles: MuscleId[]
   defaultRepRange: { min: number; max: number }
   defaultRestSeconds: number
+  trackingMode?: TrackingMode // undefined means 'reps'
   cues: { setup: string; execution: string; mistake: string } | null // null on custom lifts
   isCustom: boolean
 }

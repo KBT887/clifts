@@ -1,11 +1,17 @@
 import type { Exercise } from '../db/schema'
 import { epley, type SetRow } from './analytics'
+import { isTimedLift } from './timed'
 import { displayWeightIn, makeStoredWeight, type Unit } from './units'
 
-export type RecordKind = 'weight' | 'e1rm' | 'reps'
+export type RecordKind = 'weight' | 'e1rm' | 'reps' | 'seconds'
 
 /** The tag text, and the accessible name is "Record: " plus it in lower case. */
-export const RECORD_LABEL: Record<RecordKind, string> = { weight: 'Best weight', e1rm: 'Best estimate', reps: 'Most reps' }
+export const RECORD_LABEL: Record<RecordKind, string> = {
+  weight: 'Best weight',
+  e1rm: 'Best estimate',
+  reps: 'Most reps',
+  seconds: 'Longest hold',
+}
 
 /** A set from an earlier workout; `isOffDayFrozen` rows are not history. */
 export type PriorSet = SetRow & { isOffDayFrozen?: boolean }
@@ -39,12 +45,14 @@ const measures = (s: { setType: SetRow['setType']; reps: number }) => (s.setType
 export function setRecords(
   prior: readonly PriorSet[],
   sets: readonly RecordSet[],
-  lift: Pick<Exercise, 'loadMode'>,
+  lift: Pick<Exercise, 'loadMode' | 'trackingMode'>,
   unit: Unit,
 ): Map<string, RecordKind> {
+  const timed = isTimedLift(lift)
   const external = lift.loadMode === 'external'
   const assisted = lift.loadMode === 'assisted'
-  const point = (w: number, reps: number): Point | null => (external && !(w > 0) ? null : { w, reps, e1: external ? epley(w, reps) : null })
+  const point = (w: number, reps: number): Point | null =>
+    external && !(w > 0) ? null : { w, reps, e1: external && !timed ? epley(w, reps) : null }
   const pool = prior
     .filter((s) => measures(s) && !s.isOffDayFrozen)
     .map((s) => point(displayWeightIn(s, unit), s.reps))
@@ -61,7 +69,7 @@ export function setRecords(
     else if (p.e1 !== null && round1(p.e1) > Math.max(...pool.map((q) => round1(q.e1 ?? 0)))) marks.set(s.id, 'e1rm')
     else {
       const best = Math.max(0, ...pool.filter((q) => sameOrHarder(q, p)).map((q) => q.reps))
-      if (best > 0 && p.reps > best) marks.set(s.id, 'reps')
+      if (best > 0 && p.reps > best) marks.set(s.id, timed ? 'seconds' : 'reps')
     }
     pool.push(p)
   }

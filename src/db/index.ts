@@ -8,6 +8,7 @@ export type {
   EquipmentKind,
   LoadMode,
   ProgressionCategory,
+  TrackingMode,
   GymProfile,
   ProgressionState,
   Routine,
