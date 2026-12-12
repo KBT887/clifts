@@ -42,6 +42,7 @@ export interface RoutineSlot {
   repMax: number
   restSeconds: number
   incrementOverrideKg?: number
+  supersetGroup?: string
 }
 export interface Routine {
   id: string
@@ -85,6 +86,7 @@ export interface SessionSlot {
   tempRepMaxBonus: number
   /** Set when this workout starts lighter after a break: the target it was lowered from (session unit). */
   breakFromWeight?: number
+  supersetGroup?: string
 }
 export interface SwappedSlot {
   slotIndex: number

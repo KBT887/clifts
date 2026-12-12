@@ -27,24 +27,59 @@ export interface SlotCardProps {
   total: number
   name: string
   equipmentId?: EquipmentId | null
+  supersetLabel?: string | null
+  pairAction?: 'pair' | 'unpair' | null
+  nextName?: string
+  onTogglePair?: () => void
   onChange: (patch: Partial<RoutineSlot>) => void
   onMoveUp: () => void
   onMoveDown: () => void
   onRemove: () => void
 }
 
-/** One lift inside the routine editor: reorder/remove, working sets, rep range and rest. */
-export function SlotCard({ slot, index, total, name, equipmentId, onChange, onMoveUp, onMoveDown, onRemove }: SlotCardProps) {
+/** One lift inside the routine editor: reorder/remove, working sets, rep range, rest and optional 2-lift superset link. */
+export function SlotCard({
+  slot,
+  index,
+  total,
+  name,
+  equipmentId,
+  supersetLabel,
+  pairAction,
+  nextName,
+  onTogglePair,
+  onChange,
+  onMoveUp,
+  onMoveDown,
+  onRemove,
+}: SlotCardProps) {
+  const isPaired = Boolean(supersetLabel)
+  const itemClass = isPaired
+    ? `border-l-2 border-line-strong pl-2.5${pairAction === 'unpair' ? '' : ' mb-3 last:mb-0'}`
+    : pairAction === 'pair'
+      ? ''
+      : 'mb-3 last:mb-0'
+
   return (
-    <li className="rounded-xl border border-line bg-surface p-3.5" aria-label={name}>
-      <div className="flex items-start gap-1">
-        <div className="flex min-w-0 flex-1 items-center gap-2 pt-1">
-          {equipmentId && <EquipmentIcon id={equipmentId} size={30} />}
-          <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
-            <span className="shrink-0 t-small text-muted">{index + 1}.</span>
-            <h4 className="min-w-0 t-title">{name}</h4>
+    <li className={itemClass} aria-label={name}>
+      <div className="rounded-xl border border-line bg-surface p-3.5">
+        <div className="flex items-start gap-1">
+          <div className="flex min-w-0 flex-1 items-center gap-2 pt-1">
+            {equipmentId && <EquipmentIcon id={equipmentId} size={30} />}
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              {supersetLabel ? (
+                <span
+                  data-testid="slot-superset-badge"
+                  className="inline-flex h-6 shrink-0 items-center rounded-md bg-ink px-1.5 text-[12px] font-extrabold leading-none text-on-ink"
+                >
+                  {supersetLabel}
+                </span>
+              ) : (
+                <span className="shrink-0 t-small text-muted">{index + 1}.</span>
+              )}
+              <h4 className="min-w-0 t-title">{name}</h4>
+            </div>
           </div>
-        </div>
         <div className="flex shrink-0 items-center -mr-1.5">
           <button
             type="button"
@@ -141,6 +176,40 @@ export function SlotCard({ slot, index, total, name, equipmentId, onChange, onMo
         <span className="t-strong">Rest</span>
         <Stepper value={slot.restSeconds} min={0} max={600} step={15} label="Rest" format={formatRest} onChange={(restSeconds) => onChange({ restSeconds })} />
       </div>
+      </div>
+
+      {pairAction && onTogglePair && (
+        <div className="flex items-center justify-between gap-2 py-1">
+          {pairAction === 'unpair' ? (
+            <>
+              <span className="min-w-0 truncate pl-1 t-small text-muted">Alternate sets · rest after pair</span>
+              <button
+                type="button"
+                onClick={onTogglePair}
+                aria-label={`Unpair ${supersetLabel ?? ''} ${name} and ${nextName ?? 'next lift'}`.replace(/\s+/g, ' ').trim()}
+                className="press hover-surface inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-xl px-3 t-small font-semibold text-ink"
+              >
+                <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 5H5a3 3 0 000 6h1M10 5h1a3 3 0 010 6h-1" />
+                </svg>
+                <span>Unpair</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onTogglePair}
+              aria-label={`Pair with next: ${name} and ${nextName ?? 'next lift'}`}
+              className="press hover-surface inline-flex min-h-12 items-center gap-1.5 rounded-xl px-3 t-small font-semibold text-muted"
+            >
+              <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6.5 5H5a3 3 0 000 6h1.5M9.5 5H11a3 3 0 010 6H9.5M5.5 8h5" />
+              </svg>
+              <span>Pair with next</span>
+            </button>
+          )}
+        </div>
+      )}
     </li>
   )
 }

@@ -52,6 +52,16 @@ describe('nextUp', () => {
     expect(nextUp([ds('a', 1, 1)], 1, 'lb', liftOf)).toBe('Next: Set 1 · 185 lb ea × 6')
     expect(nextUp([ds('a', 0, 1, { weight: null })], 0, 'lb', liftOf)).toBe('Next: Set 1 · 6 reps')
   })
+  it('cues the superset partner with its badge label when resting after A2', () => {
+    const sets = [
+      ds('a1', 0, 1, { completed: true }),
+      ds('a2', 0, 2),
+      ds('b1', 1, 1, { completed: true }),
+      ds('b2', 1, 2),
+    ]
+    const labelOf = (slotIndex: number) => (slotIndex === 0 ? 'A1' : slotIndex === 1 ? 'A2' : null)
+    expect(nextUp(sets, 1, 'lb', liftOf, { activeSlotIndex: 0, labelOf })).toBe('Up next: A1 Bench press, set 2')
+  })
   it('is null when every set is logged', () => {
     expect(nextUp([ds('a', 0, 1, { completed: true })], 0, 'lb', liftOf)).toBeNull()
     expect(nextUp([], null, 'lb', liftOf)).toBeNull()

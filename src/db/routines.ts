@@ -1,3 +1,4 @@
+import { cleanSupersets } from '../lib/supersets'
 import { normalizeTuning } from '../lib/tuning'
 import type { Settings } from './index'
 import { db, type PlanDay, type Routine, type RoutineSlot } from './schema'
@@ -34,7 +35,7 @@ function checkScheduleDays(days: unknown): number[] {
 function checkSlots(slots: unknown, validExerciseIds: ReadonlySet<string>): RoutineSlot[] {
   if (!Array.isArray(slots)) throw new Error('The routine lifts must be a list.')
   if (slots.length > MAX_SLOTS) throw new Error(`A routine can hold at most ${MAX_SLOTS} lifts.`)
-  return slots.map((raw, index) => {
+  const checked = slots.map((raw, index) => {
     if (typeof raw !== 'object' || raw === null) throw new Error('One of the lifts in this routine is invalid.')
     const s = raw as RoutineSlot
     if (typeof s.exerciseId !== 'string' || !validExerciseIds.has(s.exerciseId)) {
@@ -60,6 +61,9 @@ function checkSlots(slots: unknown, validExerciseIds: ReadonlySet<string>): Rout
     if (s.incrementOverrideKg !== undefined && (typeof s.incrementOverrideKg !== 'number' || !Number.isFinite(s.incrementOverrideKg) || s.incrementOverrideKg <= 0)) {
       throw new Error('The weight step override must be a number above 0.')
     }
+    if (s.supersetGroup !== undefined && (typeof s.supersetGroup !== 'string' || s.supersetGroup.trim().length === 0 || s.supersetGroup.length > 64)) {
+      throw new Error('The superset link on one of the lifts is invalid.')
+    }
     const slot: RoutineSlot = {
       exerciseId: s.exerciseId,
       order: index,
@@ -69,8 +73,10 @@ function checkSlots(slots: unknown, validExerciseIds: ReadonlySet<string>): Rout
       restSeconds: s.restSeconds,
     }
     if (s.incrementOverrideKg !== undefined) slot.incrementOverrideKg = s.incrementOverrideKg
+    if (s.supersetGroup !== undefined) slot.supersetGroup = s.supersetGroup.trim()
     return slot
   })
+  return cleanSupersets(checked)
 }
 
 async function exerciseIdSet(): Promise<Set<string>> {
