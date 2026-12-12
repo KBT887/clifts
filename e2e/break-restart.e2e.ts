@@ -53,7 +53,7 @@ test('20 days away from a lift starts it 10% lighter and says why', async ({ pag
   await seedBench(page, 20)
   await page.reload()
   const live = await startWorkout(page)
-  await expect(live.getByText('20 days since your last barbell bench press. Starting 10% lighter today; change it if it feels easy.')).toBeVisible()
+  await expect(live.getByText('20 days since you last did this lift. Starting 10% lighter today; change it if it feels easy.')).toBeVisible()
   // 185 x 0.9 = 166.5, rounded to what the bar can load.
   await expect(live.getByText('165 lb × 6–8').first()).toBeVisible()
   await expect(live.getByText('185 lb × 6–8')).toHaveCount(0)

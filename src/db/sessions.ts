@@ -226,16 +226,18 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
         tempRepMaxBonus = st.tempRepMaxBonus
         if (st.pendingResetConfirm && ex && gym) {
           pendingResetWeight = computeResetWeight(workingWeight, ex, gym, unit)
-        } else if (ex && gym) {
-          const light = breakRestart(workingWeight, gapByEx.get(rawSlot.exerciseId) ?? 0, ex, gym, unit)
-          if (light) {
-            breakFromWeight = workingWeight
-            workingWeight = light.weight
-            reasonSummary = light.reason
-          }
         }
       } else {
         ;({ workingWeight, reasonSummary } = firstExposure(ex, rawSlot, gym, unit, beginner, lastByEx.get(rawSlot.exerciseId) ?? []))
+      }
+      // A saved target (no reset pending) or a weight from logged history; light starts are left alone.
+      const light = ex && gym && workingWeight !== null && (st ? !st.pendingResetConfirm : reasonSummary === HISTORY_REASON)
+        ? breakRestart(workingWeight, gapByEx.get(rawSlot.exerciseId) ?? 0, ex, gym, unit)
+        : null
+      if (light) {
+        breakFromWeight = workingWeight!
+        workingWeight = light.weight
+        reasonSummary = light.reason
       }
 
       const sessionSlot: SessionSlot = {
@@ -483,16 +485,16 @@ export async function replaceSessionSlot(
       reasonSummary = st.reasonSummary
       tempRepMaxBonus = st.tempRepMaxBonus
       if (st.pendingResetConfirm && gym) pendingResetWeight = computeResetWeight(workingWeight, newEx, gym, unit)
-      else if (gym) {
-        const light = breakRestart(workingWeight, (await daysSinceTrained(newExerciseId, new Date())) ?? 0, newEx, gym, unit)
-        if (light) {
-          breakFromWeight = workingWeight
-          workingWeight = light.weight
-          reasonSummary = light.reason
-        }
-      }
     } else {
       ;({ workingWeight, reasonSummary } = firstExposure(newEx, slot, gym, unit, await readStarterBeginner(), await lastSessionSets(newExerciseId)))
+    }
+    const light = gym && workingWeight !== null && (st ? !st.pendingResetConfirm : reasonSummary === HISTORY_REASON)
+      ? breakRestart(workingWeight, (await daysSinceTrained(newExerciseId, new Date())) ?? 0, newEx, gym, unit)
+      : null
+    if (light) {
+      breakFromWeight = workingWeight!
+      workingWeight = light.weight
+      reasonSummary = light.reason
     }
 
     const { breakFromWeight: _replaced, ...kept } = slot

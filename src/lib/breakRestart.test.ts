@@ -69,7 +69,7 @@ describe('breakRestart: a lighter one-off start after time away', () => {
     expect(w(0, 14, ASSISTED)).toBe(5)
     expect(w(20, 14, ASSISTED, GYM, 'kg')).toBe(22.5)
     expect(breakRestart(50, 14, ASSISTED, GYM, 'lb')?.reason).toBe(
-      '14 days since your last assisted pull-up. Starting with 10% more assistance today; change it if it feels easy.',
+      '14 days since you last did this lift. Starting with 10% more assistance today; change it if it feels easy.',
     )
   })
 
@@ -81,7 +81,7 @@ describe('breakRestart: a lighter one-off start after time away', () => {
 
   it('says it plainly, without alarm', () => {
     const reason = breakRestart(225, 16, SQUAT, GYM, 'lb')?.reason
-    expect(reason).toBe('16 days since your last barbell back squat. Starting 10% lighter today; change it if it feels easy.')
+    expect(reason).toBe('16 days since you last did this lift. Starting 10% lighter today; change it if it feels easy.')
     expect(reason).not.toMatch(/!|injur|pain|doctor|physio/i)
     expect(breakRestart(225, 30, SQUAT, GYM, 'lb')?.reason).toContain('Starting 20% lighter today')
   })

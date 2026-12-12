@@ -76,7 +76,7 @@ describe('lighter restart after a break, per lift', () => {
     await seedWorkout(BENCH, day(6, 27), 135) // 3 days
     const s = await start(NOW)
     expect(working(s, 0).map((d) => d.weight)).toEqual([205, 205, 205])
-    expect(s.slots?.[0].reasonSummary).toBe('16 days since your last barbell back squat. Starting 10% lighter today; change it if it feels easy.')
+    expect(s.slots?.[0].reasonSummary).toBe('16 days since you last did this lift. Starting 10% lighter today; change it if it feels easy.')
     expect(s.slots?.[0].breakFromWeight).toBe(225)
     // Warm-ups ramp to the lighter weight.
     expect(s.draftSets.filter((d) => d.slotIndex === 0 && d.setType === 'warmup').every((d) => (d.weight ?? 0) < 205)).toBe(true)
@@ -116,6 +116,24 @@ describe('lighter restart after a break, per lift', () => {
     await seedWorkout(SQUAT, day(6, 10), 225) // 20 days
     await seedWorkout(SQUAT, day(6, 28), 185, true) // off day, 2 days ago
     expect(firstWeight(await start(NOW), 0)).toBe(205)
+  })
+
+  it('lightens a weight taken from logged history (an old import) the same way, then returns to it', async () => {
+    await seedWorkout(SQUAT, day(6, 10), 225) // no saved target, 20 days
+    const fresh = await start(day(6, 12, 18)) // 2 days later: the plain history weight
+    const fromHistory = firstWeight(fresh, 0)!
+    expect(fresh.slots?.[0]).not.toHaveProperty('breakFromWeight')
+    await db.activeSession.clear()
+
+    const s = await start(NOW)
+    expect(firstWeight(s, 0)).toBe(190)
+    expect(fromHistory).toBe(210)
+    expect(s.slots?.[0].breakFromWeight).toBe(210)
+    expect(s.slots?.[0].reasonSummary).toBe('20 days since you last did this lift. Starting 10% lighter today; change it if it feels easy.')
+    await logSlot(s, 0, 190, 8)
+    await finishActiveSession('', NOW.toISOString())
+    const st = await db.progressionState.get(progressionStateKey(SQUAT, 5, 8))
+    expect([st?.currentTargetDisplayWeight, st?.consecutiveMissCount]).toEqual([210, 0])
   })
 
   it('lets a pending reset win, with no reduction stacked on top', async () => {
@@ -190,6 +208,6 @@ describe('lighter restart after a break, per lift', () => {
     await seedWorkout(FRONT, day(6, 1), 185)
     const front = await replaceSessionSlot(0, FRONT, false, gym, 'lb')
     expect([firstWeight(front, 0), front.slots?.[0].breakFromWeight]).toEqual([150, 185])
-    expect(front.slots?.[0].reasonSummary).toMatch(/^\d+ days since your last barbell front squat\. Starting 20% lighter today/)
+    expect(front.slots?.[0].reasonSummary).toMatch(/^\d+ days since you last did this lift\. Starting 20% lighter today/)
   })
 })

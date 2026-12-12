@@ -332,7 +332,7 @@ export function computeResetWeight(
 export function breakRestart(
   current: number,
   gapDays: number,
-  exercise: Pick<Exercise, 'name' | 'equipment' | 'loadMode' | 'progressionCategory'>,
+  exercise: Pick<Exercise, 'equipment' | 'loadMode' | 'progressionCategory'>,
   gym: GymProfile,
   unit: Unit,
 ): { weight: number; reason: string } | null {
@@ -354,8 +354,7 @@ export function breakRestart(
   }
   if (assisted ? w <= current : w >= current) return null
   const how = assisted ? `with ${pct}% more assistance` : `${pct}% lighter`
-  const name = exercise.name.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())
-  return { weight: w, reason: `${gapDays} days since your last ${name}. Starting ${how} today; change it if it feels easy.` }
+  return { weight: w, reason: `${gapDays} days since you last did this lift. Starting ${how} today; change it if it feels easy.` }
 }
 
 export interface WarmupSetSpec {
