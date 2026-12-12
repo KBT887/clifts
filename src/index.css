@@ -181,6 +181,14 @@
   box-shadow: inset 0 0 0 1px rgb(26 27 29 / 0.16);
 }
 
+/* Coach lit studio tile (Figma One sweep/Coach spot): holds >= 3.05:1 against both black kits and chalk skin. */
+.coach-tile {
+  background: radial-gradient(circle at 50% 42%, #6a6e73 0%, #484b50 56%, #303337 100%);
+}
+[data-theme="light"] .coach-tile {
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #e9eae7 62%, #d5d7d3 100%);
+}
+
 /* Demo clips and posters are colour renders; the app stays monochrome. Contrast runs before
    grayscale so the red working muscle lands darker than the grey body. */
 .demo-media {

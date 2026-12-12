@@ -48,6 +48,8 @@ export type UnitSystem = 'lb' | 'kg'
 export type ThemePref = 'dark' | 'light' | 'system'
 /** Which body the muscle map draws. A drawing choice only: never read by the matcher, templates or advice. */
 export type BodyFigure = 'female' | 'male' | 'mixed'
+/** Which coach figure appears on Workout, Finish, Form cues and Onboarding step 1 (display only; never reaches matcher). */
+export type CoachChoice = 'female' | 'both' | 'male'
 
 export interface Settings {
   unitSystem: UnitSystem
@@ -63,6 +65,8 @@ export interface Settings {
   onboardingProfile: { daysPerWeek: number; focus: string; equipment: string[]; tuning?: ScheduleTuning } | null
   bodyFigure?: BodyFigure // missing means 'mixed'
   firstName?: string // optional, trimmed, max 30 chars; empty or missing means no name
+  coachChoice?: CoachChoice // missing means 'both' (alternates daily)
+  showCoach?: boolean // missing means true
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -79,6 +83,8 @@ export const DEFAULT_SETTINGS: Settings = {
   onboardingProfile: null,
   bodyFigure: 'mixed', // listed so updateSettings accepts the key
   firstName: '', // same; '' is how a saved name is cleared
+  coachChoice: 'both',
+  showCoach: true,
 }
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024

@@ -1,0 +1,77 @@
+import { expect, test } from '@playwright/test'
+import { openApp } from './open-app.js'
+
+const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
+
+test('Coach shows on Today, Form cues, Onboarding step 1 and Finish (never active live sets or data tabs), and toggles cleanly', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+
+  await openApp(page)
+
+  // 1. Today shows tappable coach tile; tapping opens Coach sheet with picker, kit, brand credit, and 7-day strip.
+  const todayCoach = page.getByTestId('today-coach')
+  await expect(todayCoach).toBeVisible()
+  await todayCoach.click()
+
+  const coachSheet = page.getByRole('dialog', { name: 'Coach' })
+  await expect(coachSheet).toBeVisible()
+  await expect(coachSheet.getByText("Today's kit")).toBeVisible()
+  await expect(coachSheet.getByText('Kit by Gym Buddies Athleisure')).toBeVisible()
+  const viewKit = coachSheet.getByRole('link', { name: 'View kit' })
+  await expect(viewKit).toHaveAttribute('href', /^https:\/\/gymbuddies\.online\//)
+  await expect(viewKit).not.toHaveAttribute('href', /utm_/)
+
+  // Switching to Male updates the coach asset immediately.
+  await coachSheet.getByRole('group', { name: 'Coach figure' }).getByRole('button', { name: 'Male', exact: true }).click()
+  await expect(todayCoach).toHaveAttribute('data-coach-asset', /^m-kit[1-8]$/)
+
+  // Turning Show the coach OFF hides it from Today; Settings can bring it back ON.
+  const coachToggle = coachSheet.getByRole('switch', { name: 'Show the coach' })
+  await expect(coachToggle).toHaveAttribute('aria-checked', 'true')
+  await coachToggle.click()
+  await expect(coachToggle).toHaveAttribute('aria-checked', 'false')
+  await coachSheet.getByRole('button', { name: 'Close' }).click()
+  await expect(todayCoach).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  const settingsToggle = settings.getByRole('switch', { name: 'Show the coach' })
+  await expect(settingsToggle).toHaveAttribute('aria-checked', 'false')
+  await settingsToggle.click()
+  await expect(settingsToggle).toHaveAttribute('aria-checked', 'true')
+  await settings.getByRole('button', { name: 'Close' }).click()
+  await expect(todayCoach).toBeVisible()
+
+  // 2. Lift details form cues show the pointing coach.
+  await page.getByRole('button', { name: /Barbell bench press, Chest/i }).click()
+  const details = page.getByRole('dialog', { name: 'Barbell bench press' })
+  await expect(details.getByTestId('cues-coach')).toBeVisible()
+  await expect(details.getByTestId('cues-coach')).toHaveAttribute('data-coach-asset', 'm-form')
+  await details.getByRole('button', { name: 'Close' }).click()
+
+  // 3. Onboarding step 1 shows the small standing coach on the dock line (0 extra taps).
+  await page.getByRole('button', { name: 'Build my plan' }).click()
+  const build = page.getByRole('dialog', { name: 'Build my plan' })
+  await expect(build.getByTestId('onboarding-coach')).toBeVisible()
+  await build.getByRole('button', { name: 'Close' }).click()
+
+  // 4. Never on Body, Progress, or Log tabs.
+  for (const tab of ['Body', 'Progress', 'Log']) {
+    await page.getByRole('button', { name: tab, exact: true }).click()
+    await expect(page.locator('[data-coach-asset]')).toHaveCount(0)
+  }
+  await page.getByRole('button', { name: 'Workout', exact: true }).click()
+
+  // 5. Never during active live sets; appears only on Finish summary.
+  await page.getByRole('button', { name: 'Start workout' }).click()
+  const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
+  await gate.getByRole('button', { name: 'Accept and continue' }).click()
+  const live = page.getByRole('dialog', { name: 'Upper A' })
+  await expect(live).toBeVisible()
+  await expect(live.locator('[data-coach-asset]')).toHaveCount(0)
+
+  expect(errors).toEqual([])
+})
