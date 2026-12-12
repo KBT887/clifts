@@ -1,4 +1,5 @@
 import { EquipmentIcon } from '../../components/EquipmentIcon'
+import { COACHING_GUIDES } from '../../data/coaching'
 import { formatTargetMuscles } from '../../data/muscles'
 import { primaryEquipmentId } from '../../lib/liftEquipment'
 import { TUNING_OPTIONS, type DaysPerWeek, type MatchedPlan, type ScheduleTuning, type TuningKey } from '../../lib/matcher'
@@ -95,6 +96,18 @@ export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning
           </details>
         )}
       </section>
+
+      <details className="mt-3 rounded-xl border border-line bg-surface px-4">
+        <summary className="press hover-dim flex min-h-12 cursor-pointer items-center t-title">Coaching for your goals</summary>
+        <div className="space-y-3 border-t border-line py-3">
+          {COACHING_GUIDES.map((guide) => (
+            <section key={guide.title}>
+              <h4 className="t-strong">{guide.title}</h4>
+              <p className="mt-0.5 t-small text-muted">{guide.body}</p>
+            </section>
+          ))}
+        </div>
+      </details>
 
       <div className="mt-5 flex flex-col gap-3">
         {plan.days.map((day) => {

@@ -6,6 +6,7 @@ import type { RequireLegal } from '../../components/Legal'
 import { Sheet } from '../../components/Sheet'
 import { EquipmentIcon } from '../../components/EquipmentIcon'
 import { FIGURE_PAIR } from '../../data/bodyart'
+import { liftCoachingFor } from '../../data/coaching'
 import { demoFor } from '../../data/demos'
 import type { MuscleId } from '../../data/muscles'
 import { deleteCustomLift, getSettings, useLive, type BodyFigure, type CoachChoice, type Exercise } from '../../db'
@@ -128,6 +129,7 @@ export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure, 
     return m
   }, [lift])
   const demo = lift && !lift.isCustom ? demoFor(lift.id) : undefined
+  const coaching = lift ? liftCoachingFor(lift) : undefined
   return (
     <Sheet open={lift !== null} onClose={onClose} title={lift?.name ?? ''}>
       {lift && (
@@ -208,6 +210,16 @@ export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure, 
                 </div>
               </div>
             </div>
+          )}
+
+          {coaching && (
+            <section className="rounded-xl border border-line bg-canvas p-3.5" aria-labelledby="researched-coaching-title">
+              <h3 id="researched-coaching-title" className="t-title">Make it work for you</h3>
+              <h4 className="mt-2.5 t-strong">Refine your reps</h4>
+              <p className="mt-0.5 t-body text-muted">{coaching.refine}</p>
+              <h4 className="mt-2.5 t-strong">Easier or more comfortable</h4>
+              <p className="mt-0.5 t-body text-muted">{coaching.adapt}</p>
+            </section>
           )}
 
           {lift.isCustom && (

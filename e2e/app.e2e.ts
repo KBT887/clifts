@@ -301,6 +301,9 @@ test('6-step plan builder picks body figure, previews target muscles, gates save
   await expect(dialog.getByText('Trims sets and isolation rest for tighter gym windows.')).toBeVisible()
   await dialog.getByText('More about this plan').click()
   await expect(dialog.getByText(/Pair two non-competing lifts/)).toBeVisible()
+  await dialog.getByText('Coaching for your goals').click()
+  await expect(dialog.getByRole('heading', { name: 'If fat loss is your goal' })).toBeVisible()
+  await expect(dialog.getByText(/Variations and assisted versions are valid training/)).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Before your first workout' })).toBeHidden()
 
   // Saving requires clickwrap.

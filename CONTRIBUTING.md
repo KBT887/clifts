@@ -25,7 +25,7 @@ npm run build       # type check, build, bundle-size check
 
 ## Rules for the code
 
-- Clean room. Do not copy code, database schemas, exercise texts or SVGs from other apps, especially GymMane (GPL-3.0). Ideas are free; their expression is not.
+- Clean room. Do not copy code, database schemas, exercise texts or SVGs from other apps, especially GymMane (GPL-3.0). Ideas are free; their expression is not. Research-informed exercise coaching must be original paraphrase with a documented source and limitations; do not paste transcript text or copy creator branding.
 - No analytics, trackers, cookies or third-party requests, ever. The only network call is the feedback message a user chooses to send.
 
 The code is licensed under the GNU Affero General Public License v3.0 (see `LICENSE`).

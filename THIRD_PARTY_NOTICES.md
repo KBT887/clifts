@@ -39,3 +39,7 @@ SOFTWARE.
 Source: https://movekit.com (licence: https://movekit.com/license)
 
 The lift demo clips and posters shown in C' Lifts by KB are MoveKit sample clips. They are licensed media, not part of this repository, and not covered by the app's AGPL licence. They are added to a build from a local `movekit/` import (`npx movekit@0.2.1 import`); a build without that folder has no demo clips.
+
+## YouTube coaching research
+
+Public videos that informed original coaching paraphrases are linked and assessed in `docs/research/youtube-fitness.md`. The linked videos, captions, thumbnails and channel identities remain their respective owners' material and are not redistributed under the app's AGPL licence. C' Lifts does not embed YouTube media or make automatic YouTube requests.
