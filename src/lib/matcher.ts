@@ -1,3 +1,4 @@
+import { insightNotes, type InsightTopic } from '../data/coachInsights'
 import { availableEquipment, canDo } from '../data/equipment'
 import { LIFTS } from '../data/lifts'
 import type { MuscleId } from '../data/muscles'
@@ -447,6 +448,19 @@ function buildPlanAdvice(resolved: ResolvedPlan, days: readonly PlanDay[], tunin
   if (busy) {
     notes.push('Keep your working weights heavy; fewer sets for a few weeks is fine. Add sets back when your schedule settles.')
   }
+
+  // Two evidence-based lines distilled from public fitness-creator research (docs/research/fitness-creator-research.md).
+  // Deterministic: the same plan and tuning always pick the same two topics.
+  const topics: InsightTopic[] = beginner
+    ? ['beginner', 'undertraining']
+    : resolved.emphasis === 'strength'
+      ? ['strength', 'recovery']
+      : days.length <= 2
+        ? ['minimum-dose', 'volume']
+        : resolved.emphasis === 'none'
+          ? ['recomp', 'nutrition']
+          : ['volume', 'undertraining']
+  notes.push(...insightNotes(topics))
 
   return {
     why: resolved.reason,
