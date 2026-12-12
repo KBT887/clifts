@@ -13,7 +13,6 @@ import {
 } from './db'
 import { Button } from './components/Button'
 import { LegalGate, LegalPage, type RequireLegal } from './components/Legal'
-import { SettingsSheet } from './components/SettingsSheet'
 import { TabBar, type Tab } from './components/TabBar'
 import { LEGAL_VERSION, type LegalSlug } from './config/legal'
 import { applyTheme, followSystemTheme } from './lib/theme'
@@ -30,6 +29,8 @@ const LiveSession = lazy(() => import('./screens/LiveSession').then((m) => ({ de
 const Onboarding = lazy(() => import('./screens/Onboarding').then((m) => ({ default: m.Onboarding })))
 const Planner = lazy(() => import('./screens/Planner').then((m) => ({ default: m.Planner })))
 const RoutineEditor = lazy(() => import('./screens/RoutineEditor').then((m) => ({ default: m.RoutineEditor })))
+const loadSettings = () => import('./components/SettingsSheet').then((m) => ({ default: m.SettingsSheet }))
+const SettingsSheet = lazy(loadSettings)
 const PostWorkout = lazy(() => import('./components/PostWorkout'))
 
 const legalFromHash = (): LegalSlug | null => {
@@ -49,6 +50,7 @@ export default function App() {
   const [loaded, setLoaded] = useState(false)
   const [tab, setTab] = useState<Tab>('workout')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsMounted, setSettingsMounted] = useState(false)
   const [gateOpen, setGateOpen] = useState(false)
   const [liveMode, setLiveMode] = useState<'auto' | 'open' | 'closed'>('auto')
   const [liveMountedUser, setLiveMountedUser] = useState(false)
@@ -132,6 +134,11 @@ export default function App() {
     return followSystemTheme(settings.theme)
   }, [loaded, settings.theme])
 
+  // Fetch the Settings chunk right after first paint, then mount it closed, so a tap only opens it.
+  useEffect(() => {
+    if (loaded) void loadSettings().then(() => setSettingsMounted(true))
+  }, [loaded])
+
   const change = (patch: Partial<Settings>) => {
     setSettings((s) => ({ ...s, ...patch }))
     void updateSettings(patch)
@@ -178,7 +185,10 @@ export default function App() {
             settings={settings}
             requireLegal={requireLegal}
             onChangeSettings={change}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => {
+              setSettingsMounted(true)
+              setSettingsOpen(true)
+            }}
             onDismissInstall={() => change({ installGuideDismissedAt: new Date().toISOString() })}
             onBackupSaved={(iso) => change({ lastBackupAt: iso })}
             onOpenGym={() => openPanel('gym')}
@@ -204,7 +214,11 @@ export default function App() {
       )}
       <TabBar tab={tab} onChange={setTab} />
 
-      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} onChange={change} requireLegal={requireLegal} />
+      {settingsMounted && (
+        <Suspense fallback={null}>
+          <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} onChange={change} requireLegal={requireLegal} />
+        </Suspense>
+      )}
       <LegalGate
         open={gateOpen}
         onClose={() => {

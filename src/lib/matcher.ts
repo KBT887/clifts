@@ -4,6 +4,9 @@ import { LIFTS } from '../data/lifts'
 import type { MuscleId } from '../data/muscles'
 import { TEMPLATES, type TemplateSlot, type WeeklyTemplate } from '../data/templates'
 import type { Exercise, PlanDay, RoutineSlot } from '../db/schema'
+import { hasActiveTuning, normalizeTuning, type ScheduleTuning } from './tuning'
+
+export { hasActiveTuning, normalizeTuning, type ScheduleTuning }
 
 export const GOALS = [
   { id: 'balanced', name: 'Balanced strength and size' },
@@ -15,17 +18,6 @@ export type GoalId = (typeof GOALS)[number]['id']
 
 export const DAY_OPTIONS = [2, 3, 4, 5, 6] as const
 export type DaysPerWeek = (typeof DAY_OPTIONS)[number]
-
-export interface ScheduleTuning {
-  /** Keep workouts at 40 min or less: fewer sets and tighter rest. */
-  shortSessions?: boolean
-  /** Put 2-day plans on back-to-back days (Upper/Lower). */
-  backToBackOrShifting?: boolean
-  /** Newer to structured lifting or returning after 3+ weeks off: lower starting volume. */
-  beginner?: boolean
-  /** Busy stretch: keep working loads steady while trimming weekly sets. */
-  busyStretch?: boolean
-}
 
 export type TuningKey = keyof ScheduleTuning
 
@@ -41,20 +33,6 @@ export const TUNING_OPTIONS: readonly TuningOption[] = [
   { id: 'beginner', label: 'New or coming back', hint: 'Lower starting sets for newer lifters or returning after 3+ weeks off.' },
   { id: 'busyStretch', label: 'Busy stretch', hint: 'Trims sets while keeping your working weights.' },
 ]
-
-export function hasActiveTuning(tuning?: ScheduleTuning): boolean {
-  return Boolean(tuning && (tuning.shortSessions || tuning.backToBackOrShifting || tuning.beginner || tuning.busyStretch))
-}
-
-export function normalizeTuning(tuning?: ScheduleTuning): ScheduleTuning | undefined {
-  if (!hasActiveTuning(tuning)) return undefined
-  const out: ScheduleTuning = {}
-  if (tuning?.shortSessions) out.shortSessions = true
-  if (tuning?.backToBackOrShifting) out.backToBackOrShifting = true
-  if (tuning?.beginner) out.beginner = true
-  if (tuning?.busyStretch) out.busyStretch = true
-  return out
-}
 
 export interface MatchInput {
   days: DaysPerWeek

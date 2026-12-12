@@ -1,4 +1,4 @@
-import { normalizeTuning } from '../lib/matcher'
+import { normalizeTuning } from '../lib/tuning'
 import type { Settings } from './index'
 import { db, type PlanDay, type Routine, type RoutineSlot } from './schema'
 
