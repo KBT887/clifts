@@ -17,6 +17,8 @@ export interface BodyMapProps {
   only?: MuscleId
   /** When given, muscles are tappable. */
   onToggle?: (muscle: MuscleId) => void
+  /** High-contrast sculpted rendering with separation halo for the onboarding showcase cards. */
+  highContrast?: boolean
   className?: string
 }
 
@@ -91,7 +93,7 @@ function useSharedView(id: string, view: ViewArt | undefined) {
  * Works anywhere: `<BodyMap figure="female" view="front" className="h-[240px] w-[120px]" />` draws one
  * figure at rest (keep the box 1:2; every view's viewBox is 1:2, so all figures stand at the same height).
  */
-export function BodyMap({ figure, view = 'front', levels, selected, only, onToggle, className }: BodyMapProps) {
+export function BodyMap({ figure, view = 'front', levels, selected, only, onToggle, highContrast = false, className }: BodyMapProps) {
   const art = useFigureArt(figure)
   const tile = only ? art?.tiles[only] : undefined
   const sharedId = `bodyart-${figure}-${tile?.view}`
@@ -127,8 +129,16 @@ export function BodyMap({ figure, view = 'front', levels, selected, only, onTogg
     >
       {v && (
         <>
+          {highContrast && (
+            <g fill="none" stroke="var(--body-contrast-halo)" strokeWidth={30} strokeLinejoin="round">
+              <path d={v.silhouette} />
+              {v.detail.map((d) => (
+                <path key={d} d={d} />
+              ))}
+            </g>
+          )}
           {/* The outline leaves out the head on some views, so the detail parts get the base tone too. */}
-          <g fill="var(--body-base)">
+          <g fill={highContrast ? 'var(--body-contrast-base)' : 'var(--body-base)'}>
             <path d={v.silhouette} />
             {v.detail.map((d) => (
               <path key={d} d={d} />
@@ -149,8 +159,11 @@ export function BodyMap({ figure, view = 'front', levels, selected, only, onTogg
             <g
               key={id}
               className="bodyart-fill"
-              fill={INK}
-              style={{ fillOpacity: REST + (1 - REST) * clamp01(levels?.[id] ?? 0), cursor: onToggle ? 'pointer' : undefined }}
+              fill={highContrast ? 'var(--body-contrast-muscle)' : INK}
+              style={{
+                fillOpacity: highContrast ? 0.96 : REST + (1 - REST) * clamp01(levels?.[id] ?? 0),
+                cursor: onToggle ? 'pointer' : undefined,
+              }}
               // Pointer convenience only: the picker tiles are the keyboard and screen-reader path.
               onClick={onToggle ? () => onToggle(id) : undefined}
             >
@@ -159,7 +172,7 @@ export function BodyMap({ figure, view = 'front', levels, selected, only, onTogg
               ))}
             </g>
           ))}
-          <g fill={INK} fillOpacity={REST}>
+          <g fill={highContrast ? 'var(--body-contrast-detail)' : INK} fillOpacity={highContrast ? 1 : REST}>
             {v.detail.map((d) => (
               <path key={d} d={d} />
             ))}

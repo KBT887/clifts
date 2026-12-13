@@ -13,9 +13,9 @@ export const FIGURE_PAIR: Record<BodyFigure, readonly [Figure, Figure]> = {
 
 /** Ordered display choices shared by the Body tab and the plan-builder survey. */
 export const BODY_FIGURE_OPTIONS: readonly [BodyFigure, string][] = [
-  ['female', 'Female'],
-  ['mixed', 'Mixed'],
   ['male', 'Male'],
+  ['mixed', 'Both'],
+  ['female', 'Female'],
 ]
 
 export interface ViewArt {

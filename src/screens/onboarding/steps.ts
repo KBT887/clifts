@@ -12,6 +12,7 @@ import {
   type ScheduleTuning,
   type Swap,
 } from '../../lib/matcher'
+import { LB_PER_KG, toKg, type Unit } from '../../lib/units'
 
 export type ExperienceId = 'new' | 'some' | 'experienced'
 
@@ -22,23 +23,94 @@ export interface OnboardingAnswers {
   gymId: string | null
 }
 
-export type StepId = 'days' | 'experience' | 'goal' | 'gym' | 'figure' | 'name'
+export type StepId = 'days' | 'experience' | 'goal' | 'gym' | 'figure' | 'stats' | 'name'
+export type SurveyPhase = 'plan' | 'personalize'
 
 export interface SurveyStep {
   id: StepId
+  phase: SurveyPhase
+  phaseIndex: number
+  phaseTotal: number
   question: string
-  isComplete: (answers: OnboardingAnswers, resolvedGymId: string | null, selectedFigure?: BodyFigure | null) => boolean
+  subtitle?: string
+  isComplete: (
+    answers: OnboardingAnswers,
+    resolvedGymId: string | null,
+    selectedFigure?: BodyFigure | null,
+    statsValid?: boolean,
+  ) => boolean
 }
 
-/** Ordered survey steps: four training inputs, muscle-map body preference (drawing only), and optional first name. */
+/** Ordered 7-step two-phase survey: 4 required plan inputs + 3 optional personalize steps. */
 export const SURVEY_STEPS: readonly SurveyStep[] = [
-  { id: 'days', question: 'How many days a week?', isComplete: (a) => a.days !== null },
-  { id: 'experience', question: 'How much have you lifted?', isComplete: (a) => a.experience !== null },
-  { id: 'goal', question: 'What is the priority?', isComplete: (a) => a.goal !== null },
-  { id: 'gym', question: 'Where do you train?', isComplete: (_a, resolvedGymId) => resolvedGymId !== null },
-  { id: 'figure', question: 'Which body should the muscle map show?', isComplete: (_a, _g, fig) => fig !== null && fig !== undefined },
-  { id: 'name', question: 'What should your coach call you?', isComplete: () => true },
+  {
+    id: 'days',
+    phase: 'plan',
+    phaseIndex: 1,
+    phaseTotal: 4,
+    question: 'How many days a week can you lift?',
+    subtitle: 'Pick what fits a normal week. You can shift days anytime.',
+    isComplete: (a) => a.days !== null,
+  },
+  {
+    id: 'experience',
+    phase: 'plan',
+    phaseIndex: 2,
+    phaseTotal: 4,
+    question: 'How long have you been lifting consistently?',
+    subtitle: 'Sets your starting volume and how much coaching detail Theo and Tess give.',
+    isComplete: (a) => a.experience !== null,
+  },
+  {
+    id: 'goal',
+    phase: 'plan',
+    phaseIndex: 3,
+    phaseTotal: 4,
+    question: 'What is the priority?',
+    isComplete: (a) => a.goal !== null,
+  },
+  {
+    id: 'gym',
+    phase: 'plan',
+    phaseIndex: 4,
+    phaseTotal: 4,
+    question: 'Where do you train?',
+    isComplete: (_a, resolvedGymId) => resolvedGymId !== null,
+  },
+  {
+    id: 'figure',
+    phase: 'personalize',
+    phaseIndex: 1,
+    phaseTotal: 3,
+    question: 'Which body should the muscle map show?',
+    isComplete: (_a, _g, fig) => fig !== null && fig !== undefined,
+  },
+  {
+    id: 'stats',
+    phase: 'personalize',
+    phaseIndex: 2,
+    phaseTotal: 3,
+    question: 'Your weight and height',
+    subtitle: 'Optional. Pick your preferred unit for each independently.',
+    isComplete: (_a, _g, _f, statsValid = true) => statsValid,
+  },
+  {
+    id: 'name',
+    phase: 'personalize',
+    phaseIndex: 3,
+    phaseTotal: 3,
+    question: 'What should your coach call you?',
+    isComplete: () => true,
+  },
 ]
+
+export const DAY_DESCRIPTIONS: Record<DaysPerWeek, string> = {
+  2: 'Full body \u00b7 tight schedule, hit every muscle twice',
+  3: 'Full body \u00b7 classic Mon / Wed / Fri rhythm',
+  4: 'Upper / Lower \u00b7 balanced strength and recovery',
+  5: 'Push / Pull / Legs + Upper / Lower \u00b7 higher volume',
+  6: 'Push / Pull / Legs twice \u00b7 dedicated daily focus',
+}
 
 export interface ChoiceOption<T extends string> {
   id: T
@@ -48,9 +120,21 @@ export interface ChoiceOption<T extends string> {
 
 // Only "new" maps to a tuning key (beginner); the matcher has no finer experience levels.
 export const EXPERIENCE_OPTIONS: readonly ChoiceOption<ExperienceId>[] = [
-  { id: 'new', name: 'New, or coming back after a break', description: 'Lower starting sets while you build up.' },
-  { id: 'some', name: 'Some experience', description: 'A year or so of regular lifting.' },
-  { id: 'experienced', name: 'Experienced', description: 'Several years of regular lifting.' },
+  {
+    id: 'new',
+    name: 'Starting out, or returning',
+    description: 'New to weights or 3+ weeks off. Lighter starting sets and step-by-step cues.',
+  },
+  {
+    id: 'some',
+    name: 'Lifting consistently \u00b7 6 mo \u2013 2 yr',
+    description: 'Comfortable with main lifts. Steady weekly volume and focused form cues.',
+  },
+  {
+    id: 'experienced',
+    name: 'Experienced \u00b7 2+ years',
+    description: 'Confident with barbell work and pacing. Full working volume and concise coaching.',
+  },
 ]
 
 export const GOAL_DESCRIPTIONS: Record<GoalId, string> = {
@@ -58,6 +142,51 @@ export const GOAL_DESCRIPTIONS: Record<GoalId, string> = {
   upper: 'More weekly sets for chest, back, shoulders, and arms while keeping legs steady.',
   lower: 'More weekly sets for quads, hamstrings, and glutes alongside steady upper-body work.',
   strength: 'Heavy lower-rep barbell compounds first, with focused accessory work to support them.',
+}
+
+export interface FigureChoice {
+  id: BodyFigure
+  label: string
+  subLabel?: string
+}
+
+/** Showcase B 3-column order: Male (left), Prefer not to say / Shows both (center), Female (right). */
+export const ONBOARDING_FIGURE_OPTIONS: readonly FigureChoice[] = [
+  { id: 'male', label: 'Male' },
+  { id: 'mixed', label: 'Prefer not to say', subLabel: 'Shows both' },
+  { id: 'female', label: 'Female' },
+]
+
+export type OptionalWeightResult =
+  | { empty: true; value: null }
+  | { empty: false; value: number }
+  | { error: string }
+
+const MIN_WEIGHT_KG = 20
+const MAX_WEIGHT_KG = 500
+
+/** Validate optional body weight against bodyLog canonical bounds (20..500 kg / 45..1102 lb) without importing bodyLog. */
+export function parseOptionalWeight(text: string, unit: Unit): OptionalWeightResult {
+  const s = text.trim().replace(',', '.')
+  if (s === '') return { empty: true, value: null }
+  const lo = unit === 'lb' ? Math.ceil(MIN_WEIGHT_KG * LB_PER_KG) : MIN_WEIGHT_KG
+  const hi = unit === 'lb' ? Math.floor(MAX_WEIGHT_KG * LB_PER_KG) : MAX_WEIGHT_KG
+  const range = `Enter a value between ${lo} and ${hi} ${unit}.`
+  if (!/^\d+(\.\d+)?$/.test(s)) return { error: range }
+  const value = Number(s)
+  const kg = toKg(value, unit)
+  return Number.isFinite(value) && kg >= MIN_WEIGHT_KG && kg <= MAX_WEIGHT_KG ? { empty: false, value } : { error: range }
+}
+
+/** Convert an entered numeric body-weight string when toggling lb <-> kg; returns original text if blank or invalid. */
+export function convertWeightText(text: string, from: Unit, to: Unit): string {
+  if (from === to) return text
+  const s = text.trim().replace(',', '.')
+  if (!/^\d+(\.\d+)?$/.test(s)) return text
+  const v = Number(s)
+  if (!Number.isFinite(v) || v <= 0) return text
+  const converted = from === 'lb' ? v / LB_PER_KG : v * LB_PER_KG
+  return String(Number(converted.toFixed(1)))
 }
 
 export interface GymOption {
@@ -97,7 +226,7 @@ export function parseGoal(value: string): GoalId | null {
   return GOALS.some((g) => g.id === value) ? (value as GoalId) : null
 }
 
-const BODY_FIGURES: readonly BodyFigure[] = ['female', 'mixed', 'male']
+const BODY_FIGURES: readonly BodyFigure[] = ['male', 'mixed', 'female']
 
 export function parseBodyFigure(value: unknown): BodyFigure | null {
   return typeof value === 'string' && (BODY_FIGURES as readonly string[]).includes(value) ? (value as BodyFigure) : null

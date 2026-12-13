@@ -1,12 +1,10 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { BodyMap } from '../components/BodyMap'
 import { Button } from '../components/Button'
 import { CoachAvatar, CoachDuoAvatar } from '../components/CoachAvatar'
 import { CoachVoiceCard } from '../components/CoachVoiceCard'
 import { InstallGuide } from '../components/InstallGuide'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
-import { BODY_FIGURE_OPTIONS, FIGURE_PAIR } from '../data/bodyart'
 import {
   getActiveGymProfile,
   getSettings,
@@ -19,10 +17,13 @@ import {
   type BodyFigure,
   type CoachChoice,
   type CoachStyle,
+  type HeightUnit,
   type Settings,
+  type UnitSystem,
 } from '../db'
 import { cleanCoachStyle, coachIntroLine, COACH_NAMES, defaultCoachStyleForExperience } from '../lib/coach'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
+import { cmToFeetInches, defaultHeightUnit, parseHeightCm } from '../lib/height'
 import { useInstallState } from '../lib/install'
 import {
   DAY_OPTIONS,
@@ -34,20 +35,25 @@ import {
   type ScheduleTuning,
   type TuningKey,
 } from '../lib/matcher'
-import { PlanPreview } from './onboarding/PlanPreview'
 import { cleanHidden } from './live/hiddenSwaps'
+import { FigureStep } from './onboarding/FigureStep'
+import { PlanPreview } from './onboarding/PlanPreview'
+import { StatsStep } from './onboarding/StatsStep'
 import {
+  DAY_DESCRIPTIONS,
   EXPERIENCE_OPTIONS,
   FALLBACK_GYMS,
   GOAL_DESCRIPTIONS,
   SURVEY_STEPS,
   buildMatchInput,
   buildOnboardingProfile,
+  convertWeightText,
   findMatchingGymId,
   gymSubtitle,
   parseBodyFigure,
   parseDays,
   parseGoal,
+  parseOptionalWeight,
   replacePlanNotice,
   type ChoiceOption,
   type ExperienceId,
@@ -144,6 +150,23 @@ function OnboardingContent({
   const [coachPref, setCoachPref] = useState<{ choice: CoachChoice; show: boolean; explicitStyle?: CoachStyle }>({ choice: 'both', show: true })
   const [firstName, setFirstName] = useState('')
   const nameTouchedRef = useRef(false)
+
+  // Step 6 (Personalize 2 of 3): independent weight and height state (persisted only inside requireLegal on Save).
+  const [weightUnit, setWeightUnit] = useState<UnitSystem>('lb')
+  const [weightText, setWeightText] = useState('')
+  const [heightUnit, setHeightUnit] = useState<HeightUnit>('ft_in')
+  const [cmText, setCmText] = useState('')
+  const [feetText, setFeetText] = useState('')
+  const [inchesText, setInchesText] = useState('')
+  const initialUnitRef = useRef<UnitSystem>('lb')
+  const initialHeightCmRef = useRef<number | null>(null)
+  const initialWeightRef = useRef<{ value: number; unit: UnitSystem; canonical: number } | null>(null)
+  const weightUnitTouchedRef = useRef(false)
+  const weightTouchedRef = useRef(false)
+  const heightUnitTouchedRef = useRef(false)
+  const heightTouchedRef = useRef(false)
+  const bodyLogPrefilledRef = useRef(false)
+
   const [skipOpen, setSkipOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -182,6 +205,20 @@ function OnboardingContent({
     void getSettings()
       .then((settings) => {
         if (cancelled) return
+        initialUnitRef.current = settings.unitSystem
+        initialHeightCmRef.current = settings.heightCm ?? null
+        if (!weightUnitTouchedRef.current) {
+          setWeightUnit(settings.unitSystem)
+        }
+        if (!heightUnitTouchedRef.current) {
+          setHeightUnit(settings.heightUnit ?? defaultHeightUnit(settings.unitSystem))
+        }
+        if (settings.heightCm != null && !heightTouchedRef.current) {
+          setCmText(String(Number(settings.heightCm.toFixed(1))))
+          const { feet, inches } = cmToFeetInches(settings.heightCm)
+          setFeetText(String(feet))
+          setInchesText(String(inches))
+        }
         if (settings.firstName && !nameTouchedRef.current) {
           setFirstName(settings.firstName)
         }
@@ -217,6 +254,28 @@ function OnboardingContent({
     }
   }, [])
 
+  // Lazily prefill the latest logged body weight only when reaching the stats step (keeps bodyLog out of entry JS).
+  useEffect(() => {
+    if (SURVEY_STEPS[stepIndex]?.id !== 'stats' || bodyLogPrefilledRef.current) return
+    bodyLogPrefilledRef.current = true
+    let cancelled = false
+    void import('../db/bodyLog')
+      .then(async ({ bodyValueIn, listBodyEntries }) => {
+        const entries = await listBodyEntries()
+        if (cancelled) return
+        const latestWeight = entries.filter((e) => e.kind === 'weight').at(-1)
+        if (!latestWeight || weightTouchedRef.current) return
+        const unit = weightUnitTouchedRef.current ? weightUnit : initialUnitRef.current
+        const shown = bodyValueIn(latestWeight, unit)
+        initialWeightRef.current = { value: shown, unit, canonical: latestWeight.value }
+        setWeightText(String(shown))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [stepIndex, weightUnit])
+
   // Reset dialog scroll to top when moving between steps or opening the plan.
   useEffect(() => {
     const dialog = topRef.current?.closest('dialog')
@@ -251,9 +310,24 @@ function OnboardingContent({
     }
   }, [view, answers.days, answers.goal, selectedGym, tuning, hiddenIds])
 
+  const parsedWeight = useMemo(() => parseOptionalWeight(weightText, weightUnit), [weightText, weightUnit])
+  const parsedHeight = useMemo(
+    () =>
+      heightUnit === 'cm'
+        ? parseHeightCm({ unit: 'cm', cm: cmText })
+        : parseHeightCm({ unit: 'ft_in', feet: feetText, inches: inchesText }),
+    [heightUnit, cmText, feetText, inchesText],
+  )
+  const weightError = 'error' in parsedWeight ? parsedWeight.error : null
+  const heightError = 'error' in parsedHeight ? parsedHeight.error : null
+  const statsValid = weightError === null && heightError === null
+
   const currentStep = SURVEY_STEPS[stepIndex]
-  const canAdvance = currentStep.isComplete(answers, selectedGym?.id ?? null, bodyFigure)
+  const canAdvance = currentStep.isComplete(answers, selectedGym?.id ?? null, bodyFigure, statsValid)
   const replaceNotice = replacePlanNotice(existingRoutines?.length ?? 0)
+
+  const planPct = currentStep.phase === 'plan' ? (currentStep.phaseIndex / 4) * 100 : 100
+  const personalizePct = currentStep.phase === 'personalize' ? (currentStep.phaseIndex / 3) * 100 : 0
 
   const selectDays = (days: DaysPerWeek) => setAnswers((a) => ({ ...a, days }))
   const selectExperience = (experience: ExperienceId) => {
@@ -274,6 +348,76 @@ function OnboardingContent({
   const toggleTuning = (key: TuningKey) => {
     tuningTouchedRef.current = true
     setTuning((prev) => ({ ...prev, [key]: !prev[key] }))
+  }
+
+  const handleWeightUnitChange = (next: UnitSystem) => {
+    if (next === weightUnit) return
+    weightUnitTouchedRef.current = true
+    setWeightText((prev) => convertWeightText(prev, weightUnit, next))
+    setWeightUnit(next)
+  }
+
+  const handleWeightTextChange = (text: string) => {
+    weightTouchedRef.current = true
+    setWeightText(text)
+  }
+
+  const handleHeightUnitChange = (next: HeightUnit) => {
+    if (next === heightUnit) return
+    heightUnitTouchedRef.current = true
+    if (!('error' in parsedHeight) && !parsedHeight.empty) {
+      if (next === 'cm') {
+        setCmText(String(Number(parsedHeight.cm.toFixed(1))))
+      } else {
+        const { feet, inches } = cmToFeetInches(parsedHeight.cm)
+        setFeetText(String(feet))
+        setInchesText(String(inches))
+      }
+    }
+    setHeightUnit(next)
+  }
+
+  const handleCmTextChange = (text: string) => {
+    heightTouchedRef.current = true
+    setCmText(text)
+  }
+
+  const handleFeetTextChange = (text: string) => {
+    heightTouchedRef.current = true
+    setFeetText(text)
+  }
+
+  const handleInchesTextChange = (text: string) => {
+    heightTouchedRef.current = true
+    setInchesText(text)
+  }
+
+  const handleSkipStep = () => {
+    if (currentStep.id === 'days') {
+      setSkipOpen(true)
+      return
+    }
+    if (currentStep.id === 'stats') {
+      if (weightError) {
+        setWeightText('')
+        weightTouchedRef.current = false
+      }
+      if (heightError) {
+        setCmText('')
+        setFeetText('')
+        setInchesText('')
+        heightTouchedRef.current = false
+      }
+    }
+    if (currentStep.id === 'name') {
+      setSaveError(null)
+      setView('plan')
+      return
+    }
+    if (stepIndex < SURVEY_STEPS.length - 1) {
+      setDir('next')
+      setStepIndex((i) => i + 1)
+    }
   }
 
   const handleNext = () => {
@@ -331,6 +475,19 @@ function OnboardingContent({
     const gym = selectedGym
     const profile = buildOnboardingProfile(answers.days, answers.goal, gym.equipmentIds, tuning)
     const cleanedName = cleanFirstName(firstName)
+    const weightToSave = !('error' in parsedWeight) && !parsedWeight.empty ? parsedWeight.value : null
+    const heightToSave = !('error' in parsedHeight) && !parsedHeight.empty ? parsedHeight.cm : null
+    const heightCleared = heightTouchedRef.current && initialHeightCmRef.current !== null && !('error' in parsedHeight) && parsedHeight.empty
+    const shouldWriteWeight =
+      weightToSave !== null &&
+      (initialWeightRef.current === null ||
+        (weightTouchedRef.current &&
+          (weightUnit !== initialWeightRef.current.unit || Math.abs(weightToSave - initialWeightRef.current.value) > 0.01)))
+    const unitToSave = weightUnit
+    const heightUnitToSave = heightUnit
+    const saveWeightUnit = weightUnitTouchedRef.current || unitToSave !== initialUnitRef.current || weightToSave !== null
+    const saveHeightUnit = heightUnitTouchedRef.current || heightToSave !== null
+
     setSaveError(null)
     requireLegal(() => {
       void (async () => {
@@ -341,7 +498,20 @@ function OnboardingContent({
           const prefPatch: Partial<Settings> = {}
           if (cleanedName) prefPatch.firstName = cleanedName
           if (!coachPref.explicitStyle) prefPatch.coachStyle = defaultCoachStyleForExperience(answers.experience)
+          if (saveWeightUnit) prefPatch.unitSystem = unitToSave
+          if (saveHeightUnit) prefPatch.heightUnit = heightUnitToSave
+          if (heightToSave !== null) prefPatch.heightCm = heightToSave
+          else if (heightCleared) prefPatch.heightCm = null
           if (Object.keys(prefPatch).length > 0) await updateSettings(prefPatch)
+          if (shouldWriteWeight && weightToSave !== null) {
+            const { saveBodyEntry, localDate } = await import('../db/bodyLog')
+            await saveBodyEntry({
+              kind: 'weight',
+              date: localDate(),
+              typedValue: weightToSave,
+              typedUnit: unitToSave,
+            })
+          }
           try {
             await setActiveGymProfile(gym.id)
           } catch (err) {
@@ -357,6 +527,10 @@ function OnboardingContent({
     })
   }
 
+  const nextLabel =
+    currentStep.id === 'gym' ? 'Next \u00b7 Personalize' : currentStep.id === 'name' ? 'See my plan' : 'Next'
+  const showSkip = currentStep.id === 'days' || currentStep.phase === 'personalize'
+
   return (
     <>
       <div
@@ -367,56 +541,60 @@ function OnboardingContent({
           {view === 'survey' ? (
             <>
               <div className="flex min-h-12 items-center justify-between gap-3">
-                <p className="t-small text-muted">
-                  Step {stepIndex + 1} of {SURVEY_STEPS.length}
+                <p className="t-small text-muted" data-testid="onboarding-phase-label">
+                  <span className="font-semibold text-ink">
+                    {currentStep.phase === 'plan' ? 'Your plan' : 'Personalize'}
+                  </span>
+                  {' \u00b7 '}
+                  {currentStep.phaseIndex} of {currentStep.phaseTotal}
                 </p>
-                {stepIndex === 0 && (
+                {showSkip && (
                   <button
                     type="button"
-                    onClick={() => setSkipOpen(true)}
-                    aria-label="Skip: import a Strong or Hevy CSV, or build my own"
-                    className="press hover-surface -mr-2 inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl px-3 t-strong text-muted"
-                  >
-                    Skip
-                  </button>
-                )}
-                {currentStep.id === 'figure' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDir('next')
-                      setStepIndex((i) => i + 1)
-                    }}
-                    className="press hover-surface -mr-2 inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl px-3 t-strong text-muted"
-                  >
-                    Skip
-                  </button>
-                )}
-                {currentStep.id === 'name' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSaveError(null)
-                      setView('plan')
-                    }}
-                    className="press hover-surface -mr-2 inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl px-3 t-strong text-muted"
+                    onClick={handleSkipStep}
+                    aria-label={
+                      currentStep.id === 'days' ? 'Skip: import a Strong or Hevy CSV, or build my own' : undefined
+                    }
+                    className="press glass-pill inline-flex min-h-10 min-w-12 items-center justify-center rounded-full px-3.5 t-small font-semibold text-muted"
                   >
                     Skip
                   </button>
                 )}
               </div>
 
-              <div className="recessed-well h-1.5 w-full overflow-hidden rounded-full" aria-hidden="true">
-                <span
-                  key={dir === 'next' ? `bar-${stepIndex}` : 'bar'}
-                  className={`block h-full rounded-full bg-progress ${dir === 'next' ? 'bar-fill' : ''}`}
-                  style={{ width: `${((stepIndex + 1) / SURVEY_STEPS.length) * 100}%` }}
-                />
+              <div className="flex w-full gap-1.5" aria-hidden="true" data-testid="onboarding-progress-tracks">
+                <div className="recessed-well h-1.5 flex-[4] overflow-hidden rounded-full">
+                  {planPct > 0 && (
+                    <span
+                      key={dir === 'next' && currentStep.phase === 'plan' ? `bar-plan-${stepIndex}` : 'bar-plan'}
+                      className={`block h-full rounded-full bg-progress ${
+                        dir === 'next' && currentStep.phase === 'plan' ? 'bar-fill' : ''
+                      }`}
+                      style={{ width: `${planPct}%` }}
+                    />
+                  )}
+                </div>
+                <div className="recessed-well h-1.5 flex-[3] overflow-hidden rounded-full">
+                  {personalizePct > 0 && (
+                    <span
+                      key={dir === 'next' && currentStep.phase === 'personalize' ? `bar-pers-${stepIndex}` : 'bar-pers'}
+                      className={`block h-full rounded-full bg-progress ${
+                        dir === 'next' && currentStep.phase === 'personalize' ? 'bar-fill' : ''
+                      }`}
+                      style={{ width: `${personalizePct}%` }}
+                    />
+                  )}
+                </div>
               </div>
 
               <h3 key={`h-${currentStep.id}`} id={questionId} className="step-head mt-5 t-num-l">
                 {currentStep.question}
               </h3>
+              {currentStep.subtitle && (
+                <p key={`sub-${currentStep.id}`} className="step-head mt-1.5 t-small text-muted">
+                  {currentStep.subtitle}
+                </p>
+              )}
 
               {currentStep.id === 'days' && (
                 <div key={`l-${currentStep.id}`} role="group" aria-labelledby={questionId} className="step-list mt-5 flex flex-col gap-2.5">
@@ -428,10 +606,24 @@ function OnboardingContent({
                         type="button"
                         aria-pressed={selected}
                         onClick={() => selectDays(days)}
-                        className={`${choiceButtonClass(selected)} min-h-[60px] items-baseline gap-3`}
+                        className={`${choiceButtonClass(selected)} min-h-[68px] items-center gap-3.5`}
                       >
-                        <span className="t-num-l w-8 shrink-0">{days}</span>
-                        <span className="t-strong">days a week</span>
+                        <span
+                          aria-hidden="true"
+                          className={`grid size-9 shrink-0 place-items-center rounded-[10px] t-num-m font-extrabold ${
+                            selected
+                              ? 'bg-on-ink/15 text-on-ink'
+                              : 'border border-line bg-canvas/80 text-ink'
+                          }`}
+                        >
+                          {days}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block t-strong">{days} days</span>
+                          <span className={`block t-small ${selected ? 'text-on-ink opacity-80' : 'text-muted'}`}>
+                            {DAY_DESCRIPTIONS[days]}
+                          </span>
+                        </span>
                       </button>
                     )
                   })}
@@ -467,49 +659,32 @@ function OnboardingContent({
                       )
                     })}
                   </div>
-                  <p className="mt-4 t-small text-muted">Fine-tune the equipment later under the gym name on Today.</p>
+                  <p className="mt-4 t-small text-muted">Fine-tune your exact equipment anytime under the gym name on Today.</p>
                 </>
               )}
 
               {currentStep.id === 'figure' && (
-                <>
-                  <div key="l-figure" role="group" aria-labelledby={questionId} className="step-list mt-5 grid grid-cols-3 gap-2">
-                    {BODY_FIGURE_OPTIONS.map(([id, label]) => {
-                      const selected = bodyFigure === id
-                      const [frontFigure, backFigure] = FIGURE_PAIR[id]
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => selectFigure(id)}
-                          className={`press hover-surface flex min-h-12 min-w-12 flex-col items-center gap-2 rounded-xl border-[1.5px] bg-surface p-1 pb-2.5 ${
-                            selected ? 'border-ink' : 'border-line'
-                          }`}
-                          style={selected ? { boxShadow: 'inset 0 0 0 1.5px var(--text-ink)' } : undefined}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="flex h-[164px] w-full items-center justify-center rounded-[9px] bg-canvas md:h-[204px]"
-                          >
-                            {id === 'mixed' ? (
-                              <span className="flex items-center justify-center gap-0.5 md:gap-1">
-                                <BodyMap figure={frontFigure} view="front" className="h-[88px] w-[44px] shrink-0 md:h-[124px] md:w-[62px]" />
-                                <BodyMap figure={backFigure} view="back" className="h-[88px] w-[44px] shrink-0 md:h-[124px] md:w-[62px]" />
-                              </span>
-                            ) : (
-                              <BodyMap figure={frontFigure} view="front" className="h-[144px] w-[72px] shrink-0 md:h-[184px] md:w-[92px]" />
-                            )}
-                          </span>
-                          <span className={`t-body ${selected ? 'font-bold' : ''}`}>{label}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                  <p className="mt-4 t-small text-muted">
-                    Only changes the muscle drawings on your workouts and Body tab. Your plan stays the same, and you can switch anytime.
-                  </p>
-                </>
+                <FigureStep questionId={questionId} value={bodyFigure} onSelect={selectFigure} />
+              )}
+
+              {currentStep.id === 'stats' && (
+                <StatsStep
+                  weightUnit={weightUnit}
+                  weightText={weightText}
+                  weightError={weightError}
+                  onChangeWeightUnit={handleWeightUnitChange}
+                  onChangeWeightText={handleWeightTextChange}
+                  heightUnit={heightUnit}
+                  cmText={cmText}
+                  feetText={feetText}
+                  inchesText={inchesText}
+                  heightError={heightError}
+                  onChangeHeightUnit={handleHeightUnitChange}
+                  onChangeCmText={handleCmTextChange}
+                  onChangeFeetText={handleFeetTextChange}
+                  onChangeInchesText={handleInchesTextChange}
+                  onSubmit={handleNext}
+                />
               )}
 
               {currentStep.id === 'name' && (
@@ -533,7 +708,7 @@ function OnboardingContent({
                         )
                       }
                       speaker={coachPref.choice === 'both' ? `${COACH_NAMES.male} & ${COACH_NAMES.female}` : COACH_NAMES[coachPref.choice]}
-                      subtitle={coachPref.choice === 'both' ? 'Your coaches · Take turns by day' : 'Your coach'}
+                      subtitle={coachPref.choice === 'both' ? 'Your coaches \u00b7 Take turns by day' : 'Your coach'}
                       lead={coachIntroLine(coachPref.choice, cleanFirstName(firstName))}
                       leadTestId="coach-intro-line"
                     />
@@ -589,7 +764,7 @@ function OnboardingContent({
                 </Button>
                 <div className="min-w-0 flex-1">
                   <Button disabled={!canAdvance} onClick={handleNext}>
-                    {currentStep.id === 'name' ? 'See my plan' : 'Next'}
+                    {nextLabel}
                   </Button>
                 </div>
               </div>
@@ -702,7 +877,7 @@ function InstallStep({ hasNativePrompt, onContinue }: { hasNativePrompt: boolean
   )
 }
 
-/** 6-step plan builder: days, experience, goal, gym, body map figure, and optional first name. Previewing is free; saving goes through the legal gate. */
+/** 7-step two-phase plan builder: Your plan (4) + Personalize (3). Previewing is free; saving goes through the legal gate. */
 export function Onboarding({ open, intro = false, onClose, requireLegal, onBuildOwn, onSaved }: OnboardingProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const { installed, promptEvent } = useInstallState()

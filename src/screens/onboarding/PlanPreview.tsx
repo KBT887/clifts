@@ -22,6 +22,8 @@ export interface PlanPreviewProps {
   showCoach?: boolean
 }
 
+const VISIBLE_TUNING_OPTIONS = TUNING_OPTIONS.filter((opt) => opt.id !== 'beginner')
+
 export function PlanPreview({
   plan,
   daysPerWeek,
@@ -44,7 +46,7 @@ export function PlanPreview({
     )
   }
 
-  const activeHints = TUNING_OPTIONS.filter((opt) => Boolean(tuning[opt.id]))
+  const activeHints = VISIBLE_TUNING_OPTIONS.filter((opt) => Boolean(tuning[opt.id]))
   const [firstNote, ...moreNotes] = plan.advice.notes
   const previewAsset = coachAssetFor(coachChoice, 'ready')
 
@@ -62,7 +64,7 @@ export function PlanPreview({
           Tune for your schedule (optional)
         </h4>
         <div role="group" aria-labelledby="onboarding-tune-title" className="mt-2 flex flex-wrap gap-2">
-          {TUNING_OPTIONS.map((opt) => {
+          {VISIBLE_TUNING_OPTIONS.map((opt) => {
             const active = Boolean(tuning[opt.id])
             return (
               <button

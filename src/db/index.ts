@@ -53,8 +53,9 @@ import type { ScheduleTuning } from '../lib/matcher'
 import type { NudgePref } from '../lib/nudgeContract'
 import type { NudgeRecord } from '../lib/nudges'
 import { cleanCoachStyle, type CoachStyle } from '../lib/coachStyle'
+import { cleanHeightCm, cleanHeightUnit, type HeightUnit } from '../lib/height'
 import { cleanProgressionRules, type ProgressionRule } from '../lib/progressionRules'
-export type { CoachStyle, ProgressionRule }
+export type { CoachStyle, HeightUnit, ProgressionRule }
 
 export type UnitSystem = 'lb' | 'kg'
 export type ThemePref = 'dark' | 'light' | 'system'
@@ -93,6 +94,10 @@ export interface Settings {
   hiddenSwapLifts?: string[] // missing means none
   /** Per-lift progression rule overrides keyed by exercise id. Missing means 'double' (Reps first). */
   progressionRules?: Record<string, ProgressionRule>
+  /** Optional body height stored canonically in cm (100..250). Body profile only; never changes workouts. */
+  heightCm?: number | null
+  /** Independent display/entry unit preference for height ('ft_in' | 'cm'). */
+  heightUnit?: HeightUnit
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -118,6 +123,8 @@ export const DEFAULT_SETTINGS: Settings = {
   nudgeNotify: false,
   hiddenSwapLifts: [], // listed so updateSettings accepts the key
   progressionRules: {}, // listed so updateSettings accepts the key
+  heightCm: null, // listed so updateSettings accepts the key
+  heightUnit: undefined, // listed so updateSettings accepts the key
 }
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024
@@ -130,6 +137,8 @@ export async function getSettings(): Promise<Settings> {
   for (const r of rows) if (SETTING_KEYS.includes(r.key as keyof Settings)) out[r.key] = r.value
   out.progressionRules = cleanProgressionRules(out.progressionRules)
   out.coachStyle = cleanCoachStyle(out.coachStyle)
+  out.heightCm = cleanHeightCm(out.heightCm)
+  out.heightUnit = cleanHeightUnit(out.heightUnit)
   return out as unknown as Settings
 }
 
@@ -139,12 +148,19 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
     .filter(([k]) => SETTING_KEYS.includes(k as keyof Settings))
     .flatMap(([key, raw]) => {
       if (raw === undefined) return []
+      if (key === 'heightCm') {
+        if (raw === null) return [{ key, value: null }]
+        const cleaned = cleanHeightCm(raw)
+        return cleaned === null ? [] : [{ key, value: cleaned }]
+      }
       const value =
         key === 'progressionRules'
           ? cleanProgressionRules(raw)
           : key === 'coachStyle'
             ? cleanCoachStyle(raw)
-            : raw
+            : key === 'heightUnit'
+              ? cleanHeightUnit(raw)
+              : raw
       return value === undefined ? [] : [{ key, value }]
     })
   await db.settings.bulkPut(rows)

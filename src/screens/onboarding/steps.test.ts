@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest'
+import { BODY_FIGURE_OPTIONS } from '../../data/bodyart'
 import { EQUIPMENT } from '../../data/equipment'
 import { GYM_PRESETS } from '../../data/gymPresets'
-import { GOALS, matchRoutine } from '../../lib/matcher'
+import { DAY_OPTIONS, GOALS, matchRoutine } from '../../lib/matcher'
 import onboardingSrc from '../Onboarding.tsx?raw'
+import planPreviewSrc from './PlanPreview.tsx?raw'
+import statsStepSrc from './StatsStep.tsx?raw'
 import {
+  DAY_DESCRIPTIONS,
   EXPERIENCE_OPTIONS,
   FALLBACK_GYMS,
   GOAL_DESCRIPTIONS,
+  ONBOARDING_FIGURE_OPTIONS,
   SURVEY_STEPS,
   buildMatchInput,
   buildOnboardingProfile,
+  convertWeightText,
   findMatchingGymId,
   formatScheme,
   formatSwap,
@@ -18,6 +24,7 @@ import {
   parseBodyFigure,
   parseDays,
   parseGoal,
+  parseOptionalWeight,
   replacePlanNotice,
   sameEquipmentSet,
 } from './steps'
@@ -64,20 +71,46 @@ describe('profile parsing and step completion', () => {
     expect(parseBodyFigure('other')).toBeNull()
   })
 
-  it('covers every goal with a non-empty plain description', () => {
+  it('covers every day option and goal with non-empty plain descriptions', () => {
+    for (const d of DAY_OPTIONS) {
+      expect(DAY_DESCRIPTIONS[d].length).toBeGreaterThan(10)
+    }
     for (const g of GOALS) {
       expect(GOAL_DESCRIPTIONS[g.id].length).toBeGreaterThan(10)
     }
   })
 
-  it('lists all 6 survey steps in order with plain questions', () => {
-    expect(SURVEY_STEPS.map((s) => s.id)).toEqual(['days', 'experience', 'goal', 'gym', 'figure', 'name'])
+  it('aligns body figure options to Male, Both/Prefer not to say, Female left-to-right', () => {
+    expect(BODY_FIGURE_OPTIONS).toEqual([
+      ['male', 'Male'],
+      ['mixed', 'Both'],
+      ['female', 'Female'],
+    ])
+    expect(ONBOARDING_FIGURE_OPTIONS).toEqual([
+      { id: 'male', label: 'Male' },
+      { id: 'mixed', label: 'Prefer not to say', subLabel: 'Shows both' },
+      { id: 'female', label: 'Female' },
+    ])
+  })
+
+  it('lists all 7 two-phase survey steps in order with plain questions', () => {
+    expect(SURVEY_STEPS.map((s) => s.id)).toEqual(['days', 'experience', 'goal', 'gym', 'figure', 'stats', 'name'])
+    expect(SURVEY_STEPS.map((s) => `${s.phase}:${s.phaseIndex}/${s.phaseTotal}`)).toEqual([
+      'plan:1/4',
+      'plan:2/4',
+      'plan:3/4',
+      'plan:4/4',
+      'personalize:1/3',
+      'personalize:2/3',
+      'personalize:3/3',
+    ])
     expect(SURVEY_STEPS.map((s) => s.question)).toEqual([
-      'How many days a week?',
-      'How much have you lifted?',
+      'How many days a week can you lift?',
+      'How long have you been lifting consistently?',
       'What is the priority?',
       'Where do you train?',
       'Which body should the muscle map show?',
+      'Your weight and height',
       'What should your coach call you?',
     ])
     const empty = { days: null, experience: null, goal: null, gymId: null }
@@ -92,17 +125,35 @@ describe('profile parsing and step completion', () => {
     // Body figure step requires an explicit choice (or Skip in header) so users never land on the wrong silhouette by accident.
     expect(SURVEY_STEPS[4].isComplete(empty, null, null)).toBe(false)
     expect(SURVEY_STEPS[4].isComplete(empty, null, 'male')).toBe(true)
+    // Optional weight & height step is complete when blank/valid, blocked only on invalid out-of-range input.
+    expect(SURVEY_STEPS[5].isComplete(empty, null, null, true)).toBe(true)
+    expect(SURVEY_STEPS[5].isComplete(empty, null, null, false)).toBe(false)
     // Optional first-name step is always skippable / complete even when blank.
-    expect(SURVEY_STEPS[5].isComplete(empty, null)).toBe(true)
+    expect(SURVEY_STEPS[6].isComplete(empty, null)).toBe(true)
   })
 
-  it('offers three experience levels', () => {
+  it('offers three experience levels with clear tenure copy', () => {
     expect(EXPERIENCE_OPTIONS.map((o) => o.id)).toEqual(['new', 'some', 'experienced'])
-    for (const o of EXPERIENCE_OPTIONS) expect(o.description.length).toBeGreaterThan(5)
+    for (const o of EXPERIENCE_OPTIONS) expect(o.description.length).toBeGreaterThan(20)
   })
 
-  it('never includes the body figure choice in matcher input or saved onboarding profile', () => {
-    const forbidden = ['bodyFigure', 'figure', 'gender', 'sex']
+  it('validates optional body weight against canonical bounds and converts cleanly between lb and kg', () => {
+    expect(parseOptionalWeight('', 'lb')).toEqual({ empty: true, value: null })
+    expect(parseOptionalWeight('182', 'lb')).toEqual({ empty: false, value: 182 })
+    expect(parseOptionalWeight('82,5', 'kg')).toEqual({ empty: false, value: 82.5 })
+    expect(parseOptionalWeight('12', 'lb')).toHaveProperty('error')
+    expect(parseOptionalWeight('1200', 'lb')).toHaveProperty('error')
+    expect(parseOptionalWeight('19', 'kg')).toHaveProperty('error')
+    expect(parseOptionalWeight('501', 'kg')).toHaveProperty('error')
+
+    expect(convertWeightText('182', 'lb', 'kg')).toBe('82.6')
+    expect(convertWeightText('82.5', 'kg', 'lb')).toBe('181.9')
+    expect(convertWeightText('', 'lb', 'kg')).toBe('')
+    expect(convertWeightText('abc', 'lb', 'kg')).toBe('abc')
+  })
+
+  it('never includes display or body stats in matcher input, keeps bodyLog lazy, hides duplicate beginner chip, and avoids restricted copy', () => {
+    const forbidden = ['bodyFigure', 'figure', 'gender', 'sex', 'height', 'heightCm', 'weight']
     const baseInput = buildMatchInput(3, 'balanced', GYM_PRESETS[0].equipmentIds, {})
     expect(Object.keys(baseInput).sort()).toEqual(['days', 'equipment', 'goal'])
     for (const key of forbidden) expect(key in baseInput).toBe(false)
@@ -120,12 +171,20 @@ describe('profile parsing and step completion', () => {
     expect(Object.keys(tunedProfile).sort()).toEqual(['daysPerWeek', 'equipment', 'focus', 'tuning'])
     for (const key of forbidden) expect(key in tunedProfile).toBe(false)
 
-    // Guard against bypassing the builders in Onboarding.tsx.
+    // Guard against bypassing the builders or statically importing bodyLog in Onboarding.tsx.
     expect(onboardingSrc).toContain('matchRoutine(buildMatchInput(')
     expect(onboardingSrc).toContain('buildOnboardingProfile(')
     expect(onboardingSrc).toContain('replacePlan(plan.days, profile)')
     expect(onboardingSrc).not.toMatch(/buildMatchInput\([^)]*bodyFigure/i)
     expect(onboardingSrc).not.toMatch(/buildOnboardingProfile\([^)]*bodyFigure/i)
+    expect(onboardingSrc).not.toMatch(/^import\s+.*from\s+['"]\.\.\/db\/bodyLog['"]/m)
+    expect(onboardingSrc).toContain("import('../db/bodyLog')")
+
+    // Guard: StatsStep privacy copy never mentions BMI or calories.
+    expect(statsStepSrc).not.toMatch(/\b(bmi|calories?)\b/i)
+
+    // Guard: PlanPreview filters out duplicate beginner chip.
+    expect(planPreviewSrc).toContain("opt.id !== 'beginner'")
   })
 })
 
