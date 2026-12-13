@@ -9,7 +9,7 @@ import { Button } from './components/Button'
 import type { RequireLegal } from './components/Legal'
 import { TabBar, type Tab } from './components/TabBar'
 import { LEGAL_VERSION, type LegalSlug } from './config/legalVersion'
-import { localDateKey, readLastCoachGreetingDate, shouldShowDailyCoachCheckin, writeLastCoachGreetingDate } from './lib/coach'
+import { localGreetingSlot, readLastCoachGreetingSlot, shouldShowDailyCoachCheckin, writeLastCoachGreetingSlot } from './lib/coach'
 import { resolveCoachStyle } from './lib/coachStyle'
 import { applyTheme, followSystemTheme } from './lib/theme'
 import { dayIndex } from './lib/week'
@@ -110,7 +110,7 @@ export default function App() {
   const endFirstOpen = () => {
     if (!firstOpen) return
     setFirstOpen(false)
-    writeLastCoachGreetingDate(localDateKey())
+    writeLastCoachGreetingSlot(localGreetingSlot())
     void updateSettings({ firstBuilderDoneAt: new Date().toISOString() }).then(setSettings)
   }
 
@@ -128,12 +128,11 @@ export default function App() {
     isFirst: boolean,
   ) => {
     const now = new Date()
-    const todayKey = localDateKey(now)
+    const currentSlot = localGreetingSlot(now)
     if (
       !shouldShowDailyCoachCheckin({
-        todayKey,
-        lastGreetingDate: readLastCoachGreetingDate(),
-        firstBuilderDoneAt: s.firstBuilderDoneAt,
+        currentSlot,
+        lastGreetingSlot: readLastCoachGreetingSlot(),
         hasPlan,
         showCoach: s.showCoach !== false,
         firstOpen: isFirst,
@@ -143,7 +142,7 @@ export default function App() {
     ) {
       return
     }
-    writeLastCoachGreetingDate(todayKey)
+    writeLastCoachGreetingSlot(currentSlot)
     setDailyCheckin({ open: true, date: now })
   }
 
@@ -187,7 +186,7 @@ export default function App() {
     }
   }, [])
 
-  // Returning-day check-in when an installed PWA stays open across local midnight.
+  // Greet again when an open PWA is resumed in a new local time-of-day window (e.g. morning -> evening or next day).
   useEffect(() => {
     if (!loaded) return
     const onVisible = () => {
@@ -205,7 +204,7 @@ export default function App() {
   }, [loaded, settings, routines, firstOpen, activeLoggedCount, panel, legal, liveOpen, settingsOpen, gateOpen, afterFinish, dailyCheckin?.open, tab])
 
   const closeDailyCheckin = () => {
-    if (dailyCheckin) writeLastCoachGreetingDate(localDateKey(dailyCheckin.date))
+    if (dailyCheckin) writeLastCoachGreetingSlot(localGreetingSlot(dailyCheckin.date))
     setDailyCheckin((d) => (d ? { ...d, open: false } : null))
   }
 

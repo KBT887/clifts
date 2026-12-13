@@ -21,14 +21,15 @@ export {
 
 export type CoachSex = 'male' | 'female'
 export type CoachPose = 'kit' | 'ready' | 'pr' | 'rest' | 'form'
+export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'night'
 
 export const MALE_KIT_COUNT = 8
 export const FEMALE_KIT_COUNT = 6
-export const DAILY_COACH_STORAGE_KEY = 'clifts.lastCoachGreetingDate'
+export const DAILY_COACH_STORAGE_KEY = 'clifts.lastCoachGreetingSlot'
 
-const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/
+const SLOT_KEY_RE = /^\d{4}-\d{2}-\d{2}:(morning|afternoon|evening|night)$/
 
-/** Local calendar date key (`YYYY-MM-DD`) so daily check-ins roll over at local midnight, never UTC. */
+/** Local calendar date key (`YYYY-MM-DD`) based on the device's current local timezone. */
 export function localDateKey(date: Date = new Date()): string {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
@@ -36,28 +37,41 @@ export function localDateKey(date: Date = new Date()): string {
   return `${y}-${m}-${d}`
 }
 
-export function readLastCoachGreetingDate(storage?: Pick<Storage, 'getItem'> | null): string | null {
+/** Local time-of-day bucket derived directly from the user's device timezone (no GPS permission required). */
+export function localTimeOfDay(date: Date = new Date()): TimeOfDay {
+  const hour = date.getHours()
+  if (hour >= 5 && hour < 12) return 'morning'
+  if (hour >= 12 && hour < 17) return 'afternoon'
+  if (hour >= 17 && hour < 22) return 'evening'
+  return 'night'
+}
+
+/** Composite local greeting slot (`YYYY-MM-DD:<period>`) used to gate per-launch and per-time-of-day check-ins. */
+export function localGreetingSlot(date: Date = new Date()): string {
+  return `${localDateKey(date)}:${localTimeOfDay(date)}`
+}
+
+export function readLastCoachGreetingSlot(storage?: Pick<Storage, 'getItem'> | null): string | null {
   try {
-    const raw = (storage ?? globalThis.localStorage)?.getItem(DAILY_COACH_STORAGE_KEY)
-    return typeof raw === 'string' && DATE_KEY_RE.test(raw) ? raw : null
+    const raw = (storage ?? globalThis.sessionStorage)?.getItem(DAILY_COACH_STORAGE_KEY)
+    return typeof raw === 'string' && SLOT_KEY_RE.test(raw) ? raw : null
   } catch {
     return null
   }
 }
 
-export function writeLastCoachGreetingDate(dateKey: string, storage?: Pick<Storage, 'setItem'> | null): void {
-  if (!DATE_KEY_RE.test(dateKey)) return
+export function writeLastCoachGreetingSlot(slot: string, storage?: Pick<Storage, 'setItem'> | null): void {
+  if (!SLOT_KEY_RE.test(slot)) return
   try {
-    ;(storage ?? globalThis.localStorage)?.setItem(DAILY_COACH_STORAGE_KEY, dateKey)
+    ;(storage ?? globalThis.sessionStorage)?.setItem(DAILY_COACH_STORAGE_KEY, slot)
   } catch {
     // Blocked or unavailable storage should never crash boot or onboarding completion.
   }
 }
 
 export interface DailyCoachGateInput {
-  todayKey: string
-  lastGreetingDate: string | null
-  firstBuilderDoneAt: string | null
+  currentSlot: string
+  lastGreetingSlot: string | null
   hasPlan: boolean
   showCoach: boolean
   firstOpen: boolean
@@ -66,18 +80,14 @@ export interface DailyCoachGateInput {
 }
 
 /**
- * Returning-day gate for the once-per-day coach check-in.
- * Strictly Day 2+ for users with a plan when coach is enabled and no active workout or deep link is interrupting.
+ * Coach check-in gate: greets on every fresh app launch (sessionStorage clears on quit) and whenever the
+ * user's local time-of-day window changes (morning -> afternoon -> evening -> night -> next day), while
+ * staying out of the way of active workouts, deep links, onboarding, or same-slot refreshes.
  */
 export function shouldShowDailyCoachCheckin(input: DailyCoachGateInput): boolean {
   if (!input.showCoach || input.firstOpen || !input.hasPlan) return false
   if (input.activeLoggedCount > 0 || input.hasOverlayOrDeepLink) return false
-  if (input.lastGreetingDate === input.todayKey) return false
-  if (input.lastGreetingDate === null && input.firstBuilderDoneAt) {
-    const done = new Date(input.firstBuilderDoneAt)
-    if (!Number.isNaN(done.getTime()) && localDateKey(done) === input.todayKey) return false
-  }
-  return true
+  return input.lastGreetingSlot !== input.currentSlot
 }
 
 export const COACH_CHOICE_OPTIONS: readonly [CoachChoice, string][] = [
