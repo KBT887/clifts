@@ -1,4 +1,4 @@
-import type { CoachSex } from '../lib/coach'
+import type { CoachAsset, CoachPose, CoachSex } from '../lib/coach'
 
 export interface CoachKitItem {
   title: string
@@ -14,11 +14,18 @@ export interface CoachKit {
   items: readonly CoachKitItem[]
 }
 
-/** Apparel partner credit shown next to every external "View kit" link (zero tracking parameters). */
+/** Apparel partner credit shown next to every external kit link (zero tracking parameters). */
 export const APPAREL_PARTNER = {
   brand: 'Gym Buddies Athleisure',
+  domain: 'gymbuddies.online',
   url: 'https://gymbuddies.online/',
 } as const
+
+/** Exact kit number worn in each dedicated pose WebP (verified against public/coach/*.webp). */
+const POSE_KIT_NUMBER: Record<CoachSex, Partial<Record<CoachPose, number>>> = {
+  male: { ready: 1, pr: 2, rest: 4 },
+  female: { ready: 2, pr: 1, rest: 3 },
+}
 
 // Note: product titles avoid uncleared third-party names while keeping clean, tracking-free product URLs.
 export const MALE_COACH_KITS: readonly CoachKit[] = [
@@ -157,4 +164,15 @@ export const FEMALE_COACH_KITS: readonly CoachKit[] = [
 export function getCoachKit(sex: CoachSex, kitNumber: number): CoachKit {
   const list = sex === 'male' ? MALE_COACH_KITS : FEMALE_COACH_KITS
   return list[(kitNumber - 1) % list.length] ?? list[0]
+}
+
+/** Resolve the exact outfit a given CoachAsset portrait is wearing (rotating kit or pose-matched kit). */
+export function getCoachKitForAsset(asset: Pick<CoachAsset, 'sex' | 'pose' | 'kitNumber'>): CoachKit {
+  const poseKit = asset.pose === 'kit' ? asset.kitNumber : (POSE_KIT_NUMBER[asset.sex][asset.pose] ?? asset.kitNumber)
+  return getCoachKit(asset.sex, poseKit)
+}
+
+/** Clean tracking-free primary product URL for a coach kit. */
+export function kitPrimaryUrl(kit: CoachKit): string {
+  return kit.items[0]?.url ?? APPAREL_PARTNER.url
 }

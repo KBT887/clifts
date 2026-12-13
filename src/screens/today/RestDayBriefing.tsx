@@ -1,6 +1,7 @@
 import type { CoachChoice, CoachStyle, Routine } from '../../db'
 import { COACH_NAMES, coachAssetFor, coachRestDayBriefing, coachStyleLabel } from '../../lib/coach'
 import { CoachAvatar } from '../../components/CoachAvatar'
+import { TodayKitCredit } from '../../components/CoachKitCredit'
 import { CoachVoiceCard } from '../../components/CoachVoiceCard'
 
 export interface RestDayBriefingProps {
@@ -83,6 +84,9 @@ export function RestDayBriefing({
           </button>
         </div>
       )}
+      <div className="border-t border-line pt-2.5">
+        <TodayKitCredit choice={coachChoice} asset={restAsset} date={now} />
+      </div>
     </CoachVoiceCard>
   )
 }
