@@ -31,6 +31,8 @@ test('first open in browser: logo loads ~1.4 s into welcome CTA, Get started sho
   await expect(build(page).locator('.welcome-screen')).not.toHaveAttribute('data-intro', /.+/)
   await expect(build(page).getByRole('heading', { name: "C' Lifts" })).toBeVisible()
   await expect(build(page).getByText('Offline strength log. No account, no tracking.')).toBeVisible()
+  await expect(build(page).locator('.welcome-copy ul')).toHaveCount(0)
+  await expect(build(page).getByText('Built for basement gyms')).toHaveCount(0)
   await expect(build(page).getByRole('button', { name: 'Import from Strong or Hevy' })).toBeVisible()
   await expect(build(page).getByRole('button', { name: 'Try the sample day' })).toBeVisible()
 
