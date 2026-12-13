@@ -153,6 +153,7 @@ export async function wipeAllData(): Promise<void> {
       await db.delete({ disableAutoOpen: false })
     },
     () => globalThis.localStorage?.clear(),
+    () => globalThis.sessionStorage?.clear(),
     async () => {
       const keys = (await globalThis.caches?.keys()) ?? []
       await Promise.all(keys.map((k) => caches.delete(k)))
