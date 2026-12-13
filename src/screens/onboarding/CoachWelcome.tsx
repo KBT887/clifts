@@ -1,3 +1,5 @@
+import { CoachKitBanner } from '../../components/CoachKitCredit'
+import { getCoachKitForAsset } from '../../data/coachKits'
 import type { CoachChoice, CoachStyle } from '../../db'
 import { coachAssetFor, coachStyleLabel, type CoachSex } from '../../lib/coach'
 import type { DaysPerWeek } from '../../lib/matcher'
@@ -62,6 +64,7 @@ export function CoachWelcome({
   const theoAsset = coachAssetFor('male', 'ready')
   const tessAsset = coachAssetFor('female', 'ready')
   const singleAsset = choice === 'female' ? tessAsset : theoAsset
+  const welcomeKit = choice === 'both' ? null : getCoachKitForAsset(singleAsset)
   const cleanTemplate = templateName
     ? templateName.replace(/^\d+-Day\s+/i, `${daysPerWeek}-day `).replace(/\s*\([^)]*\)$/, '').replace(/\//g, ' / ')
     : `${daysPerWeek}-day`
@@ -166,6 +169,14 @@ export function CoachWelcome({
             </li>
           )}
         </ul>
+
+        {/* Apparel partner kit credit (zero tracking params) */}
+        <CoachKitBanner
+          kit={welcomeKit}
+          eyebrow="Coach kit"
+          ctaLabel="View kit · gymbuddies.online"
+          testId="welcome-kit-link"
+        />
 
         {/* Live 1-tap Coach switcher */}
         <div className="flex items-center justify-between gap-2 border-t border-line pt-3">

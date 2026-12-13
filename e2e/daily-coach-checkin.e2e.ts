@@ -1,0 +1,297 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { openApp } from './open-app.js'
+
+const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
+
+async function assertNoOverflow(page: Page, container?: Locator) {
+  const docOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)
+  expect(docOverflow).toBe(false)
+  if (container) {
+    const boxOverflow = await container.evaluate((el) => el.scrollWidth > el.clientWidth + 1)
+    expect(boxOverflow).toBe(false)
+  }
+}
+
+async function assertCleanGymbuddiesLink(link: Locator) {
+  await expect(link).toBeVisible()
+  await expect(link).toHaveAttribute('href', /^https:\/\/gymbuddies\.online\//)
+  await expect(link).not.toHaveAttribute('href', /[?&]|utm_/i)
+  await expect(link).toHaveAttribute('target', '_blank')
+  await expect(link).toHaveAttribute('rel', /noopener/)
+  await expect(link).toHaveAttribute('rel', /noreferrer/)
+}
+
+async function completeOnboarding(page: Page, { name, coach }: { name: string; coach: 'Theo' | 'Tess' | 'Both' }) {
+  const dialog = page.getByRole('dialog', { name: 'Build my plan' })
+  await expect(dialog).toBeVisible()
+
+  // Settle first-open logo intro if shown, then step through to builder.
+  const welcomeScreen = dialog.locator('.welcome-screen')
+  if (await welcomeScreen.isVisible().catch(() => false)) {
+    const introState = await welcomeScreen.getAttribute('data-intro')
+    if (introState) {
+      await page.clock.fastForward(2500).catch(() => {})
+      await welcomeScreen.click({ position: { x: 195, y: 200 } }).catch(() => {})
+      await expect(welcomeScreen).not.toHaveAttribute('data-intro', /.+/)
+    }
+    await dialog.getByRole('button', { name: 'Get started' }).click()
+    const cont = dialog.getByRole('button', { name: 'Continue in browser' })
+    if (await cont.waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false)) {
+      await cont.click()
+    }
+  }
+
+  // 4-day Upper/Lower schedules Mon, Tue, Thu, Fri (so Wed is a rest day!).
+  await dialog.getByRole('button', { name: /4 days/ }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: /^Lifting consistently/ }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: /^Build muscle & physique/ }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: /^Commercial Gym/ }).click()
+  await dialog.getByRole('button', { name: 'Next · Personalize' }).click()
+  await dialog.getByRole('button', { name: 'Skip', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Skip', exact: true }).click()
+
+  await dialog.getByPlaceholder('First name').fill(name)
+  await dialog.getByRole('group', { name: 'Choose your coach' }).getByRole('button', { name: coach, exact: true }).click()
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+
+  // Verify CoachWelcome shows gymbuddies.online kit credit cleanly.
+  const welcome = dialog.getByTestId('coach-welcome-screen')
+  await expect(welcome).toBeVisible()
+  const welcomeKitLink = welcome.getByTestId('welcome-kit-link')
+  await assertCleanGymbuddiesLink(welcomeKitLink)
+  await expect(welcomeKitLink).toContainText('gymbuddies.online')
+  await expect(welcomeKitLink).toContainText('Gym Buddies Athleisure')
+  await assertNoOverflow(page, dialog)
+
+  await dialog.getByRole('button', { name: 'See my plan' }).click()
+  await dialog.getByRole('button', { name: 'Save this plan' }).click()
+
+  const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  if (await gate.isVisible().catch(() => false)) {
+    await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
+    await gate.getByRole('button', { name: 'Accept and continue' }).click()
+    await expect(gate).toBeHidden()
+  }
+  await expect(dialog).toBeHidden()
+}
+
+test('Day 1 onboarding -> Day 2 returning check-in in new outfit -> same-day reload suppressed -> Day 3 rest check-in in another new outfit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+
+  // Day 1: Monday 2026-12-14
+  await page.clock.install({ time: new Date('2026-12-14T09:00:00') })
+  await page.goto('/')
+  await completeOnboarding(page, { name: 'Kelvin', coach: 'Theo' })
+
+  // Day 1 Today shows Theo's Day 1 kit + visible gymbuddies.online link; NO daily check-in on Day 1.
+  await expect(page.getByTestId('daily-coach-checkin')).toHaveCount(0)
+  const day1Asset = await page.getByTestId('today-coach').getAttribute('data-coach-asset')
+  expect(day1Asset).toMatch(/^m-kit[1-8]$/)
+  await assertCleanGymbuddiesLink(page.getByTestId('today-kit-link'))
+  await expect(page.getByTestId('today-kit-link')).toContainText('gymbuddies.online')
+
+  // Same-day reload on Day 1 must NOT trigger the returning-day check-in.
+  await page.clock.setFixedTime(new Date('2026-12-14T16:30:00'))
+  await page.reload()
+  await expect(page.getByTestId('today-coach')).toBeVisible()
+  await expect(page.getByTestId('daily-coach-checkin')).toHaveCount(0)
+
+  // Day 2: Tuesday 2026-12-15 (scheduled training day on 4-day Upper/Lower)
+  await page.clock.setFixedTime(new Date('2026-12-15T09:00:00'))
+  await page.reload()
+
+  const checkinDialog = page.getByRole('dialog', { name: 'Daily check-in' })
+  const checkin = checkinDialog.getByTestId('daily-coach-checkin')
+  await expect(checkin).toBeVisible()
+  const day2Img = checkin.locator('img[data-coach-asset]')
+  await expect(day2Img).toBeVisible()
+  const day2Asset = await day2Img.getAttribute('data-coach-asset')
+  expect(day2Asset).toMatch(/^m-kit[1-8]$/)
+  expect(day2Asset).not.toBe(day1Asset)
+  await expect.poll(() => day2Img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
+
+  // Warm returning greeting for Kelvin, zero stranger re-introduction.
+  const headingText = await checkin.getByTestId('daily-checkin-heading').innerText()
+  const lineText = await checkin.getByTestId('daily-checkin-line').innerText()
+  expect(`${headingText} ${lineText}`).toContain('Kelvin')
+  expect(`${headingText} ${lineText}`).not.toMatch(/welcome to c['’]?\s*lifts|i['’]?m theo/i)
+  await expect(checkin).toContainText('Theo')
+  await expect(checkin.getByTestId('daily-checkin-disclosure')).toHaveText('Theo is an invented coach with scripted tips.')
+
+  // Visible gymbuddies.online outfit link on the check-in briefing card.
+  const checkinKitLink = checkin.getByTestId('daily-checkin-kit-link')
+  await assertCleanGymbuddiesLink(checkinKitLink)
+  await expect(checkinKitLink).toContainText("Today's outfit")
+  await expect(checkinKitLink).toContainText('Gym Buddies Athleisure')
+  await expect(checkinKitLink).toContainText('gymbuddies.online')
+  await assertNoOverflow(page, checkinDialog)
+
+  // Dismiss via "See today's workout" -> Today shows exact same Day 2 outfit.
+  await checkin.getByRole('button', { name: "See today's workout" }).click()
+  await expect(checkin).toBeHidden()
+  await expect(page.getByTestId('today-coach')).toHaveAttribute('data-coach-asset', day2Asset!)
+
+  // Reloading later on Day 2 must NOT re-show the check-in.
+  await page.clock.setFixedTime(new Date('2026-12-15T19:00:00'))
+  await page.reload()
+  await expect(page.getByTestId('today-coach')).toBeVisible()
+  await expect(page.getByTestId('daily-coach-checkin')).toHaveCount(0)
+
+  // Day 3: Wednesday 2026-12-16 (Rest day on 4-day Upper/Lower) -> new Day 3 outfit + recovery greeting!
+  await page.clock.setFixedTime(new Date('2026-12-16T09:00:00'))
+  await page.reload()
+
+  await expect(checkin).toBeVisible()
+  const day3Asset = await checkin.locator('img[data-coach-asset]').getAttribute('data-coach-asset')
+  expect(day3Asset).toMatch(/^m-kit[1-8]$/)
+  expect(day3Asset).not.toBe(day2Asset)
+  await expect(checkin).toContainText('Rest day check-in')
+  await expect(checkin.getByRole('button', { name: 'Go to Today' })).toBeVisible()
+  await assertCleanGymbuddiesLink(checkin.getByTestId('daily-checkin-kit-link'))
+  await assertNoOverflow(page, checkinDialog)
+
+  await checkin.getByRole('button', { name: 'Go to Today' }).click()
+  await expect(checkin).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Rest day' })).toBeVisible()
+  await assertCleanGymbuddiesLink(page.getByTestId('today-kit-link'))
+
+  expect(errors).toEqual([])
+})
+
+test('Returning-day check-in honors Tess choice, is suppressed by active workout, deep links, and showCoach: false, and hides kit links when coach is off', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+
+  // Day 1: Monday 2026-12-14 with Tess chosen.
+  await page.clock.install({ time: new Date('2026-12-14T09:00:00') })
+  await page.goto('/')
+  await completeOnboarding(page, { name: 'Maya', coach: 'Tess' })
+
+  // Day 2: Tuesday -> Tess greets in her Day 2 outfit, and Start workout jumps straight to LiveSession.
+  await page.clock.setFixedTime(new Date('2026-12-15T09:00:00'))
+  await page.reload()
+
+  const checkinDialog = page.getByRole('dialog', { name: 'Daily check-in' })
+  const checkin = checkinDialog.getByTestId('daily-coach-checkin')
+  await expect(checkin).toBeVisible()
+  await expect(checkin.locator('img[data-coach-asset]')).toHaveAttribute('data-coach-asset', /^f-kit[1-6]$/)
+  await expect(checkin).toContainText('Tess')
+
+  await checkin.getByRole('button', { name: 'Start workout' }).click()
+  await expect(checkin).toBeHidden()
+  const live = page.getByRole('dialog').first()
+  await expect(live).toBeVisible()
+  // Active live sets stay 100% clean: zero coach figures and zero gymbuddies links!
+  await expect(live.locator('[data-coach-asset]')).toHaveCount(0)
+  await expect(live.locator('a[href*="gymbuddies.online"]')).toHaveCount(0)
+
+  // Log 1 set so an active workout is in progress.
+  await live.getByRole('button', { name: /^Log (warm-up|set \d+)$/ }).click()
+
+  // Day 3 with an active mid-workout session -> auto-resumes LiveSession WITHOUT daily check-in interrupting!
+  await page.clock.setFixedTime(new Date('2026-12-16T09:00:00'))
+  await page.reload()
+  await expect(page.getByTestId('daily-coach-checkin')).toHaveCount(0)
+  await expect(page.getByRole('dialog').first().getByRole('button', { name: /^Log (warm-up|set \d+)$/ })).toBeVisible()
+
+  // Discard the active workout so we can test deep-link suppression & showCoach: false.
+  const activeDialog = page.getByRole('dialog').first()
+  await activeDialog.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByText(/in progress/)).toBeVisible()
+  await page.getByRole('button', { name: 'Resume', exact: true }).click()
+  await activeDialog.getByRole('button', { name: 'Discard workout' }).click()
+  await activeDialog.getByRole('button', { name: 'Discard', exact: true }).click()
+  await expect(activeDialog).toBeHidden()
+
+  // Day 4 opened via deep link (#/plan) -> suppresses check-in so deep link isn't blocked.
+  await page.clock.setFixedTime(new Date('2026-12-17T09:00:00'))
+  await page.goto('/#/plan')
+  await expect(page.getByRole('dialog', { name: 'Week plan' })).toBeVisible()
+  await expect(page.getByTestId('daily-coach-checkin')).toHaveCount(0)
+  await page.getByRole('dialog', { name: 'Week plan' }).getByRole('button', { name: 'Close' }).click()
+
+  // Toggle Show the coach OFF in Settings -> hides kit links in Settings, Today, and suppresses Day 5 check-in!
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await assertCleanGymbuddiesLink(settings.getByTestId('settings-coach-kit-link'))
+  await assertCleanGymbuddiesLink(settings.getByTestId('settings-about-kit-link'))
+  await settings.getByRole('switch', { name: 'Show the coach' }).click()
+  await expect(settings.getByTestId('settings-coach-kit-link')).toHaveCount(0)
+  await expect(settings.getByTestId('settings-about-kit-link')).toHaveCount(0)
+  await settings.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByTestId('today-kit-link')).toHaveCount(0)
+
+  // Day 5 with showCoach: false -> daily check-in MUST NOT appear.
+  await page.clock.setFixedTime(new Date('2026-12-18T09:00:00'))
+  await page.reload()
+  await expect(page.getByTestId('daily-coach-checkin')).toHaveCount(0)
+  await expect(page.getByTestId('today-kit-link')).toHaveCount(0)
+
+  expect(errors).toEqual([])
+})
+
+test('gymbuddies.online kit links appear cleanly across Today, CoachSheet (per-item + partner + View kit), Settings, and Finish (never active live sets)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+
+  await openApp(page)
+
+  // 1. Today shows compact gymbuddies.online link.
+  await assertCleanGymbuddiesLink(page.getByTestId('today-kit-link'))
+  await expect(page.getByTestId('today-kit-link')).toContainText('gymbuddies.online')
+
+  // 2. CoachSheet makes every individual kit item row tappable + visible gymbuddies.online credit + View kit button.
+  await page.getByTestId('today-coach').click()
+  const coachSheet = page.getByRole('dialog', { name: 'Coach' })
+  await expect(coachSheet).toBeVisible()
+  const items = coachSheet.getByTestId('coach-sheet-kit-item')
+  const count = await items.count()
+  expect(count).toBeGreaterThan(0)
+  for (let i = 0; i < count; i++) {
+    await assertCleanGymbuddiesLink(items.nth(i))
+  }
+  await assertCleanGymbuddiesLink(coachSheet.getByTestId('coach-sheet-partner-link'))
+  await expect(coachSheet.getByTestId('coach-sheet-partner-link')).toContainText('gymbuddies.online')
+  await assertCleanGymbuddiesLink(coachSheet.getByRole('link', { name: 'View kit' }))
+  await assertNoOverflow(page, coachSheet)
+  await coachSheet.getByRole('button', { name: 'Close' }).click()
+
+  // 3. SettingsSheet shows Today's kit + About credit links.
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await assertCleanGymbuddiesLink(settings.getByTestId('settings-coach-kit-link'))
+  await expect(settings.getByTestId('settings-coach-kit-link')).toContainText('gymbuddies.online')
+  await assertCleanGymbuddiesLink(settings.getByTestId('settings-about-kit-link'))
+  await settings.getByRole('button', { name: 'Close' }).click()
+
+  // 4. LiveSession active sets have ZERO gymbuddies links; Finish summary shows finish-kit-link cleanly.
+  await page.getByRole('button', { name: 'Start workout' }).click()
+  const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
+  await gate.getByRole('button', { name: 'Accept and continue' }).click()
+  const live = page.getByRole('dialog', { name: 'Upper A' })
+  await expect(live).toBeVisible()
+  await expect(live.locator('a[href*="gymbuddies.online"]')).toHaveCount(0)
+
+  // Complete all 15 working sets in sample Upper A to reach Finish summary.
+  for (let i = 0; i < 15; i++) {
+    await live.getByRole('button', { name: /^Log (warm-up|set \d+)$/ }).click()
+  }
+  await expect(live.getByRole('heading', { name: 'All sets logged' })).toBeVisible()
+  const finishKitLink = live.getByTestId('finish-kit-link')
+  await assertCleanGymbuddiesLink(finishKitLink)
+  await expect(finishKitLink).toContainText('gymbuddies.online')
+  await assertNoOverflow(page, live)
+
+  expect(errors).toEqual([])
+})

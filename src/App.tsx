@@ -9,6 +9,7 @@ import { Button } from './components/Button'
 import type { RequireLegal } from './components/Legal'
 import { TabBar, type Tab } from './components/TabBar'
 import { LEGAL_VERSION, type LegalSlug } from './config/legalVersion'
+import { localDateKey, readLastCoachGreetingDate, shouldShowDailyCoachCheckin, writeLastCoachGreetingDate } from './lib/coach'
 import { resolveCoachStyle } from './lib/coachStyle'
 import { applyTheme, followSystemTheme } from './lib/theme'
 import { dayIndex } from './lib/week'
@@ -31,6 +32,7 @@ const RoutineEditor = lazy(() => import('./screens/RoutineEditor').then((m) => (
 const loadSettings = () => import('./components/SettingsSheet').then((m) => ({ default: m.SettingsSheet }))
 const SettingsSheet = lazy(loadSettings)
 const PostWorkout = lazy(() => import('./components/PostWorkout'))
+const DailyCoachCheckin = lazy(() => import('./screens/daily/DailyCoachCheckin').then((m) => ({ default: m.DailyCoachCheckin })))
 
 const legalFromHash = (): LegalSlug | null => {
   const m = location.hash.match(/^#\/(terms|privacy|medical)$/)
@@ -63,6 +65,7 @@ export default function App() {
     return initial ? { [initial]: true } : {}
   })
   const [firstOpen, setFirstOpen] = useState(false)
+  const [dailyCheckin, setDailyCheckin] = useState<{ open: boolean; date: Date } | null>(null)
   const pending = useRef<(() => void) | null>(null)
   const hashNavigated = useRef(false)
   const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
@@ -104,6 +107,7 @@ export default function App() {
   const endFirstOpen = () => {
     if (!firstOpen) return
     setFirstOpen(false)
+    writeLastCoachGreetingDate(localDateKey())
     void updateSettings({ firstBuilderDoneAt: new Date().toISOString() }).then(setSettings)
   }
 
@@ -113,31 +117,99 @@ export default function App() {
     setPanel(next)
   }
 
+  const openDailyCheckinIfDue = (
+    s: Settings,
+    hasPlan: boolean,
+    activeLogged: number,
+    hasOverlay: boolean,
+    isFirst: boolean,
+  ) => {
+    const now = new Date()
+    const todayKey = localDateKey(now)
+    if (
+      !shouldShowDailyCoachCheckin({
+        todayKey,
+        lastGreetingDate: readLastCoachGreetingDate(),
+        firstBuilderDoneAt: s.firstBuilderDoneAt,
+        hasPlan,
+        showCoach: s.showCoach !== false,
+        firstOpen: isFirst,
+        activeLoggedCount: activeLogged,
+        hasOverlayOrDeepLink: hasOverlay,
+      })
+    ) {
+      return
+    }
+    writeLastCoachGreetingDate(todayKey)
+    setDailyCheckin({ open: true, date: now })
+  }
+
   useEffect(() => {
-    void Promise.all([safeRead(() => getSettings(), DEFAULT_SETTINGS), safeRead(() => listRoutines(), [] as Routine[])]).then(([s, rs]) => {
+    let cancelled = false
+    void Promise.all([
+      safeRead(() => getSettings(), DEFAULT_SETTINGS),
+      safeRead(() => listRoutines(), [] as Routine[]),
+      safeRead<ActiveSession | undefined>(() => getActiveSession(), undefined),
+    ]).then(([s, rs, active]) => {
+      if (cancelled) return
       setSettings(s)
       setLoaded(true)
+      const hasDeepLink = Boolean(panelFromHash() || legalFromHash())
       // First open only: no plan, builder never left, not a returning user. Opens on the welcome intro.
       const fresh =
         rs.length === 0 && !s.firstBuilderDoneAt && !s.onboardingProfile && !s.legalAcceptedAt && s.completedWorkoutsCount === 0
-      if (fresh && !panelFromHash() && !legalFromHash()) {
+      if (fresh && !hasDeepLink) {
         setFirstOpen(true)
         setMountedPanels((prev) => ({ ...prev, build: true }))
         setPanel('build')
+        return
       }
+      const activeLogged = active ? active.draftSets.filter((d) => d.completed).length : 0
+      openDailyCheckinIfDue(s, rs.length > 0, activeLogged, hasDeepLink, false)
     })
     const onHash = () => {
       hashNavigated.current = true
       setLegal(legalFromHash())
       const next = panelFromHash()
       if (next) {
+        setDailyCheckin((d) => (d ? { ...d, open: false } : null))
         setMountedPanels((prev) => (prev[next] ? prev : { ...prev, [next]: true }))
         setPanel(next)
       }
     }
     addEventListener('hashchange', onHash)
-    return () => removeEventListener('hashchange', onHash)
+    return () => {
+      cancelled = true
+      removeEventListener('hashchange', onHash)
+    }
   }, [])
+
+  // Returning-day check-in when an installed PWA stays open across local midnight.
+  useEffect(() => {
+    if (!loaded) return
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      openDailyCheckinIfDue(
+        settings,
+        (routines?.length ?? 0) > 0,
+        activeLoggedCount,
+        Boolean(panel || legal || liveOpen || settingsOpen || gateOpen || afterFinish || dailyCheckin?.open || tab !== 'workout'),
+        firstOpen,
+      )
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [loaded, settings, routines, firstOpen, activeLoggedCount, panel, legal, liveOpen, settingsOpen, gateOpen, afterFinish, dailyCheckin?.open, tab])
+
+  const closeDailyCheckin = () => {
+    if (dailyCheckin) writeLastCoachGreetingDate(localDateKey(dailyCheckin.date))
+    setDailyCheckin((d) => (d ? { ...d, open: false } : null))
+  }
+
+  const startFromDailyCheckin = () => {
+    closeDailyCheckin()
+    requireLegal(openLive)
+  }
 
   // Wait for stored settings so the default never overwrites what theme-boot.js already painted.
   useEffect(() => {
@@ -311,6 +383,21 @@ export default function App() {
       {mountedPanels.build && (
         <Suspense fallback={firstOpen && panel === 'build' ? <div className="fixed inset-0 z-50 bg-canvas" aria-hidden="true" /> : null}>
           <Onboarding open={panel === 'build'} intro={firstOpen} onClose={closePanel} requireLegal={requireLegal} onBuildOwn={() => openPanel('routine')} onSaved={closePanel} />
+        </Suspense>
+      )}
+      {dailyCheckin && (
+        <Suspense fallback={dailyCheckin.open ? <div className="fixed inset-0 z-50 bg-canvas" aria-hidden="true" /> : null}>
+          <DailyCoachCheckin
+            open={dailyCheckin.open}
+            date={dailyCheckin.date}
+            coachChoice={coachChoice}
+            coachStyle={resolveCoachStyle(settings)}
+            firstName={(settings.firstName ?? '').trim()}
+            routines={routines ?? []}
+            trainingBlock={settings.trainingBlock ?? null}
+            onClose={closeDailyCheckin}
+            onStartWorkout={startFromDailyCheckin}
+          />
         </Suspense>
       )}
       {legal !== null && (
