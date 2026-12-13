@@ -40,37 +40,41 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void
   const [settled, setSettled] = useState<Tab | null>(null)
   if (settled !== null && settled !== tab) setSettled(null)
   return (
-    <nav aria-label="Main" className="bg-canvas px-2 pb-[max(12px,env(safe-area-inset-bottom))]">
-      <ul className="grid grid-cols-4">
-        {(Object.keys(TAB_LABELS) as Tab[]).map((t) => {
-          const active = t === tab
-          return (
-            <li key={t}>
-              <button
-                type="button"
-                aria-current={active ? 'page' : undefined}
-                onClick={() => {
-                  if (!active) setSettled(t)
-                  onChange(t)
-                }}
-                className={`press hover-dim flex h-14 w-full flex-col items-center justify-center gap-1 t-tab ${active ? 'font-bold text-ink' : 'text-muted'}`}
-              >
-                <svg
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  className={settled === t ? 'tab-settle' : undefined}
-                  onAnimationEnd={() => setSettled(null)}
+    <div className="px-4 pt-1.5 pb-[max(12px,env(safe-area-inset-bottom))]">
+      <nav aria-label="Main" className="glass-chrome rounded-full border p-1">
+        <ul className="grid grid-cols-4 gap-0.5">
+          {(Object.keys(TAB_LABELS) as Tab[]).map((t) => {
+            const active = t === tab
+            return (
+              <li key={t}>
+                <button
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => {
+                    if (!active) setSettled(t)
+                    onChange(t)
+                  }}
+                  className={`press hover-dim flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-full t-tab ${
+                    active ? 'tab-pill-active font-bold text-ink' : 'text-muted'
+                  }`}
                 >
-                  {ICONS[t]}
-                </svg>
-                {TAB_LABELS[t]}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-    </nav>
+                  <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    className={settled === t ? 'tab-settle' : undefined}
+                    onAnimationEnd={() => setSettled(null)}
+                  >
+                    {ICONS[t]}
+                  </svg>
+                  {TAB_LABELS[t]}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </nav>
+    </div>
   )
 }

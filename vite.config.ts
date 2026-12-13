@@ -77,7 +77,7 @@ export default defineConfig({
       workbox: {
         // Manifest and its icons are added by the plugin; listing png here would precache them twice.
         // Posters of the clips in use are precached; the videos are not.
-        globPatterns: ['**/*.{js,css,html,svg,woff2}', 'demos/*.webp', ...(coachArt.length > 0 ? ['coach/*.webp'] : [])],
+        globPatterns: ['**/*.{js,css,html,svg,woff2}', 'grain.png', 'demos/*.webp', ...(coachArt.length > 0 ? ['coach/*.webp'] : [])],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
       },

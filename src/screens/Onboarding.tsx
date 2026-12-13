@@ -396,10 +396,10 @@ function OnboardingContent({
                 )}
               </div>
 
-              <div className="h-1 w-full overflow-hidden rounded-full bg-line" aria-hidden="true">
+              <div className="recessed-well h-1.5 w-full overflow-hidden rounded-full" aria-hidden="true">
                 <span
                   key={dir === 'next' ? `bar-${stepIndex}` : 'bar'}
-                  className={`block h-full rounded-full bg-sweep ${dir === 'next' ? 'bar-fill' : ''}`}
+                  className={`block h-full rounded-full bg-progress ${dir === 'next' ? 'bar-fill' : ''}`}
                   style={{ width: `${((stepIndex + 1) / SURVEY_STEPS.length) * 100}%` }}
                 />
               </div>
