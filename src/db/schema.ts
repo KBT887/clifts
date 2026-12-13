@@ -70,6 +70,7 @@ export interface DraftSet {
   weight: number | null
   unit: Unit
   reps: number
+  repsLeft?: number | null
   completed: boolean
   completedAt: string | null
 }
@@ -130,6 +131,7 @@ export interface LoggedSet {
   displayWeight: number
   loggedUnit: Unit
   reps: number
+  repsLeft?: number | null
   isOffDayFrozen: boolean
   completedAt: string
   supersetGroup?: string

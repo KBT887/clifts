@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CoachAvatar } from '../../components/CoachAvatar'
 import type { CoachAsset } from '../../lib/coach'
+import { EFFORT_OPTIONS, type RepsLeft } from '../../lib/effort'
 import { acquireWakeLock, formatRestRemaining, playRestChime, vibrateRestDone, type WakeLockHandle } from '../../lib/restTimer'
 
 export interface RestTimerDockProps {
@@ -21,6 +22,10 @@ export interface RestTimerDockProps {
   /** Current stage mode and toggle handler: shows a 48 px "Watch form" / "Show load" pill on the Next row when set. */
   stageView?: 'load' | 'form'
   onToggleStage?: () => void
+  /** Optional "Reps left" value (0, 1, 2, 3 = 3+) on the just-logged working/drop/failure set. */
+  effortValue?: number | null
+  /** Present only after logging a working/drop/failure set; omitted after warm-ups. */
+  onRateEffort?: (value: RepsLeft | null) => void
 }
 
 /** Docked Direction E rest timer sheet above the primary CTA: timestamp-driven, Wake Lock, Web Audio chime. */
@@ -36,6 +41,8 @@ export function RestTimerDock({
   showCoach = true,
   stageView = 'load',
   onToggleStage,
+  effortValue = null,
+  onRateEffort,
 }: RestTimerDockProps) {
   const endMs = endAt ? Date.parse(endAt) : null
   const validEnd = endMs !== null && Number.isFinite(endMs)
@@ -178,6 +185,33 @@ export function RestTimerDock({
                 <span>{stageView === 'load' ? 'Watch form' : 'Show load'}</span>
               </button>
             )}
+          </div>
+        )}
+        {onRateEffort && (
+          <div data-testid="rest-effort-row" className="mt-2 flex items-center justify-between gap-2">
+            <span className="shrink-0 t-small text-muted">Reps left</span>
+            <div
+              role="group"
+              aria-label="Reps left on last set"
+              className="grid max-w-[232px] flex-1 grid-cols-4 gap-1.5"
+            >
+              {EFFORT_OPTIONS.map((opt) => {
+                const selected = effortValue === opt.value
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => onRateEffort(selected ? null : opt.value)}
+                    className={`press min-h-11 rounded-full px-2 t-small font-semibold tabular-nums ${
+                      selected ? 'onb-chip-selected' : 'glass-pill'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
+            </div>
           </div>
         )}
         {line &&

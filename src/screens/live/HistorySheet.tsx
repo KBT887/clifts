@@ -1,5 +1,6 @@
 import { Sheet } from '../../components/Sheet'
 import { listExerciseHistory, useLive, type UnitSystem } from '../../db'
+import { formatRepsLeft } from '../../lib/effort'
 import { formatSeconds } from '../../lib/timed'
 import { displayWeightIn } from '../../lib/units'
 
@@ -42,22 +43,35 @@ export function HistorySheet({ open, onClose, exerciseId, exerciseName, unit, ti
                     </span>
                   </div>
                   <ol className="mt-2 flex flex-col gap-1 border-t border-line pt-2">
-                    {sets.map((s) => (
-                      <li key={s.id} className="flex items-baseline justify-between t-small">
-                        <span className="text-muted">
-                          {s.setType === 'warmup'
-                            ? 'Warm-up'
-                            : s.setType === 'drop'
-                              ? 'Drop'
-                              : s.setType === 'failure'
-                                ? 'Failure'
-                                : `Set ${s.setOrder}`}
-                        </span>
-                        <span className="font-semibold text-ink tabular-nums">
-                          {displayWeightIn(s, unit)} {unit} × {timed ? formatSeconds(s.reps) : s.reps}
-                        </span>
-                      </li>
-                    ))}
+                    {sets.map((s) => {
+                      const effortText = s.setType !== 'warmup' ? formatRepsLeft(s.repsLeft) : null
+                      return (
+                        <li key={s.id} className="flex items-baseline justify-between gap-2 t-small">
+                          <span className="flex min-w-0 items-center gap-1.5 text-muted">
+                            <span>
+                              {s.setType === 'warmup'
+                                ? 'Warm-up'
+                                : s.setType === 'drop'
+                                  ? 'Drop'
+                                  : s.setType === 'failure'
+                                    ? 'Failure'
+                                    : `Set ${s.setOrder}`}
+                            </span>
+                            {effortText && (
+                              <span
+                                data-testid="history-effort-chip"
+                                className="inline-block rounded-md px-1.5 text-[11px] font-medium leading-[16px] whitespace-nowrap text-muted shadow-[inset_0_0_0_1px_var(--line-default)]"
+                              >
+                                {effortText}
+                              </span>
+                            )}
+                          </span>
+                          <span className="shrink-0 font-semibold text-ink tabular-nums">
+                            {displayWeightIn(s, unit)} {unit} × {timed ? formatSeconds(s.reps) : s.reps}
+                          </span>
+                        </li>
+                      )
+                    })}
                   </ol>
                 </li>
               )

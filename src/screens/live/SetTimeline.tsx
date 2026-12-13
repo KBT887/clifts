@@ -3,6 +3,7 @@ import { listExerciseHistory, useLive, type DraftSet, type Exercise, type GymPro
 import { formatWeightShort, lastTimeLabels } from './lastTime'
 import { nextPopTrack, startPopTrack } from './justLogged'
 import { MAX_LOGGABLE_WEIGHT, stepWeight, weightStepHint } from '../../lib/progression'
+import { formatRepsLeft } from '../../lib/effort'
 import { RECORD_LABEL, setRecords, type RecordKind } from '../../lib/setRecords'
 import { formatHoldClock, formatSeconds, formatSetScore, formatTargetRange, isTimedLift } from '../../lib/timed'
 import { listPriorSets } from './priorSets'
@@ -390,6 +391,7 @@ export function SetTimeline({
 
         // Completed row (tappable to edit inline)
         if (set.completed) {
+          const effortText = !isWarm ? formatRepsLeft(set.repsLeft) : null
           return (
             <li key={set.id} className="relative grid grid-cols-[28px_1fr] gap-3 pb-2.5">
               <span aria-hidden="true" className="absolute top-7 bottom-0 left-[13px] w-[2px] bg-line" />
@@ -417,6 +419,14 @@ export function SetTimeline({
               >
                 <span>
                   {rowTitle}
+                  {effortText && (
+                    <span
+                      data-testid="set-effort-chip"
+                      className="ml-2 inline-block rounded-md px-1.5 align-middle t-small font-medium leading-[18px] whitespace-nowrap text-muted shadow-[inset_0_0_0_1px_var(--line-default)]"
+                    >
+                      {effortText}
+                    </span>
+                  )}
                   {records.has(set.id) && (
                     <span
                       role="img"
