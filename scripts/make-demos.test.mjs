@@ -39,8 +39,8 @@ describe('parseDemoFilename', () => {
 })
 
 describe('planSeedanceDemos & hasPassingCheck', () => {
-  it('requires pass === true from sourceDir or sibling ../out/ and enforces DENY_LIFTS', () => {
-    expect(DENY_LIFTS.has('cable_seated_row')).toBe(true)
+  it('requires pass === true from sourceDir or sibling ../out/, includes cable_seated_row, and enforces denyLifts', () => {
+    expect(DENY_LIFTS.size).toBe(0)
 
     // Passing check in sourceDir directly
     write(join(srcDir, 'barbell_bench_press.theo.seedance.mp4'), 'bench')
@@ -50,6 +50,10 @@ describe('planSeedanceDemos & hasPassingCheck', () => {
     write(join(srcDir, 'barbell_back_squat.tess.seedance.mp4'), 'squat')
     write(join(root, 'seedance', 'out', 'barbell_back_squat.tess.check.json'), JSON.stringify({ pass: true }))
 
+    // Rebuilt cable_seated_row now approved and included by default
+    write(join(srcDir, 'cable_seated_row.tess.seedance.mp4'), 'row')
+    write(join(srcDir, 'cable_seated_row.tess.check.json'), JSON.stringify({ pass: true }))
+
     // Failing check
     write(join(srcDir, 'leg_press.theo.seedance.mp4'), 'leg')
     write(join(srcDir, 'leg_press.theo.check.json'), JSON.stringify({ pass: false }))
@@ -57,22 +61,23 @@ describe('planSeedanceDemos & hasPassingCheck', () => {
     // Missing check
     write(join(srcDir, 'dumbbell_curl.theo.seedance.mp4'), 'curl')
 
-    // Denied lift even with pass: true
-    write(join(srcDir, 'cable_seated_row.theo.seedance.mp4'), 'row')
-    write(join(srcDir, 'cable_seated_row.theo.check.json'), JSON.stringify({ pass: true }))
-
     // Helper video ignored
     write(join(srcDir, '_lineup.mp4'), 'lineup')
 
     expect(hasPassingCheck(srcDir, 'barbell_bench_press', 'theo')).toBe(true)
     expect(hasPassingCheck(srcDir, 'barbell_back_squat', 'tess')).toBe(true)
+    expect(hasPassingCheck(srcDir, 'cable_seated_row', 'tess')).toBe(true)
     expect(hasPassingCheck(srcDir, 'leg_press', 'theo')).toBe(false)
 
     const plan = planSeedanceDemos(srcDir)
     expect(plan.map((p) => ({ liftId: p.liftId, coach: p.coach }))).toEqual([
       { liftId: 'barbell_back_squat', coach: 'tess' },
       { liftId: 'barbell_bench_press', coach: 'theo' },
+      { liftId: 'cable_seated_row', coach: 'tess' },
     ])
+
+    const filtered = planSeedanceDemos(srcDir, { denyLifts: new Set(['cable_seated_row']) })
+    expect(filtered.map((p) => p.liftId)).toEqual(['barbell_back_squat', 'barbell_bench_press'])
   })
 
   it('returns [] when source directory does not exist', () => {

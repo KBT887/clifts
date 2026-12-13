@@ -200,12 +200,13 @@ test('Check 4: Start workout warms only workout lifts, Replace warms incoming li
   const live = page.getByRole('dialog', { name: 'Upper A' })
   await expect(live).toBeVisible()
 
-  // Wait for workout warm-up of Upper A's 3 clipped lifts: bench, incline db, triceps pushdown.
+  // Wait for workout warm-up of Upper A's 4 clipped lifts: bench, incline db, seated row, triceps pushdown.
   await expect
     .poll(() => new Set(demoReqs.map((f) => f.split('.')[0])))
-    .toEqual(new Set(['barbell_bench_press', 'dumbbell_incline_bench_press', 'cable_triceps_pushdown']))
+    .toEqual(new Set(['barbell_bench_press', 'dumbbell_incline_bench_press', 'cable_seated_row', 'cable_triceps_pushdown']))
 
-  // Unrelated lifts (e.g. barbell_back_squat, lat_pulldown) were NOT requested.
+  // Unrelated or unclipped lifts (e.g. cable_lateral_raise, barbell_back_squat, lat_pulldown) were NOT requested.
+  expect(demoReqs.some((f) => f.startsWith('cable_lateral_raise.'))).toBe(false)
   expect(demoReqs.some((f) => f.startsWith('barbell_back_squat.'))).toBe(false)
   expect(demoReqs.some((f) => f.startsWith('lat_pulldown.'))).toBe(false)
 
@@ -387,15 +388,15 @@ test('Check 8: reduced motion starts nothing automatically on stage or Sheet D; 
   await expect(video).toHaveCSS('opacity', '1')
 })
 
-test('Check 9: lift with no clip (denied Seated cable row) has no switch, keeps Form cues button, and Sheet D shows cues cleanly', async ({ page }) => {
+test('Check 9: lift with no clip (Cable lateral raise) has no switch, keeps Form cues button, and Sheet D shows cues cleanly', async ({ page }) => {
   await openApp(page)
   await page.getByRole('button', { name: 'Start workout' }).click()
   await acceptClickwrapIfOpen(page)
   const live = page.getByRole('dialog', { name: 'Upper A' })
   await expect(live).toBeVisible()
 
-  await live.getByRole('tablist', { name: 'Session lifts' }).getByRole('tab', { name: /Seated cable row/ }).click()
-  await expect(live.getByRole('heading', { name: 'Seated cable row' })).toBeVisible()
+  await live.getByRole('tablist', { name: 'Session lifts' }).getByRole('tab', { name: /Cable lateral raise/ }).click()
+  await expect(live.getByRole('heading', { name: 'Cable lateral raise' })).toBeVisible()
   await expect(live.getByRole('radiogroup', { name: 'Show' })).toHaveCount(0)
   await expect(live.getByTestId('lift-demo')).toHaveCount(0)
   const formCuesBtn = live.getByRole('button', { name: 'Form cues', exact: true })
@@ -414,9 +415,9 @@ test('Check 9: lift with no clip (denied Seated cable row) has no switch, keeps 
   await expect(rest).toBeVisible()
   await expect(rest.getByTestId('rest-watch-form')).toHaveCount(0)
 
-  // Sheet D for Seated cable row has no lift-demo frame, still has cues, safety line, and muscle maps.
+  // Sheet D for Cable lateral raise has no lift-demo frame, still has cues, safety line, and muscle maps.
   await formCuesBtn.click()
-  const sheet = page.getByRole('dialog', { name: 'Seated cable row' })
+  const sheet = page.getByRole('dialog', { name: 'Cable lateral raise' })
   await expect(sheet).toBeVisible()
   await expect(sheet.getByTestId('lift-demo')).toHaveCount(0)
   await expect(sheet.getByTestId('lift-voice-card')).toBeVisible()
@@ -483,4 +484,28 @@ test('Check 11: zero download links, and a failed clip leaves Sheet D poster alo
   await expect(live.getByRole('button', { name: 'Form cues', exact: true })).toBeVisible()
   await expect(live.getByRole('img', { name: /Plate stack for/ })).toBeVisible()
   await expect(live.locator('a[href$=".mp4"], [download]')).toHaveCount(0)
+})
+
+test('Check 12: newly wired Seated cable row and rebuilt Pec deck fly clips play cleanly with Tess disclosure', async ({ page }) => {
+  test.skip(!HAS_CLIPS, 'no local demo clips')
+  await openApp(page)
+  await page.getByRole('button', { name: 'Start workout' }).click()
+  await acceptClickwrapIfOpen(page)
+  const live = page.getByRole('dialog', { name: 'Upper A' })
+  await expect(live).toBeVisible()
+
+  // Seated cable row is now wired and opens on Form with Tess's rebuilt weight-stack clip.
+  await live.getByRole('tablist', { name: 'Session lifts' }).getByRole('tab', { name: /Seated cable row/ }).click()
+  await expect(live.getByRole('heading', { name: 'Seated cable row' })).toBeVisible()
+  await expect(live.getByTestId('lift-demo')).toBeVisible()
+  await expect(live.getByTestId('demo-disclosure')).toHaveText('Animated demo. Tess is not a real person.')
+  await expect.poll(() => live.getByTestId('lift-demo').locator('video').evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true)
+
+  // Rebuilt Pec deck fly plays in Sheet D from Lift Library.
+  const sheet = await openSheetFromLibrary(page, 'Pec deck fly')
+  const frame = sheet.getByTestId('lift-demo')
+  await expect(frame).toBeVisible()
+  await expect(sheet.getByTestId('demo-disclosure')).toHaveText('Animated demo. Tess is not a real person.')
+  await expect.poll(() => frame.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+  await expect.poll(() => frame.locator('video').evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true)
 })
