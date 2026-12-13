@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '../../components/Button'
 import { CoachKitBanner } from '../../components/CoachKitCredit'
 import { CoachSpotlight } from '../../components/CoachSpotlight'
@@ -33,6 +33,8 @@ function SilhouetteFallback({ sex }: { sex: CoachSex }) {
 export interface DailyCoachCheckinProps {
   open: boolean
   date: Date
+  /** On a fresh cold launch (after quitting the app), plays the C' Lifts logo first and blends smoothly into the greeting. */
+  launchIntro?: boolean
   coachChoice: CoachChoice
   coachStyle: CoachStyle
   firstName: string
@@ -42,15 +44,23 @@ export interface DailyCoachCheckinProps {
   onStartWorkout: () => void
 }
 
+type LaunchPhase = 'play' | 'fade' | 'done'
+
+const LAUNCH_PLAY_MS = 1040
+const LAUNCH_PLAY_REDUCED_MS = 380
+const LAUNCH_FADE_MS = 500
+const LAUNCH_FADE_REDUCED_MS = 220
+
 /**
- * Returning-day Coach Check-in (Day 2+ only, lazy-loaded ONLY when triggered).
- * Shares CoachSpotlight's draggable Studio Glass & Editorial Briefing layout:
- * 3/4 portrait by default (top + shorts/bottoms visible) and smooth pull-down to reveal the full fit,
- * with today's rotating outfit link to gymbuddies.online and 1-tap jump to lifting or Today.
+ * Coach Check-in (lazy-loaded ONLY when triggered).
+ * On a fresh cold launch (quit + reopen), starts with the signature machined C' Lifts logo medallion,
+ * smoothly dissolves it away, and cross-blends straight into the user's local time-of-day coach greeting.
+ * Shares CoachSpotlight's draggable Studio Glass & Editorial Briefing layout.
  */
 export function DailyCoachCheckin({
   open,
   date,
+  launchIntro = false,
   coachChoice,
   coachStyle,
   firstName,
@@ -59,6 +69,31 @@ export function DailyCoachCheckin({
   onClose,
   onStartWorkout,
 }: DailyCoachCheckinProps) {
+  const reducedMotion =
+    typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  const launchKey = open && launchIntro ? `${date.getTime()}` : ''
+  const [settled, setSettled] = useState<{ key: string; phase: 'fade' | 'done' } | null>(null)
+  const launchPhase: LaunchPhase = !launchKey ? 'done' : settled?.key === launchKey ? settled.phase : 'play'
+
+  useEffect(() => {
+    if (!launchKey || launchPhase === 'done') return
+    if (launchPhase === 'play') {
+      const id = window.setTimeout(
+        () => setSettled({ key: launchKey, phase: 'fade' }),
+        reducedMotion ? LAUNCH_PLAY_REDUCED_MS : LAUNCH_PLAY_MS,
+      )
+      return () => window.clearTimeout(id)
+    }
+    const id = window.setTimeout(
+      () => setSettled({ key: launchKey, phase: 'done' }),
+      reducedMotion ? LAUNCH_FADE_REDUCED_MS : LAUNCH_FADE_MS,
+    )
+    return () => window.clearTimeout(id)
+  }, [launchKey, launchPhase, reducedMotion])
+
+  const skipLaunchLogo = () => {
+    if (launchKey && launchPhase === 'play') setSettled({ key: launchKey, phase: 'fade' })
+  }
   const asset = useMemo(() => coachAssetFor(coachChoice, 'kit', date), [coachChoice, date])
   const kit = useMemo(() => getCoachKit(asset.sex, asset.kitNumber), [asset.sex, asset.kitNumber])
   const todayIdx = dayIndex(date)
@@ -111,10 +146,80 @@ export function DailyCoachCheckin({
     </div>
   )
 
+  const launchState = launchPhase === 'play' ? 'hold' : launchPhase === 'fade' ? 'show' : 'done'
+  const blendEase = 'cubic-bezier(0.4, 0, 0.2, 1)'
+  const revealEase = 'cubic-bezier(0.2, 0, 0, 1)'
+  const splashStyle = {
+    backgroundImage: 'var(--canvas-bg)',
+    opacity: launchPhase === 'fade' ? 0 : 1,
+    pointerEvents: launchPhase === 'fade' ? ('none' as const) : ('auto' as const),
+    transition: reducedMotion ? 'opacity 180ms linear' : `opacity 420ms ${blendEase}`,
+  }
+  const logoGroupStyle = {
+    opacity: launchPhase === 'fade' ? 0 : 1,
+    transform: launchPhase === 'fade' && !reducedMotion ? 'scale(0.95)' : 'scale(1)',
+    filter: launchPhase === 'fade' && !reducedMotion ? 'blur(5px)' : 'blur(0px)',
+    transition: reducedMotion
+      ? 'opacity 180ms linear'
+      : `opacity 380ms ${blendEase}, transform 420ms ${blendEase}, filter 420ms ${blendEase}`,
+  }
+  const checkinStyle =
+    launchState === 'hold'
+      ? {
+          opacity: 0,
+          transform: reducedMotion ? 'none' : 'translateY(10px) scale(0.99)',
+          pointerEvents: 'none' as const,
+          transition: reducedMotion
+            ? 'opacity 180ms linear'
+            : `opacity 400ms ${revealEase} 80ms, transform 420ms ${revealEase} 80ms`,
+        }
+      : launchState === 'show'
+        ? {
+            opacity: 1,
+            transform: 'translateY(0px) scale(1)',
+            transition: reducedMotion
+              ? 'opacity 180ms linear'
+              : `opacity 400ms ${revealEase} 80ms, transform 420ms ${revealEase} 80ms`,
+          }
+        : undefined
+
   return (
-    <Sheet open={open} onClose={onClose} title="Daily check-in" full hideTitle>
+    <Sheet open={open} onClose={onClose} title="Daily check-in" full instant={launchIntro} hideTitle>
+      {launchPhase !== 'done' && (
+        <div
+          data-testid="launch-logo-splash"
+          data-phase={launchPhase}
+          onClick={launchPhase === 'play' ? skipLaunchLogo : undefined}
+          style={splashStyle}
+          className="launch-splash fixed inset-0 z-40 grid place-items-center bg-canvas px-6"
+          aria-hidden={launchPhase === 'fade' || undefined}
+        >
+          <div style={logoGroupStyle} className="launch-logo-group flex flex-col items-center">
+            <div className="welcome-mark welcome-medallion text-ink" aria-hidden="true">
+              <svg viewBox="0 0 100 100">
+                <g className="mark-ring">
+                  <path
+                    className="mark-c"
+                    pathLength="1"
+                    d="M64.78 27.02A30 30 0 1 0 64.78 72.98"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="16"
+                  />
+                </g>
+                <rect className="mark-plate" x="73.5" y="16" width="11" height="30" rx="3" fill="#d7262e" />
+                <path className="mark-l" d="M73.5 54h11v20h8v10H73.5z" fill="#2e8b4f" />
+              </svg>
+            </div>
+            <p className="launch-wordmark mt-5 t-title text-ink opacity-85">C&apos; Lifts</p>
+          </div>
+        </div>
+      )}
       <div
         data-testid="daily-coach-checkin"
+        data-launch={launchState}
+        aria-hidden={launchPhase === 'play' || undefined}
+        style={checkinStyle}
         className="flex min-h-[calc(var(--app-h)-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col"
       >
         <div className="flex-1 pb-4">
