@@ -1,15 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import { APPAREL_PARTNER, FEMALE_COACH_KITS, getCoachKit, MALE_COACH_KITS } from '../data/coachKits'
 import {
+  cleanCoachStyle,
+  COACH_DISCLOSURE,
   COACH_NAMES,
+  COACH_STYLE_OPTIONS,
   coachArtUrl,
-  coachIntroLine,
   coachAssetFor,
+  coachIntroLine,
+  coachLiftBriefing,
+  coachPreviewLine,
+  coachRestDayBriefing,
+  coachStyleLabel,
+  defaultCoachStyleForExperience,
   FEMALE_KIT_COUNT,
   MALE_KIT_COUNT,
+  nextCoachStyle,
   pickCoachForDate,
   pickKitNumberForDate,
+  resolveCoachStyle,
   weekCoachSchedule,
+  type CoachSex,
+  type CoachStyle,
 } from './coach'
 
 const day = (offset: number) => new Date(2026, 11, 11 + offset)
@@ -91,5 +103,137 @@ describe('coach names and intro', () => {
     expect(coachIntroLine('female', '')).toBe("I'm Tess. I'll be coaching you.")
     expect(coachIntroLine('both', 'Kelvin')).toBe("Good to meet you, Kelvin. I'm Theo, this is Tess. We take turns coaching you.")
     expect(coachIntroLine('female', 'Kelvin')).toBe("Good to meet you, Kelvin. I'm Tess. I'll be coaching you.")
+  })
+})
+
+const BANNED_RE = /!|[\u{1F300}-\u{1FAFF}]|\b(rpe|rir|calories?|weight\s*loss|burn\s*fat|injury|physio|doctor|medical|huberman|nippard|israetel|body\s*fat|shredded|crush\s*it|beast\s*mode)\b/iu
+const SEXES: readonly CoachSex[] = ['male', 'female']
+const STYLES: readonly CoachStyle[] = ['explain', 'encouraging', 'straight']
+
+describe('coaching style & voice system', () => {
+  it('exposes the three ordered coaching style options and labels', () => {
+    expect(COACH_STYLE_OPTIONS).toEqual([
+      ['explain', 'Explain why'],
+      ['encouraging', 'Encouraging'],
+      ['straight', 'Straight'],
+    ])
+    expect(coachStyleLabel('explain')).toBe('Explain why')
+    expect(coachStyleLabel('encouraging')).toBe('Encouraging')
+    expect(coachStyleLabel('straight')).toBe('Straight')
+    expect(nextCoachStyle('explain')).toBe('encouraging')
+    expect(nextCoachStyle('encouraging')).toBe('straight')
+    expect(nextCoachStyle('straight')).toBe('explain')
+  })
+
+  it('sanitizes coachStyle values strictly', () => {
+    expect(cleanCoachStyle('explain')).toBe('explain')
+    expect(cleanCoachStyle('encouraging')).toBe('encouraging')
+    expect(cleanCoachStyle('straight')).toBe('straight')
+    expect(cleanCoachStyle('hype')).toBeUndefined()
+    expect(cleanCoachStyle('')).toBeUndefined()
+    expect(cleanCoachStyle(null)).toBeUndefined()
+    expect(cleanCoachStyle(42)).toBeUndefined()
+  })
+
+  it('derives default coaching style from onboarding experience', () => {
+    expect(defaultCoachStyleForExperience('new')).toBe('explain')
+    expect(defaultCoachStyleForExperience('beginner')).toBe('explain')
+    expect(defaultCoachStyleForExperience(undefined)).toBe('explain')
+    expect(defaultCoachStyleForExperience(null)).toBe('explain')
+    expect(defaultCoachStyleForExperience('some')).toBe('encouraging')
+    expect(defaultCoachStyleForExperience('experienced')).toBe('straight')
+  })
+
+  it('resolves explicit coachStyle over onboarding profile fallback', () => {
+    expect(resolveCoachStyle(undefined)).toBe('explain')
+    expect(resolveCoachStyle({ coachStyle: 'straight', onboardingProfile: { daysPerWeek: 3, focus: 'balanced', equipment: [], tuning: { beginner: true } } })).toBe('straight')
+    expect(resolveCoachStyle({ coachStyle: undefined, onboardingProfile: { daysPerWeek: 3, focus: 'balanced', equipment: [], tuning: { beginner: true } } })).toBe('explain')
+  })
+
+  it('provides distinct persona-aligned preview lines for Theo across all 3 styles', () => {
+    expect(coachPreviewLine('male', 'straight')).toBe('Heavier than last time.')
+    expect(coachPreviewLine('male', 'encouraging')).toBe('Heavier than last time. Earned.')
+    expect(coachPreviewLine('male', 'explain')).toBe('Heavier than last time. Small jumps keep the bar moving up.')
+  })
+
+  it('provides distinct persona-aligned preview lines for Tess across all 3 styles', () => {
+    expect(coachPreviewLine('female', 'straight')).toBe('That is heavier than last time.')
+    expect(coachPreviewLine('female', 'encouraging')).toBe('That is heavier than last time. You earned that one.')
+    expect(coachPreviewLine('female', 'explain')).toBe('That is heavier than last time. Small steps like this are what add up.')
+  })
+
+  it('returns null lift briefing when a lift has no cues', () => {
+    expect(coachLiftBriefing({ name: 'Custom', cues: null }, 'male', 'straight')).toBeNull()
+  })
+
+  it('builds 3 numbered lift briefing beats preserving factual cues across all 6 coach × style pairs', () => {
+    const lift = {
+      name: 'Barbell bench press',
+      cues: {
+        setup: 'Eyes under the bar, shoulder blades pinned back.',
+        execution: 'Lower to mid-chest, then press over shoulders.',
+        mistake: 'Bouncing the bar off the ribs.',
+      },
+    }
+    const leads = new Set<string>()
+    for (const sex of SEXES) {
+      for (const style of STYLES) {
+        const b = coachLiftBriefing(lift, sex, style)
+        expect(b).not.toBeNull()
+        leads.add(b!.lead)
+        expect(b!.lead).toContain('Barbell bench press')
+        expect(b!.beats.map((x) => [x.num, x.label])).toEqual([
+          ['01', 'Setup'],
+          ['02', 'Move'],
+          ['03', 'Watch for'],
+        ])
+        expect(b!.beats.map((x) => x.text)).toEqual([lift.cues.setup, lift.cues.execution, lift.cues.mistake])
+      }
+    }
+    expect(leads.size).toBe(6)
+  })
+
+  it('builds calm rest-day briefings naming the next session when scheduled', () => {
+    for (const sex of SEXES) {
+      for (const style of STYLES) {
+        const withNext = coachRestDayBriefing(sex, style, 'Pull Day', 'Monday')
+        expect(withNext).toContain('Rest day')
+        expect(withNext).toContain('Pull Day')
+        expect(withNext).toContain('Monday')
+      }
+    }
+  })
+
+  it('builds calm rest-day briefings when no next session is scheduled', () => {
+    for (const sex of SEXES) {
+      for (const style of STYLES) {
+        const withoutNext = coachRestDayBriefing(sex, style, null, null)
+        expect(withoutNext).toContain('Rest day')
+        expect(withoutNext).not.toContain('null')
+      }
+    }
+  })
+
+  it('exposes the honest scripted disclosure text', () => {
+    expect(COACH_DISCLOSURE).toBe('Theo and Tess are invented coaches with scripted tips.')
+  })
+
+  it('keeps every generated coach voice line free of exclamation marks, emojis, hype, and banned words', () => {
+    const sampleLift = {
+      name: 'Barbell back squat',
+      cues: { setup: 'Feet shoulder width.', execution: 'Sit between hips.', mistake: 'Knees caving in.' },
+    }
+    const lines: string[] = [COACH_DISCLOSURE]
+    for (const sex of SEXES) {
+      for (const style of STYLES) {
+        lines.push(coachPreviewLine(sex, style))
+        lines.push(coachLiftBriefing(sampleLift, sex, style)!.lead)
+        lines.push(coachRestDayBriefing(sex, style, 'Upper A', 'Thursday'))
+        lines.push(coachRestDayBriefing(sex, style))
+      }
+    }
+    for (const line of lines) {
+      expect(line).not.toMatch(BANNED_RE)
+    }
   })
 })

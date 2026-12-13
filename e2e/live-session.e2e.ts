@@ -380,5 +380,5 @@ test('Today shows target muscles and opens anatomy details; Live workout shows a
   await muscleCard.click()
   const liveDetails = page.getByRole('dialog', { name: 'Barbell bench press' })
   await expect(liveDetails).toBeVisible()
-  await expect(liveDetails.getByText('Common mistake')).toBeVisible()
+  await expect(liveDetails.getByRole('heading', { name: 'Watch for' })).toBeVisible()
 })

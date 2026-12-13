@@ -1,3 +1,4 @@
+import { resolveCoachStyle } from '../lib/coach'
 import { NudgeCard } from './NudgeCard'
 import { useNudge, type NudgeInput } from '../screens/today/useNudge'
 
@@ -7,5 +8,15 @@ import { useNudge, type NudgeInput } from '../screens/today/useNudge'
  */
 export function TodayNote(props: NudgeInput) {
   const note = useNudge(props)
-  return note.nudge ? <NudgeCard nudge={note.nudge} onStart={note.start} onDismiss={note.dismiss} /> : null
+  return note.nudge ? (
+    <NudgeCard
+      nudge={note.nudge}
+      onStart={note.start}
+      onDismiss={note.dismiss}
+      coachChoice={props.settings.coachChoice ?? 'both'}
+      coachStyle={resolveCoachStyle(props.settings)}
+      showCoach={props.settings.showCoach !== false}
+      now={props.now}
+    />
+  ) : null
 }

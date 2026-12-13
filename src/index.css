@@ -819,3 +819,48 @@ dialog.sheet:has(.welcome-screen[data-intro='run']) .sheet-head {
     opacity: 0;
   }
 }
+
+/* Coach Voice System (Option 1 Editorial Briefing): subtle <= 240 ms entrance, beat stagger, and 180 ms style crossfade. */
+.coach-voice-in {
+  animation: coach-voice-in 220ms var(--ease-out) backwards;
+}
+.coach-voice-fade {
+  animation: coach-voice-fade 180ms var(--ease-out) backwards;
+}
+.coach-beat-in {
+  animation: coach-beat-in 200ms var(--ease-out) backwards;
+}
+.coach-beats > :nth-child(2) {
+  animation-delay: 45ms;
+}
+.coach-beats > :nth-child(3) {
+  animation-delay: 90ms;
+}
+@keyframes coach-voice-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes coach-beat-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes coach-voice-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-voice-in,
+  .coach-beat-in,
+  .coach-beats > :nth-child(n) {
+    animation: coach-voice-fade 140ms linear 0ms backwards;
+  }
+  .coach-voice-fade {
+    animation-duration: 140ms;
+    animation-timing-function: linear;
+  }
+}
