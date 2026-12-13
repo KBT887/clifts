@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { exportBackupJson } from '../db'
+import { exportBackupJson } from '../db/backup'
 import { promptInstall, useInstallState } from '../lib/install'
 import { detectPlatform, isIosPlatform, type InstallPlatform } from '../lib/platform'
 import { Button } from './Button'
@@ -30,11 +30,16 @@ const ShareIcon = () => (
 
 function Steps({ items }: { items: ReactNode[] }) {
   return (
-    <ol className="mt-3 flex flex-col gap-3">
+    <ol className="satin-card mt-4 divide-y divide-line rounded-2xl border border-line bg-surface px-4">
       {items.map((item, i) => (
-        <li key={i} className="flex gap-3 t-body">
-          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-2 t-small font-bold">{i + 1}</span>
-          <span className="pt-px">{item}</span>
+        <li key={i} className="flex items-start gap-3.5 py-3.5 t-body">
+          <span
+            aria-hidden="true"
+            className="install-step-badge grid size-8 shrink-0 place-items-center rounded-full text-[12.5px] leading-none font-extrabold tracking-tight"
+          >
+            {String(i + 1).padStart(2, '0')}
+          </span>
+          <span className="min-w-0 flex-1 pt-1">{item}</span>
         </li>
       ))}
     </ol>
@@ -121,11 +126,28 @@ export function InstallGuide({
 
   let body: ReactNode
   if (promptEvent) {
-    body = (
+    body = variant === 'sheet' ? (
+      <div className="satin-card mt-4 rounded-2xl border border-line bg-surface p-4">
+        <div className="flex items-start gap-3.5">
+          <span
+            aria-hidden="true"
+            className="install-step-badge grid size-8 shrink-0 place-items-center rounded-full text-[12.5px] leading-none font-extrabold tracking-tight"
+          >
+            01
+          </span>
+          <p className="min-w-0 flex-1 pt-0.5 t-body text-muted">
+            Works offline and opens like an app. Your log stays on this device.
+          </p>
+        </div>
+        <Button className="mt-4" onClick={() => void promptInstall()}>
+          Install C&apos; Lifts
+        </Button>
+      </div>
+    ) : (
       <>
         <p className="mt-1 t-body text-muted">Works offline and opens like an app. Your log stays on this device.</p>
         <Button className="mt-4" onClick={() => void promptInstall()}>
-          Install C' Lifts
+          Install C&apos; Lifts
         </Button>
       </>
     )
@@ -150,6 +172,18 @@ export function InstallGuide({
           ]}
         />
       </>
+    )
+  } else if (variant === 'sheet') {
+    body = (
+      <div className="satin-card mt-4 flex items-start gap-3.5 rounded-2xl border border-line bg-surface p-4">
+        <span
+          aria-hidden="true"
+          className="install-step-badge grid size-8 shrink-0 place-items-center rounded-full text-[12.5px] leading-none font-extrabold tracking-tight"
+        >
+          01
+        </span>
+        <p className="min-w-0 flex-1 pt-0.5 t-body text-ink">{INSTALL_LINE[platform]}</p>
+      </div>
     )
   } else {
     body = <p className="mt-1 t-body text-muted">{INSTALL_LINE[platform]}</p>

@@ -104,6 +104,61 @@ describe('format detection', () => {
     ])
     expect(r.skipped.cardio).toBe(1)
   })
+
+  it('parses Strong per-set notes, Hevy exercise_notes + superset_id, and stays backward-compatible when columns are absent', async () => {
+    const strongCsv = [
+      'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes',
+      '2024-02-01 18:00:00,"Upper",45m,"Bench Press (Barbell)",1,185,8,0,0,"  Pin 4, wide grip  ",""',
+    ].join('\n')
+    const sr = await parseImportCsv(strongCsv)
+    if (!sr.ok) throw new Error(sr.error)
+    expect(sr.workouts[0].sets[0].note).toBe('Pin 4, wide grip')
+    expect(sr.workouts[0].sets[0].supersetId).toBeUndefined()
+
+    const hevyCsv = [
+      'title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_lbs,reps',
+      '"Upper","23 Mar 2026, 13:54","23 Mar 2026, 14:42","","Bench Press (Barbell)",0,"Pause on chest",0,"normal",185,8',
+      '"Upper","23 Mar 2026, 13:54","23 Mar 2026, 14:42","","Bent Over Row (Barbell)",0,"",0,"normal",155,8',
+    ].join('\n')
+    const hr = await parseImportCsv(hevyCsv)
+    if (!hr.ok) throw new Error(hr.error)
+    expect(hr.workouts[0].sets[0]).toMatchObject({ note: 'Pause on chest', supersetId: '0' })
+    expect(hr.workouts[0].sets[1].note).toBeUndefined()
+    expect(hr.workouts[0].sets[1].supersetId).toBe('0')
+
+    // Backward-compatible minimal headers without notes / exercise_notes / superset_id columns
+    const minimalStrong = [
+      'Date,Workout Name,Exercise Name,Set Order,Weight,Reps',
+      '2024-02-01 18:00:00,"Upper","Bench Press (Barbell)",1,185,8',
+    ].join('\n')
+    const msr = await parseImportCsv(minimalStrong)
+    if (!msr.ok) throw new Error(msr.error)
+    expect(msr.workouts[0].sets[0].note).toBeUndefined()
+
+    const minimalHevy = [
+      'title,start_time,exercise_title,set_type,weight_lbs,reps',
+      '"Upper","23 Mar 2026, 13:54","Bench Press (Barbell)","normal",185,8',
+    ].join('\n')
+    const mhr = await parseImportCsv(minimalHevy)
+    if (!mhr.ok) throw new Error(mhr.error)
+    expect(mhr.workouts[0].sets[0].note).toBeUndefined()
+    expect(mhr.workouts[0].sets[0].supersetId).toBeUndefined()
+  })
+
+  it('maps Strong RPE column to repsLeft (10->0, 9->1, 8->2, 7->3, blank->undefined) and ignores warm-ups', async () => {
+    const csv = [
+      'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE',
+      '2024-03-10 18:00:00,"Upper",50m,"Bench Press (Barbell)",W,95,5,0,0,"","",8',
+      '2024-03-10 18:00:00,"Upper",50m,"Bench Press (Barbell)",1,185,8,0,0,"","",10',
+      '2024-03-10 18:00:00,"Upper",50m,"Bench Press (Barbell)",2,185,8,0,0,"","",9',
+      '2024-03-10 18:00:00,"Upper",50m,"Bench Press (Barbell)",3,185,8,0,0,"","",8',
+      '2024-03-10 18:00:00,"Upper",50m,"Bench Press (Barbell)",4,185,8,0,0,"","",7',
+      '2024-03-10 18:00:00,"Upper",50m,"Bench Press (Barbell)",5,185,8,0,0,"","",',
+    ].join('\n')
+    const r = await parseImportCsv(csv)
+    if (!r.ok) throw new Error(r.error)
+    expect(r.workouts[0].sets.map((s) => s.repsLeft)).toEqual([undefined, 0, 1, 2, 3, undefined])
+  })
 })
 
 describe('fixtures', () => {

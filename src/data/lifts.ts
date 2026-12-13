@@ -1,7 +1,7 @@
 // Original work written for this app: names, cues and numbers are not taken from any other app, site or creator.
 import type { EquipmentId } from './equipment'
 import type { MuscleId } from './muscles'
-import type { EquipmentKind, Exercise, LoadMode, ProgressionCategory } from '../db/schema'
+import type { EquipmentKind, Exercise, LoadMode, ProgressionCategory, TrackingMode } from '../db/schema'
 
 type Cues = [setup: string, execution: string, mistake: string]
 
@@ -18,10 +18,12 @@ function lift(
   defaultRestSeconds: number,
   [setup, execution, mistake]: Cues,
   aliases: string[] = [],
+  trackingMode?: TrackingMode,
 ): Exercise {
   return {
     id, name, aliases, equipment, requiredEquipment, loadMode, progressionCategory,
     primaryMuscles, secondaryMuscles, defaultRepRange: { min, max }, defaultRestSeconds,
+    ...(trackingMode ? { trackingMode } : {}),
     cues: { setup, execution, mistake }, isCustom: false,
   }
 }
@@ -462,4 +464,24 @@ export const LIFTS: readonly Exercise[] = [
     ['Stand tall holding one dumbbell at your side and the other hand on the hip.',
       'Lean sideways without twisting, then return to upright using the opposite side.',
       'Holding a dumbbell in both hands, which cancels out the work.']),
+
+  // Timed holds and carries
+  lift('forearm_plank', 'Forearm plank', 'bodyweight', [], 'bodyweight_plus_extra', 'isolation',
+    ['abs'], ['shoulders', 'glutes'], [30, 60], 60,
+    ['Elbows under shoulders, forearms flat, legs straight and feet hip width.',
+      'Brace your ribs down, squeeze the glutes, and keep a straight line from head to heels.',
+      'Letting the hips sag toward the floor or pike up as you tire.'],
+    ['Plank', 'Forearm Plank'], 'seconds'),
+  lift('dumbbell_farmers_carry', "Dumbbell farmer's carry", 'dumbbell', ['dumbbells'], 'external', 'isolation',
+    ['forearms'], ['upper_back', 'abs'], [30, 60], 90,
+    ['Hold a heavy dumbbell in each hand at your sides with chest tall and shoulders level.',
+      'Walk brisk, steady steps while keeping the trunk still and grip tight for the full time.',
+      'Leaning side to side or letting the shoulders round forward.'],
+    ['Farmers Walk', "Farmer's Carry", 'Dumbbell Farmers Walk'], 'seconds'),
+  lift('dead_hang', 'Dead hang', 'bodyweight', ['pull_up_bar'], 'bodyweight_plus_extra', 'isolation',
+    ['forearms'], ['lats', 'upper_back'], [30, 60], 90,
+    ['Grip the bar overhand at shoulder width and step off with arms straight.',
+      'Keep the shoulders lightly settled, breathe slowly, and hold a steady grip.',
+      'Swinging the legs or shrugging your ears tightly into the shoulders.'],
+    ['Dead Hang', 'Bar Hang'], 'seconds'),
 ]

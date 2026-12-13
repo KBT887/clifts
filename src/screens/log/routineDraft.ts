@@ -1,0 +1,59 @@
+import type { Exercise, LoggedSet, RoutineSlot } from '../../db'
+import { cleanSupersets } from '../../lib/supersets'
+
+// Same limits as src/db/routines.ts, which still validates on save.
+const MAX_NAME = 40
+const MAX_SLOTS = 20
+const MAX_SETS = 10
+
+export interface RoutineDraft {
+  name: string
+  slots: RoutineSlot[]
+  /** Lifts in the workout that could not go in: deleted lifts, or past the 20-lift limit. */
+  leftOut: number
+}
+
+function parseRange(key: string): { min: number; max: number } | null {
+  const m = /^(\d+)-(\d+)$/.exec(key)
+  if (!m) return null
+  const min = Number(m[1])
+  const max = Number(m[2])
+  return min >= 1 && min <= max && max <= 50 ? { min, max } : null
+}
+
+/** A routine draft from a finished workout's sets (in logged order) and the current lift list. */
+export function buildRoutineDraft(
+  session: { routineSnapshotName?: string; startedAt: string },
+  sets: readonly LoggedSet[],
+  lifts: readonly Exercise[],
+): RoutineDraft {
+  const byLift = new Map<string, LoggedSet[]>()
+  for (const s of sets) byLift.set(s.exerciseId, [...(byLift.get(s.exerciseId) ?? []), s])
+
+  const known = new Map(lifts.map((l) => [l.id, l]))
+  const slots: RoutineSlot[] = []
+  let leftOut = 0
+  for (const [id, own] of byLift) {
+    const lift = known.get(id)
+    if (!lift || slots.length >= MAX_SLOTS) {
+      leftOut++
+      continue
+    }
+    const working = own.filter((s) => s.setType !== 'warmup')
+    const range = (working.length > 0 ? working : own).map((s) => parseRange(s.repRangeKey)).find(Boolean) ?? lift.defaultRepRange
+    const supersetGroup = own.map((s) => s.supersetGroup?.trim()).find(Boolean)
+    slots.push({
+      exerciseId: id,
+      order: slots.length,
+      targetSets: Math.min(MAX_SETS, Math.max(1, working.length)),
+      repMin: range.min,
+      repMax: range.max,
+      restSeconds: lift.defaultRestSeconds,
+      ...(supersetGroup ? { supersetGroup } : {}),
+    })
+  }
+
+  const d = new Date(session.startedAt)
+  const dated = `Workout on ${d.getDate()} ${d.toLocaleString('en-US', { month: 'short' })}`
+  return { name: (session.routineSnapshotName?.trim() || dated).slice(0, MAX_NAME), slots: cleanSupersets(slots), leftOut }
+}

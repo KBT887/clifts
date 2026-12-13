@@ -22,8 +22,46 @@ const CATEGORIES = ['bug', 'feature', 'lift-request'] as const
 const MAX_BODY_BYTES = 4096
 const WINDOW_MS = 10 * 60 * 1000
 const MAX_PER_WINDOW = 3
+const BURST_RESERVE_MS = 1100
+const DEDUP_TTL_MS = 30_000
+const MAX_MAP_ENTRIES = 1024
+const WEBHOOK_TIMEOUT_MS = 4000
+const DEFAULT_RETRY_SECONDS = 60
 
-const empty = (status: number, headers?: Record<string, string>) => new Response(null, { status, headers })
+const NO_STORE = { 'Cache-Control': 'no-store' } as const
+
+const empty = (status: number, headers?: Record<string, string>) =>
+  new Response(null, { status, headers: { ...NO_STORE, ...headers } })
+
+// Isolate-local bounded guards: protect KV free writes (1k/day) and upstream bursts without persisting PII.
+interface BurstSlot {
+  inFlight: boolean
+  until: number
+}
+const burstMap = new Map<string, BurstSlot>()
+const successDedup = new Map<string, number>()
+let cooldownUntil = 0
+
+/** Clears isolate-local burst/dedup/cooldown state (for deterministic unit tests). */
+export function resetRelayState(): void {
+  burstMap.clear()
+  successDedup.clear()
+  cooldownUntil = 0
+}
+
+function pruneMap<V>(map: Map<string, V>, isExpired: (v: V) => boolean, isEvictable: (v: V) => boolean): boolean {
+  for (const [k, v] of map) {
+    if (isExpired(v)) map.delete(k)
+  }
+  if (map.size < MAX_MAP_ENTRIES) return true
+  for (const [k, v] of map) {
+    if (isEvictable(v)) {
+      map.delete(k)
+      if (map.size < MAX_MAP_ENTRIES) return true
+    }
+  }
+  return map.size < MAX_MAP_ENTRIES
+}
 
 /** Body as text, or null once it passes `max` bytes (read in chunks, so a huge body is never buffered). */
 async function readCapped(request: Request, max: number): Promise<string | null> {
@@ -68,11 +106,25 @@ export function threadTitle(category: string, message: string): string {
   return head + (oneLine.length > room ? `${oneLine.slice(0, room - 1)}…` : oneLine)
 }
 
+function isJsonContentType(raw: string | null): boolean {
+  if (!raw) return false
+  return raw.split(';', 1)[0].trim().toLowerCase() === 'application/json'
+}
+
+function requestMatchesOrigin(requestUrl: string, configuredOrigin: string): boolean {
+  try {
+    return new URL(requestUrl).origin === new URL(configuredOrigin).origin
+  } catch {
+    return false
+  }
+}
+
 export async function onRequestPost({ request, env }: Context): Promise<Response> {
   const { FEEDBACK_WEBHOOK_URL: webhook, IP_SALT: salt, SITE_ORIGIN: origin, FEEDBACK_KV: kv } = env
   if (!webhook || !salt || !origin || !kv) return empty(503)
   if (request.headers.get('Origin') !== origin) return empty(403)
-  if (!(request.headers.get('Content-Type') ?? '').toLowerCase().startsWith('application/json')) return empty(400)
+  if (!requestMatchesOrigin(request.url, origin)) return empty(403)
+  if (!isJsonContentType(request.headers.get('Content-Type'))) return empty(400)
 
   const text = await readCapped(request, MAX_BODY_BYTES)
   if (text === null) return empty(400)
@@ -91,38 +143,110 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
   // Honeypot: a bot filled the hidden field. Look successful, send nothing.
   if (website !== '') return empty(204)
 
-  // Daily salt: the same IP maps to a new key every UTC day, so no long-lived identifier is stored.
-  const day = new Date().toISOString().slice(0, 10)
-  const key = `rl:${await sha256Hex(`${salt}:${day}:${request.headers.get('CF-Connecting-IP') ?? ''}`)}`
   const now = Date.now()
-  let hits: number[] = []
-  try {
-    const parsed: unknown = JSON.parse((await kv.get(key)) ?? '[]')
-    if (Array.isArray(parsed)) hits = parsed.filter((t): t is number => typeof t === 'number' && now - t < WINDOW_MS)
-  } catch {
-    // A corrupt counter starts fresh rather than blocking the sender forever.
+  // Daily salt: the same IP maps to a new key every UTC day, so no long-lived identifier is stored.
+  const day = new Date(now).toISOString().slice(0, 10)
+  const key = `rl:${await sha256Hex(`${salt}:${day}:${request.headers.get('CF-Connecting-IP') ?? ''}`)}`
+  const dedupKey = await sha256Hex(`${key}:${category}:${appVersion}:${message.trim()}`)
+
+  // Confirmed duplicate delivery within 30 s: return 204 without consuming KV writes or re-posting.
+  const dedupExp = successDedup.get(dedupKey)
+  if (dedupExp !== undefined) {
+    if (dedupExp > now) return empty(204)
+    successDedup.delete(dedupKey)
   }
-  if (hits.length >= MAX_PER_WINDOW) {
-    const retryAfter = Math.max(1, Math.ceil((Math.min(...hits) + WINDOW_MS - now) / 1000))
+
+  // Isolate-wide upstream cooldown armed by a prior Discord 429 or zero remaining bucket.
+  if (cooldownUntil > now) {
+    const retryAfter = Math.max(1, Math.ceil((cooldownUntil - now) / 1000))
     return empty(429, { 'Retry-After': String(retryAfter) })
   }
-  await kv.put(key, JSON.stringify([...hits, now]), { expirationTtl: WINDOW_MS / 1000 })
+
+  // Synchronous per-key in-flight + 1.1 s burst reservation (protects KV 1 write/s/key limit).
+  const existingBurst = burstMap.get(key)
+  if (existingBurst && (existingBurst.inFlight || existingBurst.until > now)) {
+    const retryAfter = Math.max(1, Math.ceil((Math.max(existingBurst.until, now + BURST_RESERVE_MS) - now) / 1000))
+    return empty(429, { 'Retry-After': String(retryAfter) })
+  }
+  if (!pruneMap(burstMap, (v) => !v.inFlight && v.until <= now, (v) => !v.inFlight)) {
+    return empty(503, { 'Retry-After': String(DEFAULT_RETRY_SECONDS) })
+  }
+  const burstSlot: BurstSlot = { inFlight: true, until: now + BURST_RESERVE_MS }
+  burstMap.set(key, burstSlot)
 
   try {
-    const res = await fetch(webhook, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        content: webhookContent(category as string, message, appVersion),
-        thread_name: threadTitle(category as string, message),
-        allowed_mentions: { parse: [] },
-      }),
-    })
-    if (!res.ok) return empty(502)
-  } catch {
-    return empty(502)
+    let rawCounter: string | null
+    try {
+      rawCounter = await kv.get(key)
+    } catch {
+      return empty(503, { 'Retry-After': String(DEFAULT_RETRY_SECONDS) })
+    }
+
+    let hits: number[] = []
+    if (rawCounter !== null) {
+      try {
+        const parsed: unknown = JSON.parse(rawCounter)
+        if (Array.isArray(parsed)) {
+          hits = parsed.filter((t): t is number => typeof t === 'number' && Number.isFinite(t) && t <= now && now - t < WINDOW_MS)
+        }
+      } catch {
+        // A corrupt counter starts fresh rather than blocking the sender forever.
+      }
+    }
+
+    if (hits.length >= MAX_PER_WINDOW) {
+      const retryAfter = Math.max(1, Math.ceil((Math.min(...hits) + WINDOW_MS - now) / 1000))
+      return empty(429, { 'Retry-After': String(retryAfter) })
+    }
+
+    try {
+      await kv.put(key, JSON.stringify([...hits, now]), { expirationTtl: WINDOW_MS / 1000 })
+    } catch {
+      return empty(503, { 'Retry-After': String(DEFAULT_RETRY_SECONDS) })
+    }
+
+    try {
+      const res = await fetch(webhook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
+        body: JSON.stringify({
+          content: webhookContent(category as string, message, appVersion),
+          thread_name: threadTitle(category as string, message),
+          allowed_mentions: { parse: [] },
+        }),
+      })
+      if (res.status === 429) {
+        const detail = (await res.json().catch(() => null)) as { retry_after?: unknown } | null
+        const delays = [res.headers.get('Retry-After'), detail?.retry_after, res.headers.get('X-RateLimit-Reset-After')]
+          .map(Number)
+          .filter((n) => Number.isFinite(n) && n > 0)
+        const seconds = Math.ceil(delays.length ? Math.max(...delays) : DEFAULT_RETRY_SECONDS)
+        cooldownUntil = Math.max(cooldownUntil, Date.now() + seconds * 1000)
+        return empty(429, { 'Retry-After': String(seconds) })
+      }
+      if (!res.ok) return empty(502)
+
+      // Pre-arm isolate cooldown when Discord signals zero remaining calls in this webhook bucket.
+      if (res.headers.get('X-RateLimit-Remaining') === '0') {
+        const resetAfter = Number(res.headers.get('X-RateLimit-Reset-After'))
+        if (Number.isFinite(resetAfter) && resetAfter > 0) {
+          cooldownUntil = Math.max(cooldownUntil, Date.now() + Math.ceil(resetAfter * 1000))
+        }
+      }
+    } catch {
+      return empty(502)
+    }
+
+    if (pruneMap(successDedup, (exp) => exp <= Date.now(), () => true)) {
+      successDedup.set(dedupKey, Date.now() + DEDUP_TTL_MS)
+    }
+    return empty(204)
+  } finally {
+    burstSlot.inFlight = false
+    burstSlot.until = Date.now() + BURST_RESERVE_MS
   }
-  return empty(204)
 }
 
 /** Every other method. */

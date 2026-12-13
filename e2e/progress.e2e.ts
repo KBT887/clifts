@@ -53,15 +53,15 @@ test('Progress shows the e1RM trend, a PR and the streak after a workout; Log li
   await page.getByRole('button', { name: /Upper A/ }).click()
   const sheet = page.getByRole('dialog', { name: 'Upper A' })
   const editButtons = sheet.getByRole('button', { name: /^Edit (set \d+|warm-up)$/ })
-  const before = await editButtons.count()
-  expect(before).toBeGreaterThanOrEqual(6)
+  await expect(editButtons).toHaveCount(6)
+  const before = 6
 
   const first = sheet.locator('li').first()
   const text = await first.innerText()
   // The first edit button belongs to the first <li>.
   await editButtons.first().click()
   await sheet.getByRole('button', { name: 'Increase reps' }).click()
-  await sheet.getByRole('button', { name: 'Save' }).click()
+  await sheet.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(first).not.toHaveText(text)
 
   await editButtons.first().click()

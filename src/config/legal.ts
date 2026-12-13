@@ -1,7 +1,9 @@
 // v1 legal text: Ontario governing law and privacy@ghostaistudio.dev confirmed by Kelvin (11 Dec 2026).
 // Changing any text the user agrees to means bumping LEGAL_VERSION so the clickwrap asks again.
 
-export const LEGAL_VERSION = '2026-12-11'
+import { LEGAL_VERSION, type LegalSlug } from './legalVersion'
+
+export { LEGAL_VERSION, type LegalSlug }
 export const LEGAL_IS_DRAFT = false
 export const PROVINCE = 'Ontario'
 export const PRIVACY_EMAIL = 'privacy@ghostaistudio.dev'
@@ -15,8 +17,6 @@ export const MEDICAL_SUMMARY = [
   'Talk to a doctor before you start a new training program, especially if you have an injury, a heart condition or any other health concern.',
   'Stop immediately if you feel sharp pain, dizziness or anything that feels like an injury.',
 ]
-
-export type LegalSlug = 'terms' | 'privacy' | 'medical'
 
 export interface LegalDoc {
   title: string
@@ -76,8 +76,10 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         heading: 'What is stored, and where',
         body: [
-          'Your settings, gym profiles, routines and logged sets are stored in your browser on this device (IndexedDB). Nothing in it is sent to a server.',
+          'Your settings, gym profiles, routines, logged sets, body weight, height, measurements and progress photos are stored in your browser on this device (IndexedDB). Nothing in it is sent to a server.',
+          'Progress photos are kept only on this device and are not part of the backup file.',
           'Your first name is optional. If you add one, it stays on this device and is used only to greet you.',
+          "The app keeps a short local record of the notes it showed you and what you did next, so it can stay quiet when you ignore them. It is never sent anywhere, and no location, Wi-Fi or device identifier is read.", 
           "The app files are cached on your device so C' Lifts works offline.",
         ],
       },

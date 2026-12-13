@@ -27,9 +27,7 @@ dist-ssr
 test-results
 playwright-report
 
-# MoveKit import and the demo clips copied from it: licensed media, never in git
-movekit/
-public/movekit/
+# Animated coach form demos: project media, never in git
 public/demos/
 
 # Cloudflare wrangler local state

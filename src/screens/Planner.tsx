@@ -1,12 +1,15 @@
-import { lazy, Suspense, useState } from 'react'
-import { assignDay, listRoutines, useLive, type Routine } from '../db'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { assignDay, getSettings, listRoutines, updateSettings, useLive, type Routine, type TrainingBlock } from '../db'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
+import { UndoToast, type UndoAction, type UndoToastItem } from '../components/UndoToast'
 import { dayIndex } from '../lib/week'
+import { TrainingBlockCard } from './planner/TrainingBlockCard'
 import { FULL_DAY_NAMES, formatScheduleDays } from './routine/days'
 
 const RoutineEditor = lazy(() => import('./RoutineEditor').then((m) => ({ default: m.RoutineEditor })))
+const PlanCatalogSheet = lazy(() => import('./planner/PlanCatalogSheet').then((m) => ({ default: m.PlanCatalogSheet })))
 
 export interface PlannerProps {
   open: boolean
@@ -14,6 +17,8 @@ export interface PlannerProps {
   requireLegal: RequireLegal
   /** Opens the 4-step plan builder to build a new plan. */
   onOpenBuild: () => void
+  trainingBlock?: TrainingBlock | null
+  onChangeTrainingBlock?: (next: TrainingBlock | null) => void
 }
 
 type LoadResult<T> = { ok: true; data: T } | { ok: false; error: string }
@@ -27,11 +32,25 @@ function Chevron() {
 }
 
 /** Week planner: Monday to Sunday with the routine on each day, plus the list of routines to edit or add. */
-export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerProps) {
+export function Planner({ open, onClose, requireLegal, onOpenBuild, trainingBlock, onChangeTrainingBlock }: PlannerProps) {
   const [editingId, setEditingId] = useState<string | 'new' | null>(null)
   const [pickingDay, setPickingDay] = useState<number | null>(null)
+  const [catalogOpen, setCatalogOpen] = useState(false)
+  const [catalogMounted, setCatalogMounted] = useState(false)
   const [assigning, setAssigning] = useState(false)
   const [assignError, setAssignError] = useState<string | null>(null)
+  const [undo, setUndo] = useState<UndoToastItem | null>(null)
+  const nextUndoId = useRef(0)
+  const showUndo = useCallback((action: UndoAction) => {
+    setUndo({ id: ++nextUndoId.current, ...action })
+  }, [])
+  const dismissUndo = useCallback(() => setUndo(null), [])
+
+  const prevOpen = useRef(open)
+  useEffect(() => {
+    if (!open && prevOpen.current) setUndo(null)
+    prevOpen.current = open
+  }, [open])
 
   const routinesState = useLive<LoadResult<Routine[]>>(async () => {
     try {
@@ -41,6 +60,13 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerPro
     }
   }, [])
 
+  const storedBlock = useLive(() => getSettings().then((s) => s.trainingBlock ?? null, () => null), [])
+  const resolvedBlock = trainingBlock !== undefined ? trainingBlock : (storedBlock ?? null)
+  const handleBlockChange = (next: TrainingBlock | null) => {
+    if (onChangeTrainingBlock) onChangeTrainingBlock(next)
+    else void updateSettings({ trainingBlock: next })
+  }
+
   const today = dayIndex()
   const routines = routinesState?.ok ? routinesState.data : []
   const pickedRoutine = pickingDay !== null ? routines.find((r) => r.scheduleDays.includes(pickingDay)) ?? null : null
@@ -48,8 +74,15 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerPro
   const handleClose = () => {
     setPickingDay(null)
     setEditingId(null)
+    setCatalogOpen(false)
     setAssignError(null)
+    setUndo(null)
     onClose()
+  }
+
+  const openCatalog = () => {
+    setCatalogMounted(true)
+    setCatalogOpen(true)
   }
 
   const handleAssign = async (day: number, routineId: string | null) => {
@@ -68,7 +101,7 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerPro
   return (
     <>
       <Sheet open={open} onClose={handleClose} title="Week plan" full>
-        <div className="pb-4">
+        <div className={undo ? 'pb-24' : 'pb-4'}>
           {routinesState === undefined ? (
             <p className="mt-4 t-body text-muted">Loading your week plan...</p>
           ) : !routinesState.ok ? (
@@ -81,12 +114,17 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerPro
               <Button variant="primary" onClick={onOpenBuild}>
                 Build a plan with the matcher
               </Button>
+              <Button variant="secondary" onClick={openCatalog}>
+                Browse ready-made plans
+              </Button>
               <Button variant="secondary" onClick={() => setEditingId('new')}>
                 New routine
               </Button>
             </div>
           ) : (
             <>
+              <TrainingBlockCard trainingBlock={resolvedBlock} onChange={handleBlockChange} />
+
               <ul aria-label="Monday to Sunday schedule" className="mt-4 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
                 {FULL_DAY_NAMES.map((dayName, day) => {
                   const assigned = routines.find((r) => r.scheduleDays.includes(day)) ?? null
@@ -148,11 +186,15 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerPro
                   <Button variant="secondary" onClick={onOpenBuild}>
                     Build a plan with the matcher
                   </Button>
+                  <Button variant="secondary" onClick={openCatalog}>
+                    Browse ready-made plans
+                  </Button>
                 </div>
               </section>
             </>
           )}
         </div>
+        <UndoToast item={open && editingId === null ? undo : null} onDismiss={dismissUndo} placement="sheet" />
       </Sheet>
 
       <Sheet
@@ -213,7 +255,23 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerPro
 
       {editingId !== null && (
         <Suspense fallback={null}>
-          <RoutineEditor routineId={open ? editingId : null} onClose={() => setEditingId(null)} requireLegal={requireLegal} />
+          <RoutineEditor
+            routineId={open ? editingId : null}
+            onClose={() => setEditingId(null)}
+            onDeleted={showUndo}
+            requireLegal={requireLegal}
+          />
+        </Suspense>
+      )}
+
+      {catalogMounted && (
+        <Suspense fallback={null}>
+          <PlanCatalogSheet
+            open={open && catalogOpen}
+            onClose={() => setCatalogOpen(false)}
+            requireLegal={requireLegal}
+            existingRoutineCount={routines.length}
+          />
         </Suspense>
       )}
     </>

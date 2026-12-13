@@ -1,8 +1,12 @@
+import { insightNotes, type InsightTopic } from '../data/coachInsights'
 import { availableEquipment, canDo } from '../data/equipment'
 import { LIFTS } from '../data/lifts'
 import type { MuscleId } from '../data/muscles'
 import { TEMPLATES, type TemplateSlot, type WeeklyTemplate } from '../data/templates'
 import type { Exercise, PlanDay, RoutineSlot } from '../db/schema'
+import { hasActiveTuning, normalizeTuning, type ScheduleTuning } from './tuning'
+
+export { hasActiveTuning, normalizeTuning, type ScheduleTuning }
 
 export const GOALS = [
   { id: 'balanced', name: 'Balanced strength and size' },
@@ -14,17 +18,6 @@ export type GoalId = (typeof GOALS)[number]['id']
 
 export const DAY_OPTIONS = [2, 3, 4, 5, 6] as const
 export type DaysPerWeek = (typeof DAY_OPTIONS)[number]
-
-export interface ScheduleTuning {
-  /** Keep workouts at 40 min or less: fewer sets and tighter rest. */
-  shortSessions?: boolean
-  /** Put 2-day plans on back-to-back days (Upper/Lower). */
-  backToBackOrShifting?: boolean
-  /** Newer to structured lifting or returning after 3+ weeks off: lower starting volume. */
-  beginner?: boolean
-  /** Busy stretch: keep working loads steady while trimming weekly sets. */
-  busyStretch?: boolean
-}
 
 export type TuningKey = keyof ScheduleTuning
 
@@ -41,20 +34,6 @@ export const TUNING_OPTIONS: readonly TuningOption[] = [
   { id: 'busyStretch', label: 'Busy stretch', hint: 'Trims sets while keeping your working weights.' },
 ]
 
-export function hasActiveTuning(tuning?: ScheduleTuning): boolean {
-  return Boolean(tuning && (tuning.shortSessions || tuning.backToBackOrShifting || tuning.beginner || tuning.busyStretch))
-}
-
-export function normalizeTuning(tuning?: ScheduleTuning): ScheduleTuning | undefined {
-  if (!hasActiveTuning(tuning)) return undefined
-  const out: ScheduleTuning = {}
-  if (tuning?.shortSessions) out.shortSessions = true
-  if (tuning?.backToBackOrShifting) out.backToBackOrShifting = true
-  if (tuning?.beginner) out.beginner = true
-  if (tuning?.busyStretch) out.busyStretch = true
-  return out
-}
-
 export interface MatchInput {
   days: DaysPerWeek
   goal: GoalId
@@ -62,6 +41,8 @@ export interface MatchInput {
   equipment: readonly string[]
   /** Optional schedule adjustments toggled on the plan preview; omitting keeps the base 3-step match. */
   tuning?: ScheduleTuning
+  /** Optional lift ids the user hid; skipped whenever a non-hidden doable alternative exists. */
+  hiddenIds?: ReadonlySet<string>
 }
 
 /** A lift the template wanted that this gym cannot do. `gotId` is null when the slot was dropped. */
@@ -448,6 +429,19 @@ function buildPlanAdvice(resolved: ResolvedPlan, days: readonly PlanDay[], tunin
     notes.push('Keep your working weights heavy; fewer sets for a few weeks is fine. Add sets back when your schedule settles.')
   }
 
+  // Two evidence-based lines from the research consensus on training volume, effort and recovery.
+  // Deterministic: the same plan and tuning always pick the same two topics.
+  const topics: InsightTopic[] = beginner
+    ? ['beginner', 'undertraining']
+    : resolved.emphasis === 'strength'
+      ? ['strength', 'recovery']
+      : days.length <= 2
+        ? ['minimum-dose', 'volume']
+        : resolved.emphasis === 'none'
+          ? ['recomp', 'nutrition']
+          : ['volume', 'undertraining']
+  notes.push(...insightNotes(topics))
+
   return {
     why: resolved.reason,
     sessionMinutes: estimateSessionMinutes(days),
@@ -473,6 +467,7 @@ export function matchRoutine(input: MatchInput): MatchedPlan {
   if (!resolved) throw new Error(`Unsupported schedule or goal: ${String(input.days)} days, ${String(input.goal)}.`)
 
   const available = availableEquipment(input.equipment)
+  const hidden = input.hiddenIds && input.hiddenIds.size > 0 ? input.hiddenIds : null
   const days: PlanDay[] = []
   const swaps: Swap[] = []
   const maxSlots = tuning?.shortSessions ? 5 : MAX_LIFTS_PER_DAY
@@ -486,15 +481,36 @@ export function matchRoutine(input: MatchInput): MatchedPlan {
       const spec = day.slots[s]
       let chosen: Exercise | null = null
 
+      // Prefer non-hidden lifts first; fall back to hidden lifts only if hiding leaves zero doable choices.
       for (let c = 0; c < spec.candidates.length; c++) {
         const candidate = spec.candidates[c]
-        if (canDo(candidate, available) && !hasLift(slots, candidate.id)) {
+        if (canDo(candidate, available) && !hasLift(slots, candidate.id) && !(hidden && hidden.has(candidate.id))) {
           chosen = candidate
           break
         }
       }
 
       if (!chosen) {
+        for (let c = 0; c < spec.primaryCatalog.length; c++) {
+          const candidate = spec.primaryCatalog[c]
+          if (canDo(candidate, available) && !hasLift(slots, candidate.id) && !(hidden && hidden.has(candidate.id))) {
+            chosen = candidate
+            break
+          }
+        }
+      }
+
+      if (!chosen && hidden) {
+        for (let c = 0; c < spec.candidates.length; c++) {
+          const candidate = spec.candidates[c]
+          if (canDo(candidate, available) && !hasLift(slots, candidate.id)) {
+            chosen = candidate
+            break
+          }
+        }
+      }
+
+      if (!chosen && hidden) {
         for (let c = 0; c < spec.primaryCatalog.length; c++) {
           const candidate = spec.primaryCatalog[c]
           if (canDo(candidate, available) && !hasLift(slots, candidate.id)) {
@@ -526,7 +542,7 @@ export function matchRoutine(input: MatchInput): MatchedPlan {
     if (slots.length < MIN_LIFTS_PER_DAY) {
       for (let i = 0; i < LIFTS.length && slots.length < MIN_LIFTS_PER_DAY; i++) {
         const candidate = LIFTS[i]
-        if (canDo(candidate, available) && !hasLift(slots, candidate.id)) {
+        if (canDo(candidate, available) && !hasLift(slots, candidate.id) && !(hidden && hidden.has(candidate.id))) {
           slots.push({
             exerciseId: candidate.id,
             order: slots.length,
@@ -535,6 +551,21 @@ export function matchRoutine(input: MatchInput): MatchedPlan {
             repMax: candidate.defaultRepRange.max,
             restSeconds: tuning?.shortSessions ? Math.min(candidate.defaultRestSeconds, 90) : candidate.defaultRestSeconds,
           })
+        }
+      }
+      if (hidden && slots.length < MIN_LIFTS_PER_DAY) {
+        for (let i = 0; i < LIFTS.length && slots.length < MIN_LIFTS_PER_DAY; i++) {
+          const candidate = LIFTS[i]
+          if (canDo(candidate, available) && !hasLift(slots, candidate.id)) {
+            slots.push({
+              exerciseId: candidate.id,
+              order: slots.length,
+              targetSets: tuned ? 2 : 3,
+              repMin: candidate.defaultRepRange.min,
+              repMax: candidate.defaultRepRange.max,
+              restSeconds: tuning?.shortSessions ? Math.min(candidate.defaultRestSeconds, 90) : candidate.defaultRestSeconds,
+            })
+          }
         }
       }
     }

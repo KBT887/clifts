@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { version } from '../../package.json'
 import { COMMUNITY_URL, GITHUB_URL, hasLink } from '../config/links'
-import { exportBackupJson, type Settings } from '../db'
+import { countProgressPhotos, exportBackupJson, useLive, type Settings } from '../db'
 import { listWorkoutDates } from '../db/history'
 import { MESSAGE_MAX, MESSAGE_MIN, pickPostWorkoutSheet, sendFeedback, type FeedbackCategory, type FeedbackResult, type PostWorkoutSheet } from '../lib/feedback'
 import { useInstallState } from '../lib/install'
@@ -25,6 +25,7 @@ function BackupSheet({ onSaved, onClose }: { onSaved: (iso: string) => void; onC
   const [file, setFile] = useState<File | null>(null)
   const [saved, setSaved] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
+  const photoCount = useLive(countProgressPhotos) ?? 0
 
   // Build the file up front: Safari only allows share() straight from a tap, with no slow await in between.
   useEffect(() => {
@@ -50,6 +51,7 @@ function BackupSheet({ onSaved, onClose }: { onSaved: (iso: string) => void; onC
   return (
     <Sheet open onClose={onClose} title="Back up your log">
       <p className="mt-1 t-body text-muted">Your log lives only on this phone. Save a copy to Files, Drive or a message to yourself, so a lost or reset phone does not take it with it.</p>
+      {photoCount > 0 && <p className="mt-2 t-small text-muted">Progress photos are not in the backup file. Open each one on the Body tab and use Save to phone to keep a copy.</p>}
       <div className="mt-5 flex flex-col gap-2">
         {saved ? (
           <Button onClick={onClose}>Done</Button>

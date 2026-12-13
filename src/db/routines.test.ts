@@ -92,6 +92,25 @@ describe('saveRoutine, listRoutines and deleteRoutine', () => {
       'Zeta unscheduled',
     ])
   })
+
+  it('persists valid 2-slot supersetGroup pairs and cleans orphans or 3-lift chains on save', async () => {
+    const saved = await saveRoutine({
+      name: 'Superset Upper',
+      scheduleDays: [0],
+      slots: [
+        slot({ exerciseId: 'barbell_bench_press', supersetGroup: 'ss_1' }),
+        slot({ exerciseId: 'cable_seated_row', supersetGroup: 'ss_1' }),
+        slot({ exerciseId: 'push_up', supersetGroup: 'orphan' }),
+        slot({ exerciseId: 'leg_press', supersetGroup: 'giant' }),
+        slot({ exerciseId: 'barbell_back_squat', supersetGroup: 'giant' }),
+        slot({ exerciseId: 'dumbbell_lateral_raise', supersetGroup: 'giant' }),
+      ],
+    })
+    expect(saved.slots.map((s) => s.supersetGroup)).toEqual(['ss_1', 'ss_1', undefined, undefined, undefined, undefined])
+    await expect(
+      saveRoutine({ name: 'Bad link', scheduleDays: [], slots: [slot({ supersetGroup: '   ' })] }),
+    ).rejects.toThrow(/superset/i)
+  })
 })
 
 describe('saveRoutine validation', () => {

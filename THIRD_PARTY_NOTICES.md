@@ -34,8 +34,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## MoveKit sample clips
+## Animated coach form demos
 
-Source: https://movekit.com (licence: https://movekit.com/license)
+The animated coach form demo clips and stills shown in C' Lifts by KB are original project media. They are excluded from the public git repository and are not covered by the app's AGPL licence. They are encoded into a build from a local media folder when present; a build without that folder succeeds with no demo clips.
 
-The lift demo clips and posters shown in C' Lifts by KB are MoveKit sample clips. They are licensed media, not part of this repository, and not covered by the app's AGPL licence. They are added to a build from a local `movekit/` import (`npx movekit@0.2.1 import`); a build without that folder has no demo clips.
+## YouTube coaching research
+
+Public videos informed some original coaching paraphrases. Those videos, captions, thumbnails and channel identities remain their respective owners' material and are not redistributed under the app's AGPL licence. C' Lifts does not embed YouTube media or make automatic YouTube requests.

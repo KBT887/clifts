@@ -1,10 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { deleteRoutine, listLifts, listRoutines, saveRoutine, useLive, type Exercise, type Routine, type RoutineSlot } from '../db'
+import { listLifts, listRoutines, saveRoutine, useLive, type Exercise, type Routine, type RoutineSlot } from '../db'
+import { deleteRoutineUndoable } from '../db/undoDelete'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
+import type { UndoAction } from '../components/UndoToast'
 import { DAY_NAMES } from '../lib/week'
 import { primaryEquipmentId } from '../lib/liftEquipment'
+import { cleanSupersets, pairActionForSlot, supersetLabels, togglePairWithNext } from '../lib/supersets'
+import { isTimedLift } from '../lib/timed'
 import { FULL_DAY_NAMES } from './routine/days'
 import { SlotCard, type DraftSlot } from './routine/SlotCard'
 
@@ -15,6 +19,10 @@ export interface RoutineEditorProps {
   routineId: string | 'new' | null
   onClose: () => void
   requireLegal: RequireLegal
+  /** Called with an undo action right after an existing routine is deleted. */
+  onDeleted?: (action: UndoAction) => void
+  /** With 'new': start from this unsaved routine instead of an empty one. */
+  draft?: { name: string; slots: readonly RoutineSlot[] }
 }
 
 type LoadResult<T> = { ok: true; data: T } | { ok: false; error: string }
@@ -23,22 +31,21 @@ let slotUidCounter = 0
 const makeUid = () => `slot_${++slotUidCounter}`
 
 function toDraftSlots(slots: readonly RoutineSlot[]): DraftSlot[] {
-  return [...slots]
-    .sort((a, b) => a.order - b.order)
-    .map((s) => ({ ...s, uid: makeUid() }))
+  return cleanSupersets([...slots].sort((a, b) => a.order - b.order)).map((s) => ({ ...s, uid: makeUid() }))
 }
 
 function serializeDraft(name: string, scheduleDays: readonly number[], slots: readonly RoutineSlot[]): string {
   return JSON.stringify({
     name,
     scheduleDays: [...scheduleDays].sort((a, b) => a - b),
-    slots: slots.map((s) => ({
+    slots: cleanSupersets(slots).map((s) => ({
       exerciseId: s.exerciseId,
       targetSets: s.targetSets,
       repMin: s.repMin,
       repMax: s.repMax,
       restSeconds: s.restSeconds,
       incrementOverrideKg: s.incrementOverrideKg,
+      supersetGroup: s.supersetGroup,
     })),
   })
 }
@@ -51,6 +58,7 @@ interface RoutineFormProps {
   otherRoutines: readonly Routine[]
   liftsById: ReadonlyMap<string, Exercise>
   onClose: () => void
+  onDeleted?: (action: UndoAction) => void
   requireLegal: RequireLegal
   onOpenPicker: (onPick: (lift: Exercise) => void) => void
   registerCloseGuard: (fn: (() => void) | null) => void
@@ -65,6 +73,7 @@ function RoutineForm({
   otherRoutines,
   liftsById,
   onClose,
+  onDeleted,
   requireLegal,
   onOpenPicker,
   registerCloseGuard,
@@ -117,13 +126,19 @@ function RoutineForm({
       const next = [...prev]
       const [item] = next.splice(index, 1)
       next.splice(target, 0, item)
-      return next
+      return cleanSupersets(next)
     })
   }
 
   const removeSlot = (uid: string) => {
-    setSlots((prev) => prev.filter((s) => s.uid !== uid))
+    setSlots((prev) => cleanSupersets(prev.filter((s) => s.uid !== uid)))
   }
+
+  const togglePair = (index: number) => {
+    setSlots((prev) => togglePairWithNext(prev, index))
+  }
+
+  const slotLabels = useMemo(() => supersetLabels(slots), [slots])
 
   const openPicker = () => {
     onOpenPicker((lift) => {
@@ -149,7 +164,8 @@ function RoutineForm({
     setError(null)
     setSaving(true)
     try {
-      const payloadSlots: RoutineSlot[] = slots.map((s, index) => {
+      await (await import('../db/boot')).bootSeed()
+      const payloadSlots: RoutineSlot[] = cleanSupersets(slots).map((s, index) => {
         const slot: RoutineSlot = {
           exerciseId: s.exerciseId,
           order: index,
@@ -159,6 +175,7 @@ function RoutineForm({
           restSeconds: s.restSeconds,
         }
         if (s.incrementOverrideKg !== undefined) slot.incrementOverrideKg = s.incrementOverrideKg
+        if (s.supersetGroup !== undefined) slot.supersetGroup = s.supersetGroup
         return slot
       })
       await saveRoutine({
@@ -180,7 +197,8 @@ function RoutineForm({
     setError(null)
     setSaving(true)
     try {
-      await deleteRoutine(existingId)
+      const undone = await deleteRoutineUndoable(existingId)
+      if (undone) onDeleted?.({ label: 'Routine deleted.', undo: undone.undo })
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not delete the routine.')
@@ -251,9 +269,11 @@ function RoutineForm({
         {slots.length === 0 ? (
           <p className="mt-2 t-body text-muted">No lifts yet. Add lifts now, or save and fill it in later.</p>
         ) : (
-          <ol className="mt-3 flex flex-col gap-3">
+          <ol className="mt-3 flex flex-col">
             {slots.map((slot, index) => {
               const lift = liftsById.get(slot.exerciseId)
+              const nextSlot = slots[index + 1]
+              const nextLift = nextSlot ? liftsById.get(nextSlot.exerciseId) : undefined
               return (
                 <SlotCard
                   key={slot.uid}
@@ -261,7 +281,12 @@ function RoutineForm({
                   index={index}
                   total={slots.length}
                   name={lift?.name ?? 'Unknown lift'}
+                  timed={isTimedLift(lift)}
                   equipmentId={primaryEquipmentId(lift)}
+                  supersetLabel={slotLabels[index]}
+                  pairAction={pairActionForSlot(slots, index)}
+                  nextName={nextLift?.name}
+                  onTogglePair={() => togglePair(index)}
                   onChange={(patch) => updateSlot(slot.uid, patch)}
                   onMoveUp={() => moveSlot(index, -1)}
                   onMoveDown={() => moveSlot(index, 1)}
@@ -318,7 +343,7 @@ function RoutineForm({
 }
 
 /** Full-screen editor for one routine: name, lifts (add, remove, reorder), sets, rep range, rest and training days. */
-export function RoutineEditor({ routineId, onClose, requireLegal }: RoutineEditorProps) {
+export function RoutineEditor({ routineId, onClose, onDeleted, requireLegal, draft }: RoutineEditorProps) {
   const bodyRef = useRef<HTMLDivElement>(null)
   const closeGuardRef = useRef<(() => void) | null>(null)
   const pickHandlerRef = useRef<((lift: Exercise) => void) | null>(null)
@@ -398,9 +423,9 @@ export function RoutineEditor({ routineId, onClose, requireLegal }: RoutineEdito
             <RoutineForm
               key="new"
               existingId={null}
-              initialName="New routine"
+              initialName={draft?.name ?? 'New routine'}
               initialDays={[]}
-              initialSlots={[]}
+              initialSlots={draft?.slots ?? []}
               otherRoutines={otherRoutines}
               liftsById={liftsById}
               onClose={finishClose}
@@ -438,6 +463,7 @@ export function RoutineEditor({ routineId, onClose, requireLegal }: RoutineEdito
                 otherRoutines={otherRoutines}
                 liftsById={liftsById}
                 onClose={finishClose}
+                onDeleted={onDeleted}
                 requireLegal={requireLegal}
                 onOpenPicker={handleOpenPicker}
                 registerCloseGuard={registerCloseGuard}

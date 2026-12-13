@@ -1,6 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { version } from '../../package.json'
-import { exportBackupJson } from '../db'
 import { Button } from './Button'
 import { buildCrashLog } from './crashLog'
 
@@ -33,6 +32,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   private backup = async () => {
     try {
+      const { exportBackupJson } = await import('../db/backup')
       saveFile(await exportBackupJson(), `clifts-emergency-backup-${new Date().toISOString().slice(0, 10)}.json`)
       this.setState({ note: 'Backup downloaded.' })
     } catch {

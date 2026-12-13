@@ -1,6 +1,10 @@
 import type { Exercise, LoggedSet, Routine } from '../db/schema'
+import { epley } from './epley'
+import { formatSetScore, isTimedLift } from './timed'
 import { displayWeightIn, type Unit } from './units'
 import { dayIndex, weekStart } from './week'
+
+export { epley }
 
 export type SetRow = Pick<LoggedSet, 'sessionId' | 'setType' | 'reps' | 'weightKg' | 'displayWeight' | 'loggedUnit' | 'completedAt'>
 
@@ -9,27 +13,24 @@ const counts = (s: SetRow) => (s.setType === 'working' || s.setType === 'failure
 const round1 = (n: number) => Math.round(n * 10) / 10
 const weightOf = (s: SetRow, unit: Unit) => displayWeightIn(s, unit)
 
-/** Epley: weight x (1 + reps / 30). Only 1 to 12 reps with a real load; a single is the exact weight. */
-export function epley(weight: number, reps: number): number | null {
-  if (!(weight > 0) || !Number.isInteger(reps) || reps < 1 || reps > 12) return null
-  return reps === 1 ? weight : weight * (1 + reps / 30)
-}
+export type LiftMetric = 'e1rm' | 'reps' | 'seconds'
 
-/** Lifts with a bodyweight component chart reps, never an e1RM. */
-export const metricFor = (lift: Pick<Exercise, 'loadMode'>): 'e1rm' | 'reps' => (lift.loadMode === 'external' ? 'e1rm' : 'reps')
+/** Timed lifts chart hold duration in seconds; bodyweight lifts chart reps; external rep lifts chart e1RM. */
+export const metricFor = (lift: Pick<Exercise, 'loadMode' | 'trackingMode'>): LiftMetric =>
+  isTimedLift(lift) ? 'seconds' : lift.loadMode === 'external' ? 'e1rm' : 'reps'
 
 export interface Point {
   t: number
   value: number
 }
 
-/** Best value per session, oldest first: e1RM in `unit`, or most reps for bodyweight lifts. */
-export function liftSeries(sets: readonly SetRow[], lift: Pick<Exercise, 'loadMode'>, unit: Unit): Point[] {
+/** Best value per session, oldest first: e1RM in `unit`, longest hold in seconds, or most reps for bodyweight lifts. */
+export function liftSeries(sets: readonly SetRow[], lift: Pick<Exercise, 'loadMode' | 'trackingMode'>, unit: Unit): Point[] {
   const metric = metricFor(lift)
   const best = new Map<string, Point>()
   for (const s of sets) {
     if (!counts(s)) continue
-    const value = metric === 'reps' ? s.reps : epley(weightOf(s, unit), s.reps)
+    const value = metric === 'e1rm' ? epley(weightOf(s, unit), s.reps) : s.reps
     if (value === null) continue
     const t = new Date(s.completedAt).getTime()
     const cur = best.get(s.sessionId)
@@ -54,9 +55,10 @@ export interface Pr {
 }
 
 /** All-time bests, each dated by the first time it was reached. */
-export function liftPrs(sets: readonly SetRow[], lift: Pick<Exercise, 'loadMode'>, unit: Unit): Pr[] {
+export function liftPrs(sets: readonly SetRow[], lift: Pick<Exercise, 'loadMode' | 'trackingMode'>, unit: Unit): Pr[] {
   const rows = sets.filter(counts).sort((a, b) => a.completedAt.localeCompare(b.completedAt))
   const prs: Pr[] = []
+  const timed = isTimedLift(lift)
   // `better` is strict so a tie keeps the earlier date.
   const track = (label: string, suffix: string, score: (s: SetRow) => number | null, better: (a: number, b: number) => boolean) => {
     let top: { v: number; s: SetRow } | null = null
@@ -64,11 +66,19 @@ export function liftPrs(sets: readonly SetRow[], lift: Pick<Exercise, 'loadMode'
       const v = score(s)
       if (v !== null && (!top || better(v, top.v))) top = { v, s }
     }
-    if (top) prs.push({ label, value: round1(top.v), suffix, at: new Date(top.s.completedAt).getTime(), detail: `${weightOf(top.s, unit)} ${unit} x ${top.s.reps}` })
+    if (top) {
+      const detail = timed ? formatSetScore(weightOf(top.s, unit), unit, top.s.reps, true) : `${weightOf(top.s, unit)} ${unit} x ${top.s.reps}`
+      prs.push({ label, value: round1(top.v), suffix, at: new Date(top.s.completedAt).getTime(), detail })
+    }
   }
   const more = (a: number, b: number) => a > b
   const load = (s: SetRow) => (weightOf(s, unit) > 0 ? weightOf(s, unit) : null)
-  if (lift.loadMode === 'external') {
+  if (timed) {
+    track('Longest hold', 's', (s) => s.reps, more)
+    if (lift.loadMode === 'external') track('Heaviest set', unit, (s) => load(s), more)
+    else if (lift.loadMode === 'assisted') track('Least assistance', unit, (s) => weightOf(s, unit), (a, b) => a < b)
+    else track('Heaviest added load', unit, (s) => load(s), more)
+  } else if (lift.loadMode === 'external') {
     track('Heaviest set', unit, (s) => load(s), more)
     track('Best e1RM', unit, (s) => epley(weightOf(s, unit), s.reps), more)
     track('Best set volume', unit, (s) => (load(s) === null ? null : weightOf(s, unit) * s.reps), more)
@@ -84,15 +94,15 @@ export function liftPrs(sets: readonly SetRow[], lift: Pick<Exercise, 'loadMode'
 export const sessionVolume = (sets: readonly SetRow[], unit: Unit): number => sets.filter(counts).reduce((t, s) => t + weightOf(s, unit) * s.reps, 0)
 
 export interface NewRecord {
-  metric: 'e1rm' | 'reps'
+  metric: LiftMetric
   value: number
 }
 
 /**
- * Did this session beat everything the lift's earlier completed sessions reached (best e1RM, or most reps)?
+ * Did this session beat everything the lift's earlier completed sessions reached (best e1RM, longest hold, or most reps)?
  * A lift with no earlier counting set has no record: a first-ever session would otherwise flag every lift after onboarding.
  */
-export function newRecord(current: readonly SetRow[], prior: readonly SetRow[], lift: Pick<Exercise, 'loadMode'>, unit: Unit): NewRecord | null {
+export function newRecord(current: readonly SetRow[], prior: readonly SetRow[], lift: Pick<Exercise, 'loadMode' | 'trackingMode'>, unit: Unit): NewRecord | null {
   const best = (rows: readonly SetRow[]) => Math.max(0, ...liftSeries(rows, lift, unit).map((p) => p.value))
   const before = best(prior)
   const now = best(current)

@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../components/Button'
 import { EquipmentIcon } from '../../components/EquipmentIcon'
 import { Sheet } from '../../components/Sheet'
 import { availableEquipment, canDo } from '../../data/equipment'
 import type { Exercise, GymProfile } from '../../db'
 import { primaryEquipmentId } from '../../lib/liftEquipment'
+import { rankSimilar } from '../../lib/similarLifts'
+import { useHiddenSwaps } from './hiddenSwaps'
 import { equipmentKindLabel, muscleName } from '../library/filter'
 
 export interface ReplaceSheetProps {
@@ -36,20 +38,44 @@ export function ReplaceSheet({
   const primary = currentExercise?.primaryMuscles[0]
   const avail = useMemo(() => (gym ? availableEquipment(gym.equipmentIds) : null), [gym])
 
-  const candidates = useMemo(() => {
-    return allLifts
-      .filter((l) => {
-        if (currentExercise && l.id === currentExercise.id) return false
-        if (avail && !canDo(l, avail)) return false
-        if (!showAll && primary && l.primaryMuscles[0] !== primary) return false
-        return true
-      })
-      .sort((a, b) => a.name.localeCompare(b.name))
+  const { hidden, hide, unhide } = useHiddenSwaps(open)
+  const [hiddenOpen, setHiddenOpen] = useState(false)
+  const focusId = useRef<string | null>(null)
+  const rowRefs = useRef(new Map<string, HTMLButtonElement>())
+  const hiddenBtnRef = useRef<HTMLButtonElement>(null)
+
+  const ranked = useMemo(() => {
+    const pool = allLifts.filter((l) => {
+      if (currentExercise && l.id === currentExercise.id) return false
+      if (avail && !canDo(l, avail)) return false
+      if (!showAll && primary && l.primaryMuscles[0] !== primary) return false
+      return true
+    })
+    return rankSimilar(currentExercise, pool)
   }, [allLifts, currentExercise, avail, primary, showAll])
+
+  const candidates = useMemo(() => ranked.filter((r) => !hidden.includes(r.lift.id)), [ranked, hidden])
+  const hiddenLifts = useMemo(() => ranked.filter((r) => hidden.includes(r.lift.id)).map((r) => r.lift), [ranked, hidden])
+  const hasClosest = candidates.length > 1 && candidates[0]!.score > candidates[1]!.score
+
+  // After a hide the row is gone: move focus to the next row (or the one before it) so it never jumps to the top.
+  useEffect(() => {
+    if (focusId.current === null) return
+    const el = rowRefs.current.get(focusId.current) ?? hiddenBtnRef.current
+    focusId.current = null
+    el?.focus()
+  }, [candidates])
+
+  const hideLift = (id: string) => {
+    const i = candidates.findIndex((r) => r.lift.id === id)
+    focusId.current = (candidates[i + 1] ?? candidates[i - 1])?.lift.id ?? ''
+    hide(id)
+  }
 
   const handleClose = () => {
     setPicked(null)
     setShowAll(false)
+    setHiddenOpen(false)
     onClose()
   }
 
@@ -110,14 +136,18 @@ export function ReplaceSheet({
             <p className="py-4 t-body text-muted">No matching alternatives available in this gym.</p>
           ) : (
             <ul className="divide-y divide-line border-t border-line">
-              {candidates.map((lift) => {
+              {candidates.map(({ lift }, i) => {
                 const equipId = primaryEquipmentId(lift)
                 return (
-                  <li key={lift.id}>
+                  <li key={lift.id} className="-mx-2 flex items-center">
                     <button
                       type="button"
+                      ref={(el) => {
+                        if (el) rowRefs.current.set(lift.id, el)
+                        else rowRefs.current.delete(lift.id)
+                      }}
                       onClick={() => setPicked(lift)}
-                      className="press hover-surface -mx-2 flex min-h-14 w-[calc(100%+16px)] items-center gap-3 rounded-xl px-2 py-2 text-left"
+                      className="press hover-surface flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2 text-left"
                     >
                       <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center">
                         {equipId ? (
@@ -129,15 +159,58 @@ export function ReplaceSheet({
                       <span className="min-w-0 flex-1">
                         <span className="block truncate t-strong">{lift.name}</span>
                         <span className="block t-small text-muted">
+                          {i === 0 && hasClosest && <span className="font-semibold text-ink">Closest match · </span>}
                           {lift.primaryMuscles[0] ? `${muscleName(lift.primaryMuscles[0])} · ` : ''}
                           {equipmentKindLabel(lift.equipment)}
                         </span>
                       </span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => hideLift(lift.id)}
+                      aria-label={`Hide ${lift.name} from swaps`}
+                      className="press hover-dim grid min-h-12 min-w-12 shrink-0 place-items-center px-2 t-small text-muted"
+                    >
+                      Hide
+                    </button>
                   </li>
                 )
               })}
             </ul>
+          )}
+
+          {hiddenLifts.length > 0 && (
+            <div className="mt-2 border-t border-line">
+              <button
+                ref={hiddenBtnRef}
+                type="button"
+                aria-expanded={hiddenOpen}
+                onClick={() => setHiddenOpen((v) => !v)}
+                className="press hover-dim -mx-2 flex min-h-12 w-[calc(100%+16px)] items-center justify-between px-2 t-small font-semibold text-muted"
+              >
+                Hidden from swaps ({hiddenLifts.length})
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform motion-reduce:transition-none duration-200 ease-[var(--ease-out)] ${hiddenOpen ? 'rotate-180' : ''}`}>
+                  <path d="M4 6l4 4 4-4" />
+                </svg>
+              </button>
+              {hiddenOpen && (
+                <ul className="divide-y divide-line">
+                  {hiddenLifts.map((lift) => (
+                    <li key={lift.id} className="-mx-2 flex items-center px-2">
+                      <span className="min-w-0 flex-1 truncate py-2 t-body text-muted">{lift.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => unhide(lift.id)}
+                        aria-label={`Show ${lift.name} again in swaps`}
+                        className="press hover-dim -mr-2 grid min-h-12 shrink-0 place-items-center px-2 t-small font-semibold text-ink"
+                      >
+                        Show again
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
         </div>
       )}

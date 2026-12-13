@@ -1,15 +1,24 @@
 import type { ReactNode } from 'react'
 import type { LiftDemoSource } from '../../data/demos'
 
-/** The paper-toned 16:9 frame with the poster underneath. Also the Suspense fallback, so nothing jumps. */
-export function DemoFrame({ src, children }: { src: LiftDemoSource; children?: ReactNode }) {
+export interface DemoFrameProps {
+  src: LiftDemoSource
+  children?: ReactNode
+  className?: string
+}
+
+/**
+ * Paper-toned 16:9 frame (`#ececec`) with frame-0 poster underneath.
+ * `.demo-media` applies `--demo-filter` to the entire frame so background, poster, and video dim together with zero seam.
+ */
+export function DemoFrame({ src, children, className = '' }: DemoFrameProps) {
   return (
     <div
       data-testid="lift-demo"
       onContextMenu={(e) => e.preventDefault()}
-      className="relative aspect-video w-full overflow-hidden rounded-xl border border-line bg-[#ececec]"
+      className={`demo-media relative aspect-video w-full overflow-hidden rounded-xl border border-line bg-[#ececec] ${className}`}
     >
-      <img src={src.poster} alt="" decoding="async" draggable={false} className="demo-media absolute inset-0 size-full object-cover" />
+      <img src={src.poster} alt="" decoding="async" draggable={false} className="absolute inset-0 size-full object-cover" />
       {children}
     </div>
   )

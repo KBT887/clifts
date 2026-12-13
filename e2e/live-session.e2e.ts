@@ -27,18 +27,41 @@ async function seedBenchHistory(page: Page, lb: number) {
       req.onsuccess = () => res(req.result)
       req.onerror = () => rej(req.error)
     })
-    const tx = idb.transaction('progressionState', 'readwrite')
+    const now = new Date(Date.now() - 86_400_000).toISOString()
+    const weightKg = Math.round((weight / 2.20462262) * 100) / 100
+    const tx = idb.transaction(['sessions', 'loggedSets', 'progressionState'], 'readwrite')
+    tx.objectStore('sessions').put({
+      id: 'seed-bench-session',
+      routineId: null,
+      routineSnapshotName: 'Upper A',
+      startedAt: now,
+      completedAt: now,
+      unit: 'lb',
+      notes: '',
+    })
+    tx.objectStore('loggedSets').put({
+      id: 'seed-bench-set-1',
+      sessionId: 'seed-bench-session',
+      exerciseId: 'barbell_bench_press',
+      setOrder: 1,
+      setType: 'working',
+      weightKg,
+      displayWeight: weight,
+      loggedUnit: 'lb',
+      reps: 8,
+      completedAt: now,
+    })
     tx.objectStore('progressionState').put({
       stateKey: 'barbell_bench_press::6-8',
       exerciseId: 'barbell_bench_press',
       repRangeKey: '6-8',
-      currentTargetWeightKg: Math.round((weight / 2.20462262) * 100) / 100,
+      currentTargetWeightKg: weightKg,
       currentTargetDisplayWeight: weight,
       currentUnit: 'lb',
       consecutiveMissCount: 0,
       pendingResetConfirm: false,
       tempRepMaxBonus: 0,
-      lastEvaluatedSessionId: null,
+      lastEvaluatedSessionId: 'seed-bench-session',
       reasonSummary: 'Hit 8, 8, 8 last time, so +5 lb.',
     })
     await new Promise((res, rej) => {
@@ -156,7 +179,7 @@ test('§11.4 tap budget (Auto Warm-up Sets ON) + deviations (weight step, add se
   await live.getByRole('button', { name: 'Replace' }).click()
   const replaceDlg = page.getByRole('dialog', { name: 'Replace lift' })
   await expect(replaceDlg).toBeVisible()
-  await replaceDlg.getByRole('button', { name: /Dumbbell bench press/ }).click()
+  await replaceDlg.getByRole('button', { name: /^Dumbbell bench press/ }).click()
   const confirmSwap = page.getByRole('dialog', { name: /Swap to Dumbbell bench press/ })
   await confirmSwap.getByRole('button', { name: 'Just today' }).click()
   await expect(live.getByRole('heading', { name: 'Dumbbell bench press' })).toBeVisible()
@@ -301,6 +324,10 @@ test('§11.1 LoadedBarbell renders 1000 lb (12 plates per side) at 390 px with e
 
   const live = page.getByRole('dialog', { name: 'Upper A' })
   await expect(live).toBeVisible()
+  await expect(live.getByRole('heading', { name: 'Barbell bench press' })).toBeVisible()
+  // New lifts with a form clip open on Form; flip to Load to verify LoadedBarbell plate rendering.
+  const loadRadio = live.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Load' })
+  if (await loadRadio.isVisible().catch(() => false)) await loadRadio.click()
   // Type 1000 lb over the empty-bar start (45 lb bar + 10x45 + 25 + 2.5 = 12 plates/side)
   await live.getByRole('button', { name: /Weight: 45/ }).click()
   await live.getByLabel('Weight value').fill('1000')
@@ -345,4 +372,43 @@ test('§11.2 iPhone Safari tab rule: offers backup file right after Workout #1 a
   await expect(page.getByRole('button', { name: 'Save backup file' })).toBeVisible()
 
   await ctx.close()
+})
+
+test('Today shows target muscles and opens anatomy details; Live workout shows active muscle anatomy matching chosen body map', async ({ page }) => {
+  await openApp(page)
+
+  // Switch body map to Male from Settings and confirm it persists.
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await settings.getByRole('group', { name: 'Body map' }).getByRole('button', { name: 'Male', exact: true }).click()
+  await settings.getByRole('button', { name: 'Close' }).click()
+
+  // Today lift rows display primary + secondary muscles and open LiftDetailsSheet with male silhouettes on tap.
+  const benchRow = page.getByRole('button', { name: /Barbell bench press, Chest · Triceps, Shoulders/i })
+  await expect(benchRow).toBeVisible()
+  await benchRow.click()
+  const details = page.getByRole('dialog', { name: 'Barbell bench press' })
+  await expect(details).toBeVisible()
+  await expect(details.locator('svg[data-figure="male"]')).toHaveCount(2)
+  await expect(details.getByRole('heading', { name: 'Setup' })).toBeVisible()
+  await details.getByRole('button', { name: 'Close' }).click()
+
+  // Live workout displays the front/back target-muscle anatomy card directly on screen.
+  await page.getByRole('button', { name: 'Start workout' }).click()
+  await acceptClickwrapIfOpen(page)
+  const live = page.getByRole('dialog', { name: 'Upper A' })
+  const muscleCard = live.getByTestId('live-muscle-card')
+  await expect(muscleCard).toBeVisible()
+  await expect(muscleCard.getByText('Chest', { exact: true })).toBeVisible()
+  await expect(muscleCard.locator('svg[data-figure="male"]')).toHaveCount(2)
+  // Full body-map card in Load view also lists secondary muscles.
+  const loadRadio = live.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Load' })
+  if (await loadRadio.isVisible().catch(() => false)) await loadRadio.click()
+  await expect(muscleCard.getByText('Secondary: Triceps, Shoulders')).toBeVisible()
+
+  // Tapping the anatomy card opens the full form cues sheet.
+  await muscleCard.click()
+  const liveDetails = page.getByRole('dialog', { name: 'Barbell bench press' })
+  await expect(liveDetails).toBeVisible()
+  await expect(liveDetails.getByRole('heading', { name: 'Watch for' })).toBeVisible()
 })
