@@ -106,6 +106,17 @@ test('Onboarding name step: coaches introduce themselves live, and the plan prev
   await dialog.getByPlaceholder('First name').fill('Kelvin')
   await expect(line).toHaveText("Good to meet you, Kelvin. I'm Theo, this is Tess. We take turns coaching you.")
 
+  await dialog.getByRole('group', { name: 'Choose your coach' }).getByRole('button', { name: 'Theo', exact: true }).click()
+  await expect(line).toHaveText("Good to meet you, Kelvin. I'm Theo. I'll be coaching you.")
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+
+  const welcome = dialog.getByTestId('coach-welcome-screen')
+  await expect(welcome).toBeVisible()
+  await expect(welcome.getByTestId('coach-welcome-heading')).toContainText("Hi Kelvin,")
+  await expect(welcome.getByTestId('coach-welcome-heading')).toContainText("welcome to C' Lifts.")
+  await expect(welcome.getByTestId('coach-welcome-line')).toContainText("I'm Theo.")
+  await expect(welcome.locator('[data-coach-asset]')).toHaveAttribute('data-coach-asset', 'm-ready')
+
   await dialog.getByRole('button', { name: 'See my plan' }).click()
   await expect(dialog.getByText("Kelvin, here's your plan.")).toBeVisible()
   await expect(dialog.getByTestId('plan-why-briefing')).toBeVisible()
