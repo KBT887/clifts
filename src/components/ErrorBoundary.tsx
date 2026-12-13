@@ -53,7 +53,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   render() {
     if (!this.state.error) return this.props.children
     return (
-      <main role="alert" className="flex min-h-dvh flex-col justify-center bg-canvas px-6 py-10 text-ink">
+      <main role="alert" className="flex min-h-[var(--app-h)] flex-col justify-center bg-canvas px-6 py-10 text-ink">
         <div className="mx-auto flex w-full max-w-md flex-col gap-3">
           <h1 className="t-title">Something went wrong</h1>
           <p className="t-body text-muted">
