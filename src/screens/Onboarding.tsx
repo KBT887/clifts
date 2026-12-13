@@ -1027,19 +1027,6 @@ function WelcomeScreen({
         <div className="welcome-copy flex w-full flex-col items-center">
           <h3 className="mt-6 t-display text-ink">C&apos; Lifts</h3>
           <p className="mt-2 max-w-[280px] text-balance t-body text-muted">Offline strength log. No account, no tracking.</p>
-          <ul className="satin-card mt-6 w-full divide-y divide-line rounded-2xl border border-line bg-surface px-4 text-left">
-            <li className="py-3.5 t-body">
-              <strong className="font-semibold text-ink">100% offline</strong>{' '}
-              <span className="text-muted">&middot; stays on your phone</span>
-            </li>
-            <li className="py-3.5 t-body">
-              <strong className="font-semibold text-ink">Plate math</strong>{' '}
-              <span className="text-muted">&amp; automatic progression</span>
-            </li>
-            <li className="py-3.5 t-body">
-              <strong className="font-semibold text-ink">Built for basement gyms</strong>
-            </li>
-          </ul>
         </div>
       </div>
 
