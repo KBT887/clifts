@@ -50,7 +50,19 @@ export function Log({ requireLegal }: { requireLegal: RequireLegal }) {
             <li key={session.id} className="border-b border-line">
               <button type="button" onClick={() => setOpenId(session.id)} className="press hover-surface flex min-h-16 w-full items-center justify-between gap-3 py-2 text-left">
                 <span className="min-w-0">
-                  <span className="block truncate t-strong">{session.routineSnapshotName || 'Workout'}</span>
+                  {session.isEasyWeek ? (
+                    <span className="flex items-center gap-2">
+                      <span className="truncate t-strong">{session.routineSnapshotName || 'Workout'}</span>
+                      <span
+                        data-testid="log-easy-week-badge"
+                        className="easy-pill inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-semibold leading-none whitespace-nowrap"
+                      >
+                        Easy week
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="block truncate t-strong">{session.routineSnapshotName || 'Workout'}</span>
+                  )}
                   <span className="block t-small text-muted">
                     {when.format(new Date(session.startedAt))}
                     {SOURCE_LABEL[session.source] && ` · ${SOURCE_LABEL[session.source]}`}

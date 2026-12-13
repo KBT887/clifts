@@ -1155,3 +1155,35 @@ dialog.sheet:has(.welcome-screen[data-intro='run']) .sheet-head {
     border-color: rgb(26 27 29 / 0.18);
   }
 }
+
+/* Training block easy-week pill & calm satin banner (Competition Emerald tint, WCAG AA+ in Dark & Light). */
+.easy-pill {
+  background-color: rgb(46 139 79 / 0.18);
+  background-image: linear-gradient(180deg, rgb(69 198 114 / 0.22) 0%, rgb(46 139 79 / 0.12) 100%);
+  border: 1px solid rgb(69 198 114 / 0.48);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+  color: #6ce095;
+}
+[data-theme="light"] .easy-pill {
+  background-color: rgb(29 110 59 / 0.11);
+  background-image: linear-gradient(180deg, rgb(29 110 59 / 0.14) 0%, rgb(29 110 59 / 0.08) 100%);
+  border-color: rgb(29 110 59 / 0.36);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.72);
+  color: #16592f;
+}
+.easy-banner {
+  background-color: #212a24;
+  background-image:
+    linear-gradient(180deg, rgb(46 139 79 / 0.13) 0%, rgb(46 139 79 / 0.06) 100%),
+    linear-gradient(180deg, #2b2e33 0%, #24262a 100%);
+  border: 1px solid rgb(69 198 114 / 0.32);
+  box-shadow: inset 0 1px 0 rgb(69 198 114 / 0.18), 0 4px 12px rgb(0 0 0 / 0.22);
+}
+[data-theme="light"] .easy-banner {
+  background-color: #edf4ef;
+  background-image:
+    linear-gradient(180deg, rgb(29 110 59 / 0.08) 0%, rgb(29 110 59 / 0.04) 100%),
+    linear-gradient(180deg, #fafaf8 0%, #f3f3f0 100%);
+  border-color: rgb(29 110 59 / 0.26);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.88), 0 4px 12px rgb(26 27 29 / 0.06);
+}

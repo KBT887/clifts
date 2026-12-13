@@ -3,6 +3,7 @@ import { MIXED_FIGURE } from '../data/bodyart'
 import { formatTargetMuscles, type MuscleId } from '../data/muscles'
 import { barAndPlates, type BodyFigure, type EquipmentKind, type GymProfile, type LoadMode, type ProgressionState, type UnitSystem } from '../db'
 import { DEFAULT_BAR, DEFAULT_PLATES, loadBar } from '../lib/plates'
+import { EASY_WEEK_REASON } from '../lib/trainingBlock'
 import { displayWeightIn } from '../lib/units'
 import { loadKindFor } from '../screens/today/helpers'
 import { MiniLoad } from './MiniLoad'
@@ -22,6 +23,7 @@ export function PlannedLiftRow({
   gym,
   progression,
   starter,
+  easyWeight,
   onSelect,
 }: {
   name: string
@@ -37,20 +39,25 @@ export function PlannedLiftRow({
   progression?: ProgressionState
   /** First weight and its reason (last logged session, else a light start) when there is no progression state yet. */
   starter?: { weight: number; reason: string }
+  /** Overridden lightened load during a planned easy week; preserves saved progression targets. */
+  easyWeight?: number
   /** Opens lift details (anatomy diagram & form cues) when tapped. */
   onSelect?: () => void
 }) {
   const kind = loadKindFor(equipment)
-  const weight = progression
-    ? displayWeightIn(
-        {
-          weightKg: progression.currentTargetWeightKg,
-          displayWeight: progression.currentTargetDisplayWeight,
-          loggedUnit: progression.currentUnit,
-        },
-        unit,
-      )
-    : starter?.weight
+  const weight =
+    easyWeight !== undefined
+      ? easyWeight
+      : progression
+        ? displayWeightIn(
+            {
+              weightKg: progression.currentTargetWeightKg,
+              displayWeight: progression.currentTargetDisplayWeight,
+              loggedUnit: progression.currentUnit,
+            },
+            unit,
+          )
+        : starter?.weight
 
   const { bar: barWeight, plates: availablePlates } = gym ? barAndPlates(gym, unit) : { bar: DEFAULT_BAR[unit], plates: DEFAULT_PLATES[unit] }
   const bar = kind === 'barbell' && weight !== undefined ? loadBar(weight, barWeight, availablePlates) : null
@@ -133,13 +140,15 @@ export function PlannedLiftRow({
           )}
         </div>
         <p className="t-small text-muted">
-          {progression
-            ? progression.reasonSummary
-            : loadMode === 'bodyweight_plus_extra'
-              ? 'Start at bodyweight (0 added)'
-              : starter
-                ? starter.reason
-                : 'Weight is set on your first workout'}
+          {easyWeight !== undefined
+            ? EASY_WEEK_REASON
+            : progression
+              ? progression.reasonSummary
+              : loadMode === 'bodyweight_plus_extra'
+                ? 'Start at bodyweight (0 added)'
+                : starter
+                  ? starter.reason
+                  : 'Weight is set on your first workout'}
         </p>
       </div>
     </div>

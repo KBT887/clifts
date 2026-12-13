@@ -17,6 +17,15 @@ import {
 import type { RepsLeft } from '../lib/effort'
 import { cleanProgressionRules, ruleForLift, type ProgressionRule } from '../lib/progressionRules'
 import { cleanSupersets, nextSupersetAction } from '../lib/supersets'
+import { isTimedLift } from '../lib/timed'
+import {
+  cleanTrainingBlock,
+  EASY_WEEK_REASON,
+  easyWeekHoldSeconds,
+  easyWeekSets,
+  easyWeekWeight,
+  getBlockStatus,
+} from '../lib/trainingBlock'
 import { displayWeightIn, makeStoredWeight, type Unit } from '../lib/units'
 import { getActiveGymProfile } from './gym'
 import type { Settings } from './index'
@@ -54,6 +63,7 @@ function buildSlotSets(
   workingWeight: number | null,
   gym: GymProfile | undefined,
   unit: Unit,
+  initialReps?: number,
 ): DraftSet[] {
   const rk = repRangeKey(slot.repMin, slot.repMax)
   const warmups = exercise && gym ? generateWarmups(workingWeight, exercise, gym, unit) : []
@@ -84,7 +94,7 @@ function buildSlotSets(
       setType: 'working',
       weight: workingWeight,
       unit,
-      reps: slot.repMin,
+      reps: initialReps ?? slot.repMin,
       completed: false,
       completedAt: null,
     })
@@ -181,6 +191,7 @@ export interface StartSessionOptions {
   gym: GymProfile | undefined
   unit: Unit
   nowIso?: string
+  isEasyWeek?: boolean
 }
 
 export interface StartEmptySessionOptions {
@@ -217,6 +228,7 @@ function resolveSlotTarget(
   unit: Unit,
   beginner: boolean,
   rule: ProgressionRule = 'double',
+  isEasyWeek = false,
 ): SlotWeightResolution {
   let workingWeight: number | null
   let reasonSummary: string
@@ -247,7 +259,15 @@ function resolveSlotTarget(
     ex && gym && workingWeight !== null && (st ? !st.pendingResetConfirm : reasonSummary === HISTORY_REASON)
       ? breakRestart(workingWeight, gapDays, ex, gym, unit)
       : null
-  if (light) {
+  if (isEasyWeek) {
+    if (ex && gym && workingWeight !== null) {
+      const easy = easyWeekWeight(workingWeight, ex.loadMode, gym, unit, ex.equipment, ex.progressionCategory)
+      // Skip break-restart double-reduction when easy-week load is already lighter (or assisted).
+      workingWeight = light && ex.loadMode !== 'assisted' && light.weight < easy ? light.weight : easy
+    }
+    reasonSummary = EASY_WEEK_REASON
+    pendingResetWeight = null
+  } else if (light) {
     breakFromWeight = workingWeight!
     workingWeight = light.weight
     reasonSummary = light.reason
@@ -266,7 +286,7 @@ function resolveSlotTarget(
  * Starts a new active workout session (or resumes an existing one without clobbering logged sets).
  * When `routine` is null (first-visit sample Upper A), builds a real 5-lift session with the same history or light-start weights as a routine.
  */
-export async function startActiveSession({ routine, gym, unit, nowIso }: StartSessionOptions): Promise<ActiveSession> {
+export async function startActiveSession({ routine, gym, unit, nowIso, isEasyWeek }: StartSessionOptions): Promise<ActiveSession> {
   return db.transaction('rw', [db.activeSession, db.exercises, db.progressionState, db.settings, db.loggedSets, db.sessions], async () => {
     const existing = await db.activeSession.get('current')
     if (existing && Array.isArray(existing.slots) && (existing.slots.length > 0 || routine?.id === 'adhoc_empty')) {
@@ -274,13 +294,19 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
     }
     const startedAt = nowIso ?? new Date().toISOString()
 
-    const [exercises, states, beginner, rulesRow] = await Promise.all([
+    const [exercises, states, beginner, rulesRow, blockRow] = await Promise.all([
       db.exercises.toArray(),
       db.progressionState.toArray(),
       readStarterBeginner(),
       db.settings.get('progressionRules'),
+      db.settings.get('trainingBlock'),
     ])
     const progressionRules = cleanProgressionRules(rulesRow?.value)
+    const isQuickEmpty = routine?.id === 'adhoc_empty'
+    const easyWeek =
+      isEasyWeek !== undefined
+        ? isEasyWeek
+        : !isQuickEmpty && Boolean(getBlockStatus(cleanTrainingBlock(blockRow?.value), new Date(startedAt))?.isEasyWeek)
     const exById = new Map(exercises.map((e) => [e.id, e]))
     const stateByKey = new Map(states.map((st) => [st.stateKey, st]))
 
@@ -307,18 +333,22 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
         unit,
         beginner,
         ruleForLift(progressionRules, rawSlot.exerciseId),
+        easyWeek,
       )
+      const targetSets = easyWeek ? easyWeekSets(rawSlot.targetSets) : rawSlot.targetSets
+      const initialReps = easyWeek && isTimedLift(ex) ? easyWeekHoldSeconds(rawSlot.repMin) : undefined
 
       const sessionSlot: SessionSlot = {
         slotIndex,
         exerciseId: rawSlot.exerciseId,
         originalExerciseId: rawSlot.exerciseId,
-        targetSets: rawSlot.targetSets,
+        targetSets,
         repMin: rawSlot.repMin,
         repMax: rawSlot.repMax,
         restSeconds: rawSlot.restSeconds,
         ...(rawSlot.incrementOverrideKg !== undefined ? { incrementOverrideKg: rawSlot.incrementOverrideKg } : {}),
         isOffDayFrozen: false,
+        ...(easyWeek ? { isEasyWeek: true } : {}),
         reasonSummary: resolved.reasonSummary,
         pendingResetWeight: resolved.pendingResetWeight,
         tempRepMaxBonus: resolved.tempRepMaxBonus,
@@ -326,7 +356,7 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
         ...(rawSlot.supersetGroup !== undefined ? { supersetGroup: rawSlot.supersetGroup } : {}),
       }
       slots.push(sessionSlot)
-      draftSets.push(...buildSlotSets(slotIndex, rawSlot, ex, resolved.workingWeight, gym, unit))
+      draftSets.push(...buildSlotSets(slotIndex, { ...rawSlot, targetSets }, ex, resolved.workingWeight, gym, unit, initialReps))
     })
 
     const session: ActiveSession = {
@@ -335,6 +365,7 @@ export async function startActiveSession({ routine, gym, unit, nowIso }: StartSe
       routineSnapshotName: routine?.name ?? SAMPLE_TODAY.title,
       startedAt,
       isOffDayFrozen: false,
+      ...(easyWeek ? { isEasyWeek: true } : {}),
       restTimerEndAt: null,
       restDurationSeconds: 0,
       activeSlotIndex: 0,
@@ -561,6 +592,7 @@ export async function replaceSessionSlot(
       db.settings.get('progressionRules'),
     ])
     const progressionRules = cleanProgressionRules(rulesRow?.value)
+    const easyWeek = Boolean(current.isEasyWeek)
     const resolved = resolveSlotTarget(
       { exerciseId: newExerciseId, repMin: slot.repMin, repMax: slot.repMax },
       newEx,
@@ -571,12 +603,14 @@ export async function replaceSessionSlot(
       unit,
       beginner,
       ruleForLift(progressionRules, newExerciseId),
+      easyWeek,
     )
 
     const { breakFromWeight: _replaced, ...kept } = slot
     const updatedSlot: SessionSlot = {
       ...kept,
       exerciseId: newExerciseId,
+      ...(easyWeek ? { isEasyWeek: true } : {}),
       reasonSummary: resolved.reasonSummary,
       pendingResetWeight: resolved.pendingResetWeight,
       tempRepMaxBonus: resolved.tempRepMaxBonus,
@@ -586,7 +620,8 @@ export async function replaceSessionSlot(
 
     // Preserve any sets already logged before swapping, replace uncompleted sets for this slot.
     const keptSets = current.draftSets.filter((s) => s.slotIndex !== slotIndex || s.completed)
-    const freshSets = buildSlotSets(slotIndex, updatedSlot, newEx, resolved.workingWeight, gym, unit)
+    const initialReps = easyWeek && isTimedLift(newEx) ? easyWeekHoldSeconds(updatedSlot.repMin) : undefined
+    const freshSets = buildSlotSets(slotIndex, updatedSlot, newEx, resolved.workingWeight, gym, unit, initialReps)
     const completedInSlot = keptSets.filter((s) => s.slotIndex === slotIndex).length
     const adjustedFresh = freshSets.map((s, idx) => ({ ...s, setOrder: completedInSlot + idx + 1 }))
 
@@ -649,6 +684,8 @@ export async function addSessionSlot(
     ])
 
     const progressionRules = cleanProgressionRules(rulesRow?.value)
+    const easyWeek = Boolean(current.isEasyWeek)
+    const targetSets = easyWeek ? easyWeekSets(rawSlot.targetSets) : rawSlot.targetSets
     const resolved = resolveSlotTarget(
       rawSlot,
       ex,
@@ -659,22 +696,25 @@ export async function addSessionSlot(
       unit,
       beginner,
       ruleForLift(progressionRules, exerciseId),
+      easyWeek,
     )
     const sessionSlot: SessionSlot = {
       slotIndex,
       exerciseId,
       originalExerciseId: exerciseId,
-      targetSets: rawSlot.targetSets,
+      targetSets,
       repMin: rawSlot.repMin,
       repMax: rawSlot.repMax,
       restSeconds: rawSlot.restSeconds,
       isOffDayFrozen: false,
+      ...(easyWeek ? { isEasyWeek: true } : {}),
       reasonSummary: resolved.reasonSummary,
       pendingResetWeight: resolved.pendingResetWeight,
       tempRepMaxBonus: resolved.tempRepMaxBonus,
       ...(resolved.breakFromWeight !== undefined ? { breakFromWeight: resolved.breakFromWeight } : {}),
     }
-    const freshSets = buildSlotSets(slotIndex, rawSlot, ex, resolved.workingWeight, gym, unit)
+    const initialReps = easyWeek && isTimedLift(ex) ? easyWeekHoldSeconds(rawSlot.repMin) : undefined
+    const freshSets = buildSlotSets(slotIndex, { ...rawSlot, targetSets }, ex, resolved.workingWeight, gym, unit, initialReps)
     const next: ActiveSession = {
       ...current,
       slots: [...ordered, sessionSlot],
@@ -880,6 +920,7 @@ export async function finishActiveSession(notes = '', nowIso?: string): Promise<
         routineId: current.routineId,
         routineSnapshotName: current.routineSnapshotName,
         isOffDayFrozen: current.isOffDayFrozen,
+        ...(current.isEasyWeek ? { isEasyWeek: true } : {}),
         notes: notes.trim(),
         source: 'live',
       }
@@ -918,7 +959,7 @@ export async function finishActiveSession(notes = '', nowIso?: string): Promise<
       const stateByKey = new Map(prevStates.map((st) => [st.stateKey, st]))
       const updatedStates: ProgressionState[] = []
 
-      if (gym) {
+      if (gym && !current.isEasyWeek) {
         // Group logged sets by (exerciseId, repRangeKey) so swapped slots and split slots evaluate cleanly.
         const groups = new Map<string, { exerciseId: string; slot: SessionSlot; sets: LoggedSet[] }>()
         for (const ls of loggedSets) {

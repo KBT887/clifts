@@ -56,7 +56,8 @@ import type { NudgeRecord } from '../lib/nudges'
 import { cleanCoachStyle, type CoachStyle } from '../lib/coachStyle'
 import { cleanHeightCm, cleanHeightUnit, type HeightUnit } from '../lib/height'
 import { cleanProgressionRules, type ProgressionRule } from '../lib/progressionRules'
-export type { CoachStyle, HeightUnit, ProgressionRule }
+import { cleanTrainingBlock, type BlockLength, type TrainingBlock } from '../lib/trainingBlock'
+export type { BlockLength, CoachStyle, HeightUnit, ProgressionRule, TrainingBlock }
 
 export type UnitSystem = 'lb' | 'kg'
 export type ThemePref = 'dark' | 'light' | 'system'
@@ -105,6 +106,8 @@ export interface Settings {
   heightCm?: number | null
   /** Independent display/entry unit preference for height ('ft_in' | 'cm'). */
   heightUnit?: HeightUnit
+  /** Optional multi-week training block with a planned easy week; null means Off. */
+  trainingBlock?: TrainingBlock | null
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -132,6 +135,7 @@ export const DEFAULT_SETTINGS: Settings = {
   progressionRules: {}, // listed so updateSettings accepts the key
   heightCm: null, // listed so updateSettings accepts the key
   heightUnit: undefined, // listed so updateSettings accepts the key
+  trainingBlock: null, // listed so updateSettings accepts the key
 }
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024
@@ -146,6 +150,7 @@ export async function getSettings(): Promise<Settings> {
   out.coachStyle = cleanCoachStyle(out.coachStyle)
   out.heightCm = cleanHeightCm(out.heightCm)
   out.heightUnit = cleanHeightUnit(out.heightUnit)
+  out.trainingBlock = cleanTrainingBlock(out.trainingBlock)
   return out as unknown as Settings
 }
 
@@ -158,6 +163,11 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
       if (key === 'heightCm') {
         if (raw === null) return [{ key, value: null }]
         const cleaned = cleanHeightCm(raw)
+        return cleaned === null ? [] : [{ key, value: cleaned }]
+      }
+      if (key === 'trainingBlock') {
+        if (raw === null) return [{ key, value: null }]
+        const cleaned = cleanTrainingBlock(raw)
         return cleaned === null ? [] : [{ key, value: cleaned }]
       }
       const value =

@@ -90,6 +90,8 @@ export interface SessionSlot {
   /** Set when this workout starts lighter after a break: the target it was lowered from (session unit). */
   breakFromWeight?: number
   supersetGroup?: string
+  /** Set when started during a planned or overridden easy week. */
+  isEasyWeek?: boolean
 }
 export interface SwappedSlot {
   slotIndex: number
@@ -102,6 +104,7 @@ export interface ActiveSession {
   routineSnapshotName: string
   startedAt: string
   isOffDayFrozen: boolean
+  isEasyWeek?: boolean
   restTimerEndAt: string | null
   restDurationSeconds?: number
   activeSlotIndex?: number
@@ -117,6 +120,7 @@ export interface Session {
   routineId: string | null
   routineSnapshotName: string
   isOffDayFrozen: boolean
+  isEasyWeek?: boolean
   notes: string
   source: 'live' | 'strong_csv' | 'hevy_csv'
 }

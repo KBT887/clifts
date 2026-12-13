@@ -1,10 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { assignDay, listRoutines, useLive, type Routine } from '../db'
+import { assignDay, getSettings, listRoutines, updateSettings, useLive, type Routine, type TrainingBlock } from '../db'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
 import { UndoToast, type UndoAction, type UndoToastItem } from '../components/UndoToast'
 import { dayIndex } from '../lib/week'
+import { TrainingBlockCard } from './planner/TrainingBlockCard'
 import { FULL_DAY_NAMES, formatScheduleDays } from './routine/days'
 
 const RoutineEditor = lazy(() => import('./RoutineEditor').then((m) => ({ default: m.RoutineEditor })))
@@ -16,6 +17,8 @@ export interface PlannerProps {
   requireLegal: RequireLegal
   /** Opens the 4-step plan builder to build a new plan. */
   onOpenBuild: () => void
+  trainingBlock?: TrainingBlock | null
+  onChangeTrainingBlock?: (next: TrainingBlock | null) => void
 }
 
 type LoadResult<T> = { ok: true; data: T } | { ok: false; error: string }
@@ -29,7 +32,7 @@ function Chevron() {
 }
 
 /** Week planner: Monday to Sunday with the routine on each day, plus the list of routines to edit or add. */
-export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerProps) {
+export function Planner({ open, onClose, requireLegal, onOpenBuild, trainingBlock, onChangeTrainingBlock }: PlannerProps) {
   const [editingId, setEditingId] = useState<string | 'new' | null>(null)
   const [pickingDay, setPickingDay] = useState<number | null>(null)
   const [catalogOpen, setCatalogOpen] = useState(false)
@@ -56,6 +59,13 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerPro
       return { ok: false, error: e instanceof Error ? e.message : 'Could not load your routines.' }
     }
   }, [])
+
+  const storedBlock = useLive(() => getSettings().then((s) => s.trainingBlock ?? null, () => null), [])
+  const resolvedBlock = trainingBlock !== undefined ? trainingBlock : (storedBlock ?? null)
+  const handleBlockChange = (next: TrainingBlock | null) => {
+    if (onChangeTrainingBlock) onChangeTrainingBlock(next)
+    else void updateSettings({ trainingBlock: next })
+  }
 
   const today = dayIndex()
   const routines = routinesState?.ok ? routinesState.data : []
@@ -113,6 +123,8 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild }: PlannerPro
             </div>
           ) : (
             <>
+              <TrainingBlockCard trainingBlock={resolvedBlock} onChange={handleBlockChange} />
+
               <ul aria-label="Monday to Sunday schedule" className="mt-4 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
                 {FULL_DAY_NAMES.map((dayName, day) => {
                   const assigned = routines.find((r) => r.scheduleDays.includes(day)) ?? null
