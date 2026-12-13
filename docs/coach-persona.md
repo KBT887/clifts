@@ -74,7 +74,7 @@ The body shown on the muscle map and the coach chosen never change the advice.
 |---|---|---|---|
 | First run, name step | ready | They introduce themselves by name | Live |
 | First run, post-personalization spotlight | ready | Welcome by name and plan summary | Live |
-| Returning day (Day 2+, once per local day) | kit of the day | Warm returning greeting in today's rotating outfit (never re-introduces) | Live |
+| Fresh launch or new local time of day (morning / afternoon / evening / night) | kit of the day | Local time-of-day check-in greeting in today's rotating outfit (never re-introduces; suppressed during active workouts and deep links) | Live |
 | Plan ready | ready | A greeting by name, then two plan tips | Live; the tips are not yet spoken by the coach |
 | Workout tab, training day | kit of the day | One line about today's session: what it trains and how many lifts | Figure live; line to build |
 | Workout tab, rest day | rest | The next session and one recovery line | Figure live; line to build |

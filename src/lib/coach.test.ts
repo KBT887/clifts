@@ -25,17 +25,20 @@ import {
   defaultCoachStyleForExperience,
   FEMALE_KIT_COUNT,
   localDateKey,
+  localGreetingSlot,
+  localTimeOfDay,
   MALE_KIT_COUNT,
   nextCoachStyle,
   pickCoachForDate,
   pickKitNumberForDate,
-  readLastCoachGreetingDate,
+  readLastCoachGreetingSlot,
   resolveCoachStyle,
   shouldShowDailyCoachCheckin,
   weekCoachSchedule,
-  writeLastCoachGreetingDate,
+  writeLastCoachGreetingSlot,
   type CoachSex,
   type CoachStyle,
+  type TimeOfDay,
 } from './coach'
 
 const day = (offset: number) => new Date(2026, 11, 11 + offset)
@@ -300,10 +303,19 @@ describe('coaching style & voice system', () => {
 
 const REINTRO_RE = /welcome to c['’]?\s*lifts|i['’]?m\s+(theo|tess)|good to meet you/i
 
-describe('returning-day coach check-in gating and copy', () => {
-  it('formats local calendar dates as YYYY-MM-DD and safely reads/writes storage', () => {
+describe('time-of-day coach check-in gating and copy', () => {
+  it('classifies all 24 local hours into morning, afternoon, evening, and night slots and safely reads/writes session storage', () => {
     expect(localDateKey(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05')
     expect(localDateKey(new Date(2026, 11, 14, 8, 0))).toBe('2026-12-14')
+
+    for (let h = 0; h < 24; h++) {
+      const expected: TimeOfDay = h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 17 ? 'afternoon' : h >= 17 && h < 22 ? 'evening' : 'night'
+      expect(localTimeOfDay(new Date(2026, 11, 14, h, 30))).toBe(expected)
+    }
+    expect(localGreetingSlot(new Date(2026, 11, 14, 6, 30))).toBe('2026-12-14:morning')
+    expect(localGreetingSlot(new Date(2026, 11, 14, 14, 15))).toBe('2026-12-14:afternoon')
+    expect(localGreetingSlot(new Date(2026, 11, 14, 19, 45))).toBe('2026-12-14:evening')
+    expect(localGreetingSlot(new Date(2026, 11, 14, 23, 10))).toBe('2026-12-14:night')
 
     const map = new Map<string, string>()
     const memStorage = {
@@ -312,15 +324,15 @@ describe('returning-day coach check-in gating and copy', () => {
         map.set(k, v)
       },
     }
-    expect(readLastCoachGreetingDate(memStorage)).toBeNull()
-    writeLastCoachGreetingDate('bad-date', memStorage)
+    expect(readLastCoachGreetingSlot(memStorage)).toBeNull()
+    writeLastCoachGreetingSlot('2026-12-14', memStorage)
     expect(map.has(DAILY_COACH_STORAGE_KEY)).toBe(false)
-    writeLastCoachGreetingDate('2026-12-14', memStorage)
-    expect(readLastCoachGreetingDate(memStorage)).toBe('2026-12-14')
+    writeLastCoachGreetingSlot('2026-12-14:morning', memStorage)
+    expect(readLastCoachGreetingSlot(memStorage)).toBe('2026-12-14:morning')
 
     // Corrupted or throwing storage never crashes.
-    map.set(DAILY_COACH_STORAGE_KEY, 'not-a-date')
-    expect(readLastCoachGreetingDate(memStorage)).toBeNull()
+    map.set(DAILY_COACH_STORAGE_KEY, 'not-a-slot')
+    expect(readLastCoachGreetingSlot(memStorage)).toBeNull()
     const broken = {
       getItem: () => {
         throw new Error('blocked')
@@ -329,15 +341,14 @@ describe('returning-day coach check-in gating and copy', () => {
         throw new Error('blocked')
       },
     }
-    expect(readLastCoachGreetingDate(broken)).toBeNull()
-    expect(() => writeLastCoachGreetingDate('2026-12-14', broken)).not.toThrow()
+    expect(readLastCoachGreetingSlot(broken)).toBeNull()
+    expect(() => writeLastCoachGreetingSlot('2026-12-14:evening', broken)).not.toThrow()
   })
 
-  it('strictly enforces Day 2+ returning-day gating, date rollover, and non-annoying guardrails', () => {
+  it('greets on fresh app launch and time-of-day transitions while suppressing same-slot reloads and interruptions', () => {
     const base = {
-      todayKey: '2026-12-15',
-      lastGreetingDate: '2026-12-14',
-      firstBuilderDoneAt: new Date(2026, 11, 14, 10, 0).toISOString(),
+      currentSlot: '2026-12-15:morning',
+      lastGreetingSlot: null as string | null,
       hasPlan: true,
       showCoach: true,
       firstOpen: false,
@@ -345,25 +356,18 @@ describe('returning-day coach check-in gating and copy', () => {
       hasOverlayOrDeepLink: false,
     }
 
-    // Day 2 after Day 1 onboarding -> shows!
+    // Fresh launch (sessionStorage cleared after quitting app) -> greets!
     expect(shouldShowDailyCoachCheckin(base)).toBe(true)
-    // Same day reload -> suppressed!
-    expect(shouldShowDailyCoachCheckin({ ...base, lastGreetingDate: '2026-12-15' })).toBe(false)
-    // Day 3 rollover -> shows again!
-    expect(shouldShowDailyCoachCheckin({ ...base, todayKey: '2026-12-16', lastGreetingDate: '2026-12-15' })).toBe(true)
-    // Day 1 (onboarding open) -> suppressed!
+    // Same session + same time-of-day reload -> suppressed!
+    expect(shouldShowDailyCoachCheckin({ ...base, lastGreetingSlot: '2026-12-15:morning' })).toBe(false)
+    // Same day, new local time-of-day window (morning -> afternoon / evening / night) -> greets!
+    expect(shouldShowDailyCoachCheckin({ ...base, currentSlot: '2026-12-15:afternoon', lastGreetingSlot: '2026-12-15:morning' })).toBe(true)
+    expect(shouldShowDailyCoachCheckin({ ...base, currentSlot: '2026-12-15:evening', lastGreetingSlot: '2026-12-15:afternoon' })).toBe(true)
+    expect(shouldShowDailyCoachCheckin({ ...base, currentSlot: '2026-12-15:night', lastGreetingSlot: '2026-12-15:evening' })).toBe(true)
+    // Next calendar day -> greets!
+    expect(shouldShowDailyCoachCheckin({ ...base, currentSlot: '2026-12-16:morning', lastGreetingSlot: '2026-12-15:night' })).toBe(true)
+    // First open onboarding -> suppressed!
     expect(shouldShowDailyCoachCheckin({ ...base, firstOpen: true })).toBe(false)
-    // Day 1 with empty storage but firstBuilderDoneAt today -> suppressed!
-    expect(
-      shouldShowDailyCoachCheckin({
-        ...base,
-        todayKey: '2026-12-14',
-        lastGreetingDate: null,
-        firstBuilderDoneAt: new Date(2026, 11, 14, 9, 30).toISOString(),
-      }),
-    ).toBe(false)
-    // Upgrading returning user from yesterday (no localStorage stamp yet) -> shows!
-    expect(shouldShowDailyCoachCheckin({ ...base, lastGreetingDate: null })).toBe(true)
     // No saved plan -> suppressed!
     expect(shouldShowDailyCoachCheckin({ ...base, hasPlan: false })).toBe(false)
     // Coach hidden in settings -> suppressed!
@@ -394,57 +398,77 @@ describe('returning-day coach check-in gating and copy', () => {
     }
   })
 
-  it('builds warm returning-day training and rest copy across all coach × style × day variants without re-introducing the coach or banned words', () => {
-    for (const sex of SEXES) {
-      for (const style of STYLES) {
-        for (const firstName of ['Kelvin', '']) {
-          for (const dayNumber of [100, 101, 102]) {
-            for (const isEasyWeek of [false, true]) {
-              const training = dailyCoachCopy({
+  it('builds natural time-of-day training and rest copy across all 4 periods × coach × style without re-intro or banned words', () => {
+    const periods: readonly TimeOfDay[] = ['morning', 'afternoon', 'evening', 'night']
+    const expectedTrainTop: Record<TimeOfDay, RegExp> = {
+      morning: /^Good morning/,
+      afternoon: /^Good afternoon/,
+      evening: /^Good evening/,
+      night: /^Late session/,
+    }
+    const expectedRestTop: Record<TimeOfDay, RegExp> = {
+      morning: /^Good morning/,
+      afternoon: /^Good afternoon/,
+      evening: /^Good evening/,
+      night: /^Rest up tonight/,
+    }
+
+    for (const timeOfDay of periods) {
+      for (const sex of SEXES) {
+        for (const style of STYLES) {
+          for (const firstName of ['Kelvin', '']) {
+            for (const dayNumber of [100, 101]) {
+              for (const isEasyWeek of [false, true]) {
+                const training = dailyCoachCopy({
+                  sex,
+                  style,
+                  firstName,
+                  timeOfDay,
+                  dayNumber,
+                  dayName: 'Tuesday',
+                  routineName: 'Upper B',
+                  liftCount: 5,
+                  totalSets: 16,
+                  isEasyWeek,
+                })
+                expect(training.speaker).toBe(COACH_NAMES[sex])
+                expect(training.greetingTop).toMatch(expectedTrainTop[timeOfDay])
+                expect(training.primaryCta).toBe('Start workout')
+                expect(training.secondaryCta).toBe("See today's workout")
+                expect(training.lead).toContain('Upper B')
+                expect(training.lead).toContain('5 lifts')
+                if (isEasyWeek) expect(training.badge).toMatch(/^Easy week · /)
+                if (firstName) expect(`${training.greetingTop} ${training.greetingBottom}`).toContain(firstName)
+                for (const field of Object.values(training)) {
+                  if (typeof field !== 'string') continue
+                  expect(field).not.toMatch(BANNED_RE)
+                  expect(field).not.toMatch(REINTRO_RE)
+                }
+              }
+
+              const rest = dailyCoachCopy({
                 sex,
                 style,
                 firstName,
+                timeOfDay,
                 dayNumber,
-                dayName: 'Tuesday',
-                routineName: 'Upper B',
-                liftCount: 5,
-                totalSets: 16,
-                isEasyWeek,
+                dayName: 'Wednesday',
+                routineName: null,
+                nextName: 'Lower B',
+                nextDay: 'Thursday',
               })
-              expect(training.speaker).toBe(COACH_NAMES[sex])
-              expect(training.primaryCta).toBe('Start workout')
-              expect(training.secondaryCta).toBe("See today's workout")
-              expect(training.lead).toContain('Upper B')
-              expect(training.lead).toContain('5 lifts')
-              if (isEasyWeek) expect(training.badge).toBe('Easy week check-in')
-              if (firstName) expect(`${training.greetingTop} ${training.greetingBottom}`).toContain(firstName)
-              for (const field of Object.values(training)) {
+              expect(rest.badge).toMatch(/^Rest day · /)
+              expect(rest.greetingTop).toMatch(expectedRestTop[timeOfDay])
+              expect(rest.primaryCta).toBe('Go to Today')
+              expect(rest.secondaryCta).toBeNull()
+              expect(rest.lead).toContain('Lower B')
+              expect(rest.lead).toContain('Thursday')
+              if (firstName) expect(rest.greetingTop).toContain(firstName)
+              for (const field of Object.values(rest)) {
                 if (typeof field !== 'string') continue
                 expect(field).not.toMatch(BANNED_RE)
                 expect(field).not.toMatch(REINTRO_RE)
               }
-            }
-
-            const rest = dailyCoachCopy({
-              sex,
-              style,
-              firstName,
-              dayNumber,
-              dayName: 'Wednesday',
-              routineName: null,
-              nextName: 'Lower B',
-              nextDay: 'Thursday',
-            })
-            expect(rest.badge).toBe('Rest day check-in')
-            expect(rest.primaryCta).toBe('Go to Today')
-            expect(rest.secondaryCta).toBeNull()
-            expect(rest.lead).toContain('Lower B')
-            expect(rest.lead).toContain('Thursday')
-            if (firstName) expect(rest.greetingTop).toContain(firstName)
-            for (const field of Object.values(rest)) {
-              if (typeof field !== 'string') continue
-              expect(field).not.toMatch(BANNED_RE)
-              expect(field).not.toMatch(REINTRO_RE)
             }
           }
         }

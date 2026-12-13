@@ -6,7 +6,7 @@ import { Sheet } from '../../components/Sheet'
 import { getCoachKit } from '../../data/coachKits'
 import type { Routine } from '../../db/schema'
 import type { CoachChoice, CoachStyle, TrainingBlock } from '../../db/settings'
-import { coachAssetFor, coachStyleLabel, localDateKey, localDayNumber, type CoachSex } from '../../lib/coach'
+import { coachAssetFor, coachStyleLabel, localDayNumber, localGreetingSlot, localTimeOfDay, type CoachSex } from '../../lib/coach'
 import { easyWeekSets, getBlockStatus } from '../../lib/trainingBlock'
 import { dayIndex } from '../../lib/week'
 import { estimateMinutes, FULL_DAY_NAMES, nextTrainingDay, todayRoutine } from '../today/helpers'
@@ -83,6 +83,7 @@ export function DailyCoachCheckin({
         sex: asset.sex,
         style: coachStyle,
         firstName,
+        timeOfDay: localTimeOfDay(date),
         dayNumber: localDayNumber(date),
         dayName: FULL_DAY_NAMES[todayIdx],
         routineName: scheduled?.name ?? null,
@@ -118,7 +119,7 @@ export function DailyCoachCheckin({
       >
         <div className="flex-1 pb-4">
           <CoachSpotlight
-            key={open ? localDateKey(date) : 'closed'}
+            key={open ? localGreetingSlot(date) : 'closed'}
             labelledBy="daily-checkin-heading"
             badge={copy.badge}
             tag={`${copy.speaker} · ${coachStyleLabel(coachStyle)}`}

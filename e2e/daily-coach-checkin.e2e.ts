@@ -78,36 +78,63 @@ async function completeOnboarding(page: Page, { name, coach }: { name: string; c
   await expect(dialog).toBeHidden()
 }
 
-test('Day 1 onboarding -> Day 2 returning check-in in new outfit -> same-day reload suppressed -> Day 3 rest check-in in another new outfit', async ({ page }) => {
+test('Quit/relaunch greets for local time of day (morning -> afternoon -> evening), same-slot reload stays quiet, and Day 2/3 rotate outfits', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 
-  // Day 1: Monday 2026-12-14
+  // Day 1 morning: Monday 2026-12-14 09:00
   await page.clock.install({ time: new Date('2026-12-14T09:00:00') })
   await page.goto('/')
   await completeOnboarding(page, { name: 'Kelvin', coach: 'Theo' })
 
-  // Day 1 Today shows Theo's Day 1 kit + visible gymbuddies.online link; NO daily check-in on Day 1.
+  // Right after onboarding in the same morning session -> Today cleanly, NO duplicate check-in.
   await expect(page.getByTestId('daily-coach-checkin')).toHaveCount(0)
   const day1Asset = await page.getByTestId('today-coach').getAttribute('data-coach-asset')
   expect(day1Asset).toMatch(/^m-kit[1-8]$/)
   await assertCleanGymbuddiesLink(page.getByTestId('today-kit-link'))
   await expect(page.getByTestId('today-kit-link')).toContainText('gymbuddies.online')
 
-  // Same-day reload on Day 1 must NOT trigger the returning-day check-in.
-  await page.clock.setFixedTime(new Date('2026-12-14T16:30:00'))
+  // Same-session, same-slot reload (10:15 still morning) must NOT re-trigger the check-in.
+  await page.clock.setFixedTime(new Date('2026-12-14T10:15:00'))
   await page.reload()
   await expect(page.getByTestId('today-coach')).toBeVisible()
   await expect(page.getByTestId('daily-coach-checkin')).toHaveCount(0)
 
-  // Day 2: Tuesday 2026-12-15 (scheduled training day on 4-day Upper/Lower)
+  // Quitting the app and coming back in (fresh launch clears sessionStorage) -> Theo greets for local Morning!
+  await page.evaluate(() => sessionStorage.clear())
+  await page.reload()
+  const checkinDialog = page.getByRole('dialog', { name: 'Daily check-in' })
+  const checkin = checkinDialog.getByTestId('daily-coach-checkin')
+  await expect(checkin).toBeVisible()
+  await expect(checkin).toContainText('Morning check-in')
+  await expect(checkin.getByTestId('daily-checkin-heading')).toContainText('Good morning, Kelvin.')
+  await checkin.getByRole('button', { name: "See today's workout" }).click()
+  await expect(checkin).toBeHidden()
+
+  // Same day Afternoon (14:30) -> new time-of-day window greets "Good afternoon, Kelvin."!
+  await page.clock.setFixedTime(new Date('2026-12-14T14:30:00'))
+  await page.reload()
+  await expect(checkin).toBeVisible()
+  await expect(checkin).toContainText('Afternoon check-in')
+  await expect(checkin.getByTestId('daily-checkin-heading')).toContainText('Good afternoon, Kelvin.')
+  await checkin.getByRole('button', { name: "See today's workout" }).click()
+  await expect(checkin).toBeHidden()
+
+  // Same day Evening (19:15) -> greets "Good evening, Kelvin."!
+  await page.clock.setFixedTime(new Date('2026-12-14T19:15:00'))
+  await page.reload()
+  await expect(checkin).toBeVisible()
+  await expect(checkin).toContainText('Evening check-in')
+  await expect(checkin.getByTestId('daily-checkin-heading')).toContainText('Good evening, Kelvin.')
+  await checkin.getByRole('button', { name: "See today's workout" }).click()
+  await expect(checkin).toBeHidden()
+
+  // Day 2 morning: Tuesday 2026-12-15 09:00 -> new rotating Day 2 outfit!
   await page.clock.setFixedTime(new Date('2026-12-15T09:00:00'))
   await page.reload()
 
-  const checkinDialog = page.getByRole('dialog', { name: 'Daily check-in' })
-  const checkin = checkinDialog.getByTestId('daily-coach-checkin')
   await expect(checkin).toBeVisible()
   const day2Img = checkin.locator('img[data-coach-asset]')
   await expect(day2Img).toBeVisible()
@@ -116,10 +143,10 @@ test('Day 1 onboarding -> Day 2 returning check-in in new outfit -> same-day rel
   expect(day2Asset).not.toBe(day1Asset)
   await expect.poll(() => day2Img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
 
-  // Warm returning greeting for Kelvin, zero stranger re-introduction.
+  // Warm time-of-day greeting for Kelvin, zero stranger re-introduction.
   const headingText = await checkin.getByTestId('daily-checkin-heading').innerText()
   const lineText = await checkin.getByTestId('daily-checkin-line').innerText()
-  expect(`${headingText} ${lineText}`).toContain('Kelvin')
+  expect(headingText).toContain('Good morning, Kelvin.')
   expect(`${headingText} ${lineText}`).not.toMatch(/welcome to c['’]?\s*lifts|i['’]?m theo/i)
   await expect(checkin).toContainText('Theo')
   await expect(checkin.getByTestId('daily-checkin-disclosure')).toHaveText('Theo is an invented coach with scripted tips.')
@@ -137,13 +164,13 @@ test('Day 1 onboarding -> Day 2 returning check-in in new outfit -> same-day rel
   await expect(checkin).toBeHidden()
   await expect(page.getByTestId('today-coach')).toHaveAttribute('data-coach-asset', day2Asset!)
 
-  // Reloading later on Day 2 must NOT re-show the check-in.
-  await page.clock.setFixedTime(new Date('2026-12-15T19:00:00'))
+  // Reloading later in the SAME morning slot (11:00) must NOT re-show the check-in.
+  await page.clock.setFixedTime(new Date('2026-12-15T11:00:00'))
   await page.reload()
   await expect(page.getByTestId('today-coach')).toBeVisible()
   await expect(page.getByTestId('daily-coach-checkin')).toHaveCount(0)
 
-  // Day 3: Wednesday 2026-12-16 (Rest day on 4-day Upper/Lower) -> new Day 3 outfit + recovery greeting!
+  // Day 3 morning: Wednesday 2026-12-16 09:00 (Rest day on 4-day Upper/Lower) -> new Day 3 outfit + recovery greeting!
   await page.clock.setFixedTime(new Date('2026-12-16T09:00:00'))
   await page.reload()
 
@@ -151,7 +178,8 @@ test('Day 1 onboarding -> Day 2 returning check-in in new outfit -> same-day rel
   const day3Asset = await checkin.locator('img[data-coach-asset]').getAttribute('data-coach-asset')
   expect(day3Asset).toMatch(/^m-kit[1-8]$/)
   expect(day3Asset).not.toBe(day2Asset)
-  await expect(checkin).toContainText('Rest day check-in')
+  await expect(checkin).toContainText('Rest day · Morning')
+  await expect(checkin.getByTestId('daily-checkin-heading')).toContainText('Good morning, Kelvin.')
   await expect(checkin.getByRole('button', { name: 'Go to Today' })).toBeVisible()
   await assertCleanGymbuddiesLink(checkin.getByTestId('daily-checkin-kit-link'))
   await assertNoOverflow(page, checkinDialog)
@@ -162,6 +190,36 @@ test('Day 1 onboarding -> Day 2 returning check-in in new outfit -> same-day rel
   await assertCleanGymbuddiesLink(page.getByTestId('today-kit-link'))
 
   expect(errors).toEqual([])
+})
+
+test('Time-of-day greeting adapts automatically to the user location timezone for the exact same UTC instant', async ({ browser }) => {
+  // Exact same UTC instant: 2026-12-14T13:30:00Z
+  // - In America/Toronto (UTC-5): 08:30 AM -> "Good morning"
+  // - In Asia/Tokyo (UTC+9):      22:30 PM -> "Late session"
+  // - In Europe/London (UTC+0):   13:30 PM -> "Good afternoon"
+  const utcInstant = Date.parse('2026-12-14T13:30:00Z')
+
+  for (const [tz, expected] of [
+    ['America/Toronto', 'Good morning, Kelvin.'],
+    ['Europe/London', 'Good afternoon, Kelvin.'],
+    ['Asia/Tokyo', 'Late session, Kelvin?'],
+  ] as const) {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      timezoneId: tz,
+    })
+    const page = await context.newPage()
+    await page.clock.install({ time: utcInstant })
+    await page.goto('/')
+    await completeOnboarding(page, { name: 'Kelvin', coach: 'Theo' })
+    // Simulate quitting and relaunching in that user's timezone.
+    await page.evaluate(() => sessionStorage.clear())
+    await page.reload()
+    const checkin = page.getByTestId('daily-coach-checkin')
+    await expect(checkin).toBeVisible()
+    await expect(checkin.getByTestId('daily-checkin-heading')).toContainText(expected)
+    await context.close()
+  }
 })
 
 test('Returning-day check-in honors Tess choice, is suppressed by active workout, deep links, and showCoach: false, and hides kit links when coach is off', async ({ page }) => {
