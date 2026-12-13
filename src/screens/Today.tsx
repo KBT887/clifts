@@ -35,6 +35,7 @@ const TodayKitCredit = lazy(() => import('../components/CoachKitCredit').then((m
 const TodayNote = lazy(() => import('../components/TodayNote').then((m) => ({ default: m.TodayNote })))
 const BuildTodaySheet = lazy(() => import('./today/BuildTodaySheet').then((m) => ({ default: m.BuildTodaySheet })))
 const RestDayBriefing = lazy(() => import('./today/RestDayBriefing').then((m) => ({ default: m.RestDayBriefing })))
+const UpdateBanner = lazy(() => import('../components/UpdateBanner').then((m) => ({ default: m.UpdateBanner })))
 
 const dateLabel = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
@@ -229,6 +230,10 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
       </header>
 
       {hasPlan && trainingDays && <WeekStrip todayIndex={todayIdx} trainingDays={trainingDays} onOpenPlan={onOpenPlan} />}
+
+      <Suspense fallback={null}>
+        <UpdateBanner suppressed={activeLoggedCount > 0} />
+      </Suspense>
 
       {activeSession && activeLoggedCount > 0 && onResumeWorkout && (
         <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border-[1.5px] border-line-strong bg-surface px-4 py-3">
