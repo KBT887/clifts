@@ -41,6 +41,8 @@ import {
   type TuningKey,
 } from '../lib/matcher'
 import { cleanHidden } from './live/hiddenSwaps'
+import { CoachWelcome } from './onboarding/CoachWelcome'
+import { coachWelcomeCopy } from './onboarding/coachWelcomeCopy'
 import { FigureStep } from './onboarding/FigureStep'
 import { GoalStep } from './onboarding/GoalStep'
 import { PlanPreview } from './onboarding/PlanPreview'
@@ -84,8 +86,14 @@ export interface OnboardingProps {
   onSaved: () => void
 }
 
-type View = 'survey' | 'plan'
+type View = 'survey' | 'welcome' | 'plan'
 type PlanResult = { ok: true; plan: MatchedPlan } | { ok: false }
+
+const ONBOARDING_COACH_CHOICES: readonly [CoachChoice, string][] = [
+  ['male', 'Theo'],
+  ['both', 'Both'],
+  ['female', 'Tess'],
+]
 
 function GymIcon({ id, name }: { id: string; name: string }) {
   const key = `${id} ${name}`.toLowerCase()
@@ -153,6 +161,7 @@ function OnboardingContent({
   const [bodyFigure, setBodyFigure] = useState<BodyFigure | null>(null)
   const figureTouchedRef = useRef(false)
   const [coachPref, setCoachPref] = useState<{ choice: CoachChoice; show: boolean; explicitStyle?: CoachStyle }>({ choice: 'both', show: true })
+  const coachChoiceTouchedRef = useRef(false)
   const [firstName, setFirstName] = useState('')
   const nameTouchedRef = useRef(false)
 
@@ -227,11 +236,11 @@ function OnboardingContent({
         if (settings.firstName && !nameTouchedRef.current) {
           setFirstName(settings.firstName)
         }
-        setCoachPref({
-          choice: settings.coachChoice ?? 'both',
+        setCoachPref((prev) => ({
+          choice: coachChoiceTouchedRef.current ? prev.choice : (settings.coachChoice ?? 'both'),
           show: settings.showCoach !== false,
           explicitStyle: cleanCoachStyle(settings.coachStyle),
-        })
+        }))
         const savedFigure = parseBodyFigure(settings.bodyFigure)
         // Fresh installs default to 'mixed' in DEFAULT_SETTINGS; only preselect if the user already chose a figure or saved a plan.
         if (savedFigure && !figureTouchedRef.current && (settings.onboardingProfile || savedFigure !== 'mixed')) {
@@ -311,7 +320,7 @@ function OnboardingContent({
   )
 
   const planResult: PlanResult | null = useMemo(() => {
-    if (view !== 'plan' || answers.days === null || answers.goal === null || !selectedGym) return null
+    if ((view !== 'plan' && view !== 'welcome') || answers.days === null || answers.goal === null || !selectedGym) return null
     try {
       const plan = matchRoutine(buildMatchInput(answers.days, answers.goal, selectedGym.equipmentIds, tuning, hiddenIds))
       return { ok: true, plan }
@@ -366,6 +375,10 @@ function OnboardingContent({
     figureTouchedRef.current = true
     setBodyFigure(figure)
     void updateSettings({ bodyFigure: figure }).catch(() => {})
+  }
+  const selectCoachChoice = (choice: CoachChoice) => {
+    coachChoiceTouchedRef.current = true
+    setCoachPref((prev) => ({ ...prev, choice }))
   }
   const toggleTuning = (key: TuningKey) => {
     tuningTouchedRef.current = true
@@ -457,7 +470,7 @@ function OnboardingContent({
       setStepIndex((i) => i + 1)
     } else {
       setSaveError(null)
-      setView('plan')
+      setView(coachPref.show ? 'welcome' : 'plan')
     }
   }
 
@@ -466,6 +479,18 @@ function OnboardingContent({
       setDir('back')
       setStepIndex((i) => i - 1)
     }
+  }
+
+  const handleBackFromWelcome = () => {
+    setDir('back')
+    setSaveError(null)
+    setView('survey')
+  }
+
+  const handleContinueFromWelcome = () => {
+    setDir('next')
+    setSaveError(null)
+    setView('plan')
   }
 
   const handleBackFromPlan = () => {
@@ -519,6 +544,7 @@ function OnboardingContent({
           await replacePlan(plan.days, profile)
           const prefPatch: Partial<Settings> = {}
           if (cleanedName) prefPatch.firstName = cleanedName
+          if (coachChoiceTouchedRef.current) prefPatch.coachChoice = coachPref.choice
           if (!coachPref.explicitStyle) prefPatch.coachStyle = defaultCoachStyleForExperience(answers.experience)
           if (saveWeightUnit) prefPatch.unitSystem = unitToSave
           if (saveHeightUnit) prefPatch.heightUnit = heightUnitToSave
@@ -550,9 +576,16 @@ function OnboardingContent({
   }
 
   const nextLabel =
-    currentStep.id === 'gym' ? 'Next \u00b7 Personalize' : currentStep.id === 'name' ? 'See my plan' : 'Next'
+    currentStep.id === 'gym'
+      ? 'Next \u00b7 Personalize'
+      : currentStep.id === 'name'
+        ? coachPref.show
+          ? 'Continue'
+          : 'See my plan'
+        : 'Next'
   const showTopSkip = currentStep.phase === 'personalize'
   const activeCoachStyle = coachPref.explicitStyle ?? defaultCoachStyleForExperience(answers.experience)
+  const welcomeDisclosure = coachWelcomeCopy(coachPref.choice, cleanFirstName(firstName)).disclosure
 
   return (
     <>
@@ -811,10 +844,55 @@ function OnboardingContent({
                     placeholder="First name"
                     className="stat-well mt-1 h-14 w-full rounded-2xl px-4 t-body text-ink placeholder:text-muted/60 focus:outline-none"
                   />
+                  {coachPref.show && (
+                    <div className="mt-2">
+                      <p className="text-[11.5px] font-bold uppercase tracking-[0.07em] text-muted">
+                        Choose your coach
+                      </p>
+                      <div
+                        role="group"
+                        aria-label="Choose your coach"
+                        className="mt-2 grid grid-cols-3 gap-2"
+                      >
+                        {ONBOARDING_COACH_CHOICES.map(([id, label]) => {
+                          const selected = coachPref.choice === id
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => selectCoachChoice(id)}
+                              className={`press onb-card flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-2.5 text-center ${
+                                selected ? 'onb-card-selected' : ''
+                              }`}
+                            >
+                              {id === 'both' ? (
+                                <CoachDuoAvatar pose="ready" size={36} ringClass="ring-surface" />
+                              ) : (
+                                <CoachAvatar choice={id} pose="ready" size={36} />
+                              )}
+                              <span className="text-[13px] font-bold text-ink">{label}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
                   <p className="t-small text-muted">{COACH_DISCLOSURE}</p>
                 </form>
               )}
             </>
+          ) : view === 'welcome' ? (
+            <CoachWelcome
+              choice={coachPref.choice}
+              onChangeChoice={selectCoachChoice}
+              firstName={cleanFirstName(firstName)}
+              coachStyle={activeCoachStyle}
+              daysPerWeek={answers.days ?? DAY_OPTIONS[0]}
+              goalIntent={goalIntent}
+              gymName={selectedGym?.name ?? ''}
+              templateName={planResult?.ok ? planResult.plan.templateName : null}
+            />
           ) : (
             <PlanPreview
               plan={planResult?.ok ? planResult.plan : null}
@@ -861,6 +939,20 @@ function OnboardingContent({
                 </div>
               </div>
             )
+          ) : view === 'welcome' ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex gap-3">
+                <Button variant="small" className="h-14 min-w-[104px] shrink-0" onClick={handleBackFromWelcome}>
+                  Back
+                </Button>
+                <div className="min-w-0 flex-1">
+                  <Button onClick={handleContinueFromWelcome}>
+                    See my plan
+                  </Button>
+                </div>
+              </div>
+              <p className="text-center text-[11.5px] leading-[15px] text-muted">{welcomeDisclosure}</p>
+            </div>
           ) : !planResult?.ok ? (
             <Button variant="secondary" onClick={handleBackFromPlan}>
               Back

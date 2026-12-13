@@ -53,6 +53,7 @@ test('Strong CSV import from Settings: gate, unit, mapping, import, targets for 
   await build.getByRole('button', { name: 'Male', exact: true }).click()
   await build.getByRole('button', { name: 'Next' }).click()
   await build.getByRole('button', { name: 'Next' }).click()
+  await build.getByRole('button', { name: 'Continue' }).click()
   await build.getByRole('button', { name: 'See my plan' }).click()
   await build.getByRole('button', { name: 'Save this plan' }).click()
   await acceptGate(page)

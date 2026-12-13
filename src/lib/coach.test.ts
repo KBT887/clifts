@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { APPAREL_PARTNER, FEMALE_COACH_KITS, getCoachKit, MALE_COACH_KITS } from '../data/coachKits'
+import { coachWelcomeCopy } from '../screens/onboarding/coachWelcomeCopy'
 import {
   cleanCoachStyle,
   COACH_DISCLOSURE,
@@ -103,6 +104,38 @@ describe('coach names and intro', () => {
     expect(coachIntroLine('female', '')).toBe("I'm Tess. I'll be coaching you.")
     expect(coachIntroLine('both', 'Kelvin')).toBe("Good to meet you, Kelvin. I'm Theo, this is Tess. We take turns coaching you.")
     expect(coachIntroLine('female', 'Kelvin')).toBe("Good to meet you, Kelvin. I'm Tess. I'll be coaching you.")
+  })
+
+  it('builds full-screen post-personalization coach welcome copy for Theo, Tess, and Both (named and unnamed)', () => {
+    const tessNamed = coachWelcomeCopy('female', 'Kelvin', '4-day Upper / Lower', 'Commercial Gym')
+    expect(tessNamed).toEqual({
+      badge: 'Your coach',
+      speaker: 'Tess',
+      greetingTop: 'Hi Kelvin,',
+      greetingBottom: "welcome to C' Lifts.",
+      leadPrefix: "I'm Tess.",
+      leadBody: "I'll be your coach throughout your journey. Your 4-day Upper / Lower plan is matched to Commercial Gym.",
+      disclosure: 'Tess is an invented coach with scripted tips.',
+    })
+
+    const theoUnnamed = coachWelcomeCopy('male', '', '3-day Full Body', 'Home Gym')
+    expect(theoUnnamed.greetingTop).toBe('Welcome to')
+    expect(theoUnnamed.greetingBottom).toBe("C' Lifts.")
+    expect(theoUnnamed.leadPrefix).toBe("I'm Theo.")
+    expect(theoUnnamed.disclosure).toBe('Theo is an invented coach with scripted tips.')
+
+    const bothNamed = coachWelcomeCopy('both', 'Sam', '4-day Upper / Lower', 'Commercial Gym')
+    expect(bothNamed.badge).toBe('Your coaches')
+    expect(bothNamed.speaker).toBe('Theo & Tess')
+    expect(bothNamed.leadPrefix).toBe("We're Theo and Tess.")
+    expect(bothNamed.leadBody).toContain('take turns coaching you throughout your journey')
+    expect(bothNamed.disclosure).toBe('Theo and Tess are invented coaches with scripted tips.')
+
+    for (const c of [tessNamed, theoUnnamed, bothNamed]) {
+      for (const field of Object.values(c)) {
+        expect(field).not.toMatch(BANNED_RE)
+      }
+    }
   })
 })
 

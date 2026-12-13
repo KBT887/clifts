@@ -1379,3 +1379,56 @@ dialog.sheet:has(.welcome-screen[data-intro='run']) .sheet-head {
     opacity: 1;
   }
 }
+
+/* Post-personalization Coach Welcome (Direction 2: Editorial Briefing Spotlight). */
+.coach-spotlight-hero {
+  background-color: #202327;
+  background-image: radial-gradient(circle at 50% 34%, #464b54 0%, #23262b 62%, #181a1d 100%);
+  border: 1px solid rgb(255 255 255 / 0.10);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 10px 26px rgb(0 0 0 / 0.34);
+}
+[data-theme="light"] .coach-spotlight-hero {
+  background-color: #e3e5e1;
+  background-image: radial-gradient(circle at 50% 34%, #ffffff 0%, #e5e7e3 58%, #d6d9d4 100%);
+  border-color: rgb(26 27 29 / 0.10);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 10px 22px rgb(26 27 29 / 0.08);
+}
+.coach-spotlight-fade {
+  background: linear-gradient(180deg, transparent 0%, var(--bg-canvas) 100%);
+}
+.coach-spotlight-tag {
+  background-color: rgb(26 28 32 / 0.78);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #ededea;
+}
+[data-theme="light"] .coach-spotlight-tag {
+  background-color: rgb(246 246 244 / 0.84);
+  border-color: rgb(26 27 29 / 0.12);
+  color: #1a1b1d;
+}
+.coach-welcome-hero-in {
+  animation: coach-welcome-hero-in 240ms var(--ease-out) backwards;
+}
+.coach-welcome-card-in {
+  animation: coach-welcome-card-in 240ms var(--ease-out) 60ms backwards;
+}
+@keyframes coach-welcome-hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+@keyframes coach-welcome-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-welcome-hero-in,
+  .coach-welcome-card-in {
+    animation: coach-voice-fade 150ms linear 0ms backwards;
+  }
+}

@@ -289,6 +289,9 @@ test('7-step two-phase plan builder picks body figure, previews target muscles, 
   await expect(dialog.getByText('Personalize · 3 of 3')).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'What should your coach call you?' })).toBeVisible()
   await dialog.getByPlaceholder('First name').fill('Sam')
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await expect(dialog.getByTestId('coach-welcome-screen')).toBeVisible()
+  await expect(dialog.getByTestId('coach-welcome-heading')).toContainText("Hi Sam,")
   await dialog.getByRole('button', { name: 'See my plan' }).click()
 
   // Preview works before legal acceptance, shows target muscles, renders cleanly with no raw escapes, and lets schedule chips re-tune live.

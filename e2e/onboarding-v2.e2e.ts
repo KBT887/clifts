@@ -116,9 +116,28 @@ test('7-step flow with Showcase B muscle map, mixed lb + cm stats, Plan Preview 
   await assertNoOverflow(page, dialog)
   await dialog.getByRole('button', { name: 'Next' }).click()
 
-  // Part 2 · 3 of 3: Name & Coaches Editorial Briefing.
+  // Part 2 · 3 of 3: Name & Choose your coach -> Direction 2 Editorial Briefing Spotlight welcome.
   await expect(dialog.getByText('Personalize · 3 of 3')).toBeVisible()
   await dialog.getByPlaceholder('First name').fill('Kelvin')
+  await dialog.getByRole('group', { name: 'Choose your coach' }).getByRole('button', { name: 'Tess', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+
+  // Full-screen Coach Welcome greets Kelvin by name with Tess, personalized recap chips, and live coach switcher.
+  const welcome = dialog.getByTestId('coach-welcome-screen')
+  await expect(welcome).toBeVisible()
+  await expect(welcome.getByTestId('coach-welcome-heading')).toContainText("Hi Kelvin,")
+  await expect(welcome.getByTestId('coach-welcome-heading')).toContainText("welcome to C' Lifts.")
+  await expect(welcome.getByTestId('coach-welcome-line')).toContainText("I'm Tess.")
+  await expect(welcome.getByTestId('coach-welcome-line')).toContainText("I'll be your coach throughout your journey.")
+  await expect(welcome.getByRole('list', { name: 'Your personalized setup' })).toContainText('4 days / week')
+  await expect(welcome.getByRole('list', { name: 'Your personalized setup' })).toContainText('Build muscle')
+  await expect(welcome.getByRole('list', { name: 'Your personalized setup' })).toContainText('Commercial Gym')
+  await assertNoOverflow(page, dialog)
+  // Live 1-tap switch on Coach Welcome updates to Theo and back to Tess.
+  await welcome.getByRole('group', { name: 'Coach on deck' }).getByRole('button', { name: 'Theo', exact: true }).click()
+  await expect(welcome.getByTestId('coach-welcome-line')).toContainText("I'm Theo.")
+  await welcome.getByRole('group', { name: 'Coach on deck' }).getByRole('button', { name: 'Tess', exact: true }).click()
+  await expect(welcome.getByTestId('coach-welcome-line')).toContainText("I'm Tess.")
   await dialog.getByRole('button', { name: 'See my plan' }).click()
 
   // Plan Preview drops duplicate "New or coming back" chip while keeping the 3 schedule chips.
@@ -136,6 +155,7 @@ test('7-step flow with Showcase B muscle map, mixed lb + cm stats, Plan Preview 
   await acceptClickwrapIfOpen(page)
   await expect(dialog).toBeHidden()
   expect(await bodyWeightCount(page)).toBe(1)
+  await expect(page.getByTestId('today-coach')).toHaveAttribute('data-coach-asset', /^f-(kit[1-6]|rest)$/)
 
   // Body > Measurements reflects 182 lb and 180 cm, and lets the user edit & clear Height.
   await tab(page, 'Body').click()
@@ -185,10 +205,13 @@ test('7-step flow with Showcase B muscle map, mixed lb + cm stats, Plan Preview 
   await expect(dialog.getByLabel('Height feet')).toHaveValue('6')
   await expect(dialog.getByLabel('Height inches')).toHaveValue('0')
   await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await expect(dialog.getByTestId('coach-welcome-screen')).toBeVisible()
   await dialog.getByRole('button', { name: 'See my plan' }).click()
   await dialog.getByRole('button', { name: 'Save this plan' }).click()
   await expect(dialog).toBeHidden()
   expect(await bodyWeightCount(page)).toBe(1)
+  await expect(page.getByTestId('today-coach')).toHaveAttribute('data-coach-asset', /^f-(kit[1-6]|rest)$/)
 
   expect(errors).toEqual([])
 })
