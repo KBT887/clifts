@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const DEFAULT_SOURCE_DIR = 'D:\\Claude\\clifts-demos\\seedance\\out_skin'
-export const DENY_LIFTS = new Set(['cable_seated_row'])
+export const DENY_LIFTS = new Set()
 export const RETRY_CLIP_BYTES = 145 * 1024
 export const MAX_CLIP_BYTES = 150 * 1024
 
@@ -38,13 +38,13 @@ export function hasPassingCheck(sourceDir, liftId, coach) {
 }
 
 /** Pure planner over a source directory: valid filename, not denied, and passing check.json. */
-export function planSeedanceDemos(sourceDir) {
+export function planSeedanceDemos(sourceDir, { denyLifts = DENY_LIFTS } = {}) {
   if (!sourceDir || !existsSync(sourceDir)) return []
   const byLift = new Map()
   for (const fileName of readdirSync(sourceDir).sort()) {
     const parsed = parseDemoFilename(fileName)
     if (!parsed) continue
-    if (DENY_LIFTS.has(parsed.liftId)) continue
+    if (denyLifts.has(parsed.liftId)) continue
     if (!hasPassingCheck(sourceDir, parsed.liftId, parsed.coach)) continue
     if (!byLift.has(parsed.liftId)) {
       byLift.set(parsed.liftId, {

@@ -14,6 +14,7 @@ export function parseDemoFilename(name: string): { liftId: string; coach: 'theo'
 export function hasPassingCheck(sourceDir: string, liftId: string, coach: 'theo' | 'tess'): boolean
 export function planSeedanceDemos(
   sourceDir: string,
+  options?: { denyLifts?: ReadonlySet<string> },
 ): { liftId: string; coach: 'theo' | 'tess'; fileName: string; inputPath: string }[]
 export function hasFfmpeg(ffmpegBin?: string): boolean
 export function syncDemos(
