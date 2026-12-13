@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { APPAREL_PARTNER, FEMALE_COACH_KITS, getCoachKit, MALE_COACH_KITS } from '../data/coachKits'
+import {
+  APPAREL_PARTNER,
+  FEMALE_COACH_KITS,
+  getCoachKit,
+  getCoachKitForAsset,
+  kitPrimaryUrl,
+  MALE_COACH_KITS,
+} from '../data/coachKits'
+import { dailyCoachCopy } from '../screens/daily/dailyCoachCopy'
 import { coachWelcomeCopy } from '../screens/onboarding/coachWelcomeCopy'
 import {
   cleanCoachStyle,
@@ -13,14 +21,19 @@ import {
   coachPreviewLine,
   coachRestDayBriefing,
   coachStyleLabel,
+  DAILY_COACH_STORAGE_KEY,
   defaultCoachStyleForExperience,
   FEMALE_KIT_COUNT,
+  localDateKey,
   MALE_KIT_COUNT,
   nextCoachStyle,
   pickCoachForDate,
   pickKitNumberForDate,
+  readLastCoachGreetingDate,
   resolveCoachStyle,
+  shouldShowDailyCoachCheckin,
   weekCoachSchedule,
+  writeLastCoachGreetingDate,
   type CoachSex,
   type CoachStyle,
 } from './coach'
@@ -79,6 +92,8 @@ describe('coach wardrobe data hygiene', () => {
     expect(MALE_COACH_KITS).toHaveLength(MALE_KIT_COUNT)
     expect(FEMALE_COACH_KITS).toHaveLength(FEMALE_KIT_COUNT)
     expect(APPAREL_PARTNER.brand).toBe('Gym Buddies Athleisure')
+    expect(APPAREL_PARTNER.domain).toBe('gymbuddies.online')
+    expect(APPAREL_PARTNER.url).toBe('https://gymbuddies.online/')
 
     for (const kit of [...MALE_COACH_KITS, ...FEMALE_COACH_KITS]) {
       expect(kit.name).not.toMatch(/kobe/i)
@@ -89,7 +104,19 @@ describe('coach wardrobe data hygiene', () => {
         expect(item.url).not.toMatch(/[?&]|utm_/i)
       }
       expect(getCoachKit(kit.sex, kit.kitNumber).id).toBe(kit.id)
+      expect(kitPrimaryUrl(kit)).toBe(kit.items[0].url)
     }
+  })
+
+  it('maps pose assets to their exact matching Gym Buddies outfit', () => {
+    expect(getCoachKitForAsset({ sex: 'male', pose: 'ready', kitNumber: 5 }).id).toBe('m-kit1')
+    expect(getCoachKitForAsset({ sex: 'female', pose: 'ready', kitNumber: 5 }).id).toBe('f-kit2')
+    expect(getCoachKitForAsset({ sex: 'male', pose: 'pr', kitNumber: 5 }).id).toBe('m-kit2')
+    expect(getCoachKitForAsset({ sex: 'female', pose: 'pr', kitNumber: 5 }).id).toBe('f-kit1')
+    expect(getCoachKitForAsset({ sex: 'male', pose: 'rest', kitNumber: 5 }).id).toBe('m-kit4')
+    expect(getCoachKitForAsset({ sex: 'female', pose: 'rest', kitNumber: 5 }).id).toBe('f-kit3')
+    expect(getCoachKitForAsset({ sex: 'male', pose: 'kit', kitNumber: 7 }).id).toBe('m-kit7')
+    expect(getCoachKitForAsset({ sex: 'female', pose: 'kit', kitNumber: 4 }).id).toBe('f-kit4')
   })
 })
 
@@ -267,6 +294,161 @@ describe('coaching style & voice system', () => {
     }
     for (const line of lines) {
       expect(line).not.toMatch(BANNED_RE)
+    }
+  })
+})
+
+const REINTRO_RE = /welcome to c['’]?\s*lifts|i['’]?m\s+(theo|tess)|good to meet you/i
+
+describe('returning-day coach check-in gating and copy', () => {
+  it('formats local calendar dates as YYYY-MM-DD and safely reads/writes storage', () => {
+    expect(localDateKey(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05')
+    expect(localDateKey(new Date(2026, 11, 14, 8, 0))).toBe('2026-12-14')
+
+    const map = new Map<string, string>()
+    const memStorage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        map.set(k, v)
+      },
+    }
+    expect(readLastCoachGreetingDate(memStorage)).toBeNull()
+    writeLastCoachGreetingDate('bad-date', memStorage)
+    expect(map.has(DAILY_COACH_STORAGE_KEY)).toBe(false)
+    writeLastCoachGreetingDate('2026-12-14', memStorage)
+    expect(readLastCoachGreetingDate(memStorage)).toBe('2026-12-14')
+
+    // Corrupted or throwing storage never crashes.
+    map.set(DAILY_COACH_STORAGE_KEY, 'not-a-date')
+    expect(readLastCoachGreetingDate(memStorage)).toBeNull()
+    const broken = {
+      getItem: () => {
+        throw new Error('blocked')
+      },
+      setItem: () => {
+        throw new Error('blocked')
+      },
+    }
+    expect(readLastCoachGreetingDate(broken)).toBeNull()
+    expect(() => writeLastCoachGreetingDate('2026-12-14', broken)).not.toThrow()
+  })
+
+  it('strictly enforces Day 2+ returning-day gating, date rollover, and non-annoying guardrails', () => {
+    const base = {
+      todayKey: '2026-12-15',
+      lastGreetingDate: '2026-12-14',
+      firstBuilderDoneAt: new Date(2026, 11, 14, 10, 0).toISOString(),
+      hasPlan: true,
+      showCoach: true,
+      firstOpen: false,
+      activeLoggedCount: 0,
+      hasOverlayOrDeepLink: false,
+    }
+
+    // Day 2 after Day 1 onboarding -> shows!
+    expect(shouldShowDailyCoachCheckin(base)).toBe(true)
+    // Same day reload -> suppressed!
+    expect(shouldShowDailyCoachCheckin({ ...base, lastGreetingDate: '2026-12-15' })).toBe(false)
+    // Day 3 rollover -> shows again!
+    expect(shouldShowDailyCoachCheckin({ ...base, todayKey: '2026-12-16', lastGreetingDate: '2026-12-15' })).toBe(true)
+    // Day 1 (onboarding open) -> suppressed!
+    expect(shouldShowDailyCoachCheckin({ ...base, firstOpen: true })).toBe(false)
+    // Day 1 with empty storage but firstBuilderDoneAt today -> suppressed!
+    expect(
+      shouldShowDailyCoachCheckin({
+        ...base,
+        todayKey: '2026-12-14',
+        lastGreetingDate: null,
+        firstBuilderDoneAt: new Date(2026, 11, 14, 9, 30).toISOString(),
+      }),
+    ).toBe(false)
+    // Upgrading returning user from yesterday (no localStorage stamp yet) -> shows!
+    expect(shouldShowDailyCoachCheckin({ ...base, lastGreetingDate: null })).toBe(true)
+    // No saved plan -> suppressed!
+    expect(shouldShowDailyCoachCheckin({ ...base, hasPlan: false })).toBe(false)
+    // Coach hidden in settings -> suppressed!
+    expect(shouldShowDailyCoachCheckin({ ...base, showCoach: false })).toBe(false)
+    // Active workout auto-resuming -> suppressed!
+    expect(shouldShowDailyCoachCheckin({ ...base, activeLoggedCount: 2 })).toBe(false)
+    // Deep link or overlay open -> suppressed!
+    expect(shouldShowDailyCoachCheckin({ ...base, hasOverlayOrDeepLink: true })).toBe(false)
+  })
+
+  it('honors coachChoice strictly and rotates to a different outfit on consecutive returning days', () => {
+    for (const choice of ['male', 'female'] as const) {
+      for (let offset = 0; offset < 10; offset++) {
+        const d1 = coachAssetFor(choice, 'kit', day(offset))
+        const d2 = coachAssetFor(choice, 'kit', day(offset + 1))
+        expect(d1.sex).toBe(choice)
+        expect(d2.sex).toBe(choice)
+        expect(d1.assetId).not.toBe(d2.assetId)
+      }
+    }
+
+    // Under Both, consecutive days always alternate coach AND never show the same assetId back-to-back.
+    for (let offset = 0; offset < 14; offset++) {
+      const d1 = coachAssetFor('both', 'kit', day(offset))
+      const d2 = coachAssetFor('both', 'kit', day(offset + 1))
+      expect(d1.sex).not.toBe(d2.sex)
+      expect(d1.assetId).not.toBe(d2.assetId)
+    }
+  })
+
+  it('builds warm returning-day training and rest copy across all coach × style × day variants without re-introducing the coach or banned words', () => {
+    for (const sex of SEXES) {
+      for (const style of STYLES) {
+        for (const firstName of ['Kelvin', '']) {
+          for (const dayNumber of [100, 101, 102]) {
+            for (const isEasyWeek of [false, true]) {
+              const training = dailyCoachCopy({
+                sex,
+                style,
+                firstName,
+                dayNumber,
+                dayName: 'Tuesday',
+                routineName: 'Upper B',
+                liftCount: 5,
+                totalSets: 16,
+                isEasyWeek,
+              })
+              expect(training.speaker).toBe(COACH_NAMES[sex])
+              expect(training.primaryCta).toBe('Start workout')
+              expect(training.secondaryCta).toBe("See today's workout")
+              expect(training.lead).toContain('Upper B')
+              expect(training.lead).toContain('5 lifts')
+              if (isEasyWeek) expect(training.badge).toBe('Easy week check-in')
+              if (firstName) expect(`${training.greetingTop} ${training.greetingBottom}`).toContain(firstName)
+              for (const field of Object.values(training)) {
+                if (typeof field !== 'string') continue
+                expect(field).not.toMatch(BANNED_RE)
+                expect(field).not.toMatch(REINTRO_RE)
+              }
+            }
+
+            const rest = dailyCoachCopy({
+              sex,
+              style,
+              firstName,
+              dayNumber,
+              dayName: 'Wednesday',
+              routineName: null,
+              nextName: 'Lower B',
+              nextDay: 'Thursday',
+            })
+            expect(rest.badge).toBe('Rest day check-in')
+            expect(rest.primaryCta).toBe('Go to Today')
+            expect(rest.secondaryCta).toBeNull()
+            expect(rest.lead).toContain('Lower B')
+            expect(rest.lead).toContain('Thursday')
+            if (firstName) expect(rest.greetingTop).toContain(firstName)
+            for (const field of Object.values(rest)) {
+              if (typeof field !== 'string') continue
+              expect(field).not.toMatch(BANNED_RE)
+              expect(field).not.toMatch(REINTRO_RE)
+            }
+          }
+        }
+      }
     }
   })
 })

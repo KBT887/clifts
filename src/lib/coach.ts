@@ -24,6 +24,61 @@ export type CoachPose = 'kit' | 'ready' | 'pr' | 'rest' | 'form'
 
 export const MALE_KIT_COUNT = 8
 export const FEMALE_KIT_COUNT = 6
+export const DAILY_COACH_STORAGE_KEY = 'clifts.lastCoachGreetingDate'
+
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/
+
+/** Local calendar date key (`YYYY-MM-DD`) so daily check-ins roll over at local midnight, never UTC. */
+export function localDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+export function readLastCoachGreetingDate(storage?: Pick<Storage, 'getItem'> | null): string | null {
+  try {
+    const raw = (storage ?? globalThis.localStorage)?.getItem(DAILY_COACH_STORAGE_KEY)
+    return typeof raw === 'string' && DATE_KEY_RE.test(raw) ? raw : null
+  } catch {
+    return null
+  }
+}
+
+export function writeLastCoachGreetingDate(dateKey: string, storage?: Pick<Storage, 'setItem'> | null): void {
+  if (!DATE_KEY_RE.test(dateKey)) return
+  try {
+    ;(storage ?? globalThis.localStorage)?.setItem(DAILY_COACH_STORAGE_KEY, dateKey)
+  } catch {
+    // Blocked or unavailable storage should never crash boot or onboarding completion.
+  }
+}
+
+export interface DailyCoachGateInput {
+  todayKey: string
+  lastGreetingDate: string | null
+  firstBuilderDoneAt: string | null
+  hasPlan: boolean
+  showCoach: boolean
+  firstOpen: boolean
+  activeLoggedCount: number
+  hasOverlayOrDeepLink: boolean
+}
+
+/**
+ * Returning-day gate for the once-per-day coach check-in.
+ * Strictly Day 2+ for users with a plan when coach is enabled and no active workout or deep link is interrupting.
+ */
+export function shouldShowDailyCoachCheckin(input: DailyCoachGateInput): boolean {
+  if (!input.showCoach || input.firstOpen || !input.hasPlan) return false
+  if (input.activeLoggedCount > 0 || input.hasOverlayOrDeepLink) return false
+  if (input.lastGreetingDate === input.todayKey) return false
+  if (input.lastGreetingDate === null && input.firstBuilderDoneAt) {
+    const done = new Date(input.firstBuilderDoneAt)
+    if (!Number.isNaN(done.getTime()) && localDateKey(done) === input.todayKey) return false
+  }
+  return true
+}
 
 export const COACH_CHOICE_OPTIONS: readonly [CoachChoice, string][] = [
   ['female', 'Tess'],

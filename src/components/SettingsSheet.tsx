@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { GITHUB_URL, hasLink } from '../config/links'
 import { BODY_FIGURE_OPTIONS } from '../data/bodyart'
+import { APPAREL_PARTNER } from '../data/coachKits'
 import { countProgressPhotos, exportBackupJson, exportCsv, importBackupJson, useLive, wipeAllData, type Settings } from '../db'
 import { COACH_CHOICE_OPTIONS } from '../lib/coach'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
@@ -8,6 +9,7 @@ import { canStore, formatMb, readStorageHealth, type StorageHealth } from '../li
 import { THEME_KEY } from '../lib/theme'
 import notices from '../../THIRD_PARTY_NOTICES.md?raw'
 import { Button } from './Button'
+import { SettingsKitLink } from './CoachKitCredit'
 import { InstallGuide } from './InstallGuide'
 import { LegalLinks } from './Legal'
 import { Segmented } from './Segmented'
@@ -159,6 +161,7 @@ export function SettingsSheet({
           </span>
           <Toggle id="settings-show-coach-label" checked={settings.showCoach !== false} onChange={() => onChange({ showCoach: settings.showCoach === false })} />
         </div>
+        {settings.showCoach !== false && <SettingsKitLink choice={settings.coachChoice ?? 'both'} />}
 
         <div className="mt-5">
           <label htmlFor="first-name" className="block t-strong">
@@ -295,6 +298,21 @@ export function SettingsSheet({
             </a>
           )}
           <p className="mt-2 t-body text-muted">Inspired by GymMane by InlitX.</p>
+          {settings.showCoach !== false && (
+            <p className="mt-2 t-body text-muted">
+              Coach kits: {APPAREL_PARTNER.brand} (
+              <a
+                href={APPAREL_PARTNER.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="settings-about-kit-link"
+                className="font-semibold text-ink underline underline-offset-2"
+              >
+                {APPAREL_PARTNER.domain}
+              </a>
+              ).
+            </p>
+          )}
           <p className="mt-2 t-body text-muted">Typeface: Archivo by Omnibus-Type, licensed under the SIL Open Font License 1.1.</p>
           <p className="mt-2 t-body text-muted">Body illustrations: react-native-body-highlighter by ELABBASSI Hicham, licensed under the MIT License.</p>
           <details className="mt-2">

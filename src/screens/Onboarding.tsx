@@ -28,6 +28,8 @@ import {
   COACH_NAMES,
   coachStyleLabel,
   defaultCoachStyleForExperience,
+  localDateKey,
+  writeLastCoachGreetingDate,
 } from '../lib/coach'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { cmToFeetInches, defaultHeightUnit, parseHeightCm } from '../lib/height'
@@ -564,6 +566,7 @@ function OnboardingContent({
           } catch (err) {
             if (!gym.fromFallback) throw err
           }
+          writeLastCoachGreetingDate(localDateKey())
           onSaved()
         } catch (err) {
           setSaveError(err instanceof Error ? err.message : 'The plan could not be saved. Try again.')

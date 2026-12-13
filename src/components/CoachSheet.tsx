@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { APPAREL_PARTNER, getCoachKit } from '../data/coachKits'
+import { APPAREL_PARTNER, getCoachKit, kitPrimaryUrl } from '../data/coachKits'
 import type { CoachChoice, CoachStyle } from '../db'
 import {
   COACH_CHOICE_OPTIONS,
@@ -139,36 +139,65 @@ export function CoachSheet({
         </p>
       </section>
 
-      {/* Today's kit + brand credit + clean external link */}
-      <section className="mt-4" aria-labelledby="todays-kit-heading">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 id="todays-kit-heading" className="t-strong">
-            Today&apos;s kit
-          </h3>
-          <span className="t-small text-muted">Changes each day</span>
-        </div>
+      {/* Today's kit + tappable product rows + visible gymbuddies.online credit (hidden when coach is off) */}
+      {showCoach && (
+        <section className="mt-4" aria-labelledby="todays-kit-heading">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 id="todays-kit-heading" className="t-strong">
+              Today&apos;s kit
+            </h3>
+            <span className="t-small text-muted">Changes each day</span>
+          </div>
 
-        <ul className="mt-2.5 divide-y divide-line rounded-xl border border-line bg-canvas px-3.5">
-          {kit.items.map((item) => (
-            <li key={`${item.title}-${item.colour}`} className="flex items-baseline justify-between gap-3 py-2.5">
-              <span className="min-w-0 flex-1 t-small font-semibold text-ink">{item.title}</span>
-              <span className="shrink-0 t-small text-muted">{item.colour}</span>
-            </li>
-          ))}
-        </ul>
+          <ul className="mt-2.5 divide-y divide-line rounded-xl border border-line bg-canvas px-3.5">
+            {kit.items.map((item) => (
+              <li key={`${item.title}-${item.colour}`}>
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="coach-sheet-kit-item"
+                  className="press hover-dim flex min-h-11 items-center justify-between gap-3 py-2.5"
+                >
+                  <span className="min-w-0 flex-1 t-small font-semibold text-ink">{item.title}</span>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 t-small text-muted">
+                    <span>{item.colour}</span>
+                    <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-3.5 shrink-0" aria-hidden="true">
+                      <path d="M4.5 9.5L9.5 4.5M5.25 4.5H9.5V8.75" />
+                    </svg>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
 
-        <div className="mt-3 flex items-center justify-between gap-3">
-          <span className="t-small text-muted">Kit by {APPAREL_PARTNER.brand}</span>
-          <a
-            href={kit.items[0]?.url ?? APPAREL_PARTNER.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="press hover-surface inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-line-strong px-4 t-strong text-ink"
-          >
-            View kit
-          </a>
-        </div>
-      </section>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="block t-small text-muted">Kit by {APPAREL_PARTNER.brand}</span>
+              <a
+                href={APPAREL_PARTNER.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="coach-sheet-partner-link"
+                className="press hover-dim inline-flex items-center gap-1 t-small font-semibold text-ink underline underline-offset-2"
+              >
+                <span>{APPAREL_PARTNER.domain}</span>
+                <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-3 shrink-0" aria-hidden="true">
+                  <path d="M4.5 9.5L9.5 4.5M5.25 4.5H9.5V8.75" />
+                </svg>
+              </a>
+            </div>
+            <a
+              href={kitPrimaryUrl(kit)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="press hover-surface inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-line-strong px-4 t-strong text-ink"
+            >
+              View kit
+            </a>
+          </div>
+        </section>
+      )}
 
       {/* 7-day weekly kit preview strip */}
       <section className="mt-5 border-t border-line pt-4" aria-labelledby="week-kits-heading">

@@ -31,6 +31,7 @@ const InstallGuide = lazy(() => import('../components/InstallGuide').then((m) =>
 
 const LiftDetailsSheet = lazy(() => import('./library/LiftDetailsSheet').then((m) => ({ default: m.LiftDetailsSheet })))
 const CoachSheet = lazy(() => import('../components/CoachSheet').then((m) => ({ default: m.CoachSheet })))
+const TodayKitCredit = lazy(() => import('../components/CoachKitCredit').then((m) => ({ default: m.TodayKitCredit })))
 const TodayNote = lazy(() => import('../components/TodayNote').then((m) => ({ default: m.TodayNote })))
 const BuildTodaySheet = lazy(() => import('./today/BuildTodaySheet').then((m) => ({ default: m.BuildTodaySheet })))
 const RestDayBriefing = lazy(() => import('./today/RestDayBriefing').then((m) => ({ default: m.RestDayBriefing })))
@@ -155,6 +156,12 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
     </Suspense>
   )
 
+  const kitCredit = showCoach ? (
+    <Suspense fallback={<div className="h-9" aria-hidden="true" />}>
+      <TodayKitCredit choice={coachChoice} date={now} />
+    </Suspense>
+  ) : null
+
   const plannedForSheet: Routine | null = hasPlan
     ? currentRoutine
     : {
@@ -272,6 +279,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
                 <Chip key={f}>{f}</Chip>
               ))}
             </ul>
+            {kitCredit}
             {buildTodayTrigger}
             <p className="t-small text-muted">Sample day. Build your own plan in under a minute.</p>
             <Button variant="secondary" onClick={onOpenBuild}>
@@ -371,6 +379,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
               <Chip>{`${orderedSlots.length} ${orderedSlots.length === 1 ? 'lift' : 'lifts'}`}</Chip>
               {blockChip && <li>{blockChip}</li>}
             </ul>
+            {kitCredit}
             {buildTodayTrigger}
             {isEasyWeek && (
               <div
