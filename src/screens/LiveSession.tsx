@@ -25,6 +25,7 @@ import {
   replaceSessionSlot,
   resolveSessionReset,
   setActiveSlot,
+  setDraftSetEffort,
   startActiveSession,
   toggleSessionOffDay,
   updateDraftSet,
@@ -44,6 +45,7 @@ import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY } from '../data/sample'
 import { COACH_NAMES, coachAssetFor, coachStyleLabel, resolveCoachStyle } from '../lib/coach'
 import { canShowStageForm, isDataSaverOn, isNewLiftForDemo, warmWorkoutDemos } from '../lib/demoCache'
+import type { RepsLeft } from '../lib/effort'
 import { cleanFirstName, finishLine, historyFacts, MAX_NAME, restLine } from '../lib/encourage'
 import { epley, newRecord, sessionVolume, streakNote, weeklyStreak, type SetRow } from '../lib/analytics'
 import { nextUp } from '../lib/liveExtras'
@@ -204,6 +206,8 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     () => draftSets.filter((s) => s.completed).reduce<DraftSet | null>((a, s) => (!a || (s.completedAt ?? '') > (a.completedAt ?? '') ? s : a), null),
     [draftSets],
   )
+  // Effort rating applies exclusively to the just-logged non-warmup set while resting.
+  const rateableSet = lastDone && lastDone.setType !== 'warmup' ? lastDone : null
   const historyLoad = useLive(
     async () => (lastDone ? { id: lastDone.exerciseId, entries: await listExerciseHistory(lastDone.exerciseId).catch(() => []) } : undefined),
     [lastDone?.exerciseId],
@@ -412,6 +416,10 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   const handleUpdateSet = (setId: string, patch: Partial<Pick<DraftSet, 'weight' | 'reps' | 'setType'>>) => {
     setWeightError(null)
     void runMutation(() => updateDraftSet(setId, patch))
+  }
+
+  const handleRateEffort = (setId: string, repsLeft: RepsLeft | null) => {
+    void runMutation(() => setDraftSetEffort(setId, repsLeft))
   }
 
   const handleLogActiveSet = () => {
@@ -1013,6 +1021,8 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                 onToggleStage={
                   !allDone && showStageForm ? () => setCurrentStageView(stageView === 'load' ? 'form' : 'load') : undefined
                 }
+                effortValue={rateableSet?.repsLeft ?? null}
+                onRateEffort={rateableSet ? (val) => handleRateEffort(rateableSet.id, val) : undefined}
               />
               <Button disabled={busy || (allDone && finishHold)} onClick={allDone || !activeSet ? handleFinish : handleLogActiveSet}>
                 {ctaLabel}

@@ -144,6 +144,21 @@ describe('format detection', () => {
     expect(mhr.workouts[0].sets[0].note).toBeUndefined()
     expect(mhr.workouts[0].sets[0].supersetId).toBeUndefined()
   })
+
+  it('maps Strong RPE column to repsLeft (10->0, 9->1, 8->2, 7->3, blank->undefined) and ignores warm-ups', async () => {
+    const csv = [
+      'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE',
+      '2024-03-10 18:00:00,"Upper",50m,"Bench Press (Barbell)",W,95,5,0,0,"","",8',
+      '2024-03-10 18:00:00,"Upper",50m,"Bench Press (Barbell)",1,185,8,0,0,"","",10',
+      '2024-03-10 18:00:00,"Upper",50m,"Bench Press (Barbell)",2,185,8,0,0,"","",9',
+      '2024-03-10 18:00:00,"Upper",50m,"Bench Press (Barbell)",3,185,8,0,0,"","",8',
+      '2024-03-10 18:00:00,"Upper",50m,"Bench Press (Barbell)",4,185,8,0,0,"","",7',
+      '2024-03-10 18:00:00,"Upper",50m,"Bench Press (Barbell)",5,185,8,0,0,"","",',
+    ].join('\n')
+    const r = await parseImportCsv(csv)
+    if (!r.ok) throw new Error(r.error)
+    expect(r.workouts[0].sets.map((s) => s.repsLeft)).toEqual([undefined, 0, 1, 2, 3, undefined])
+  })
 })
 
 describe('fixtures', () => {

@@ -1,4 +1,5 @@
 import { db, type LoggedSet, type Session, type SetType } from './schema'
+import { cleanRepsLeft, type RepsLeft } from '../lib/effort'
 import { makeStoredWeight, type Unit } from '../lib/units'
 
 export interface SessionSummary {
@@ -25,6 +26,7 @@ export interface SetEdit {
   weight?: { value: number; unit: Unit }
   reps?: number
   setType?: SetType
+  repsLeft?: RepsLeft | null
 }
 
 /**
@@ -44,6 +46,12 @@ export async function updateLoggedSet(id: string, edit: SetEdit): Promise<void> 
     }
     if (edit.reps !== undefined) patch.reps = edit.reps
     if (edit.setType) patch.setType = edit.setType
+    const nextType = edit.setType ?? cur.setType
+    if (nextType === 'warmup') {
+      if (cur.repsLeft !== undefined && cur.repsLeft !== null) patch.repsLeft = null
+    } else if (edit.repsLeft !== undefined) {
+      patch.repsLeft = edit.repsLeft === null ? null : cleanRepsLeft(edit.repsLeft)
+    }
     await db.loggedSets.update(id, patch)
   })
 }

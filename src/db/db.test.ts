@@ -46,7 +46,7 @@ describe('backup', () => {
         { exerciseId: 'bench', order: 1, targetSets: 3, repMin: 8, repMax: 12, restSeconds: 90, supersetGroup: 'ss_1' },
       ],
     })
-    await db.loggedSets.add(set('a'))
+    await db.loggedSets.add(set('a', { repsLeft: 0 }))
     const blob = await exportBackupJson()
     const parsed = JSON.parse(await text(blob))
     expect(parsed).toMatchObject({ app: 'clifts', schemaVersion: 1 })
@@ -54,7 +54,7 @@ describe('backup', () => {
     await Promise.all(db.tables.map((t) => t.clear()))
     await importBackupJson(blob)
     expect((await getSettings()).theme).toBe('light')
-    expect(await db.loggedSets.get('a')).toEqual(set('a'))
+    expect(await db.loggedSets.get('a')).toEqual(set('a', { repsLeft: 0 }))
     expect((await db.routines.get('r1'))?.slots.map((s) => s.supersetGroup)).toEqual(['ss_1', 'ss_1'])
 
     // Older backup with no supersetGroup field restores cleanly

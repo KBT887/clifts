@@ -20,6 +20,7 @@ import {
   resolveSessionReset,
   saveRoutine,
   seedBuiltInLifts,
+  setDraftSetEffort,
   startActiveSession,
   startEmptySession,
   toggleSessionOffDay,
@@ -752,5 +753,70 @@ describe('quick workout and mid-session slot mutations', () => {
     expect(await getActiveSession()).toBeUndefined()
     expect(await db.sessions.count()).toBe(0)
     expect((await getSettings()).completedWorkoutsCount).toBe(0)
+  })
+
+  it('persists optional repsLeft on completed working sets, ignores warm-ups, and feeds progression on finish', async () => {
+    const gym = (await getActiveGymProfile())!
+    const routine = await saveRoutine({
+      name: 'Bench Day',
+      scheduleDays: [0],
+      slots: [{ exerciseId: 'barbell_bench_press', order: 0, targetSets: 2, repMin: 6, repMax: 8, restSeconds: 120 }],
+    })
+    // Seed 180 lb target so warm-ups are generated
+    await db.progressionState.put({
+      stateKey: 'barbell_bench_press::6-8',
+      exerciseId: 'barbell_bench_press',
+      repRangeKey: '6-8',
+      currentTargetWeightKg: 81.65,
+      currentTargetDisplayWeight: 180,
+      currentUnit: 'lb',
+      consecutiveMissCount: 0,
+      pendingResetConfirm: false,
+      tempRepMaxBonus: 0,
+      lastEvaluatedSessionId: null,
+      reasonSummary: 'Seeded.',
+    })
+
+    // No active session -> undefined
+    expect(await setDraftSetEffort('missing', 1)).toBeUndefined()
+
+    const started = await startActiveSession({ routine, gym, unit: 'lb' })
+    const warmups = started.draftSets.filter((s) => s.setType === 'warmup')
+    const working = started.draftSets.filter((s) => s.setType === 'working')
+    expect(warmups.length).toBeGreaterThan(0)
+    expect(working).toHaveLength(2)
+
+    // Warm-up sets ignore effort ratings even after completion
+    await logDraftSet(warmups[0].id)
+    const afterWarmupRate = await setDraftSetEffort(warmups[0].id, 2)
+    expect(afterWarmupRate?.draftSets.find((s) => s.id === warmups[0].id)?.repsLeft).toBeUndefined()
+
+    // Uncompleted working set ignores effort ratings
+    const beforeLog = await setDraftSetEffort(working[0].id, 1)
+    expect(beforeLog?.draftSets.find((s) => s.id === working[0].id)?.repsLeft).toBeUndefined()
+
+    // Log both working sets at 8 reps; rate Set 1 as 2 -> clear -> 2, and Set 2 as 0
+    await updateDraftSet(working[0].id, { reps: 8 })
+    await logDraftSet(working[0].id)
+    const rated1 = await setDraftSetEffort(working[0].id, 2)
+    expect(rated1?.draftSets.find((s) => s.id === working[0].id)?.repsLeft).toBe(2)
+    const cleared1 = await setDraftSetEffort(working[0].id, null)
+    expect(cleared1?.draftSets.find((s) => s.id === working[0].id)?.repsLeft).toBeNull()
+    await setDraftSetEffort(working[0].id, 2)
+
+    await updateDraftSet(working[1].id, { reps: 8 })
+    await logDraftSet(working[1].id)
+    await setDraftSetEffort(working[1].id, 0)
+
+    const finished = await finishActiveSession()
+    const history = await listExerciseHistory('barbell_bench_press')
+    expect(history).toHaveLength(1)
+    const savedWorking = history[0].sets.filter((s) => s.setType === 'working')
+    expect(savedWorking.map((s) => s.repsLeft)).toEqual([2, 0])
+
+    // Last working set had 0 reps left -> progression holds at 180 lb
+    const benchState = finished.updatedStates.find((s) => s.stateKey === 'barbell_bench_press::6-8')
+    expect(benchState?.currentTargetDisplayWeight).toBe(180)
+    expect(benchState?.reasonSummary).toBe('You hit the reps with 0 reps left — staying at 180 lb until it feels steadier.')
   })
 })

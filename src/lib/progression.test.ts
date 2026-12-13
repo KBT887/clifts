@@ -89,8 +89,9 @@ function makeSet(
   unit: Unit = 'lb',
   setType: LoggedSet['setType'] = 'working',
   isOffDayFrozen = false,
-): Pick<LoggedSet, 'setType' | 'weightKg' | 'displayWeight' | 'loggedUnit' | 'reps' | 'isOffDayFrozen'> {
-  return { ...makeStoredWeight(weight, unit), reps, setType, isOffDayFrozen }
+  repsLeft?: number | null,
+): Pick<LoggedSet, 'setType' | 'weightKg' | 'displayWeight' | 'loggedUnit' | 'reps' | 'isOffDayFrozen' | 'repsLeft'> {
+  return { ...makeStoredWeight(weight, unit), reps, setType, isOffDayFrozen, ...(repsLeft !== undefined ? { repsLeft } : {}) }
 }
 
 function seedState(
@@ -1190,5 +1191,137 @@ describe('evaluateProgression — per-lift progression rules (linear, hold, doub
       expect(text).not.toContain('!')
       expect(text).not.toMatch(/beast|crushed|smash|🔥/i)
     }
+  })
+})
+
+describe('evaluateProgression — optional effort rating ("Reps left")', () => {
+  const TIMED_CARRY: Pick<Exercise, 'id' | 'equipment' | 'loadMode' | 'progressionCategory' | 'trackingMode'> = {
+    id: 'farmers_carry',
+    equipment: 'dumbbell',
+    loadMode: 'external',
+    progressionCategory: 'lower_compound',
+    trackingMode: 'seconds',
+  }
+
+  it('holds weight when all sets hit the rep ceiling with 0 reps left on the last working set', () => {
+    const res = evaluateProgression({
+      exercise: BARBELL_BENCH,
+      slot: { targetSets: 3, repMin: 6, repMax: 8 },
+      gym: GYM,
+      unit: 'lb',
+      sessionId: 's_eff_0',
+      prevState: seedState(BARBELL_BENCH.id, 6, 8, 180),
+      loggedSets: [
+        makeSet(180, 8, 'lb', 'working', false, 2),
+        makeSet(180, 8, 'lb', 'working', false, 1),
+        makeSet(180, 8, 'lb', 'working', false, 0),
+      ],
+      isOffDayFrozen: false,
+    })
+    expect(res.outcome).toBe('hold')
+    expect(res.nextState?.currentTargetDisplayWeight).toBe(180)
+    expect(res.nextState?.reasonSummary).toBe('You hit the reps with 0 reps left — staying at 180 lb until it feels steadier.')
+    expect(res.nextState?.reasonSummary).not.toMatch(/\b(?:RPE|RIR)\b/i)
+  })
+
+  it('still increases normally when last working set is rated 1 or 2 reps left or left unrated', () => {
+    for (const lastEffort of [1, 2, null, undefined] as const) {
+      const res = evaluateProgression({
+        exercise: BARBELL_BENCH,
+        slot: { targetSets: 3, repMin: 6, repMax: 8 },
+        gym: GYM,
+        unit: 'lb',
+        sessionId: `s_eff_${String(lastEffort)}`,
+        prevState: seedState(BARBELL_BENCH.id, 6, 8, 180),
+        loggedSets: [
+          makeSet(180, 8, 'lb', 'working', false, 0),
+          makeSet(180, 8, 'lb', 'working', false, 1),
+          makeSet(180, 8, 'lb', 'working', false, lastEffort),
+        ],
+        isOffDayFrozen: false,
+      })
+      expect(res.outcome).toBe('increase')
+      expect(res.nextState?.currentTargetDisplayWeight).toBe(185)
+      expect(res.nextState?.reasonSummary).toBe('Hit 8, 8, 8 at 180 lb → +5 lb.')
+    }
+  })
+
+  it('uses plain 3+ reps left reason on external lifts while keeping normal single gym step (no double jump)', () => {
+    const res = evaluateProgression({
+      exercise: BARBELL_BENCH,
+      slot: { targetSets: 3, repMin: 6, repMax: 8 },
+      gym: GYM,
+      unit: 'lb',
+      sessionId: 's_eff_3',
+      prevState: seedState(BARBELL_BENCH.id, 6, 8, 180),
+      loggedSets: [
+        makeSet(180, 8, 'lb', 'working', false, 3),
+        makeSet(180, 8, 'lb', 'working', false, 3),
+        makeSet(180, 8, 'lb', 'working', false, 3),
+      ],
+      isOffDayFrozen: false,
+    })
+    expect(res.outcome).toBe('increase')
+    expect(res.nextState?.currentTargetDisplayWeight).toBe(185) // normal +5 lb step, never double jump
+    expect(res.nextState?.reasonSummary).toBe('Hit the top reps with 3+ reps left — moving up to 185 lb.')
+  })
+
+  it('holds timed lifts cleanly when target time is met with 0 reps left', () => {
+    const res = evaluateProgression({
+      exercise: TIMED_CARRY,
+      slot: { targetSets: 2, repMin: 30, repMax: 45 },
+      gym: GYM,
+      unit: 'lb',
+      sessionId: 's_eff_timed',
+      prevState: null,
+      loggedSets: [
+        makeSet(50, 45, 'lb', 'working', false, 1),
+        makeSet(50, 45, 'lb', 'working', false, 0),
+      ],
+      isOffDayFrozen: false,
+    })
+    expect(res.outcome).toBe('hold')
+    expect(res.nextState?.currentTargetDisplayWeight).toBe(50)
+    expect(res.nextState?.reasonSummary).toBe('You hit the target time with 0 reps left — staying at 50 lb ea until it feels steadier.')
+  })
+
+  it('keeps hold and linear progression rules unchanged regardless of effort rating', () => {
+    const holdRes = evaluateProgression({
+      exercise: BARBELL_BENCH,
+      slot: { targetSets: 3, repMin: 6, repMax: 8 },
+      gym: GYM,
+      unit: 'lb',
+      sessionId: 's_eff_hold',
+      prevState: seedState(BARBELL_BENCH.id, 6, 8, 185),
+      loggedSets: [
+        makeSet(185, 8, 'lb', 'working', false, 3),
+        makeSet(185, 8, 'lb', 'working', false, 3),
+        makeSet(185, 8, 'lb', 'working', false, 3),
+      ],
+      isOffDayFrozen: false,
+      rule: 'hold',
+    })
+    expect(holdRes.outcome).toBe('hold')
+    expect(holdRes.nextState?.currentTargetDisplayWeight).toBe(185)
+    expect(holdRes.nextState?.reasonSummary).toContain('Hold steady')
+
+    const linearRes = evaluateProgression({
+      exercise: BARBELL_BENCH,
+      slot: { targetSets: 3, repMin: 5, repMax: 8 },
+      gym: GYM,
+      unit: 'lb',
+      sessionId: 's_eff_linear',
+      prevState: seedState(BARBELL_BENCH.id, 5, 8, 185),
+      loggedSets: [
+        makeSet(185, 5, 'lb', 'working', false, 0),
+        makeSet(185, 5, 'lb', 'working', false, 0),
+        makeSet(185, 5, 'lb', 'working', false, 0),
+      ],
+      isOffDayFrozen: false,
+      rule: 'linear',
+    })
+    expect(linearRes.outcome).toBe('increase')
+    expect(linearRes.nextState?.currentTargetDisplayWeight).toBe(190)
+    expect(linearRes.nextState?.reasonSummary).toContain('Every-session rule')
   })
 })

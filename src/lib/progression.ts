@@ -394,7 +394,7 @@ export interface EvaluateProgressionInput {
   unit: Unit
   sessionId: string
   prevState: ProgressionState | null
-  loggedSets: readonly Pick<LoggedSet, 'setType' | 'weightKg' | 'displayWeight' | 'loggedUnit' | 'reps' | 'isOffDayFrozen'>[]
+  loggedSets: readonly Pick<LoggedSet, 'setType' | 'weightKg' | 'displayWeight' | 'loggedUnit' | 'reps' | 'isOffDayFrozen' | 'repsLeft'>[]
   isOffDayFrozen: boolean
   /** Target before a lighter after-break start (session unit); absent when the slot was not lightened. */
   breakFromWeight?: number
@@ -604,6 +604,27 @@ export function evaluateProgression(input: EvaluateProgressionInput): EvaluatePr
 
   const hitTop = evaluated.length >= slot.targetSets && evaluated.every((s) => s.reps >= effectiveMax)
   if (hitTop) {
+    const rawLastEffort = evaluated[evaluated.length - 1]?.repsLeft
+    const lastRepsLeft =
+      typeof rawLastEffort === 'number' && Number.isInteger(rawLastEffort) && rawLastEffort >= 0 && rawLastEffort <= 10
+        ? rawLastEffort >= 3
+          ? 3
+          : rawLastEffort
+        : null
+    if (lastRepsLeft === 0) {
+      const stayLoad = exercise.loadMode === 'assisted' ? `${minWeight} ${unit} assist` : loadText(minWeight)
+      return {
+        outcome: 'hold',
+        nextState: makeState(exercise.id, slot, minWeight, unit, {
+          consecutiveMissCount: 0,
+          pendingResetConfirm: false,
+          tempRepMaxBonus: prevBonus,
+          sessionId,
+          reasonSummary: `You hit the ${timed ? 'target time' : 'reps'} with 0 reps left — staying at ${stayLoad} until it feels steadier.`,
+        }),
+      }
+    }
+
     // Small dumbbell rule (spec §3.8): when next dumbbell jump exceeds 12%, expand ceiling first.
     if (exercise.equipment === 'dumbbell' && exercise.loadMode === 'external' && minWeight > 0 && prevBonus === 0) {
       const nextDb = nextDumbbellWeight(minWeight, gym, unit)
@@ -636,6 +657,8 @@ export function evaluateProgression(input: EvaluateProgressionInput): EvaluatePr
           : `${verb} ${scored} at ${minWeight} ${unit} assist → ${nextWeight} ${unit} assist.`
     } else if (exercise.loadMode === 'bodyweight_plus_extra' && minWeight === 0) {
       reason = `${verb} ${scored} at bodyweight → add ${nextWeight} ${unit}.`
+    } else if (exercise.loadMode === 'external' && lastRepsLeft === 3 && nextWeight > minWeight && !timed) {
+      reason = `Hit the top reps with 3+ reps left — moving up to ${nextWeight} ${unit}${ea}.`
     } else {
       reason = `${verb} ${scored} at ${minWeight} ${unit}${ea} → +${delta} ${unit}${ea}.`
     }

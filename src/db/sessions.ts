@@ -14,6 +14,7 @@ import {
   STARTER_REASON,
   firstWeight,
 } from '../lib/progression'
+import type { RepsLeft } from '../lib/effort'
 import { cleanProgressionRules, ruleForLift, type ProgressionRule } from '../lib/progressionRules'
 import { cleanSupersets, nextSupersetAction } from '../lib/supersets'
 import { displayWeightIn, makeStoredWeight, type Unit } from '../lib/units'
@@ -374,8 +375,31 @@ export async function updateDraftSet(
       starterSlot && patch.weight !== undefined && s.slotIndex === edited.slotIndex && s.setOrder > edited.setOrder &&
       !s.completed && s.setType !== 'warmup' && s.weight === edited.weight
     const draftSets = current.draftSets.map((s) =>
-      s.id === setId ? { ...s, ...patch } : follows(s) ? { ...s, weight: patch.weight ?? null } : s,
+      s.id === setId
+        ? { ...s, ...patch, ...(patch.setType === 'warmup' ? { repsLeft: null } : {}) }
+        : follows(s)
+          ? { ...s, weight: patch.weight ?? null }
+          : s,
     )
+    const next: ActiveSession = { ...current, draftSets }
+    await db.activeSession.put(next)
+    return next
+  })
+}
+
+/** Inline copy of cleanRepsLeft so effort.ts (UI options + CSV mapper) stays out of the entry chunk. */
+const cleanEffort = (raw: unknown): RepsLeft | null =>
+  typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= 10 ? ((raw >= 3 ? 3 : raw) as RepsLeft) : null
+
+/** Atomically updates or clears the optional "Reps left" effort rating on a completed non-warmup draft set. */
+export async function setDraftSetEffort(setId: string, repsLeft: RepsLeft | null): Promise<ActiveSession | undefined> {
+  return db.transaction('rw', db.activeSession, async () => {
+    const current = await db.activeSession.get('current')
+    if (!current) return undefined
+    const target = current.draftSets.find((s) => s.id === setId)
+    if (!target || !target.completed || target.setType === 'warmup') return current
+    const cleaned = repsLeft === null ? null : cleanEffort(repsLeft)
+    const draftSets = current.draftSets.map((s) => (s.id === setId ? { ...s, repsLeft: cleaned } : s))
     const next: ActiveSession = { ...current, draftSets }
     await db.activeSession.put(next)
     return next
@@ -865,6 +889,7 @@ export async function finishActiveSession(notes = '', nowIso?: string): Promise<
       const loggedSets: LoggedSet[] = completedDrafts.map((d) => {
         const slotFrozen = slotByIndex.get(d.slotIndex)?.isOffDayFrozen ?? false
         const stored = makeStoredWeight(d.weight, d.unit)
+        const effort = d.setType !== 'warmup' ? cleanEffort(d.repsLeft) : null
         return {
           id: d.id,
           sessionId,
@@ -878,6 +903,7 @@ export async function finishActiveSession(notes = '', nowIso?: string): Promise<
           reps: d.reps,
           isOffDayFrozen: current.isOffDayFrozen || slotFrozen,
           completedAt: d.completedAt ?? completedAt,
+          ...(effort !== null ? { repsLeft: effort } : {}),
         }
       })
 

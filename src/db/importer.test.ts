@@ -226,4 +226,17 @@ describe('importWorkouts', () => {
     expect(draft.slots[3].supersetGroup).toBeUndefined()
     expect(draft.slots[4].supersetGroup).toBeUndefined()
   })
+
+  it('persists mapped repsLeft onto imported Strong LoggedSet rows', async () => {
+    const csv = [
+      STRONG_HEAD,
+      '2024-06-01 18:00:00,"Upper",45m,"Bench Press (Barbell)",1,185,8,0,0,"","",10',
+      '2024-06-01 18:00:00,"Upper",45m,"Bench Press (Barbell)",2,185,8,0,0,"","",8',
+      '2024-06-01 18:00:00,"Upper",45m,"Bench Press (Barbell)",3,185,8,0,0,"","",',
+    ].join('\n')
+    const r = await parse(csv)
+    await importWorkouts({ format: r.format, workouts: r.workouts, unknownUnit: 'lb', halveDumbbells: false, choices: {} })
+    const logged = (await db.loggedSets.toArray()).sort((a, b) => a.setOrder - b.setOrder)
+    expect(logged.map((s) => s.repsLeft)).toEqual([0, 2, undefined])
+  })
 })

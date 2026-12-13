@@ -148,6 +148,7 @@ export async function importWorkouts(opts: ImportOptions): Promise<ImportResult>
             setType: s.setType,
             ...makeStoredWeight(weight, unit),
             reps: s.reps,
+            ...(s.repsLeft !== undefined ? { repsLeft: s.repsLeft } : {}),
             isOffDayFrozen: false,
             completedAt: w.completedAt,
           })

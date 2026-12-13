@@ -31,6 +31,7 @@ export {
   startEmptySession,
   saveActiveSession,
   updateDraftSet,
+  setDraftSetEffort,
   logDraftSet,
   addDraftSet,
   addSessionSlot,
