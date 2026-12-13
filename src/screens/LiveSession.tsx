@@ -516,7 +516,29 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
 
   return (
     <>
-      <Sheet full open={open} onClose={handleClose} title={title} titleAside={activeSession ? <SessionClock startedAt={activeSession.startedAt} /> : undefined}>
+      <Sheet
+        full
+        open={open}
+        onClose={handleClose}
+        title={title}
+        titleAside={
+          activeSession ? (
+            activeSession.isEasyWeek ? (
+              <span className="inline-flex items-center gap-2">
+                <SessionClock startedAt={activeSession.startedAt} />
+                <span
+                  data-testid="live-easy-week-badge"
+                  className="easy-pill inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-semibold leading-none whitespace-nowrap"
+                >
+                  Easy week
+                </span>
+              </span>
+            ) : (
+              <SessionClock startedAt={activeSession.startedAt} />
+            )
+          ) : undefined
+        }
+      >
         <div ref={bodyRef} className="flex min-h-[calc(100dvh-56px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
           <div className="flex-1 pb-6">
             {!activeSession || liftsWithHistory === undefined ? (

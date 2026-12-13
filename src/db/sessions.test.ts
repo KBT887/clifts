@@ -819,4 +819,128 @@ describe('quick workout and mid-session slot mutations', () => {
     expect(benchState?.currentTargetDisplayWeight).toBe(180)
     expect(benchState?.reasonSummary).toBe('You hit the reps with 0 reps left — staying at 180 lb until it feels steadier.')
   })
+
+  it('easy week trims working sets, lightens external weights (~85% gym-rounded) and holds, skips break double-reduction, and freezes progression on finish', async () => {
+    const gym = (await getActiveGymProfile())!
+    const routine = await saveRoutine({
+      name: 'Upper A',
+      scheduleDays: [0],
+      slots: [
+        { exerciseId: 'barbell_bench_press', order: 0, targetSets: 4, repMin: 6, repMax: 8, restSeconds: 120 },
+        { exerciseId: 'dumbbell_incline_bench_press', order: 1, targetSets: 3, repMin: 8, repMax: 12, restSeconds: 90 },
+        { exerciseId: 'forearm_plank', order: 2, targetSets: 3, repMin: 45, repMax: 60, restSeconds: 60 },
+      ],
+    })
+
+    // Seed saved ProgressionState for bench (200 lb, 1 consecutive miss) and incline DB (50 lb, 0 misses),
+    // plus a 16-day-old session so breakRestart (10%) would also trigger if not skipped.
+    const oldDate = '2026-04-10T10:00:00.000Z'
+    await db.sessions.add({
+      id: 'sess-prev',
+      startedAt: oldDate,
+      completedAt: oldDate,
+      routineId: routine.id,
+      routineSnapshotName: 'Upper A',
+      isOffDayFrozen: false,
+      notes: '',
+      source: 'live',
+    })
+    await db.loggedSets.add({
+      id: 'ls-prev-1',
+      sessionId: 'sess-prev',
+      exerciseId: 'barbell_bench_press',
+      repRangeKey: '6-8',
+      setOrder: 1,
+      setType: 'working',
+      weightKg: 90.72,
+      displayWeight: 200,
+      loggedUnit: 'lb',
+      reps: 5,
+      isOffDayFrozen: false,
+      completedAt: oldDate,
+    })
+    const benchStateBefore = {
+      stateKey: 'barbell_bench_press::6-8',
+      exerciseId: 'barbell_bench_press',
+      repRangeKey: '6-8',
+      currentTargetWeightKg: 90.72,
+      currentTargetDisplayWeight: 200,
+      currentUnit: 'lb' as const,
+      consecutiveMissCount: 1,
+      pendingResetConfirm: false,
+      tempRepMaxBonus: 0,
+      lastEvaluatedSessionId: 'sess-prev',
+      reasonSummary: 'Got 5, 5, 5, 5 at 200 lb. Hold weight and aim for 6 reps across all sets.',
+    }
+    const dbStateBefore = {
+      stateKey: 'dumbbell_incline_bench_press::8-12',
+      exerciseId: 'dumbbell_incline_bench_press',
+      repRangeKey: '8-12',
+      currentTargetWeightKg: 22.68,
+      currentTargetDisplayWeight: 50,
+      currentUnit: 'lb' as const,
+      consecutiveMissCount: 0,
+      pendingResetConfirm: false,
+      tempRepMaxBonus: 0,
+      lastEvaluatedSessionId: 'sess-prev',
+      reasonSummary: 'Got 10, 10, 10 at 50 lb ea.',
+    }
+    await db.progressionState.bulkPut([benchStateBefore, dbStateBefore])
+
+    // Activate 4-week block starting 2026-04-06 -> 2026-04-27 is Week 4 (planned easy week).
+    await updateSettings({
+      trainingBlock: { lengthWeeks: 4, startWeekIso: '2026-04-06' },
+    })
+
+    // Empty Quick workout ignores trainingBlock unless explicitly passed.
+    const quick = await startEmptySession({ gym, unit: 'lb', nowIso: '2026-04-27T12:00:00.000Z' })
+    expect(quick.isEasyWeek).toBeUndefined()
+    await discardActiveSession()
+
+    // Planned routine on Week 4 starts as an easy week.
+    const started = await startActiveSession({ routine, gym, unit: 'lb', nowIso: '2026-04-27T12:00:00.000Z' })
+    expect(started.isEasyWeek).toBe(true)
+    expect(started.slots?.every((sl) => sl.isEasyWeek === true)).toBe(true)
+    expect(started.slots?.every((sl) => sl.reasonSummary === 'Planned easy week — lighter load, targets stay saved.')).toBe(true)
+
+    // Bench: 4 -> 3 working sets, 200 lb -> 170 lb (85%, NOT double-reduced from 180 lb break restart), warmups generated since 170 >= 95.
+    const benchWorking = started.draftSets.filter((s) => s.slotIndex === 0 && s.setType === 'working')
+    expect(benchWorking).toHaveLength(3)
+    expect(benchWorking.every((s) => s.weight === 170)).toBe(true)
+    expect(started.draftSets.filter((s) => s.slotIndex === 0 && s.setType === 'warmup').length).toBeGreaterThan(0)
+
+    // Incline DB: 3 -> 2 working sets, 50 lb -> 40 lb (~85% rounded to rack).
+    const dbWorking = started.draftSets.filter((s) => s.slotIndex === 1 && s.setType === 'working')
+    expect(dbWorking).toHaveLength(2)
+    expect(dbWorking.every((s) => s.weight === 40)).toBe(true)
+
+    // Plank (timed): 3 -> 2 working sets, 45s -> 35s (~80% rounded to 5s), weight 0 (BW).
+    const plankWorking = started.draftSets.filter((s) => s.slotIndex === 2 && s.setType === 'working')
+    expect(plankWorking).toHaveLength(2)
+    expect(plankWorking.every((s) => s.weight === 0 && s.reps === 35)).toBe(true)
+
+    // Log low reps (which would normally trigger a 2nd consecutive miss + -10% reset prompt!) and finish.
+    await updateDraftSet(benchWorking[0].id, { reps: 3 })
+    await logDraftSet(benchWorking[0].id)
+    await logDraftSet(dbWorking[0].id)
+    await logDraftSet(plankWorking[0].id)
+
+    const finished = await finishActiveSession('Felt fresh', '2026-04-27T12:40:00.000Z')
+    expect(finished.session.isEasyWeek).toBe(true)
+    expect(finished.updatedStates).toEqual([])
+    const savedSession = await db.sessions.get(finished.session.id)
+    expect(savedSession?.isEasyWeek).toBe(true)
+
+    // CRITICAL: progressionState is completely untouched (weight, consecutiveMissCount, pendingResetConfirm, reasonSummary all intact!).
+    expect(await db.progressionState.get('barbell_bench_press::6-8')).toEqual(benchStateBefore)
+    expect(await db.progressionState.get('dumbbell_incline_bench_press::8-12')).toEqual(dbStateBefore)
+    expect(await db.progressionState.get('forearm_plank::45-60')).toBeUndefined()
+
+    // Next week (Block 2 Week 1, 2026-05-04) resumes at full 4 sets and full 200 lb saved target!
+    const nextBlock = await startActiveSession({ routine, gym, unit: 'lb', nowIso: '2026-05-04T12:00:00.000Z' })
+    expect(nextBlock.isEasyWeek).toBeUndefined()
+    const nextBench = nextBlock.draftSets.filter((s) => s.slotIndex === 0 && s.setType === 'working')
+    expect(nextBench).toHaveLength(4)
+    expect(nextBench.every((s) => s.weight === 200)).toBe(true)
+  })
 })

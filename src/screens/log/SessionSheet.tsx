@@ -97,7 +97,21 @@ export function SessionSheet({
 
   return (
     <>
-      <Sheet open={sessionId !== null} onClose={close} title={detail?.session.routineSnapshotName || 'Workout'}>
+      <Sheet
+        open={sessionId !== null}
+        onClose={close}
+        title={detail?.session.routineSnapshotName || 'Workout'}
+        titleAside={
+          detail?.session.isEasyWeek ? (
+            <span
+              data-testid="session-easy-week-badge"
+              className="easy-pill inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-semibold leading-none whitespace-nowrap"
+            >
+              Easy week
+            </span>
+          ) : undefined
+        }
+      >
         {detail && unit && (
           <>
             <p className="t-small text-muted">{when.format(new Date(detail.session.startedAt))}</p>

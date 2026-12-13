@@ -281,7 +281,14 @@ export default function App() {
       <Suspense fallback={null}>
         {mountedPanels.gym && <GymSheet open={panel === 'gym'} onClose={closePanel} requireLegal={requireLegal} />}
         {mountedPanels.plan && (
-          <Planner open={panel === 'plan'} onClose={closePanel} requireLegal={requireLegal} onOpenBuild={() => openPanel('build')} />
+          <Planner
+            open={panel === 'plan'}
+            onClose={closePanel}
+            requireLegal={requireLegal}
+            onOpenBuild={() => openPanel('build')}
+            trainingBlock={settings.trainingBlock ?? null}
+            onChangeTrainingBlock={(trainingBlock) => change({ trainingBlock })}
+          />
         )}
         {mountedPanels.lifts && <LiftLibrary open={panel === 'lifts'} onClose={closePanel} requireLegal={requireLegal} />}
         {mountedPanels.routine && (

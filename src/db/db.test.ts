@@ -159,6 +159,59 @@ describe('backup', () => {
     expect((await getSettings()).heightUnit).toBeUndefined()
   })
 
+  it('round trips trainingBlock and Session.isEasyWeek through backup, sanitizes dirty values, and restores legacy backups', async () => {
+    await updateSettings({
+      trainingBlock: {
+        lengthWeeks: 4,
+        startWeekIso: '2026-04-06',
+        easyWeekOverride: 'now',
+        overrideWeekIso: '2026-04-13',
+      },
+    })
+    await db.sessions.add({
+      id: 'sess-easy',
+      startedAt: '2026-04-13T10:00:00.000Z',
+      completedAt: '2026-04-13T10:40:00.000Z',
+      routineId: null,
+      routineSnapshotName: 'Upper A',
+      isOffDayFrozen: false,
+      isEasyWeek: true,
+      notes: '',
+      source: 'live',
+    })
+
+    const blob = await exportBackupJson()
+    await Promise.all(db.tables.map((t) => t.clear()))
+    await importBackupJson(blob)
+    expect((await getSettings()).trainingBlock).toEqual({
+      lengthWeeks: 4,
+      startWeekIso: '2026-04-06',
+      easyWeekOverride: 'now',
+      overrideWeekIso: '2026-04-13',
+    })
+    expect((await db.sessions.get('sess-easy'))?.isEasyWeek).toBe(true)
+
+    // Invalid writes do not clobber a valid trainingBlock.
+    await updateSettings({ trainingBlock: { lengthWeeks: 9, startWeekIso: '2026-04-06' } as never })
+    expect((await getSettings()).trainingBlock?.lengthWeeks).toBe(4)
+
+    // Explicit null turns trainingBlock off.
+    await updateSettings({ trainingBlock: null })
+    expect((await getSettings()).trainingBlock).toBeNull()
+
+    // Dirty values in a backup sanitize cleanly on read.
+    const dirty = JSON.parse(await text(blob))
+    dirty.tables.settings = [{ key: 'trainingBlock', value: { lengthWeeks: 3, startWeekIso: 'bad' } }]
+    await importBackupJson(file(dirty))
+    expect((await getSettings()).trainingBlock).toBeNull()
+
+    // Legacy backup without trainingBlock restores cleanly to null.
+    const legacy = JSON.parse(await text(blob))
+    legacy.tables.settings = []
+    await importBackupJson(file(legacy))
+    expect((await getSettings()).trainingBlock).toBeNull()
+  })
+
   it('rejects bad files and leaves data intact', async () => {
     await updateSettings({ theme: 'light' })
     const good = JSON.parse(await text(await exportBackupJson()))

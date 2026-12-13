@@ -29,6 +29,9 @@ import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY as T } from '../data/sample'
 import { resolveCoachStyle } from '../lib/coachStyle'
 import { firstWeight, isStarterBeginner, progressionStateKey } from '../lib/progression'
+import { isTimedLift } from '../lib/timed'
+import { easyWeekHoldSeconds, easyWeekSets, easyWeekWeight, getBlockStatus } from '../lib/trainingBlock'
+import { displayWeightIn } from '../lib/units'
 import { dayIndex, weekStart } from '../lib/week'
 import { FULL_DAY_NAMES, estimateMinutes, formatScheme, nextTrainingDay, safeRead, scheduledDays, todayPrimaryVolume, todayRoutine } from './today/helpers'
 import { WeekStrip } from './today/WeekStrip'
@@ -103,8 +106,11 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
 
   const currentRoutine = hasPlan ? todayRoutine(routines!, todayIdx) : null
   const trainingDays = hasPlan ? scheduledDays(routines!) : null
+  const blockStatus = hasPlan ? getBlockStatus(settings.trainingBlock, now) : null
+  const isEasyWeek = Boolean(blockStatus?.isEasyWeek)
   const orderedSlots = currentRoutine ? [...currentRoutine.slots].sort((a, b) => a.order - b.order) : []
-  const minutes = currentRoutine ? estimateMinutes(orderedSlots) : 0
+  const displaySlots = isEasyWeek ? orderedSlots.map((slot) => ({ ...slot, targetSets: easyWeekSets(slot.targetSets) })) : orderedSlots
+  const minutes = currentRoutine ? estimateMinutes(displaySlots) : 0
   const primaryVolume = currentRoutine ? todayPrimaryVolume(routines!, currentRoutine, lifts, loggedSets ?? [], now) : []
   const next = hasPlan && !currentRoutine ? nextTrainingDay(routines!, todayIdx) : null
   const noteProps = {
@@ -167,6 +173,21 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
       </svg>
     </button>
   )
+
+  const blockChip = blockStatus ? (
+    <button
+      type="button"
+      onClick={onOpenPlan}
+      data-testid="today-block-chip"
+      className={`press flex h-9 shrink-0 items-center rounded-full px-3.5 t-strong whitespace-nowrap ${
+        isEasyWeek ? 'easy-pill' : 'glass-pill'
+      }`}
+    >
+      {isEasyWeek
+        ? `Easy week · Wk ${blockStatus.weekNumber}/${blockStatus.lengthWeeks}`
+        : `Wk ${blockStatus.weekNumber}/${blockStatus.lengthWeeks}`}
+    </button>
+  ) : null
 
   return (
     <div className="px-6 pt-3 pb-8">
@@ -334,9 +355,10 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
                 </Button>
               )}
             </div>
-            <ul className="flex gap-2" aria-label="Session facts">
+            <ul className="flex flex-wrap items-center gap-2" aria-label="Session facts">
               <Chip>{`${minutes} min`}</Chip>
               <Chip>{`${orderedSlots.length} ${orderedSlots.length === 1 ? 'lift' : 'lifts'}`}</Chip>
+              {blockChip && <li>{blockChip}</li>}
             </ul>
             {buildTodayTrigger}
           </section>
@@ -366,15 +388,43 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
               </h2>
               <span className="t-small text-muted">{orderedSlots.length} planned</span>
             </div>
+            {isEasyWeek && (
+              <div
+                data-testid="today-easy-week-banner"
+                className="easy-banner mt-3 mb-1 flex items-start gap-2.5 rounded-xl px-3.5 py-2.5 t-small text-ink"
+              >
+                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[var(--emerald-dot)]" aria-hidden="true" />
+                <p>Easy week — lighter weights (~85%) and one fewer set. Your target weights stay saved.</p>
+              </div>
+            )}
             <ol>
               {orderedSlots.map((slot) => {
                 const lift = liftById.get(slot.exerciseId)
                 const prog = progByKey.get(progressionStateKey(slot.exerciseId, slot.repMin, slot.repMax))
+                const starter = prog ? undefined : firstStart(lift, slot)
+                const shownSlot = isEasyWeek
+                  ? {
+                      ...slot,
+                      targetSets: easyWeekSets(slot.targetSets),
+                      ...(isTimedLift(lift) ? { repMin: easyWeekHoldSeconds(slot.repMin), repMax: easyWeekHoldSeconds(slot.repMax) } : {}),
+                    }
+                  : slot
+                let easyWeight: number | undefined
+                if (isEasyWeek && lift) {
+                  const base = prog
+                    ? displayWeightIn({ weightKg: prog.currentTargetWeightKg, displayWeight: prog.currentTargetDisplayWeight, loggedUnit: prog.currentUnit }, unit)
+                    : lift.loadMode === 'bodyweight_plus_extra'
+                      ? 0
+                      : starter?.weight
+                  if (base !== undefined) {
+                    easyWeight = gym ? easyWeekWeight(base, lift.loadMode, gym, unit, lift.equipment, lift.progressionCategory) : base
+                  }
+                }
                 return (
                   <PlannedLiftRow
                     key={`${slot.order}-${slot.exerciseId}`}
                     name={lift?.name ?? slot.exerciseId}
-                    scheme={formatScheme(slot)}
+                    scheme={formatScheme(shownSlot)}
                     equipment={lift?.equipment ?? 'bodyweight'}
                     loadMode={lift?.loadMode ?? 'external'}
                     primaryMuscles={lift?.primaryMuscles}
@@ -383,7 +433,8 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
                     unit={unit}
                     gym={gym}
                     progression={prog}
-                    starter={prog ? undefined : firstStart(lift, slot)}
+                    starter={starter}
+                    easyWeight={easyWeight}
                     onSelect={
                       lift
                         ? () => {
@@ -411,6 +462,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
               Swap
             </Button>
           </div>
+          {blockChip && <div className="flex">{blockChip}</div>}
           <Suspense fallback={null}>
             <RestDayBriefing
               coachChoice={coachChoice}
