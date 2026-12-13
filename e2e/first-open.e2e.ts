@@ -9,6 +9,10 @@ const WELCOME_KEYFRAMES = [
   'mark-l-drop',
   'welcome-mark-settle',
   'welcome-copy-in',
+  'welcome-rule-draw',
+  'welcome-dot-lock',
+  'welcome-line-rise',
+  'welcome-clause-rise',
   'welcome-dock-in',
 ]
 

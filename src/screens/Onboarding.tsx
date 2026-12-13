@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
+import './onboarding/welcomeTagline.css'
 import { Button } from '../components/Button'
 import { CoachAvatar, CoachDuoAvatar } from '../components/CoachAvatar'
 import { CoachVoiceCard } from '../components/CoachVoiceCard'
@@ -1026,7 +1027,27 @@ function WelcomeScreen({
         </div>
         <div className="welcome-copy flex w-full flex-col items-center">
           <h3 className="mt-6 t-display text-ink">C&apos; Lifts</h3>
-          <p className="mt-2 max-w-[280px] text-balance t-body text-muted">Offline strength log. No account, no tracking.</p>
+          <div className="welcome-tagline-wrap">
+            <div className="welcome-rule" aria-hidden="true">
+              <span className="welcome-rule-bar">
+                <span className="welcome-rule-sheen" />
+              </span>
+              <span className="welcome-rule-dot" />
+            </div>
+            <p className="welcome-tagline t-body">
+              <span className="welcome-mask">
+                <span className="welcome-line-lead">Offline strength log.</span>
+              </span>{' '}
+              <span className="welcome-line-row">
+                <span className="welcome-mask">
+                  <span className="welcome-clause welcome-clause-1">No account,</span>
+                </span>{' '}
+                <span className="welcome-mask">
+                  <span className="welcome-clause welcome-clause-2">no tracking.</span>
+                </span>
+              </span>
+            </p>
+          </div>
         </div>
       </div>
 
@@ -1097,7 +1118,7 @@ export function Onboarding({ open, intro = false, onClose, requireLegal, onBuild
     const end = () => setSettled(true)
     const onDown = (e: PointerEvent) => {
       const inHead = e.target instanceof Element && Boolean(e.target.closest('.sheet-head'))
-      const beforeReveal = !reduced && startedAt > 0 && performance.now() - startedAt < 1450
+      const beforeReveal = !reduced && startedAt > 0 && performance.now() - startedAt < 2040
       setSettled(true)
       if (!inHead && beforeReveal && dialog) {
         const stop = (ev: MouseEvent) => {
@@ -1113,7 +1134,7 @@ export function Onboarding({ open, intro = false, onClose, requireLegal, onBuild
       startedAt = performance.now()
       dialog?.addEventListener('pointerdown', onDown, { capture: true, once: true })
       setRunning(true)
-      timer = window.setTimeout(end, reduced ? 400 : 2200) // fallback: controls can never stay hidden
+      timer = window.setTimeout(end, reduced ? 400 : 2800) // fallback: controls can never stay hidden
     })
     return () => {
       cancelAnimationFrame(id)
