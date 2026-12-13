@@ -63,6 +63,7 @@ async function readSetting<T>(page: Page, key: string): Promise<T | undefined> {
 }
 
 test('a returning user gets one calm note, and "Not today" closes it for the day', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-14T10:00:00') })
   await openApp(page)
   await seedReturningUser(page, { daysAgo: 6 })
   await page.reload()
@@ -87,6 +88,7 @@ test('a returning user gets one calm note, and "Not today" closes it for the day
 })
 
 test('setting Notes to Off keeps the app silent', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-14T10:00:00') })
   await openApp(page)
   await seedReturningUser(page, { daysAgo: 6 })
   await page.reload()

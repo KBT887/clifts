@@ -39,9 +39,10 @@ async function seedBench(page: Page, daysAgo: number) {
 async function startWorkout(page: Page) {
   await page.getByRole('button', { name: 'Start workout' }).click()
   const gate = page.getByRole('dialog', { name: 'Before your first workout' })
-  if (await gate.isVisible().catch(() => false)) {
+  if (await gate.waitFor({ state: 'visible', timeout: 2000 }).then(() => true).catch(() => false)) {
     await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
     await gate.getByRole('button', { name: 'Accept and continue' }).click()
+    await expect(gate).toBeHidden()
   }
   const live = page.getByRole('dialog', { name: 'Upper A' })
   await expect(live.getByRole('heading', { name: 'Barbell bench press' })).toBeVisible()
