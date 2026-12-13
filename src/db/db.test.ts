@@ -121,6 +121,44 @@ describe('backup', () => {
     expect((await getSettings()).coachStyle).toBeUndefined()
   })
 
+  it('round trips heightCm and heightUnit through backup, sanitizes dirty values, and supports clearing', async () => {
+    await updateSettings({ heightCm: 180.3, heightUnit: 'ft_in' })
+    expect((await getSettings()).heightCm).toBe(180.3)
+    expect((await getSettings()).heightUnit).toBe('ft_in')
+
+    const blob = await exportBackupJson()
+    await Promise.all(db.tables.map((t) => t.clear()))
+    await importBackupJson(blob)
+    expect((await getSettings()).heightCm).toBe(180.3)
+    expect((await getSettings()).heightUnit).toBe('ft_in')
+
+    // Invalid writes are ignored without clobbering valid stored height.
+    await updateSettings({ heightCm: 999, heightUnit: 'meters' as never })
+    expect((await getSettings()).heightCm).toBe(180.3)
+    expect((await getSettings()).heightUnit).toBe('ft_in')
+
+    // Explicit null clears stored height.
+    await updateSettings({ heightCm: null })
+    expect((await getSettings()).heightCm).toBeNull()
+
+    // Dirty values in a backup are sanitized cleanly on read.
+    const dirty = JSON.parse(await text(blob))
+    dirty.tables.settings = [
+      { key: 'heightCm', value: 40 },
+      { key: 'heightUnit', value: 'yards' },
+    ]
+    await importBackupJson(file(dirty))
+    expect((await getSettings()).heightCm).toBeNull()
+    expect((await getSettings()).heightUnit).toBeUndefined()
+
+    // Legacy backup without height fields restores cleanly to defaults.
+    const legacy = JSON.parse(await text(blob))
+    legacy.tables.settings = []
+    await importBackupJson(file(legacy))
+    expect((await getSettings()).heightCm).toBeNull()
+    expect((await getSettings()).heightUnit).toBeUndefined()
+  })
+
   it('rejects bad files and leaves data intact', async () => {
     await updateSettings({ theme: 'light' })
     const good = JSON.parse(await text(await exportBackupJson()))

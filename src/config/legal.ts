@@ -76,7 +76,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         heading: 'What is stored, and where',
         body: [
-          'Your settings, gym profiles, routines, logged sets, body weight, measurements and progress photos are stored in your browser on this device (IndexedDB). Nothing in it is sent to a server.',
+          'Your settings, gym profiles, routines, logged sets, body weight, height, measurements and progress photos are stored in your browser on this device (IndexedDB). Nothing in it is sent to a server.',
           'Progress photos are kept only on this device and are not part of the backup file.',
           'Your first name is optional. If you add one, it stays on this device and is used only to greet you.',
           "The app keeps a short local record of the notes it showed you and what you did next, so it can stay quiet when you ignore them. It is never sent anywhere, and no location, Wi-Fi or device identifier is read.", 

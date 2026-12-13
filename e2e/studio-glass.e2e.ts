@@ -60,7 +60,7 @@ test('Studio Glass material system: zero One Sweep, Liquid Chalk / Obsidian CTA,
   if (await continueInBrowser.isVisible({ timeout: 2000 }).catch(() => false)) {
     await continueInBrowser.click()
   }
-  await expect(build.getByText('Step 1 of 6')).toBeVisible()
+  await expect(build.getByText('Your plan · 1 of 4')).toBeVisible()
   await expect(build.locator('.bg-sweep')).toHaveCount(0)
   await expect(build.locator('.bg-progress')).toHaveCount(1)
   await assertNoHorizontalOverflow(page, build)

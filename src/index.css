@@ -42,6 +42,21 @@
   --hw-edge: rgb(255 255 255 / 0.22);
   --hw-groove: rgb(0 0 0 / 0.58);
   --body-base: #303337;
+  --body-contrast-halo: #16171a;
+  --body-contrast-base: #5a616c;
+  --body-contrast-muscle: #e7e9e6;
+  --body-contrast-detail: #444952;
+  --figure-male-accent: #3b82f6;
+  --figure-female-accent: #ec4899;
+  --figure-well-bg: #16171a;
+  --hw-badge-bg: linear-gradient(180deg, #35383e 0%, #24262b 100%);
+  --hw-badge-border: rgb(255 255 255 / 0.14);
+  --hw-badge-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 2px 6px rgb(0 0 0 / 0.35);
+  --stat-well-bg: #17181b;
+  --stat-well-border: rgb(255 255 255 / 0.10);
+  --stat-well-focus: rgb(255 255 255 / 0.45);
+  --stat-tick: rgb(255 255 255 / 0.22);
+  --stat-tick-major: rgb(255 255 255 / 0.36);
   --plate-white-edge: #8e9298;
   --shadow: rgb(0 0 0 / 0.45);
   --demo-filter: contrast(1.35) grayscale(1) brightness(0.86);
@@ -85,6 +100,21 @@
   --hw-edge: rgb(255 255 255 / 0.34);
   --hw-groove: rgb(0 0 0 / 0.45);
   --body-base: #d3d5d1;
+  --body-contrast-halo: #f4f4f1;
+  --body-contrast-base: #757b84;
+  --body-contrast-muscle: #1e2126;
+  --body-contrast-detail: #cfd2cd;
+  --figure-male-accent: #1d63ed;
+  --figure-female-accent: #db2777;
+  --figure-well-bg: #f4f4f1;
+  --hw-badge-bg: linear-gradient(180deg, #ffffff 0%, #eaebe7 100%);
+  --hw-badge-border: rgb(26 27 29 / 0.12);
+  --hw-badge-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 2px 5px rgb(26 27 29 / 0.08);
+  --stat-well-bg: #eaece8;
+  --stat-well-border: rgb(26 27 29 / 0.12);
+  --stat-well-focus: #1a1b1d;
+  --stat-tick: rgb(26 27 29 / 0.18);
+  --stat-tick-major: rgb(26 27 29 / 0.34);
   --plate-white-edge: #1a1b1d;
   --shadow: rgb(30 32 35 / 0.22);
   --demo-filter: contrast(1.35) grayscale(1) brightness(0.92);
@@ -284,6 +314,34 @@
 [data-theme="light"] .recessed-well {
   background-color: #d7d9d4;
   box-shadow: inset 0 1.5px 3px rgb(26 27 29 / 0.16), 0 1px 0 rgb(255 255 255 / 0.75);
+}
+
+/* Beveled hardware badge and machined stat input wells (Onboarding Step 6). */
+.hw-badge {
+  background-image: var(--hw-badge-bg);
+  border: 1px solid var(--hw-badge-border);
+  box-shadow: var(--hw-badge-shadow);
+}
+.stat-well {
+  background-color: var(--stat-well-bg);
+  border: 1.5px solid var(--stat-well-border);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.42), 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: border-color 160ms var(--ease-out);
+}
+[data-theme="light"] .stat-well {
+  box-shadow: inset 0 1.5px 4px rgb(26 27 29 / 0.10), 0 1px 0 rgb(255 255 255 / 0.85);
+}
+.stat-well:focus-within {
+  border-color: var(--stat-well-focus);
+}
+
+/* Recessed studio well for Showcase B Muscle Map cards. */
+.figure-well {
+  background-color: var(--figure-well-bg);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.55);
+}
+[data-theme="light"] .figure-well {
+  box-shadow: inset 0 1.5px 6px rgb(26 27 29 / 0.08);
 }
 
 /* Rim-lit studio coach surfaces (tile for rectangular spots, disc for circular avatars). */

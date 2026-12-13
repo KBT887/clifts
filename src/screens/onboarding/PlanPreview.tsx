@@ -8,7 +8,7 @@ import { COACH_NAMES, coachAssetFor, coachStyleLabel } from '../../lib/coach'
 import { primaryEquipmentId } from '../../lib/liftEquipment'
 import { TUNING_OPTIONS, type DaysPerWeek, type MatchedPlan, type ScheduleTuning, type TuningKey } from '../../lib/matcher'
 import { DAY_NAMES } from '../../lib/week'
-import { formatScheme, formatSwap, liftById, liftName } from './steps'
+import { formatScheme, formatSwap, liftById, liftName, type GoalIntent } from './steps'
 
 export interface PlanPreviewProps {
   plan: MatchedPlan | null
@@ -17,10 +17,13 @@ export interface PlanPreviewProps {
   tuning: ScheduleTuning
   onToggleTuning: (key: TuningKey) => void
   firstName?: string
+  goalIntent?: GoalIntent | null
   coachChoice?: CoachChoice
   coachStyle?: CoachStyle
   showCoach?: boolean
 }
+
+const VISIBLE_TUNING_OPTIONS = TUNING_OPTIONS.filter((opt) => opt.id !== 'beginner')
 
 export function PlanPreview({
   plan,
@@ -29,6 +32,7 @@ export function PlanPreview({
   tuning,
   onToggleTuning,
   firstName,
+  goalIntent = null,
   coachChoice = 'both',
   coachStyle = 'explain',
   showCoach = true,
@@ -44,7 +48,7 @@ export function PlanPreview({
     )
   }
 
-  const activeHints = TUNING_OPTIONS.filter((opt) => Boolean(tuning[opt.id]))
+  const activeHints = VISIBLE_TUNING_OPTIONS.filter((opt) => Boolean(tuning[opt.id]))
   const [firstNote, ...moreNotes] = plan.advice.notes
   const previewAsset = coachAssetFor(coachChoice, 'ready')
 
@@ -62,7 +66,7 @@ export function PlanPreview({
           Tune for your schedule (optional)
         </h4>
         <div role="group" aria-labelledby="onboarding-tune-title" className="mt-2 flex flex-wrap gap-2">
-          {TUNING_OPTIONS.map((opt) => {
+          {VISIBLE_TUNING_OPTIONS.map((opt) => {
             const active = Boolean(tuning[opt.id])
             return (
               <button
@@ -108,6 +112,11 @@ export function PlanPreview({
           styleLabel={coachStyleLabel(coachStyle)}
           lead={plan.advice.why}
         >
+          {goalIntent === 'lean' && (
+            <p className="t-small text-muted" data-testid="plan-lean-note">
+              Volume is trimmed for recovery while cutting; keep working weights steady and focus on longer trends rather than single weigh-ins.
+            </p>
+          )}
           {firstNote && <p className="t-small text-muted">{firstNote}</p>}
           {moreNotes.length > 0 && (
             <details className="border-t border-line">
