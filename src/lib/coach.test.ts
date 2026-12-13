@@ -33,6 +33,7 @@ import {
   pickKitNumberForDate,
   readLastCoachGreetingSlot,
   resolveCoachStyle,
+  shouldPlayLaunchLogo,
   shouldShowDailyCoachCheckin,
   weekCoachSchedule,
   writeLastCoachGreetingSlot,
@@ -376,6 +377,12 @@ describe('time-of-day coach check-in gating and copy', () => {
     expect(shouldShowDailyCoachCheckin({ ...base, activeLoggedCount: 2 })).toBe(false)
     // Deep link or overlay open -> suppressed!
     expect(shouldShowDailyCoachCheckin({ ...base, hasOverlayOrDeepLink: true })).toBe(false)
+
+    // Launch logo blend plays ONLY on a fresh cold boot (sessionStorage empty after quitting app).
+    expect(shouldPlayLaunchLogo(true, null)).toBe(true)
+    expect(shouldPlayLaunchLogo(true, '2026-12-15:morning')).toBe(false)
+    expect(shouldPlayLaunchLogo(false, null)).toBe(false)
+    expect(shouldPlayLaunchLogo(false, '2026-12-15:morning')).toBe(false)
   })
 
   it('honors coachChoice strictly and rotates to a different outfit on consecutive returning days', () => {
