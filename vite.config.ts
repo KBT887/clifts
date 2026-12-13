@@ -105,7 +105,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       strategies: 'generateSW',
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       // Writes registerSW.js and links it from index.html; no inline script, so the CSP holds.
       injectRegister: 'script',
       includeAssets: ['icons/apple-touch-icon-180.png'],
