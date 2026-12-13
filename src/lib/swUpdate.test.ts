@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   createSwUpdateMonitor,
+  refreshAppWithSwCheck,
   shouldShowUpdateBanner,
   type SwContainerLike,
   type SwRegistrationLike,
@@ -297,5 +298,100 @@ describe('createSwUpdateMonitor', () => {
     expect(() => ctrl.applyUpdate()).not.toThrow()
     expect(() => ctrl.dispose()).not.toThrow()
     expect(onUpdateReady).not.toHaveBeenCalled()
+  })
+})
+
+describe('refreshAppWithSwCheck', () => {
+  it('skips network update check when offline and reloads cleanly after minimum beat', async () => {
+    const env = makeFakeEnv({ hasController: true, online: false })
+    const result = await refreshAppWithSwCheck({
+      sw: env.sw,
+      isOnline: env.isOnline,
+      reload: env.reloadFn,
+      minSpinnerMs: 5,
+      updateCheckTimeoutMs: 50,
+    })
+
+    expect(result).toBe('offline-reloaded')
+    expect(env.updateFn).not.toHaveBeenCalled()
+    expect(env.reloadFn).toHaveBeenCalledTimes(1)
+  })
+
+  it('caps slow network update checks so pull-to-refresh never hangs on bad gym Wi-Fi', async () => {
+    const env = makeFakeEnv({ hasController: true, online: true })
+    env.reg.update = vi.fn(() => new Promise(() => {})) // Never resolves (simulates stalled network)
+
+    const start = Date.now()
+    const result = await refreshAppWithSwCheck({
+      sw: env.sw,
+      isOnline: env.isOnline,
+      reload: env.reloadFn,
+      minSpinnerMs: 5,
+      updateCheckTimeoutMs: 35,
+    })
+    const elapsed = Date.now() - start
+
+    expect(result).toBe('reloaded')
+    expect(env.reg.update).toHaveBeenCalledTimes(1)
+    expect(env.reloadFn).toHaveBeenCalledTimes(1)
+    expect(elapsed).toBeLessThan(250)
+  })
+
+  it('activates a waiting worker via SKIP_WAITING and reloads on controllerchange', async () => {
+    const waiting = makeFakeWorker('installed')
+    const env = makeFakeEnv({ hasController: true, waiting, online: true })
+    const onUpdating = vi.fn()
+
+    const promise = refreshAppWithSwCheck({
+      sw: env.sw,
+      isOnline: env.isOnline,
+      reload: env.reloadFn,
+      onUpdating,
+      minSpinnerMs: 5,
+      skipWaitingFallbackMs: 500,
+    })
+
+    await new Promise((r) => setTimeout(r, 20))
+    expect(onUpdating).toHaveBeenCalledTimes(1)
+    expect(waiting.messages).toEqual([{ type: 'SKIP_WAITING' }])
+    expect(env.reloadFn).not.toHaveBeenCalled()
+
+    env.fireControllerChange()
+    const result = await promise
+    expect(result).toBe('updated')
+    expect(env.reloadFn).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits briefly for a newly installing worker found during reg.update and activates it', async () => {
+    const worker = makeFakeWorker('installing')
+    const env = makeFakeEnv({ hasController: true, online: true })
+    const onUpdating = vi.fn()
+    env.reg.update = vi.fn(async () => {
+      env.reg.installing = worker
+    })
+
+    const promise = refreshAppWithSwCheck({
+      sw: env.sw,
+      isOnline: env.isOnline,
+      reload: env.reloadFn,
+      onUpdating,
+      minSpinnerMs: 5,
+      updateCheckTimeoutMs: 100,
+      installWaitTimeoutMs: 300,
+      skipWaitingFallbackMs: 300,
+    })
+
+    await new Promise((r) => setTimeout(r, 20))
+    expect(onUpdating).toHaveBeenCalledTimes(1)
+    env.reg.waiting = worker
+    worker.setState('installed')
+
+    await new Promise((r) => setTimeout(r, 20))
+    expect(worker.messages).toEqual([{ type: 'SKIP_WAITING' }])
+    env.fireControllerChange()
+
+    const result = await promise
+    expect(result).toBe('updated')
+    expect(env.reloadFn).toHaveBeenCalledTimes(1)
   })
 })
