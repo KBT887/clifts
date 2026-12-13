@@ -85,8 +85,8 @@ test('per-lift progression rule persists, increases weight on repMin under Every
   await expect(live.getByRole('heading', { name: BENCH })).toBeVisible()
   await expect(live.getByText('Every-session rule: hit 3×6 @ 45 lb → +5 lb.')).toBeVisible()
 
-  // Open Form cues -> switch Barbell bench press to Hold steady.
-  await live.getByRole('button', { name: 'Form cues', exact: true }).click()
+  // Open Lift Details via the body-map card (bench has a form clip, so Load/Form replaces the Form cues button).
+  await live.getByTestId('live-muscle-card').click()
   const details = page.getByRole('dialog', { name: BENCH })
   const ruleGroup = details.getByRole('group', { name: 'Progression rule' })
   await ruleGroup.getByRole('button', { name: 'Hold steady' }).click()

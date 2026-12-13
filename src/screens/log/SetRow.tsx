@@ -29,6 +29,10 @@ export function SetRow({
   const [editing, setEditing] = useState(false)
   const [weight, setWeight] = useState(shown)
   const [reps, setReps] = useState(set.reps)
+  const [weightTick, setWeightTick] = useState({ prev: shown, dir: 0, n: 0 })
+  if (weightTick.prev !== weight) setWeightTick({ prev: weight, dir: weight > weightTick.prev ? 1 : -1, n: weightTick.n + 1 })
+  const [repsTick, setRepsTick] = useState({ prev: set.reps, dir: 0, n: 0 })
+  if (repsTick.prev !== reps) setRepsTick({ prev: reps, dir: reps > repsTick.prev ? 1 : -1, n: repsTick.n + 1 })
   const [type, setType] = useState(set.setType)
   const [repsLeft, setRepsLeft] = useState<RepsLeft | null>(() => cleanRepsLeft(set.repsLeft))
   const [confirming, setConfirming] = useState(false)
@@ -68,6 +72,8 @@ export function SetRow({
           onClick={() => {
             setWeight(shown)
             setReps(set.reps)
+            setWeightTick({ prev: shown, dir: 0, n: 0 })
+            setRepsTick({ prev: set.reps, dir: 0, n: 0 })
             setType(set.setType)
             setRepsLeft(cleanRepsLeft(set.repsLeft))
             setConfirming(false)
@@ -141,10 +147,12 @@ export function SetRow({
                 </svg>
               </button>
               <span
-                className="min-w-0 flex-1 px-1 text-center t-num-m tabular-nums select-none"
+                className="min-w-0 flex-1 overflow-hidden px-1 text-center t-num-m tabular-nums select-none"
                 aria-label={`Weight (${unit}): ${weight}`}
               >
-                {weight}
+                <span key={weightTick.n} className={`block ${weightTick.dir > 0 ? 'tick-up' : weightTick.dir < 0 ? 'tick-down' : ''}`}>
+                  {weight}
+                </span>
               </span>
               <button
                 type="button"
@@ -177,10 +185,12 @@ export function SetRow({
                 </svg>
               </button>
               <span
-                className="min-w-0 flex-1 px-1 text-center t-num-m tabular-nums select-none"
+                className="min-w-0 flex-1 overflow-hidden px-1 text-center t-num-m tabular-nums select-none"
                 aria-label={`Reps: ${reps}`}
               >
-                {reps}
+                <span key={repsTick.n} className={`block ${repsTick.dir > 0 ? 'tick-up' : repsTick.dir < 0 ? 'tick-down' : ''}`}>
+                  {reps}
+                </span>
               </span>
               <button
                 type="button"
