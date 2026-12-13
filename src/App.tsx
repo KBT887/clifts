@@ -153,6 +153,24 @@ export default function App() {
     if (loaded) void loadSettings().then(() => setSettingsMounted(true))
   }, [loaded])
 
+  // Prune stale hashed demo files from Cache Storage during idle time (lazy import keeps entry chunk lean).
+  useEffect(() => {
+    if (!loaded) return
+    const run = () => {
+      void import('./lib/demoCache').then((m) => m.pruneStaleDemoCache())
+    }
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(run)
+      return () => w.cancelIdleCallback?.(id)
+    }
+    const id = window.setTimeout(run, 1500)
+    return () => window.clearTimeout(id)
+  }, [loaded])
+
   const change = (patch: Partial<Settings>) => {
     setSettings((s) => ({ ...s, ...patch }))
     void updateSettings(patch)

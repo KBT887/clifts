@@ -35,4 +35,4 @@ Copyright (C) 2026 Kelvin Bonner.
 
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, version 3 of the License. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See `LICENSE` for the full text, or <https://www.gnu.org/licenses/agpl-3.0.html>.
 
-Third-party material (typeface, body illustrations, demo clips) is listed in `THIRD_PARTY_NOTICES.md`. The MoveKit demo clips are not covered by the AGPL.
+Third-party material (typeface, body illustrations) and excluded project media (animated coach form demos) are listed in `THIRD_PARTY_NOTICES.md`.

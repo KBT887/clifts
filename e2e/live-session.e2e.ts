@@ -27,18 +27,41 @@ async function seedBenchHistory(page: Page, lb: number) {
       req.onsuccess = () => res(req.result)
       req.onerror = () => rej(req.error)
     })
-    const tx = idb.transaction('progressionState', 'readwrite')
+    const now = new Date(Date.now() - 86_400_000).toISOString()
+    const weightKg = Math.round((weight / 2.20462262) * 100) / 100
+    const tx = idb.transaction(['sessions', 'loggedSets', 'progressionState'], 'readwrite')
+    tx.objectStore('sessions').put({
+      id: 'seed-bench-session',
+      routineId: null,
+      routineSnapshotName: 'Upper A',
+      startedAt: now,
+      completedAt: now,
+      unit: 'lb',
+      notes: '',
+    })
+    tx.objectStore('loggedSets').put({
+      id: 'seed-bench-set-1',
+      sessionId: 'seed-bench-session',
+      exerciseId: 'barbell_bench_press',
+      setOrder: 1,
+      setType: 'working',
+      weightKg,
+      displayWeight: weight,
+      loggedUnit: 'lb',
+      reps: 8,
+      completedAt: now,
+    })
     tx.objectStore('progressionState').put({
       stateKey: 'barbell_bench_press::6-8',
       exerciseId: 'barbell_bench_press',
       repRangeKey: '6-8',
-      currentTargetWeightKg: Math.round((weight / 2.20462262) * 100) / 100,
+      currentTargetWeightKg: weightKg,
       currentTargetDisplayWeight: weight,
       currentUnit: 'lb',
       consecutiveMissCount: 0,
       pendingResetConfirm: false,
       tempRepMaxBonus: 0,
-      lastEvaluatedSessionId: null,
+      lastEvaluatedSessionId: 'seed-bench-session',
       reasonSummary: 'Hit 8, 8, 8 last time, so +5 lb.',
     })
     await new Promise((res, rej) => {
@@ -301,6 +324,10 @@ test('§11.1 LoadedBarbell renders 1000 lb (12 plates per side) at 390 px with e
 
   const live = page.getByRole('dialog', { name: 'Upper A' })
   await expect(live).toBeVisible()
+  await expect(live.getByRole('heading', { name: 'Barbell bench press' })).toBeVisible()
+  // New lifts with a form clip open on Form; flip to Load to verify LoadedBarbell plate rendering.
+  const loadRadio = live.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Load' })
+  if (await loadRadio.isVisible().catch(() => false)) await loadRadio.click()
   // Type 1000 lb over the empty-bar start (45 lb bar + 10x45 + 25 + 2.5 = 12 plates/side)
   await live.getByRole('button', { name: /Weight: 45/ }).click()
   await live.getByLabel('Weight value').fill('1000')
@@ -373,8 +400,11 @@ test('Today shows target muscles and opens anatomy details; Live workout shows a
   const muscleCard = live.getByTestId('live-muscle-card')
   await expect(muscleCard).toBeVisible()
   await expect(muscleCard.getByText('Chest', { exact: true })).toBeVisible()
-  await expect(muscleCard.getByText('Secondary: Triceps, Shoulders')).toBeVisible()
   await expect(muscleCard.locator('svg[data-figure="male"]')).toHaveCount(2)
+  // Full body-map card in Load view also lists secondary muscles.
+  const loadRadio = live.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Load' })
+  if (await loadRadio.isVisible().catch(() => false)) await loadRadio.click()
+  await expect(muscleCard.getByText('Secondary: Triceps, Shoulders')).toBeVisible()
 
   // Tapping the anatomy card opens the full form cues sheet.
   await muscleCard.click()

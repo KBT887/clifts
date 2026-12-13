@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { loadPreviews, syncDemos } from './scripts/make-demos.mjs'
+import { syncDemos } from './scripts/make-demos.mjs'
 
 // `vite preview` serves the same headers as Cloudflare Pages (public/_headers), so e2e runs under the real CSP.
 const pagesHeaders = Object.fromEntries(
@@ -31,17 +31,16 @@ function listCoachArt(rootDir: string): string[] {
 
 const coachArt = listCoachArt(root)
 
-// Syncs public/demos from the local movekit/ import and tells the app which lifts have a clip.
-// Remote preview URLs exist only for `vite --mode previews` (dev server), never in a build.
+// Encodes approved Tone C form clips into git-ignored public/demos/ and injects the hashed manifest.
 const liftDemos: Plugin = {
   name: 'lift-demos',
-  config(_config, env) {
-    const previewing = env.command === 'serve' && !env.isPreview && env.mode === 'previews'
-    const previews = previewing ? loadPreviews(loadEnv('previews', root, 'CLIFTS_').CLIFTS_PREVIEW_COVERAGE) : {}
+  config() {
+    const manifest = syncDemos(root)
+    const ids = Object.keys(manifest)
+    console.log(`Lift demos: ${ids.length} clips (${ids.length ? ids.join(', ') : 'none'})`)
     return {
       define: {
-        __LIFT_DEMOS__: JSON.stringify(syncDemos(root)),
-        __LIFT_DEMO_PREVIEWS__: JSON.stringify(previews),
+        __LIFT_DEMOS__: JSON.stringify(manifest),
         __COACH_ART__: JSON.stringify(coachArt),
       },
     }
@@ -76,8 +75,19 @@ export default defineConfig({
       },
       workbox: {
         // Manifest and its icons are added by the plugin; listing png here would precache them twice.
-        // Posters of the clips in use are precached; the videos are not.
-        globPatterns: ['**/*.{js,css,html,svg,woff2}', 'grain.png', 'demos/*.webp', ...(coachArt.length > 0 ? ['coach/*.webp'] : [])],
+        // Zero demo clips or posters in install precache; clips are cached on demand in 'lift-demos'.
+        globPatterns: ['**/*.{js,css,html,svg,woff2}', 'grain.png', ...(coachArt.length > 0 ? ['coach/*.webp'] : [])],
+        runtimeCaching: [
+          {
+            urlPattern: /\/demos\/.*\.(mp4|webp)$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'lift-demos',
+              cacheableResponse: { statuses: [200] },
+              rangeRequests: true,
+            },
+          },
+        ],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
       },

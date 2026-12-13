@@ -154,7 +154,7 @@ export function SetTimeline({
   }
 
   return (
-    <ol className="mt-4" aria-label="Sets">
+    <ol className="mt-3" aria-label="Sets">
       {numberedRows.map(({ set, workNum }) => {
         const isActive = set.id === activeSetId || set.id === editingCompletedId
         const isWarm = set.setType === 'warmup'

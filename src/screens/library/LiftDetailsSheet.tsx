@@ -10,7 +10,7 @@ import { EquipmentIcon } from '../../components/EquipmentIcon'
 import type { UndoAction } from '../../components/UndoToast'
 import { FIGURE_PAIR } from '../../data/bodyart'
 import { liftCoachingFor } from '../../data/coaching'
-import { demoFor } from '../../data/demos'
+import { demoDisclosureText, demoFor } from '../../data/demos'
 import type { MuscleId } from '../../data/muscles'
 import { getSettings, updateSettings, useLive, type BodyFigure, type CoachChoice, type CoachStyle, type Exercise, type ProgressionRule } from '../../db'
 import { deleteCustomLiftUndoable } from '../../db/undoDelete'
@@ -183,6 +183,7 @@ export function LiftDetailsSheet({
   onDeleted,
 }: LiftDetailsSheetProps) {
   const [frontFigure, backFigure] = figure ? FIGURE_PAIR[figure] : []
+  const cuesId = useId()
   const storedCoach = useLive(
     () =>
       coachChoice !== undefined && showCoach !== undefined && coachStyle !== undefined
@@ -224,7 +225,7 @@ export function LiftDetailsSheet({
   return (
     <Sheet open={lift !== null} onClose={onClose} title={lift?.name ?? ''}>
       {lift && (
-        <div className="mt-3 flex flex-col gap-4">
+        <div className="mt-3 flex flex-col gap-3.5">
           {lift.isCustom && (
             <div>
               <span className="inline-flex items-center rounded-md border border-line-strong px-2 py-0.5 t-small font-semibold text-muted">
@@ -234,10 +235,69 @@ export function LiftDetailsSheet({
           )}
 
           {demo && (
-            <Suspense fallback={<DemoFrame src={demo} />}>
-              <LiftDemo key={lift.id} src={demo} />
+            <Suspense
+              fallback={
+                <div>
+                  <DemoFrame src={demo} />
+                  <p data-testid="demo-disclosure" className="mt-1.5 t-small text-muted">
+                    {demoDisclosureText(demo.coach)}
+                  </p>
+                </div>
+              }
+            >
+              <LiftDemo
+                key={lift.id}
+                src={demo}
+                liftName={lift.name}
+                describedById={lift.cues ? cuesId : undefined}
+                active={lift !== null}
+                cacheFirst
+                forceWarm
+              />
             </Suspense>
           )}
+
+          {lift.cues && (
+            <div id={cuesId}>
+              {resolvedShowCoach && briefing ? (
+                <CoachVoiceCard
+                  surface="sheet"
+                  testId="lift-voice-card"
+                  avatar={<CoachAvatar asset={cuesAsset} size={44} testId="cues-coach" />}
+                  speaker={COACH_NAMES[cuesAsset.sex]}
+                  subtitle="Form cues"
+                  styleLabel={coachStyleLabel(resolvedStyle)}
+                  styleAriaLabel={`Coaching style: ${coachStyleLabel(resolvedStyle)}. Tap to switch`}
+                  onStyleClick={handleCycleStyle}
+                  lead={briefing.lead}
+                  leadKey={`${cuesAsset.sex}-${resolvedStyle}`}
+                  leadTestId="lift-voice-lead"
+                  beats={briefing.beats}
+                />
+              ) : (
+                <div className="flex flex-col gap-3 rounded-xl border border-line bg-canvas p-3.5" data-testid="lift-plain-cues">
+                  <div>
+                    <h3 className="t-strong">Setup</h3>
+                    <p className="mt-0.5 t-body text-muted">{lift.cues.setup}</p>
+                  </div>
+                  <div>
+                    <h3 className="t-strong">Execution</h3>
+                    <p className="mt-0.5 t-body text-muted">{lift.cues.execution}</p>
+                  </div>
+                  <div>
+                    <h3 className="t-strong">Common mistake</h3>
+                    <p className="mt-0.5 t-body text-muted">{lift.cues.mistake}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <p className="t-small text-muted">Stop immediately if you feel sharp joint or spine pain.</p>
+
+          <ProgressionRuleBlock key={`rule-${lift.id}`} exerciseId={lift.id} requireLegal={requireLegal} />
+
+          <LiftNoteBlock key={lift.id} exerciseId={lift.id} />
 
           <dl className="flex flex-col gap-2.5 rounded-xl bg-canvas p-3.5">
             <div className="flex gap-3.5">
@@ -281,43 +341,6 @@ export function LiftDetailsSheet({
             </div>
           </dl>
 
-          {lift.cues &&
-            (resolvedShowCoach && briefing ? (
-              <CoachVoiceCard
-                surface="sheet"
-                testId="lift-voice-card"
-                avatar={<CoachAvatar asset={cuesAsset} size={44} testId="cues-coach" />}
-                speaker={COACH_NAMES[cuesAsset.sex]}
-                subtitle="Form cues"
-                styleLabel={coachStyleLabel(resolvedStyle)}
-                styleAriaLabel={`Coaching style: ${coachStyleLabel(resolvedStyle)}. Tap to switch`}
-                onStyleClick={handleCycleStyle}
-                lead={briefing.lead}
-                leadKey={`${cuesAsset.sex}-${resolvedStyle}`}
-                leadTestId="lift-voice-lead"
-                beats={briefing.beats}
-              />
-            ) : (
-              <div className="flex flex-col gap-3 rounded-xl border border-line bg-canvas p-3.5" data-testid="lift-plain-cues">
-                <div>
-                  <h3 className="t-strong">Setup</h3>
-                  <p className="mt-0.5 t-body text-muted">{lift.cues.setup}</p>
-                </div>
-                <div>
-                  <h3 className="t-strong">Execution</h3>
-                  <p className="mt-0.5 t-body text-muted">{lift.cues.execution}</p>
-                </div>
-                <div>
-                  <h3 className="t-strong">Common mistake</h3>
-                  <p className="mt-0.5 t-body text-muted">{lift.cues.mistake}</p>
-                </div>
-              </div>
-            ))}
-
-          <ProgressionRuleBlock key={`rule-${lift.id}`} exerciseId={lift.id} requireLegal={requireLegal} />
-
-          <LiftNoteBlock key={lift.id} exerciseId={lift.id} />
-
           {coaching && (
             <section className="rounded-xl border border-line bg-canvas p-3.5" aria-labelledby="researched-coaching-title">
               <h3 id="researched-coaching-title" className="t-title">Make it work for you</h3>
@@ -331,10 +354,6 @@ export function LiftDetailsSheet({
           {lift.isCustom && (
             <CustomLiftActions key={lift.id} lift={lift} onClose={onClose} onEdit={onEdit} requireLegal={requireLegal} onDeleted={onDeleted} />
           )}
-
-          <p className="border-t border-line pt-3 t-small text-muted">
-            Stop immediately if you feel sharp joint or spine pain.
-          </p>
         </div>
       )}
     </Sheet>
