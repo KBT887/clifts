@@ -114,7 +114,7 @@ export function DailyCoachCheckin({
     <Sheet open={open} onClose={onClose} title="Daily check-in" full hideTitle>
       <div
         data-testid="daily-coach-checkin"
-        className="flex min-h-[calc(100dvh-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col"
+        className="flex min-h-[calc(var(--app-h)-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col"
       >
         <div className="flex-1 pb-4">
           <CoachSpotlight
