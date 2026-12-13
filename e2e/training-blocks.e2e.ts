@@ -107,8 +107,10 @@ test('Training blocks: 4-week block, Take easy week now, Live & Log badges, prog
   const dbRow = page.getByRole('button', { name: /Dumbbell incline bench press/ })
   await expect(benchRow).toContainText('4 × 6–8')
   await expect(benchRow).toContainText('200')
+  await expect(benchRow.getByTestId('lift-easy-label')).toHaveCount(0)
   await expect(dbRow).toContainText('3 × 8–12')
   await expect(dbRow).toContainText('50')
+  await expect(dbRow.getByTestId('lift-easy-label')).toHaveCount(0)
 
   // 1) Open Week plan and start a 4-week block -> Today shows Wk 1/4 pill with zero extra height.
   await page.getByRole('button', { name: 'Swap' }).click()
@@ -143,8 +145,10 @@ test('Training blocks: 4-week block, Take easy week now, Live & Log badges, prog
   await expect(page.getByTestId('today-easy-week-banner')).toContainText('Easy week — lighter weights (~85%) and one fewer set.')
   await expect(benchRow).toContainText('3 × 6–8')
   await expect(benchRow).toContainText('170')
+  await expect(benchRow.getByTestId('lift-easy-label')).toHaveText('~85% easy')
   await expect(dbRow).toContainText('2 × 8–12')
   await expect(dbRow).toContainText('40')
+  await expect(dbRow.getByTestId('lift-easy-label')).toHaveText('~85% easy')
   await assertNoHorizontalOverflow(page)
 
   // Check Light theme overflow on Today & Planner too.
@@ -207,8 +211,10 @@ test('Training blocks: 4-week block, Take easy week now, Live & Log badges, prog
   await expect(page.getByTestId('today-easy-week-banner')).toHaveCount(0)
   await expect(benchRow).toContainText('4 × 6–8')
   await expect(benchRow).toContainText('200')
+  await expect(benchRow.getByTestId('lift-easy-label')).toHaveCount(0)
   await expect(dbRow).toContainText('3 × 8–12')
   await expect(dbRow).toContainText('50')
+  await expect(dbRow.getByTestId('lift-easy-label')).toHaveCount(0)
 
   // 5) End the block -> removes chip cleanly.
   await blockChip.click()

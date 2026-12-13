@@ -133,9 +133,19 @@ export function PlannedLiftRow({
           <span className="min-w-0 flex-1 t-strong text-muted">{scheme}</span>
           {kind && <MiniLoad kind={kind} plates={plates} unit={unit} weight={weight} />}
           {weightText !== null && (
-            <span className="flex items-baseline gap-[3px] whitespace-nowrap">
-              <span className="t-num-l">{weightText}</span>
-              {unitSuffix && <span className="t-small text-muted">{unitSuffix}</span>}
+            <span className="flex flex-col items-end whitespace-nowrap">
+              <span className="flex items-baseline gap-[3px]">
+                <span className="t-num-l">{weightText}</span>
+                {unitSuffix && <span className="t-small text-muted">{unitSuffix}</span>}
+              </span>
+              {easyWeight !== undefined && loadMode === 'external' && weight !== undefined && weight > 0 && (
+                <span
+                  data-testid="lift-easy-label"
+                  className="easy-ink mt-0.5 text-[11px] font-semibold leading-[14px] tabular-nums"
+                >
+                  ~85% easy
+                </span>
+              )}
             </span>
           )}
         </div>
