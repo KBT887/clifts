@@ -1,9 +1,10 @@
-import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { GITHUB_URL, hasLink } from '../config/links'
 import { BODY_FIGURE_OPTIONS } from '../data/bodyart'
-import { exportBackupJson, exportCsv, importBackupJson, wipeAllData, type Settings } from '../db'
+import { countProgressPhotos, exportBackupJson, exportCsv, importBackupJson, useLive, wipeAllData, type Settings } from '../db'
 import { COACH_CHOICE_OPTIONS } from '../lib/coach'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
+import { canStore, formatMb, readStorageHealth, type StorageHealth } from '../lib/storageHealth'
 import { THEME_KEY } from '../lib/theme'
 import notices from '../../THIRD_PARTY_NOTICES.md?raw'
 import { Button } from './Button'
@@ -11,9 +12,11 @@ import { InstallGuide } from './InstallGuide'
 import { LegalLinks } from './Legal'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
+import { Toggle } from './Toggle'
 
 const ImportSheet = lazy(() => import('../screens/import/ImportSheet').then((m) => ({ default: m.ImportSheet })))
 const StarSheet = lazy(() => import('./PostWorkout').then((m) => ({ default: m.StarSheet })))
+const NotesPanel = lazy(() => import('./NotesPanel').then((m) => ({ default: m.NotesPanel })))
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -59,6 +62,13 @@ export function SettingsSheet({
   const [csvOpen, setCsvOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
   const [deleting, setDeleting] = useState(false)
   const [confirmText, setConfirmText] = useState('')
+  const [storageHealth, setStorageHealth] = useState<StorageHealth | null>(null)
+  const photoCount = useLive(countProgressPhotos) ?? 0
+
+  useEffect(() => {
+    if (!open) return
+    void readStorageHealth().then(setStorageHealth).catch(() => {})
+  }, [open])
 
   async function run(task: () => Promise<void>) {
     setMessage(null)
@@ -86,6 +96,9 @@ export function SettingsSheet({
     if (!file) return
     void run(async () => {
       try {
+        if (!(await canStore(file.size * 3))) {
+          throw new Error('This phone is too low on storage space to restore that backup. Free up space and try again.')
+        }
         await importBackupJson(file)
       } finally {
         if (fileRef.current) fileRef.current.value = ''
@@ -104,6 +117,11 @@ export function SettingsSheet({
   return (
     <>
       <Sheet open={open} onClose={onClose} title="Settings">
+        {storageHealth?.level === 'critical' && storageHealth.free !== null && (
+          <p role="status" className="mb-4 rounded-xl border border-line-strong bg-surface px-3.5 py-2.5 t-small text-muted">
+            This phone is low on space for C&apos; Lifts ({formatMb(storageHealth.free)} left). Photos take the most room. Export a backup to keep everything safe.
+          </p>
+        )}
         <Segmented
           label="Theme"
           value={settings.theme}
@@ -139,23 +157,7 @@ export function SettingsSheet({
           <span id="settings-show-coach-label" className="t-strong">
             Show the coach
           </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.showCoach !== false}
-            aria-labelledby="settings-show-coach-label"
-            onClick={() => onChange({ showCoach: settings.showCoach === false })}
-            className={`press relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors ${
-              settings.showCoach !== false ? 'border-ink bg-ink' : 'border-line-strong bg-surface-2'
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`block size-5 rounded-full transition-transform duration-200 ease-[var(--ease-out)] ${
-                settings.showCoach !== false ? 'translate-x-[23px] bg-on-ink' : 'translate-x-[3px] bg-muted'
-              }`}
-            />
-          </button>
+          <Toggle id="settings-show-coach-label" checked={settings.showCoach !== false} onChange={() => onChange({ showCoach: settings.showCoach === false })} />
         </div>
 
         <div className="mt-5">
@@ -179,8 +181,21 @@ export function SettingsSheet({
           <p className="mt-1.5 t-small text-muted">Only used for encouragement. It stays on this phone.</p>
         </div>
 
+        <Section title="Notes">
+          <div className="mt-3">
+            {open && (
+              <Suspense fallback={null}>
+                <NotesPanel settings={settings} onChange={onChange} />
+              </Suspense>
+            )}
+          </div>
+        </Section>
+
         <Section title="Your data">
           <p className="mt-1 t-small text-muted">Everything lives on this device. Keep a backup somewhere safe.</p>
+          {photoCount > 0 && (
+            <p className="mt-1 t-small text-muted">Progress photos are not in the backup file. Open each one on the Body tab and use Save to phone to keep a copy.</p>
+          )}
           <div className="mt-3 flex flex-col gap-2">
             <Button variant="secondary" onClick={() => void exportJson()}>
               Export backup

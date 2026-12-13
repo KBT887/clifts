@@ -1,90 +1,119 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { loadPreviews, planDemos, syncDemos } from './make-demos.mjs'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DENY_LIFTS, hasPassingCheck, parseDemoFilename, planSeedanceDemos, syncDemos } from './make-demos.mjs'
 
 let root
+let srcDir
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'demos-'))
-  mkdirSync(join(root, 'scripts'))
+  srcDir = join(root, 'seedance', 'out_skin')
+  mkdirSync(srcDir, { recursive: true })
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-const ex = (slug, v = `assets/${slug}.mp4`, p = `assets/${slug}.webp`) => ({ slug, files: { video: { path: v }, poster: { path: p } } })
-const write = (rel, data = 'x') => {
-  mkdirSync(join(root, rel, '..'), { recursive: true })
-  writeFileSync(join(root, rel), data)
+const write = (absPath, data = 'x') => {
+  mkdirSync(join(absPath, '..'), { recursive: true })
+  writeFileSync(absPath, data)
 }
-const setup = (exercises, pairs) => {
-  write('movekit/catalog.json', JSON.stringify({ exercises }))
-  write('scripts/demo-pairs.json', JSON.stringify(pairs))
-}
-const served = () => (existsSync(join(root, 'public/demos')) ? readdirSync(join(root, 'public/demos')).sort() : [])
+const served = () => (existsSync(join(root, 'public', 'demos')) ? readdirSync(join(root, 'public', 'demos')).sort() : [])
 
-describe('syncDemos', () => {
-  it('copies only paired, present clips under our lift ids', () => {
-    setup([ex('a'), ex('b'), ex('c')], { lift_a: 'a', lift_gone: 'zzz', lift_c: 'c' })
-    for (const s of ['a', 'b', 'c']) {
-      write(`movekit/assets/${s}.mp4`)
-      write(`movekit/assets/${s}.webp`)
-    }
-    expect(syncDemos(root)).toEqual(['lift_a', 'lift_c'])
-    expect(served()).toEqual(['lift_a.mp4', 'lift_a.webp', 'lift_c.mp4', 'lift_c.webp'])
-  })
-
-  it('returns [] and removes stale files without a movekit folder', () => {
-    write('scripts/demo-pairs.json', '{}')
-    write('public/demos/old.mp4')
-    expect(syncDemos(root)).toEqual([])
-    expect(served()).toEqual([])
-  })
-
-  it('skips a lift whose source file is missing', () => {
-    setup([ex('a')], { lift_a: 'a' })
-    write('movekit/assets/a.mp4')
-    expect(syncDemos(root)).toEqual([])
-    expect(served()).toEqual([])
-  })
-
-  it('skips a path that escapes movekit/', () => {
-    setup([ex('a', '../x.mp4')], { lift_a: 'a' })
-    write('x.mp4')
-    write('movekit/assets/a.webp')
-    expect(syncDemos(root)).toEqual([])
-    expect(served()).toEqual([])
-  })
-})
-
-describe('planDemos', () => {
-  it('returns [] for a null or garbage catalog', () => {
-    expect(planDemos(null, { a: 'b' })).toEqual([])
-    expect(planDemos({ exercises: 'no' }, { a: 'b' })).toEqual([])
-    expect(planDemos({ exercises: [null, 3] }, { a: 'b' })).toEqual([])
-  })
-})
-
-describe('loadPreviews', () => {
-  it('keeps exact rows with a valid slug only', () => {
-    const file = join(root, 'cov.json')
-    writeFileSync(
-      file,
-      JSON.stringify([
-        { liftId: 'l1', movekitSlug: 'good-slug', match: 'exact' },
-        { liftId: 'l2', movekitSlug: 'near-slug', match: 'close' },
-        { liftId: 'l3', movekitSlug: '../bad', match: 'exact' },
-      ]),
-    )
-    expect(loadPreviews(file)).toEqual({
-      l1: {
-        video: 'https://previews.movekit.com/exercises/good-slug/video.mp4',
-        poster: 'https://previews.movekit.com/exercises/good-slug/poster.webp',
-      },
+describe('parseDemoFilename', () => {
+  it('parses valid <liftId>.<coach>.seedance.mp4 filenames', () => {
+    expect(parseDemoFilename('barbell_bench_press.theo.seedance.mp4')).toEqual({
+      liftId: 'barbell_bench_press',
+      coach: 'theo',
+    })
+    expect(parseDemoFilename('barbell_back_squat.tess.seedance.mp4')).toEqual({
+      liftId: 'barbell_back_squat',
+      coach: 'tess',
     })
   })
 
-  it('returns {} for a missing file or no path', () => {
-    expect(loadPreviews(join(root, 'nope.json'))).toEqual({})
-    expect(loadPreviews(undefined)).toEqual({})
+  it('ignores helper files and unknown coaches', () => {
+    expect(parseDemoFilename('_lineup.mp4')).toBeNull()
+    expect(parseDemoFilename('barbell_bench_press.alex.seedance.mp4')).toBeNull()
+    expect(parseDemoFilename('barbell_bench_press.theo.skin.json')).toBeNull()
+  })
+})
+
+describe('planSeedanceDemos & hasPassingCheck', () => {
+  it('requires pass === true from sourceDir or sibling ../out/ and enforces DENY_LIFTS', () => {
+    expect(DENY_LIFTS.has('cable_seated_row')).toBe(true)
+
+    // Passing check in sourceDir directly
+    write(join(srcDir, 'barbell_bench_press.theo.seedance.mp4'), 'bench')
+    write(join(srcDir, 'barbell_bench_press.theo.check.json'), JSON.stringify({ pass: true }))
+
+    // Passing check in sibling ../out/
+    write(join(srcDir, 'barbell_back_squat.tess.seedance.mp4'), 'squat')
+    write(join(root, 'seedance', 'out', 'barbell_back_squat.tess.check.json'), JSON.stringify({ pass: true }))
+
+    // Failing check
+    write(join(srcDir, 'leg_press.theo.seedance.mp4'), 'leg')
+    write(join(srcDir, 'leg_press.theo.check.json'), JSON.stringify({ pass: false }))
+
+    // Missing check
+    write(join(srcDir, 'dumbbell_curl.theo.seedance.mp4'), 'curl')
+
+    // Denied lift even with pass: true
+    write(join(srcDir, 'cable_seated_row.theo.seedance.mp4'), 'row')
+    write(join(srcDir, 'cable_seated_row.theo.check.json'), JSON.stringify({ pass: true }))
+
+    // Helper video ignored
+    write(join(srcDir, '_lineup.mp4'), 'lineup')
+
+    expect(hasPassingCheck(srcDir, 'barbell_bench_press', 'theo')).toBe(true)
+    expect(hasPassingCheck(srcDir, 'barbell_back_squat', 'tess')).toBe(true)
+    expect(hasPassingCheck(srcDir, 'leg_press', 'theo')).toBe(false)
+
+    const plan = planSeedanceDemos(srcDir)
+    expect(plan.map((p) => ({ liftId: p.liftId, coach: p.coach }))).toEqual([
+      { liftId: 'barbell_back_squat', coach: 'tess' },
+      { liftId: 'barbell_bench_press', coach: 'theo' },
+    ])
+  })
+
+  it('returns [] when source directory does not exist', () => {
+    expect(planSeedanceDemos(join(root, 'missing'))).toEqual([])
+  })
+})
+
+describe('syncDemos', () => {
+  it('encodes approved clips with hashed filenames, uses stamp cache on repeat runs, and prunes stale files', () => {
+    write(join(srcDir, 'barbell_bench_press.theo.seedance.mp4'), 'bench-bytes')
+    write(join(root, 'seedance', 'out', 'barbell_bench_press.theo.check.json'), JSON.stringify({ pass: true }))
+    write(join(root, 'public', 'demos', 'stale_old.deadbeef.mp4'), 'old')
+
+    const encode = vi.fn((_inputPath, outDir, liftId) => {
+      const hash = 'a1b2c3d4'
+      write(join(outDir, `${liftId}.${hash}.mp4`), 'encoded-mp4')
+      write(join(outDir, `${liftId}.${hash}.webp`), 'encoded-webp')
+      return { hash, mp4Bytes: 11 }
+    })
+
+    const first = syncDemos(root, { sourceDir: srcDir, encode })
+    expect(first).toEqual({ barbell_bench_press: { coach: 'theo', hash: 'a1b2c3d4' } })
+    expect(encode).toHaveBeenCalledTimes(1)
+    expect(served()).toEqual(['.stamp.json', 'barbell_bench_press.a1b2c3d4.mp4', 'barbell_bench_press.a1b2c3d4.webp'])
+
+    // Second run with unchanged source file skips re-encoding
+    const second = syncDemos(root, { sourceDir: srcDir, encode })
+    expect(second).toEqual(first)
+    expect(encode).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns {} and cleans stale files when source directory is missing', () => {
+    write(join(root, 'public', 'demos', 'old.12345678.mp4'), 'old')
+    expect(syncDemos(root, { sourceDir: join(root, 'nope') })).toEqual({})
+    expect(served()).toEqual([])
+  })
+
+  it('returns {} cleanly when ffmpeg is unavailable', () => {
+    write(join(srcDir, 'barbell_bench_press.theo.seedance.mp4'), 'bench-bytes')
+    write(join(srcDir, 'barbell_bench_press.theo.check.json'), JSON.stringify({ pass: true }))
+    expect(syncDemos(root, { sourceDir: srcDir, ffmpegBin: 'definitely-not-a-real-ffmpeg-binary-xyz' })).toEqual({})
+    expect(served()).toEqual([])
   })
 })

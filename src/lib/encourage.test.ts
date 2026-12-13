@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_POOL_LINES, cleanFirstName, finishLine, historyFacts, restLine, type RestLineInput } from './encourage'
+import { ALL_POOL_LINES, ALL_STYLED_LINES, cleanFirstName, finishLine, historyFacts, restLine, type RestLineInput } from './encourage'
+import type { CoachSex, CoachStyle } from './coach'
 import type { SetRow } from './analytics'
 
 const base: RestLineInput = {
@@ -124,5 +125,65 @@ describe('pool', () => {
       expect(l.replace('{name}', 'Name').length).toBeLessThan(60)
       expect(l).not.toMatch(/!|[\u{1F300}-\u{1FAFF}]/u)
     }
+  })
+
+  it('keeps every styled coach line calm and free of exclamation marks, emojis, and banned terms', () => {
+    const banned = /!|[\u{1F300}-\u{1FAFF}]|\b(rpe|rir|calories?|weight\s*loss|injury|physio|doctor|medical|body\s*fat)\b/iu
+    for (const l of ALL_STYLED_LINES) {
+      expect(l).not.toMatch(banned)
+      expect(l.replace('{name}', 'Name').length).toBeLessThan(90)
+    }
+  })
+})
+
+describe('styled coach voice in restLine and finishLine', () => {
+  const sexes: readonly CoachSex[] = ['male', 'female']
+  const styles: readonly CoachStyle[] = ['explain', 'encouraging', 'straight']
+
+  it('adapts heavier-than-last-time delivery across Theo/Tess and all three styles', () => {
+    const heavier = withHist([{ weight: 90, reps: 8 }], 999)
+    const seen = new Set<string>()
+    for (const coachSex of sexes) {
+      for (const style of styles) {
+        const line = restLine({ ...heavier, index: 1, coachSex, style })
+        expect(line).toMatch(/Heavier|More weight|heavier/)
+        seen.add(line)
+      }
+    }
+    expect(seen.size).toBe(6)
+  })
+
+  it('keeps priority order (PR > heavier > reps > lastSet > half) with styled persona enabled', () => {
+    has(restLine({ ...withHist([{ weight: 90, reps: 5 }], 110), liftSetsLeft: 0, coachSex: 'female', style: 'explain' }), /best|strongest/)
+    has(restLine({ ...withHist([{ weight: 100, reps: 4 }], 999), coachSex: 'male', style: 'straight' }), /reps/)
+    has(restLine({ ...withHist([{ weight: 100, reps: 5 }], 999), liftSetsLeft: 0, coachSex: 'male', style: 'encouraging' }), /Last set|Final set/)
+    has(restLine({ ...withHist([{ weight: 100, reps: 5 }], 999), doneTotal: 6, coachSex: 'female', style: 'straight' }), /Halfway|half done|Half done/)
+  })
+
+  it('never repeats styled rest lines back-to-back across consecutive sets', () => {
+    for (const coachSex of sexes) {
+      for (const style of styles) {
+        let prev = ''
+        for (let index = 0; index < 30; index++) {
+          const line = restLine({ ...withHist([{ weight: 90, reps: 5 }], 999), seed: 'style-seed', index, name: 'Sam', coachSex, style })
+          expect(line).not.toBe(prev)
+          prev = line
+        }
+      }
+    }
+  })
+
+  it('adapts finishLine for non-milestone sessions while preserving first-workout and tenth-workout lines', () => {
+    expect(finishLine({ seed: 's', index: 4, workoutCount: 1, coachSex: 'male', style: 'straight' })).toBe(
+      'First workout done. That is the hard part.',
+    )
+    expect(finishLine({ seed: 's', index: 4, workoutCount: 10, name: 'Sam', coachSex: 'female', style: 'explain' })).toBe(
+      'Workout 10 done, Sam.',
+    )
+    const explainLine = finishLine({ seed: 's', index: 4, workoutCount: 7, coachSex: 'female', style: 'explain' })
+    const straightLine = finishLine({ seed: 's', index: 4, workoutCount: 7, coachSex: 'male', style: 'straight' })
+    expect(explainLine).not.toBe(straightLine)
+    expect(explainLine).toMatch(/sleep|Rest/)
+    expect(straightLine).toMatch(/Done|Session/)
   })
 })

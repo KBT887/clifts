@@ -33,10 +33,20 @@ describe('persistence', () => {
 })
 
 describe('backup', () => {
-  it('round trips every table', async () => {
+  it('round trips every table including supersetGroup and restores older backups without it', async () => {
     await updateSettings({ theme: 'light' })
     await db.exercises.add({ id: 'bench', name: 'Bench Press', aliases: [], equipment: 'barbell', requiredEquipment: ['barbell', 'flat_bench'], loadMode: 'external', progressionCategory: 'upper_compound', primaryMuscles: ['chest'], secondaryMuscles: [], defaultRepRange: { min: 5, max: 8 }, defaultRestSeconds: 180, cues: null, isCustom: false })
-    await db.loggedSets.add(set('a'))
+    await db.routines.add({
+      id: 'r1',
+      name: 'Paired Upper',
+      isTemplate: false,
+      scheduleDays: [0],
+      slots: [
+        { exerciseId: 'bench', order: 0, targetSets: 3, repMin: 6, repMax: 8, restSeconds: 120, supersetGroup: 'ss_1' },
+        { exerciseId: 'bench', order: 1, targetSets: 3, repMin: 8, repMax: 12, restSeconds: 90, supersetGroup: 'ss_1' },
+      ],
+    })
+    await db.loggedSets.add(set('a', { repsLeft: 0 }))
     const blob = await exportBackupJson()
     const parsed = JSON.parse(await text(blob))
     expect(parsed).toMatchObject({ app: 'clifts', schemaVersion: 1 })
@@ -44,7 +54,162 @@ describe('backup', () => {
     await Promise.all(db.tables.map((t) => t.clear()))
     await importBackupJson(blob)
     expect((await getSettings()).theme).toBe('light')
-    expect(await db.loggedSets.get('a')).toEqual(set('a'))
+    expect(await db.loggedSets.get('a')).toEqual(set('a', { repsLeft: 0 }))
+    expect((await db.routines.get('r1'))?.slots.map((s) => s.supersetGroup)).toEqual(['ss_1', 'ss_1'])
+
+    // Older backup with no supersetGroup field restores cleanly
+    const legacy = JSON.parse(await text(blob))
+    legacy.tables.routines[0].slots.forEach((sl: Record<string, unknown>) => delete sl.supersetGroup)
+    await importBackupJson(file(legacy))
+    expect((await db.routines.get('r1'))?.slots.every((s) => s.supersetGroup === undefined)).toBe(true)
+  })
+
+  it('round trips progressionRules through backup, sanitizes dirty values, and restores older backups without it', async () => {
+    await updateSettings({
+      progressionRules: {
+        barbell_bench_press: 'linear',
+        pull_up: 'hold',
+      },
+    })
+    const blob = await exportBackupJson()
+    await Promise.all(db.tables.map((t) => t.clear()))
+    await importBackupJson(blob)
+    expect((await getSettings()).progressionRules).toEqual({
+      barbell_bench_press: 'linear',
+      pull_up: 'hold',
+    })
+
+    // Dirty values in a backup are sanitized cleanly
+    const dirty = JSON.parse(await text(blob))
+    dirty.tables.settings = [
+      { key: 'progressionRules', value: { barbell_bench_press: 'linear', bad_lift: 'rpe', bench_default: 'double' } },
+    ]
+    await importBackupJson(file(dirty))
+    expect((await getSettings()).progressionRules).toEqual({ barbell_bench_press: 'linear' })
+
+    // Older backup with no progressionRules setting restores cleanly to empty map
+    const legacy = JSON.parse(await text(blob))
+    legacy.tables.settings = []
+    await importBackupJson(file(legacy))
+    expect((await getSettings()).progressionRules).toEqual({})
+  })
+
+  it('round trips coachStyle through backup and restores older backups without it', async () => {
+    await updateSettings({ coachStyle: 'straight' })
+    expect((await getSettings()).coachStyle).toBe('straight')
+
+    const blob = await exportBackupJson()
+    await Promise.all(db.tables.map((t) => t.clear()))
+    await importBackupJson(blob)
+    expect((await getSettings()).coachStyle).toBe('straight')
+
+    // Legacy backup without coachStyle restores cleanly to undefined
+    const legacy = JSON.parse(await text(blob))
+    legacy.tables.settings = []
+    await importBackupJson(file(legacy))
+    expect((await getSettings()).coachStyle).toBeUndefined()
+  })
+
+  it('sanitizes invalid coachStyle values on write and backup restore', async () => {
+    await updateSettings({ coachStyle: 'encouraging' })
+    await updateSettings({ coachStyle: 'invalid' as never })
+    expect((await getSettings()).coachStyle).toBe('encouraging')
+
+    const dirty = JSON.parse(await text(await exportBackupJson()))
+    dirty.tables.settings = [{ key: 'coachStyle', value: 'hype-mode' }]
+    await importBackupJson(file(dirty))
+    expect((await getSettings()).coachStyle).toBeUndefined()
+  })
+
+  it('round trips heightCm and heightUnit through backup, sanitizes dirty values, and supports clearing', async () => {
+    await updateSettings({ heightCm: 180.3, heightUnit: 'ft_in' })
+    expect((await getSettings()).heightCm).toBe(180.3)
+    expect((await getSettings()).heightUnit).toBe('ft_in')
+
+    const blob = await exportBackupJson()
+    await Promise.all(db.tables.map((t) => t.clear()))
+    await importBackupJson(blob)
+    expect((await getSettings()).heightCm).toBe(180.3)
+    expect((await getSettings()).heightUnit).toBe('ft_in')
+
+    // Invalid writes are ignored without clobbering valid stored height.
+    await updateSettings({ heightCm: 999, heightUnit: 'meters' as never })
+    expect((await getSettings()).heightCm).toBe(180.3)
+    expect((await getSettings()).heightUnit).toBe('ft_in')
+
+    // Explicit null clears stored height.
+    await updateSettings({ heightCm: null })
+    expect((await getSettings()).heightCm).toBeNull()
+
+    // Dirty values in a backup are sanitized cleanly on read.
+    const dirty = JSON.parse(await text(blob))
+    dirty.tables.settings = [
+      { key: 'heightCm', value: 40 },
+      { key: 'heightUnit', value: 'yards' },
+    ]
+    await importBackupJson(file(dirty))
+    expect((await getSettings()).heightCm).toBeNull()
+    expect((await getSettings()).heightUnit).toBeUndefined()
+
+    // Legacy backup without height fields restores cleanly to defaults.
+    const legacy = JSON.parse(await text(blob))
+    legacy.tables.settings = []
+    await importBackupJson(file(legacy))
+    expect((await getSettings()).heightCm).toBeNull()
+    expect((await getSettings()).heightUnit).toBeUndefined()
+  })
+
+  it('round trips trainingBlock and Session.isEasyWeek through backup, sanitizes dirty values, and restores legacy backups', async () => {
+    await updateSettings({
+      trainingBlock: {
+        lengthWeeks: 4,
+        startWeekIso: '2026-04-06',
+        easyWeekOverride: 'now',
+        overrideWeekIso: '2026-04-13',
+      },
+    })
+    await db.sessions.add({
+      id: 'sess-easy',
+      startedAt: '2026-04-13T10:00:00.000Z',
+      completedAt: '2026-04-13T10:40:00.000Z',
+      routineId: null,
+      routineSnapshotName: 'Upper A',
+      isOffDayFrozen: false,
+      isEasyWeek: true,
+      notes: '',
+      source: 'live',
+    })
+
+    const blob = await exportBackupJson()
+    await Promise.all(db.tables.map((t) => t.clear()))
+    await importBackupJson(blob)
+    expect((await getSettings()).trainingBlock).toEqual({
+      lengthWeeks: 4,
+      startWeekIso: '2026-04-06',
+      easyWeekOverride: 'now',
+      overrideWeekIso: '2026-04-13',
+    })
+    expect((await db.sessions.get('sess-easy'))?.isEasyWeek).toBe(true)
+
+    // Invalid writes do not clobber a valid trainingBlock.
+    await updateSettings({ trainingBlock: { lengthWeeks: 9, startWeekIso: '2026-04-06' } as never })
+    expect((await getSettings()).trainingBlock?.lengthWeeks).toBe(4)
+
+    // Explicit null turns trainingBlock off.
+    await updateSettings({ trainingBlock: null })
+    expect((await getSettings()).trainingBlock).toBeNull()
+
+    // Dirty values in a backup sanitize cleanly on read.
+    const dirty = JSON.parse(await text(blob))
+    dirty.tables.settings = [{ key: 'trainingBlock', value: { lengthWeeks: 3, startWeekIso: 'bad' } }]
+    await importBackupJson(file(dirty))
+    expect((await getSettings()).trainingBlock).toBeNull()
+
+    // Legacy backup without trainingBlock restores cleanly to null.
+    const legacy = JSON.parse(await text(blob))
+    legacy.tables.settings = []
+    await importBackupJson(file(legacy))
+    expect((await getSettings()).trainingBlock).toBeNull()
   })
 
   it('rejects bad files and leaves data intact', async () => {

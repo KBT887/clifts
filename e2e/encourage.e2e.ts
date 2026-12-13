@@ -46,8 +46,9 @@ test('with a name saved, the rest dock shows one quiet line and no extra control
   await expect(rest).toBeVisible()
   const line = rest.getByTestId('rest-encouragement')
   await expect(line).toHaveText(/\w{3}/)
-  // Not a prompt: the dock keeps exactly its three buttons.
-  await expect(rest.getByRole('button')).toHaveCount(3)
+  // The encouragement line is not a prompt: no reply/dismiss button, and the timer row keeps its three controls.
+  await expect(line.getByRole('button')).toHaveCount(0)
+  await expect(rest.getByRole('button', { name: /^(15 seconds less rest|15 seconds more rest|Skip)$/ })).toHaveCount(3)
 })
 
 test('finish screen shows an encouragement line; no name yet means an optional name field, and saving it names the line', async ({ page }) => {

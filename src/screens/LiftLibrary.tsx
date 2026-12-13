@@ -1,10 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Button } from '../components/Button'
 import { EquipmentIcon } from '../components/EquipmentIcon'
 import type { RequireLegal } from '../components/Legal'
 import { LiftForm } from '../components/LiftForm'
 import { MusclePicker } from '../components/MusclePicker'
 import { Sheet } from '../components/Sheet'
+import { UndoToast, type UndoAction, type UndoToastItem } from '../components/UndoToast'
 import { availableEquipment } from '../data/equipment'
 import type { MuscleId } from '../data/muscles'
 import { getActiveGymProfile, getSettings, listLifts, useLive, type Exercise } from '../db'
@@ -42,6 +43,12 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
   const [detailId, setDetailId] = useState<string | null>(null)
   const [formOpen, setFormOpen] = useState(false)
   const [editingLift, setEditingLift] = useState<Exercise | null>(null)
+  const [undo, setUndo] = useState<UndoToastItem | null>(null)
+  const nextUndoId = useRef(0)
+  const showUndo = useCallback((action: UndoAction) => {
+    setUndo({ id: ++nextUndoId.current, ...action })
+  }, [])
+  const dismissUndo = useCallback(() => setUndo(null), [])
 
   const prevOpen = useRef(open)
   useEffect(() => {
@@ -53,6 +60,9 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
       setDetailId(null)
       setFormOpen(false)
       setEditingLift(null)
+      setUndo(null)
+    } else if (!open && prevOpen.current) {
+      setUndo(null)
     }
     prevOpen.current = open
   }, [open, initialMuscles])
@@ -270,7 +280,7 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
                 )}
               </div>
             ) : (
-              <ul className="border-t border-line pb-4">
+              <ul className={`border-t border-line ${undo ? 'pb-24' : 'pb-4'}`}>
                 {visible.map((lift) => {
                   const missing = available ? missingEquipmentLabel(lift, available) : null
                   const dimmed = !onlyGym && missing !== null
@@ -372,12 +382,14 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
             )}
           </>
         )}
+        <UndoToast item={open ? undo : null} onDismiss={dismissUndo} placement="sheet" />
       </Sheet>
 
       <LiftDetailsSheet
         lift={detailLift}
         onClose={() => setDetailId(null)}
         onEdit={openEdit}
+        onDeleted={showUndo}
         requireLegal={requireLegal}
         figure={figure}
       />

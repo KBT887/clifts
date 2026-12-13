@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { LIFTS } from '../data/lifts'
-import { createCustomLift, deleteCustomLift, listLifts, seedBuiltInLifts, updateCustomLift, type CustomLiftInput } from './index'
+import { createCustomLift, deleteCustomLift, getSettings, listLifts, seedBuiltInLifts, updateCustomLift, updateSettings, type CustomLiftInput } from './index'
 import { db } from './schema'
 
 const input = (over: Partial<CustomLiftInput> = {}): CustomLiftInput => ({
@@ -126,5 +126,18 @@ describe('custom lift lifecycle', () => {
     await expect(deleteCustomLift(lift.id)).rejects.toThrow(/Rename it instead/)
     await deleteCustomLift(other.id)
     expect(await db.exercises.get(lift.id)).toBeDefined()
+  })
+
+  it('cleans a custom lift progression rule on deletion while keeping other rules intact', async () => {
+    const custom = await createCustomLift(input({ name: 'Belt squat' }))
+    await updateSettings({
+      progressionRules: {
+        [custom.id]: 'linear',
+        barbell_bench_press: 'hold',
+      },
+    })
+    await deleteCustomLift(custom.id)
+    expect(await db.exercises.get(custom.id)).toBeUndefined()
+    expect((await getSettings()).progressionRules).toEqual({ barbell_bench_press: 'hold' })
   })
 })

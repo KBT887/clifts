@@ -1,13 +1,12 @@
 {
   "name": "clifts",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:previews": "vite --mode previews",
-    "build": "tsc -b && vite build && node scripts/check-bundle.mjs && node scripts/check-previews.mjs",
+    "build": "tsc -b && vite build && node scripts/check-bundle.mjs && node scripts/check-no-movekit.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
     "lint": "oxlint",
     "preview": "vite preview",

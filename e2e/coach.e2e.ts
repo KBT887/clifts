@@ -3,7 +3,7 @@ import { openApp } from './open-app.js'
 
 const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
 
-test('Coach shows on Today, Form cues, Onboarding step 1 and Finish (never active live sets or data tabs), and toggles cleanly', async ({ page }) => {
+test('Coach shows on Today, Form cues, Onboarding step 6 and Finish (never active live sets, Onboarding step 1, or data tabs), and toggles cleanly', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
@@ -55,10 +55,11 @@ test('Coach shows on Today, Form cues, Onboarding step 1 and Finish (never activ
   await expect(details.getByTestId('cues-coach')).toHaveAttribute('data-coach-asset', 'm-form')
   await details.getByRole('button', { name: 'Close' }).click()
 
-  // 3. Onboarding step 1 shows the small standing coach on the dock line (0 extra taps).
+  // 3. Onboarding step 1 is clean (no floating mini coach tile clash).
   await page.getByRole('button', { name: 'Build my plan' }).click()
   const build = page.getByRole('dialog', { name: 'Build my plan' })
-  await expect(build.getByTestId('onboarding-coach')).toBeVisible()
+  await expect(build.getByTestId('onboarding-coach')).toHaveCount(0)
+  await expect(build.locator('[data-coach-asset]')).toHaveCount(0)
   await build.getByRole('button', { name: 'Close' }).click()
 
   // 4. Never on Body, Progress, or Log tabs.
@@ -84,24 +85,39 @@ test('Onboarding name step: coaches introduce themselves live, and the plan prev
   await openApp(page)
   await page.getByRole('button', { name: 'Build my plan' }).click()
   const dialog = page.getByRole('dialog', { name: 'Build my plan' })
-  await dialog.getByRole('button', { name: /3 days a week/ }).click()
+  await dialog.getByRole('button', { name: /3 days/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: /^Experienced/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
-  await dialog.getByRole('button', { name: /Balanced/ }).click()
+  await dialog.getByRole('button', { name: /^Build muscle & physique/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: /^Hotel \/ Travel/ }).click()
-  await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: 'Next · Personalize' }).click()
   await dialog.getByRole('button', { name: 'Male', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await expect(dialog.getByRole('heading', { name: 'What should your coach call you?' })).toBeVisible()
 
   const line = dialog.getByTestId('coach-intro-line')
-  await expect(dialog.getByTestId('onboarding-coach-intro')).toBeVisible()
+  const intro = dialog.getByTestId('onboarding-coach-intro')
+  await expect(intro).toBeVisible()
+  await expect(intro.locator('[data-coach-asset]')).toHaveCount(2)
   await expect(line).toHaveText("I'm Theo, this is Tess. We take turns coaching you.")
   await dialog.getByPlaceholder('First name').fill('Kelvin')
   await expect(line).toHaveText("Good to meet you, Kelvin. I'm Theo, this is Tess. We take turns coaching you.")
 
+  await dialog.getByRole('group', { name: 'Choose your coach' }).getByRole('button', { name: 'Theo', exact: true }).click()
+  await expect(line).toHaveText("Good to meet you, Kelvin. I'm Theo. I'll be coaching you.")
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+
+  const welcome = dialog.getByTestId('coach-welcome-screen')
+  await expect(welcome).toBeVisible()
+  await expect(welcome.getByTestId('coach-welcome-heading')).toContainText("Hi Kelvin,")
+  await expect(welcome.getByTestId('coach-welcome-heading')).toContainText("welcome to C' Lifts.")
+  await expect(welcome.getByTestId('coach-welcome-line')).toContainText("I'm Theo.")
+  await expect(welcome.locator('[data-coach-asset]')).toHaveAttribute('data-coach-asset', 'm-ready')
+
   await dialog.getByRole('button', { name: 'See my plan' }).click()
   await expect(dialog.getByText("Kelvin, here's your plan.")).toBeVisible()
+  await expect(dialog.getByTestId('plan-why-briefing')).toBeVisible()
 })

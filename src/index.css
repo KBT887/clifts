@@ -7,8 +7,17 @@
   color-scheme: dark;
   /* Rubber floor */
   --bg-canvas: #1c1d1f;
+  --canvas-bg: radial-gradient(120% 55% at 50% 0%, rgb(255 255 255 / 0.05) 0%, transparent 55%), linear-gradient(180deg, #1f2124 0%, #18191b 100%);
+  --grain-opacity: 0.035;
+  --grain-blend: overlay;
   --bg-surface: #26282b;
   --bg-surface-2: #303337;
+  --emerald-start: #278b4c;
+  --emerald-end: #45c672;
+  --emerald-dot: #45c672;
+  --easy-ink: #56d682;
+  --progress-bg: linear-gradient(90deg, #278b4c 0%, #45c672 100%);
+  --progress-ink: #141517;
   --text-ink: #ededea;
   --text-on-ink: #1a1b1d;
   --text-muted: #a6a8ab;
@@ -34,17 +43,41 @@
   --hw-edge: rgb(255 255 255 / 0.22);
   --hw-groove: rgb(0 0 0 / 0.58);
   --body-base: #303337;
+  --body-contrast-halo: #16171a;
+  --body-contrast-base: #5a616c;
+  --body-contrast-muscle: #e7e9e6;
+  --body-contrast-detail: #444952;
+  --figure-male-accent: #3b82f6;
+  --figure-female-accent: #ec4899;
+  --figure-well-bg: #16171a;
+  --hw-badge-bg: linear-gradient(180deg, #35383e 0%, #24262b 100%);
+  --hw-badge-border: rgb(255 255 255 / 0.14);
+  --hw-badge-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 2px 6px rgb(0 0 0 / 0.35);
+  --stat-well-bg: #17181b;
+  --stat-well-border: rgb(255 255 255 / 0.10);
+  --stat-well-focus: rgb(255 255 255 / 0.45);
+  --stat-tick: rgb(255 255 255 / 0.22);
+  --stat-tick-major: rgb(255 255 255 / 0.36);
   --plate-white-edge: #8e9298;
   --shadow: rgb(0 0 0 / 0.45);
-  --demo-filter: contrast(1.35) grayscale(1) brightness(0.86);
+  --demo-filter: brightness(0.9);
 }
 
 [data-theme="light"] {
   color-scheme: light;
   /* Concrete */
   --bg-canvas: #e3e4e1;
+  --canvas-bg: radial-gradient(120% 55% at 50% 0%, rgb(255 255 255 / 0.45) 0%, transparent 55%), linear-gradient(180deg, #e7e8e5 0%, #dcded9 100%);
+  --grain-opacity: 0.025;
+  --grain-blend: multiply;
   --bg-surface: #f6f6f4;
   --bg-surface-2: #e9eae7;
+  --emerald-start: #1d6e3b;
+  --emerald-end: #217840;
+  --emerald-dot: #217840;
+  --easy-ink: #166534;
+  --progress-bg: linear-gradient(90deg, #1d6e3b 0%, #217840 100%);
+  --progress-ink: #f6f6f4;
   --text-ink: #1a1b1d;
   --text-on-ink: #f6f6f4;
   --text-muted: #53565a;
@@ -69,9 +102,24 @@
   --hw-edge: rgb(255 255 255 / 0.34);
   --hw-groove: rgb(0 0 0 / 0.45);
   --body-base: #d3d5d1;
+  --body-contrast-halo: #f4f4f1;
+  --body-contrast-base: #757b84;
+  --body-contrast-muscle: #1e2126;
+  --body-contrast-detail: #cfd2cd;
+  --figure-male-accent: #1d63ed;
+  --figure-female-accent: #db2777;
+  --figure-well-bg: #f4f4f1;
+  --hw-badge-bg: linear-gradient(180deg, #ffffff 0%, #eaebe7 100%);
+  --hw-badge-border: rgb(26 27 29 / 0.12);
+  --hw-badge-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 2px 5px rgb(26 27 29 / 0.08);
+  --stat-well-bg: #eaece8;
+  --stat-well-border: rgb(26 27 29 / 0.12);
+  --stat-well-focus: #1a1b1d;
+  --stat-tick: rgb(26 27 29 / 0.18);
+  --stat-tick-major: rgb(26 27 29 / 0.34);
   --plate-white-edge: #1a1b1d;
   --shadow: rgb(30 32 35 / 0.22);
-  --demo-filter: contrast(1.35) grayscale(1) brightness(0.92);
+  --demo-filter: none;
 }
 
 :root {
@@ -83,17 +131,7 @@
   --plate-white: #f4f4f2;
   /* shortcut: plate/change has no hex in the spec, this mid grey matches the mockup; replace with the Figma value when set. */
   --plate-change: #8e9298;
-  /* One sweep (approved 11 Dec 2026): lightened logo red through orange, amber, leaf to lightened logo green.
-     Dark text #1A1B1D holds 6.18:1 at the weakest point; white text (2.11:1) is never used on the sweep. */
-  --sweep-bg: linear-gradient(90deg, #ff6b63 0%, #fa7a3c 30%, #eaa53a 52%, #a9b84e 74%, #5bb576 100%);
-  --sweep-ink: #1a1b1d;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-@supports (background: linear-gradient(90deg in oklch, red, green)) {
-  :root {
-    --sweep-bg: linear-gradient(90deg in oklch, #ff6b63 0%, #fa7a3c 30%, #eaa53a 52%, #a9b84e 74%, #5bb576 100%);
-  }
 }
 
 @theme inline {
@@ -150,7 +188,10 @@
 
 @layer base {
   html {
-    background: var(--bg-canvas);
+    min-height: 100%;
+    background-color: var(--bg-canvas);
+    background-image: var(--canvas-bg);
+    background-attachment: fixed;
     color: var(--text-ink);
     font-family: var(--font-sans);
     font-stretch: 100%;
@@ -160,8 +201,25 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
+    min-height: 100%;
     font-size: 15px;
     line-height: 22px;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image: url("/grain.png");
+    background-repeat: repeat;
+    background-size: 256px 256px;
+    opacity: var(--grain-opacity);
+    mix-blend-mode: var(--grain-blend);
+  }
+  #root {
+    position: relative;
+    z-index: 1;
   }
   input, button, select, textarea {
     font-variant-numeric: inherit;
@@ -172,25 +230,144 @@
   }
 }
 
-/* One sweep surface: primary CTA and progress indicators only (never gradient text, never sliced). */
-.bg-sweep {
-  background-image: var(--sweep-bg);
-  color: var(--sweep-ink);
+/* Studio Glass & Machined material system (Figma 75:763): Liquid Chalk / Obsidian CTA + Competition Emerald progress. */
+.btn-primary {
+  background-color: #ecece8;
+  background-image: linear-gradient(180deg, #f8f8f5 0%, #dfdfda 100%);
+  color: #141517;
+  border: 1px solid rgb(255 255 255 / 0.45);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 8px 22px rgb(0 0 0 / 0.42);
 }
-[data-theme="light"] .bg-sweep {
-  box-shadow: inset 0 0 0 1px rgb(26 27 29 / 0.16);
+[data-theme="light"] .btn-primary {
+  background-color: #1f2125;
+  background-image: linear-gradient(180deg, #2b2e33 0%, #151618 100%);
+  color: #f6f6f4;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 8px 22px rgb(26 27 29 / 0.24);
 }
 
-/* Coach lit studio tile (Figma One sweep/Coach spot): holds >= 3.05:1 against both black kits and chalk skin. */
+/* Competition Emerald progress indicators (progress bars, streak marks, done set badges, rest bar). */
+.bg-progress {
+  background-image: var(--progress-bg);
+  color: var(--progress-ink);
+}
+
+/* Satin scrolling cards (zero backdrop-filter so scrolling stays locked at 60-120 fps). */
+.satin-card,
+.bg-surface.border-line:not(.glass-chrome):not(input):not(select):not(textarea) {
+  background-color: var(--bg-surface);
+  background-image: linear-gradient(180deg, #2b2e33 0%, #24262a 100%);
+  border-color: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 6px 18px rgb(0 0 0 / 0.28);
+}
+[data-theme="light"] .satin-card,
+[data-theme="light"] .bg-surface.border-line:not(.glass-chrome):not(input):not(select):not(textarea) {
+  background-color: var(--bg-surface);
+  background-image: linear-gradient(180deg, #fafaf8 0%, #f3f3f0 100%);
+  border-color: rgb(26 27 29 / 0.09);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 6px 16px rgb(26 27 29 / 0.08);
+}
+
+/* Smoked / Light glass pills for secondary and compact actions. */
+.glass-pill {
+  background-color: rgb(255 255 255 / 0.07);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.11) 0%, rgb(255 255 255 / 0.045) 100%);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
+  color: #ededea;
+}
+[data-theme="light"] .glass-pill {
+  background-color: rgb(255 255 255 / 0.78);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.88) 0%, rgb(246 246 244 / 0.68) 100%);
+  border: 1px solid rgb(26 27 29 / 0.13);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 3px rgb(26 27 29 / 0.06);
+  color: #1a1b1d;
+}
+
+/* Frosted floating chrome ONLY (TabBar, RestTimerDock, UndoToast, bottom modal sheets; max 1-2 live blurs). */
+.glass-chrome {
+  background-color: rgb(34 36 40 / 0.78);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
+  border-color: rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.20), 0 -10px 30px rgb(0 0 0 / 0.45);
+}
+[data-theme="light"] .glass-chrome {
+  background-color: rgb(246 246 244 / 0.80);
+  border-color: rgb(26 27 29 / 0.11);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 -8px 26px rgb(26 27 29 / 0.14);
+}
+
+/* Active capsule highlight inside the floating TabBar dock. */
+.tab-pill-active {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.14) 0%, rgb(255 255 255 / 0.06) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 2px 8px rgb(0 0 0 / 0.24);
+}
+[data-theme="light"] .tab-pill-active {
+  background-image: linear-gradient(180deg, #ffffff 0%, #f3f3f0 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 2px 8px rgb(26 27 29 / 0.10);
+}
+
+/* Recessed machined wells for progress tracks. */
+.recessed-well {
+  background-color: #17181b;
+  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.65), 0 1px 0 rgb(255 255 255 / 0.07);
+}
+[data-theme="light"] .recessed-well {
+  background-color: #d7d9d4;
+  box-shadow: inset 0 1.5px 3px rgb(26 27 29 / 0.16), 0 1px 0 rgb(255 255 255 / 0.75);
+}
+
+/* Beveled hardware badge and machined stat input wells (Onboarding Step 6). */
+.hw-badge {
+  background-image: var(--hw-badge-bg);
+  border: 1px solid var(--hw-badge-border);
+  box-shadow: var(--hw-badge-shadow);
+}
+.stat-well {
+  background-color: var(--stat-well-bg);
+  border: 1.5px solid var(--stat-well-border);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.42), 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: border-color 160ms var(--ease-out);
+}
+[data-theme="light"] .stat-well {
+  box-shadow: inset 0 1.5px 4px rgb(26 27 29 / 0.10), 0 1px 0 rgb(255 255 255 / 0.85);
+}
+.stat-well:focus-within {
+  border-color: var(--stat-well-focus);
+}
+
+/* Recessed studio well for Showcase B Muscle Map cards. */
+.figure-well {
+  background-color: var(--figure-well-bg);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.55);
+}
+[data-theme="light"] .figure-well {
+  box-shadow: inset 0 1.5px 6px rgb(26 27 29 / 0.08);
+}
+
+/* Rim-lit studio coach surfaces (tile for rectangular spots, disc for circular avatars). */
 .coach-tile {
-  background: radial-gradient(circle at 50% 42%, #6a6e73 0%, #484b50 56%, #303337 100%);
+  background: radial-gradient(circle at 50% 38%, #52565e 0%, #2b2e33 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
 }
 [data-theme="light"] .coach-tile {
-  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #e9eae7 62%, #d5d7d3 100%);
+  background: radial-gradient(circle at 50% 38%, #ffffff 0%, #e5e6e2 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9);
+}
+.coach-disc {
+  border-radius: 9999px;
+  background: radial-gradient(circle at 50% 38%, #52565e 0%, #2b2e33 100%);
+  border: 1px solid rgb(255 255 255 / 0.22);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 2px 6px rgb(0 0 0 / 0.35);
+}
+[data-theme="light"] .coach-disc {
+  background: radial-gradient(circle at 50% 38%, #ffffff 0%, #e5e6e2 100%);
+  border: 1px solid rgb(26 27 29 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 2px 6px rgb(26 27 29 / 0.10);
 }
 
-/* Demo clips and posters are colour renders; the app stays monochrome. Contrast runs before
-   grayscale so the red working muscle lands darker than the grey body. */
+/* Form demo frame: full Tone C colour; dark theme dims the whole frame together so there is no seam. */
 .demo-media {
   filter: var(--demo-filter);
 }
@@ -209,6 +386,12 @@
   }
   .hover-surface:hover:not(:disabled) {
     background-color: var(--bg-surface-2);
+  }
+  .glass-pill:hover:not(:disabled) {
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16) 0%, rgb(255 255 255 / 0.08) 100%);
+  }
+  [data-theme="light"] .glass-pill:hover:not(:disabled) {
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.96) 0%, rgb(246 246 244 / 0.84) 100%);
   }
 }
 
@@ -259,13 +442,40 @@ dialog.sheet:not([open]) {
     transform: translateY(32px);
   }
 }
+dialog.sheet:not(.sheet-full) {
+  background: rgb(34 36 40 / 0.78);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.20), 0 -10px 30px rgb(0 0 0 / 0.45);
+}
+[data-theme="light"] dialog.sheet:not(.sheet-full) {
+  background: rgb(246 246 244 / 0.80);
+  border-top: 1px solid rgb(26 27 29 / 0.11);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 -8px 26px rgb(26 27 29 / 0.14);
+}
 dialog.sheet.sheet-full {
   inset: 0;
   max-height: none;
   height: 100dvh;
   border-radius: 0;
-  background: var(--bg-canvas);
+  background-color: var(--bg-canvas);
+  background-image: var(--canvas-bg);
   box-shadow: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-chrome,
+  dialog.sheet:not(.sheet-full) {
+    background: #222428;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  [data-theme="light"] .glass-chrome,
+  [data-theme="light"] dialog.sheet:not(.sheet-full) {
+    background: #f6f6f4;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 dialog.sheet::backdrop {
   background: rgb(0 0 0 / 0.5);
@@ -507,6 +717,10 @@ dialog.sheet:has(.welcome-screen[data-intro='run']) .sheet-head {
     opacity: 1;
   }
 }
+/* Record tag on a logged set: fades in, opacity only. */
+.record-tag {
+  animation: set-pop-fade 160ms var(--ease-out) backwards;
+}
 @keyframes set-pop-fade {
   from {
     opacity: 0;
@@ -557,7 +771,35 @@ dialog.sheet:has(.welcome-screen[data-intro='run']) .sheet-head {
   }
 }
 
+/* Undo toast: <= 220 ms transform + opacity enter/exit; reduced motion keeps a short fade only. */
+.undo-toast {
+  opacity: 1;
+  transform: translateY(0);
+  transition: transform 200ms var(--ease-out), opacity 180ms var(--ease-out);
+}
+.undo-toast[data-state='closed'] {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: transform 160ms var(--ease-out), opacity 150ms var(--ease-out);
+}
+@starting-style {
+  .undo-toast[data-state='open'] {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .undo-toast,
+  .undo-toast[data-state='closed'] {
+    transform: none;
+    transition: opacity 150ms linear;
+  }
+  @starting-style {
+    .undo-toast[data-state='open'] {
+      transform: none;
+    }
+  }
   .streak-bar-fill {
     transition: opacity 140ms linear;
   }
@@ -624,5 +866,569 @@ dialog.sheet:has(.welcome-screen[data-intro='run']) .sheet-head {
   .bodyart-ring {
     animation-duration: 120ms;
     animation-timing-function: linear;
+  }
+}
+
+/* Log calendar: a new month fades in. Opacity only, kept under reduced motion. */
+.cal-in {
+  animation: cal-in 160ms var(--ease-out);
+}
+@keyframes cal-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Coach Voice System (Option 1 Editorial Briefing): subtle <= 240 ms entrance, beat stagger, and 180 ms style crossfade. */
+.coach-voice-in {
+  animation: coach-voice-in 220ms var(--ease-out) backwards;
+}
+.coach-voice-fade {
+  animation: coach-voice-fade 180ms var(--ease-out) backwards;
+}
+.coach-beat-in {
+  animation: coach-beat-in 200ms var(--ease-out) backwards;
+}
+.coach-beats > :nth-child(2) {
+  animation-delay: 45ms;
+}
+.coach-beats > :nth-child(3) {
+  animation-delay: 90ms;
+}
+@keyframes coach-voice-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes coach-beat-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes coach-voice-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-voice-in,
+  .coach-beat-in,
+  .coach-beats > :nth-child(n) {
+    animation: coach-voice-fade 140ms linear 0ms backwards;
+  }
+  .coach-voice-fade {
+    animation-duration: 140ms;
+    animation-timing-function: linear;
+  }
+}
+
+/* Studio Glass & Machined Onboarding System (Figma 75:763): sculpted Welcome medallion,
+   satin choice cards with Competition Emerald selection, recessed info boxes, and frosted dock. */
+.welcome-medallion {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 152px;
+  height: 152px;
+  border-radius: 9999px;
+  background-color: #24262a;
+  background-image: linear-gradient(180deg, #2f3238 0%, #1d1f23 100%);
+  border: 1.5px solid rgb(255 255 255 / 0.14);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.20),
+    inset 0 -3px 8px rgb(0 0 0 / 0.55),
+    0 20px 44px rgb(0 0 0 / 0.55);
+}
+.welcome-medallion::before {
+  content: "";
+  position: absolute;
+  inset: -44px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.085) 0%, transparent 66%);
+}
+.welcome-medallion::after {
+  content: "";
+  position: absolute;
+  inset: 11px;
+  border-radius: 9999px;
+  pointer-events: none;
+  border: 1px solid rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.48);
+}
+[data-theme="light"] .welcome-medallion {
+  background-color: #d2d4cf;
+  background-image: linear-gradient(180deg, #dcddd8 0%, #c6c9c2 100%);
+  border-color: rgb(26 27 29 / 0.14);
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 0.78),
+    inset 0 -2px 6px rgb(26 27 29 / 0.09),
+    0 18px 36px rgb(26 27 29 / 0.15);
+}
+[data-theme="light"] .welcome-medallion::before {
+  background: radial-gradient(circle, rgb(255 255 255 / 0.72) 0%, transparent 66%);
+}
+[data-theme="light"] .welcome-medallion::after {
+  border-color: rgb(26 27 29 / 0.09);
+  box-shadow: inset 0 2px 6px rgb(26 27 29 / 0.08);
+}
+
+/* Competition Emerald circular numbered step badge (InstallGuide & InstallStep). */
+.install-step-badge {
+  background-image: linear-gradient(180deg, #45c672 0%, #278b4c 100%);
+  color: #141517;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.30), 0 0 14px rgb(46 139 79 / 0.32);
+}
+[data-theme="light"] .install-step-badge {
+  background-image: linear-gradient(180deg, #278b4c 0%, #1d6e3b 100%);
+  color: #f6f6f4;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.24), 0 2px 8px rgb(29 110 59 / 0.28);
+}
+
+/* Satin onboarding option cards: 1 px top specular highlight + Competition Emerald selection state. */
+.onb-card {
+  background-color: #25272b;
+  background-image: linear-gradient(180deg, #2b2e33 0%, #222428 100%);
+  border: 1.5px solid rgb(255 255 255 / 0.10);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 6px 16px rgb(0 0 0 / 0.26);
+  color: var(--text-ink);
+  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+[data-theme="light"] .onb-card {
+  background-color: #f6f6f4;
+  background-image: linear-gradient(180deg, #fafaf8 0%, #f1f2ee 100%);
+  border-color: rgb(26 27 29 / 0.09);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.92), 0 5px 14px rgb(26 27 29 / 0.07);
+}
+.onb-card-selected {
+  background-color: #212c26;
+  background-image:
+    linear-gradient(180deg, rgb(46 139 79 / 0.15) 0%, rgb(46 139 79 / 0.09) 100%),
+    linear-gradient(180deg, #2b2e33 0%, #222428 100%);
+  border-color: var(--emerald-end);
+  box-shadow:
+    inset 0 1px 0 rgb(69 198 114 / 0.28),
+    0 0 0 1px rgb(69 198 114 / 0.16),
+    0 6px 18px rgb(0 0 0 / 0.30);
+}
+[data-theme="light"] .onb-card-selected {
+  background-color: #edf5f0;
+  background-image:
+    linear-gradient(180deg, rgb(29 110 59 / 0.09) 0%, rgb(29 110 59 / 0.05) 100%),
+    linear-gradient(180deg, #fafaf8 0%, #f3f4f0 100%);
+  border-color: var(--emerald-start);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.92),
+    0 0 0 1px rgb(29 110 59 / 0.14),
+    0 5px 16px rgb(26 27 29 / 0.08);
+}
+
+/* Recessed circular radio ring (unselected) & Competition Emerald checkmark disc (selected). */
+.onb-radio {
+  background-color: #181a1d;
+  border: 1.5px solid rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.55);
+}
+[data-theme="light"] .onb-radio {
+  background-color: #d7d9d4;
+  border-color: rgb(26 27 29 / 0.10);
+  box-shadow: inset 0 1.5px 3px rgb(26 27 29 / 0.12);
+}
+.onb-radio-checked {
+  background-image: linear-gradient(180deg, #45c672 0%, #278b4c 100%);
+  border: 1px solid rgb(255 255 255 / 0.22);
+  color: #141517;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.32), 0 2px 10px rgb(46 139 79 / 0.38);
+}
+[data-theme="light"] .onb-radio-checked {
+  background-image: linear-gradient(180deg, #278b4c 0%, #1d6e3b 100%);
+  border-color: rgb(29 110 59 / 0.35);
+  color: #f6f6f4;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.24), 0 2px 8px rgb(29 110 59 / 0.28);
+}
+
+/* Recessed machined icon & number badge inside option cards. */
+.onb-badge {
+  background-color: #191b1e;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.55), 0 1px 0 rgb(255 255 255 / 0.06);
+  color: var(--text-ink);
+}
+[data-theme="light"] .onb-badge {
+  background-color: #d5d7d2;
+  border-color: rgb(26 27 29 / 0.08);
+  box-shadow: inset 0 1px 2px rgb(26 27 29 / 0.10), 0 1px 0 rgb(255 255 255 / 0.78);
+}
+.onb-badge-selected {
+  background-color: rgb(46 139 79 / 0.16);
+  border: 1.5px solid var(--emerald-end);
+  box-shadow: inset 0 1px 0 rgb(69 198 114 / 0.20);
+  color: var(--emerald-end);
+}
+[data-theme="light"] .onb-badge-selected {
+  background-color: rgb(29 110 59 / 0.12);
+  border-color: var(--emerald-start);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.50);
+  color: var(--emerald-start);
+}
+
+/* Compact "Default voice: ..." pill inside Step 2 experience cards. */
+.onb-voice-pill {
+  background-color: rgb(255 255 255 / 0.04);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  color: var(--text-muted);
+}
+[data-theme="light"] .onb-voice-pill {
+  background-color: rgb(26 27 29 / 0.04);
+  border-color: rgb(26 27 29 / 0.12);
+}
+.onb-voice-pill-selected {
+  background-color: rgb(46 139 79 / 0.15);
+  border-color: rgb(69 198 114 / 0.45);
+  color: var(--emerald-end);
+}
+[data-theme="light"] .onb-voice-pill-selected {
+  background-color: rgb(29 110 59 / 0.10);
+  border-color: rgb(29 110 59 / 0.38);
+  color: var(--emerald-start);
+}
+
+/* Active segment inside Step 3's Extra muscle focus recessed track. */
+.onb-seg-active {
+  background-color: #292c31;
+  background-image: linear-gradient(180deg, #31353b 0%, #24272c 100%);
+  border: 1.5px solid var(--emerald-end);
+  color: var(--text-ink);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 2px 6px rgb(0 0 0 / 0.28);
+}
+[data-theme="light"] .onb-seg-active {
+  background-color: #fafaf8;
+  background-image: linear-gradient(180deg, #ffffff 0%, #f3f4f0 100%);
+  border-color: var(--emerald-start);
+  color: var(--text-ink);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 2px 6px rgb(26 27 29 / 0.08);
+}
+
+/* Selected state for Plan Preview smoked-glass schedule chips. */
+.onb-chip-selected {
+  background-color: rgb(46 139 79 / 0.18);
+  background-image: linear-gradient(180deg, rgb(46 139 79 / 0.24) 0%, rgb(46 139 79 / 0.12) 100%);
+  border: 1.5px solid var(--emerald-end);
+  box-shadow: inset 0 1px 0 rgb(69 198 114 / 0.26);
+  color: var(--text-ink);
+}
+[data-theme="light"] .onb-chip-selected {
+  background-color: rgb(29 110 59 / 0.11);
+  background-image: linear-gradient(180deg, rgb(29 110 59 / 0.14) 0%, rgb(29 110 59 / 0.07) 100%);
+  border-color: var(--emerald-start);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.72);
+  color: var(--text-ink);
+}
+
+/* Recessed info card (Why install?, Gym hint, Stats privacy note, Measurements tiles). */
+.onb-info {
+  background-color: rgb(255 255 255 / 0.028);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.30);
+}
+[data-theme="light"] .onb-info {
+  background-color: rgb(26 27 29 / 0.032);
+  border-color: rgb(26 27 29 / 0.10);
+  box-shadow: inset 0 1px 2px rgb(26 27 29 / 0.05);
+}
+
+/* Frosted bottom action dock (paired with .glass-chrome for blur + reduced-transparency solid fallback). */
+.onb-dock {
+  border-top-width: 1px;
+  border-left-width: 1px;
+  border-right-width: 1px;
+  border-top-left-radius: 28px;
+  border-top-right-radius: 28px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .onb-card:hover:not(:disabled):not(.onb-card-selected) {
+    border-color: rgb(255 255 255 / 0.20);
+  }
+  [data-theme="light"] .onb-card:hover:not(:disabled):not(.onb-card-selected) {
+    border-color: rgb(26 27 29 / 0.18);
+  }
+}
+
+/* Training block easy-week pill & calm satin banner (Competition Emerald tint, WCAG AA+ in Dark & Light). */
+.easy-ink {
+  color: var(--easy-ink);
+}
+.easy-pill {
+  background-color: rgb(46 139 79 / 0.22);
+  background-image: linear-gradient(180deg, rgb(69 198 114 / 0.26) 0%, rgb(39 139 76 / 0.14) 100%);
+  border: 1px solid rgb(69 198 114 / 0.56);
+  box-shadow: inset 0 1px 0 rgb(108 224 149 / 0.22);
+  color: #6ce095;
+}
+[data-theme="light"] .easy-pill {
+  background-color: rgb(29 110 59 / 0.12);
+  background-image: linear-gradient(180deg, rgb(29 110 59 / 0.15) 0%, rgb(29 110 59 / 0.08) 100%);
+  border-color: rgb(29 110 59 / 0.44);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.78);
+  color: #14532d;
+}
+.easy-banner {
+  background-color: #1c251f;
+  background-image:
+    linear-gradient(180deg, rgb(46 139 79 / 0.16) 0%, rgb(39 139 76 / 0.07) 100%),
+    linear-gradient(180deg, #272b29 0%, #202321 100%);
+  border: 1px solid rgb(69 198 114 / 0.40);
+  box-shadow: inset 0 1px 0 rgb(108 224 149 / 0.20), 0 6px 16px rgb(0 0 0 / 0.26);
+}
+[data-theme="light"] .easy-banner {
+  background-color: #e6f0e9;
+  background-image:
+    linear-gradient(180deg, rgb(29 110 59 / 0.09) 0%, rgb(29 110 59 / 0.04) 100%),
+    linear-gradient(180deg, #f5faf6 0%, #eaf2ec 100%);
+  border-color: rgb(29 110 59 / 0.32);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.90), 0 4px 12px rgb(26 27 29 / 0.06);
+}
+
+/* Wave 6 Studio Glass machined controls (Figma 75:763): block tiles, week wells, recessed tracks, Reps left trough, Set editor. */
+.block-tile {
+  background-color: #212327;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.055) 0%, rgb(255 255 255 / 0.015) 100%);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15), 0 3px 10px rgb(0 0 0 / 0.25);
+  transition: border-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+[data-theme="light"] .block-tile {
+  background-color: #f4f5f2;
+  background-image: linear-gradient(180deg, #ffffff 0%, #eceee9 100%);
+  border-color: rgb(26 27 29 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 2px 6px rgb(26 27 29 / 0.06);
+}
+.block-week {
+  background-color: #1b1d20;
+  border: 1px solid rgb(255 255 255 / 0.075);
+  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.50), 0 1px 0 rgb(255 255 255 / 0.05);
+}
+[data-theme="light"] .block-week {
+  background-color: #e6e7e3;
+  border-color: rgb(26 27 29 / 0.11);
+  box-shadow: inset 0 1px 2px rgb(26 27 29 / 0.08), 0 1px 0 rgb(255 255 255 / 0.78);
+}
+.block-week-active {
+  background-color: #ecece8;
+  background-image: linear-gradient(180deg, #f8f8f5 0%, #dfdfda 100%);
+  border: 1px solid rgb(255 255 255 / 0.52);
+  color: #141517;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 4px 12px rgb(0 0 0 / 0.34);
+}
+[data-theme="light"] .block-week-active {
+  background-color: #1f2125;
+  background-image: linear-gradient(180deg, #2b2e33 0%, #151618 100%);
+  border-color: rgb(255 255 255 / 0.14);
+  color: #f6f6f4;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 4px 10px rgb(26 27 29 / 0.22);
+}
+.block-week-easy {
+  background-color: #1c2c22;
+  background-image: linear-gradient(180deg, rgb(46 139 79 / 0.30) 0%, rgb(39 139 76 / 0.16) 100%);
+  border: 1.5px solid var(--emerald-end);
+  box-shadow: inset 0 1px 0 rgb(108 224 149 / 0.28), 0 0 14px rgb(69 198 114 / 0.18);
+}
+[data-theme="light"] .block-week-easy {
+  background-color: #dcece1;
+  background-image: linear-gradient(180deg, rgb(29 110 59 / 0.16) 0%, rgb(29 110 59 / 0.09) 100%);
+  border-color: var(--emerald-start);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.72), 0 2px 8px rgb(29 110 59 / 0.10);
+}
+.block-week-easy-planned {
+  background-color: #19221c;
+  border: 1px solid rgb(69 198 114 / 0.34);
+  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
+}
+[data-theme="light"] .block-week-easy-planned {
+  background-color: #e4ece6;
+  border-color: rgb(29 110 59 / 0.38);
+  box-shadow: inset 0 1px 2px rgb(29 110 59 / 0.07), 0 1px 0 rgb(255 255 255 / 0.78);
+}
+
+/* Unified recessed machined track for segmented capsules, block length switchers, and stepper wells. */
+.recessed-track {
+  background-color: #16171a;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.58), 0 1px 0 rgb(255 255 255 / 0.06);
+}
+[data-theme="light"] .recessed-track {
+  background-color: #dcded9;
+  border-color: rgb(26 27 29 / 0.12);
+  box-shadow: inset 0 1.5px 3px rgb(26 27 29 / 0.12), 0 1px 0 rgb(255 255 255 / 0.80);
+}
+.track-pill-active {
+  background-color: #ecece8;
+  background-image: linear-gradient(180deg, #f8f8f5 0%, #dfdfda 100%);
+  color: #141517;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 2px 6px rgb(0 0 0 / 0.35);
+}
+[data-theme="light"] .track-pill-active {
+  background-color: #1f2125;
+  background-image: linear-gradient(180deg, #2b2e33 0%, #151618 100%);
+  color: #f6f6f4;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 3px 8px rgb(26 27 29 / 0.24);
+}
+
+/* Recessed machined "Reps left" segmented trough + Competition Emerald active segment (03a, 07e, 05e, 07n). */
+.effort-trough {
+  background-color: #16171a;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.58), 0 1px 0 rgb(255 255 255 / 0.06);
+}
+[data-theme="light"] .effort-trough {
+  background-color: #dcded9;
+  border-color: rgb(26 27 29 / 0.12);
+  box-shadow: inset 0 1.5px 3px rgb(26 27 29 / 0.12), 0 1px 0 rgb(255 255 255 / 0.80);
+}
+.effort-seg {
+  border: 1.5px solid transparent;
+  color: var(--text-ink);
+  opacity: 0.78;
+  transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out), opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+.effort-seg-active {
+  background-color: rgb(46 139 79 / 0.24);
+  background-image: linear-gradient(180deg, rgb(69 198 114 / 0.28) 0%, rgb(39 139 76 / 0.16) 100%);
+  border-color: var(--emerald-end);
+  color: #f4f6f4;
+  opacity: 1;
+  box-shadow: inset 0 1px 0 rgb(108 224 149 / 0.30), 0 0 10px rgb(69 198 114 / 0.20);
+}
+[data-theme="light"] .effort-seg-active {
+  background-color: rgb(29 110 59 / 0.16);
+  background-image: linear-gradient(180deg, rgb(29 110 59 / 0.20) 0%, rgb(29 110 59 / 0.12) 100%);
+  border-color: var(--emerald-start);
+  color: #104724;
+  opacity: 1;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55);
+}
+
+/* Machined micro-pill for logged set effort ("0 left", "1 left", "2 left", "3+ left"). */
+.effort-badge {
+  background-color: #191b1e;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.45);
+  color: var(--text-ink);
+}
+[data-theme="light"] .effort-badge {
+  background-color: #e4e6e2;
+  border-color: rgb(26 27 29 / 0.14);
+  box-shadow: inset 0 1px 2px rgb(26 27 29 / 0.06);
+  color: var(--text-ink);
+}
+
+/* Elevated inline set editor card, machined stepper caps, and muted-destructive Delete pill (05e, 07n). */
+.set-editor-card {
+  background-color: #212327;
+  background-image: linear-gradient(180deg, #27292e 0%, #1e2024 100%);
+  border: 1px solid rgb(255 255 255 / 0.11);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), 0 8px 22px rgb(0 0 0 / 0.34);
+}
+[data-theme="light"] .set-editor-card {
+  background-color: #f8f8f6;
+  background-image: linear-gradient(180deg, #ffffff 0%, #f3f3ef 100%);
+  border-color: rgb(26 27 29 / 0.11);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.96), 0 6px 18px rgb(26 27 29 / 0.08);
+}
+.stepper-cap {
+  background-color: #2c2f35;
+  background-image: linear-gradient(180deg, #35383f 0%, #26292e 100%);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 2px 5px rgb(0 0 0 / 0.36);
+  color: var(--text-ink);
+}
+[data-theme="light"] .stepper-cap {
+  background-color: #ffffff;
+  background-image: linear-gradient(180deg, #ffffff 0%, #eff0ec 100%);
+  border-color: rgb(26 27 29 / 0.13);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 1.5px 4px rgb(26 27 29 / 0.10);
+  color: var(--text-ink);
+}
+.btn-destructive-muted {
+  background-color: rgb(215 38 46 / 0.12);
+  background-image: linear-gradient(180deg, rgb(239 68 68 / 0.16) 0%, rgb(215 38 46 / 0.08) 100%);
+  border: 1px solid rgb(239 102 102 / 0.42);
+  box-shadow: inset 0 1px 0 rgb(255 170 170 / 0.12);
+  color: #f07c7c;
+}
+[data-theme="light"] .btn-destructive-muted {
+  background-color: rgb(215 38 46 / 0.07);
+  background-image: linear-gradient(180deg, rgb(215 38 46 / 0.09) 0%, rgb(215 38 46 / 0.05) 100%);
+  border-color: rgb(215 38 46 / 0.34);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.72);
+  color: #b91c1c;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .block-tile:hover:not(:disabled) {
+    border-color: rgb(255 255 255 / 0.24);
+  }
+  [data-theme="light"] .block-tile:hover:not(:disabled) {
+    border-color: rgb(26 27 29 / 0.24);
+  }
+  .effort-seg:hover:not(.effort-seg-active) {
+    opacity: 1;
+  }
+}
+
+/* Post-personalization Coach Welcome (Direction 2: Editorial Briefing Spotlight). */
+.coach-spotlight-hero {
+  background-color: #202327;
+  background-image: radial-gradient(circle at 50% 34%, #464b54 0%, #23262b 62%, #181a1d 100%);
+  border: 1px solid rgb(255 255 255 / 0.10);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 10px 26px rgb(0 0 0 / 0.34);
+}
+[data-theme="light"] .coach-spotlight-hero {
+  background-color: #e3e5e1;
+  background-image: radial-gradient(circle at 50% 34%, #ffffff 0%, #e5e7e3 58%, #d6d9d4 100%);
+  border-color: rgb(26 27 29 / 0.10);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 10px 22px rgb(26 27 29 / 0.08);
+}
+.coach-spotlight-fade {
+  background: linear-gradient(180deg, transparent 0%, var(--bg-canvas) 100%);
+}
+.coach-spotlight-tag {
+  background-color: rgb(26 28 32 / 0.78);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #ededea;
+}
+[data-theme="light"] .coach-spotlight-tag {
+  background-color: rgb(246 246 244 / 0.84);
+  border-color: rgb(26 27 29 / 0.12);
+  color: #1a1b1d;
+}
+.coach-welcome-hero-in {
+  animation: coach-welcome-hero-in 240ms var(--ease-out) backwards;
+}
+.coach-welcome-card-in {
+  animation: coach-welcome-card-in 240ms var(--ease-out) 60ms backwards;
+}
+@keyframes coach-welcome-hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+@keyframes coach-welcome-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-welcome-hero-in,
+  .coach-welcome-card-in {
+    animation: coach-voice-fade 150ms linear 0ms backwards;
   }
 }

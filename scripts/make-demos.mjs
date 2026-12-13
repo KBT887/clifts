@@ -1,8 +1,18 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { join, resolve, sep } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const readJson = (path) => {
+export const DEFAULT_SOURCE_DIR = 'D:\\Claude\\clifts-demos\\seedance\\out_skin'
+export const DENY_LIFTS = new Set(['cable_seated_row'])
+export const RETRY_CLIP_BYTES = 145 * 1024
+export const MAX_CLIP_BYTES = 150 * 1024
+
+const FILE_RE = /^([a-z0-9_]+)\.(theo|tess)\.seedance\.mp4$/
+const STAMP_FILE = '.stamp.json'
+
+function readJson(path) {
   try {
     return JSON.parse(readFileSync(path, 'utf8'))
   } catch {
@@ -10,64 +20,185 @@ const readJson = (path) => {
   }
 }
 
-// Pure: which of our lifts have a hand-checked MoveKit pair with both a clip and a poster in the catalog.
-export function planDemos(catalog, pairs) {
-  const exercises = Array.isArray(catalog?.exercises) ? catalog.exercises : []
-  const bySlug = new Map(exercises.map((e) => [e?.slug, e]))
-  const plan = []
-  for (const [liftId, slug] of Object.entries(pairs ?? {})) {
-    const files = bySlug.get(slug)?.files
-    const video = files?.video?.path
-    const poster = files?.poster?.path
-    if (typeof video === 'string' && typeof poster === 'string') plan.push({ liftId, video, poster })
-  }
-  return plan.sort((a, b) => (a.liftId < b.liftId ? -1 : 1))
+/** Parses `<liftId>.<coach>.seedance.mp4`; returns null for helper files such as `_lineup.mp4`. */
+export function parseDemoFilename(name) {
+  const m = FILE_RE.exec(name)
+  if (!m) return null
+  return { liftId: m[1], coach: m[2] }
 }
 
-// Makes public/demos/ hold exactly <liftId>.mp4 and <liftId>.webp for the lifts that can be served.
-export function syncDemos(root) {
-  const movekit = resolve(root, 'movekit')
-  const plan = planDemos(readJson(join(movekit, 'catalog.json')), readJson(join(root, 'scripts', 'demo-pairs.json')))
-  const safe = (rel) => {
-    const abs = resolve(movekit, rel)
-    return abs.startsWith(movekit + sep) && existsSync(abs) ? abs : null
-  }
-  const wanted = new Map()
-  const ids = []
-  for (const { liftId, video, poster } of plan) {
-    const v = safe(video)
-    const p = safe(poster)
-    if (!v || !p) continue
-    wanted.set(`${liftId}.mp4`, v)
-    wanted.set(`${liftId}.webp`, p)
-    ids.push(liftId)
-  }
-  const out = join(root, 'public', 'demos')
-  if (existsSync(out)) {
-    for (const name of readdirSync(out)) if (!wanted.has(name)) rmSync(join(out, name), { recursive: true, force: true })
-  }
-  if (wanted.size) mkdirSync(out, { recursive: true })
-  for (const [name, src] of wanted) {
-    const dest = join(out, name)
-    if (!existsSync(dest) || statSync(dest).size !== statSync(src).size) copyFileSync(src, dest)
-  }
-  return ids
+/** Verifies `<liftId>.<coach>.check.json` exists in sourceDir or sibling `../out/` and has `pass === true`. */
+export function hasPassingCheck(sourceDir, liftId, coach) {
+  const name = `${liftId}.${coach}.check.json`
+  const direct = join(sourceDir, name)
+  if (existsSync(direct)) return readJson(direct)?.pass === true
+  const sibling = resolve(sourceDir, '..', 'out', name)
+  if (existsSync(sibling)) return readJson(sibling)?.pass === true
+  return false
 }
 
-// Dev-only: remote MoveKit preview URLs for exact matches, read from a local coverage file.
-export function loadPreviews(coveragePath) {
-  const rows = coveragePath ? readJson(coveragePath) : null
-  const previews = {}
-  if (!Array.isArray(rows)) return previews
-  for (const { liftId, movekitSlug, match } of rows) {
-    if (match !== 'exact' || typeof liftId !== 'string' || !/^[a-z0-9-]+$/.test(movekitSlug ?? '')) continue
-    const base = `https://previews.movekit.com/exercises/${movekitSlug}`
-    previews[liftId] = { video: `${base}/video.mp4`, poster: `${base}/poster.webp` }
+/** Pure planner over a source directory: valid filename, not denied, and passing check.json. */
+export function planSeedanceDemos(sourceDir) {
+  if (!sourceDir || !existsSync(sourceDir)) return []
+  const byLift = new Map()
+  for (const fileName of readdirSync(sourceDir).sort()) {
+    const parsed = parseDemoFilename(fileName)
+    if (!parsed) continue
+    if (DENY_LIFTS.has(parsed.liftId)) continue
+    if (!hasPassingCheck(sourceDir, parsed.liftId, parsed.coach)) continue
+    if (!byLift.has(parsed.liftId)) {
+      byLift.set(parsed.liftId, {
+        liftId: parsed.liftId,
+        coach: parsed.coach,
+        fileName,
+        inputPath: join(sourceDir, fileName),
+      })
+    }
   }
-  return previews
+  return [...byLift.values()].sort((a, b) => (a.liftId < b.liftId ? -1 : 1))
+}
+
+export function hasFfmpeg(ffmpegBin = 'ffmpeg') {
+  const res = spawnSync(ffmpegBin, ['-version'], { stdio: 'ignore' })
+  return res.status === 0
+}
+
+function runFfmpeg(ffmpegBin, args) {
+  const res = spawnSync(ffmpegBin, args, { encoding: 'utf8' })
+  if (res.status !== 0) {
+    throw new Error(`ffmpeg failed (${res.status}): ${res.stderr?.trim() || 'unknown error'}`)
+  }
+}
+
+/** Encodes a single clip to 960x540 H.264 MP4 (native fps, < 150 KB) + frame-0 WebP poster with 8-char sha256 hash. */
+export function encodeClipToDir(inputPath, outDir, liftId, { ffmpegBin = 'ffmpeg' } = {}) {
+  const tmpMp4 = join(outDir, `.tmp-${liftId}.mp4`)
+  const tmpWebp = join(outDir, `.tmp-${liftId}.webp`)
+  try {
+    const encodeMp4 = (crf) =>
+      runFfmpeg(ffmpegBin, [
+        '-y',
+        '-v',
+        'error',
+        '-i',
+        inputPath,
+        '-vf',
+        'scale=960:540',
+        '-c:v',
+        'libx264',
+        '-pix_fmt',
+        'yuv420p',
+        '-crf',
+        String(crf),
+        '-preset',
+        'slow',
+        '-movflags',
+        '+faststart',
+        '-an',
+        tmpMp4,
+      ])
+
+    encodeMp4(26)
+    let mp4Bytes = statSync(tmpMp4).size
+    if (mp4Bytes > RETRY_CLIP_BYTES) {
+      encodeMp4(27)
+      mp4Bytes = statSync(tmpMp4).size
+    }
+    if (mp4Bytes >= MAX_CLIP_BYTES) {
+      encodeMp4(28)
+      mp4Bytes = statSync(tmpMp4).size
+    }
+    if (mp4Bytes >= MAX_CLIP_BYTES) {
+      throw new Error(`Encoded clip ${liftId} is ${mp4Bytes} bytes (cap ${MAX_CLIP_BYTES})`)
+    }
+
+    runFfmpeg(ffmpegBin, ['-y', '-v', 'error', '-i', tmpMp4, '-frames:v', '1', '-c:v', 'libwebp', '-quality', '82', tmpWebp])
+
+    const hash = createHash('sha256').update(readFileSync(tmpMp4)).digest('hex').slice(0, 8)
+    const finalMp4 = join(outDir, `${liftId}.${hash}.mp4`)
+    const finalWebp = join(outDir, `${liftId}.${hash}.webp`)
+    renameSync(tmpMp4, finalMp4)
+    renameSync(tmpWebp, finalWebp)
+    return { hash, mp4Bytes }
+  } finally {
+    rmSync(tmpMp4, { force: true })
+    rmSync(tmpWebp, { force: true })
+  }
+}
+
+/**
+ * Encodes approved Seedance form clips into git-ignored `public/demos/<liftId>.<hash>.{mp4,webp}`
+ * and returns the build-time manifest `{ [liftId]: { coach, hash } }`.
+ * Missing source folder or missing ffmpeg returns `{}` cleanly so builds still succeed.
+ */
+export function syncDemos(root, options = {}) {
+  const sourceDir = options.sourceDir ?? process.env.CLIFTS_DEMOS_DIR ?? DEFAULT_SOURCE_DIR
+  const ffmpegBin = options.ffmpegBin ?? 'ffmpeg'
+  const encode = options.encode ?? encodeClipToDir
+  const outDir = join(root, 'public', 'demos')
+  const stampPath = join(outDir, STAMP_FILE)
+
+  const plan = planSeedanceDemos(sourceDir)
+  if (plan.length === 0) {
+    if (existsSync(outDir)) {
+      for (const name of readdirSync(outDir)) rmSync(join(outDir, name), { recursive: true, force: true })
+    }
+    return {}
+  }
+
+  const prevStamp = readJson(stampPath) ?? {}
+  const items = plan.map((item) => {
+    const st = statSync(item.inputPath)
+    const cached = prevStamp[item.fileName]
+    const cacheValid =
+      cached &&
+      cached.liftId === item.liftId &&
+      cached.coach === item.coach &&
+      typeof cached.hash === 'string' &&
+      cached.size === st.size &&
+      cached.mtimeMs === st.mtimeMs &&
+      existsSync(join(outDir, `${item.liftId}.${cached.hash}.mp4`)) &&
+      existsSync(join(outDir, `${item.liftId}.${cached.hash}.webp`)) &&
+      statSync(join(outDir, `${item.liftId}.${cached.hash}.mp4`)).size < MAX_CLIP_BYTES
+    return { ...item, size: st.size, mtimeMs: st.mtimeMs, cachedHash: cacheValid ? cached.hash : null }
+  })
+
+  const needsEncode = items.some((i) => !i.cachedHash)
+  if (needsEncode && !options.encode && !hasFfmpeg(ffmpegBin)) {
+    if (existsSync(outDir)) {
+      for (const name of readdirSync(outDir)) rmSync(join(outDir, name), { recursive: true, force: true })
+    }
+    return {}
+  }
+
+  mkdirSync(outDir, { recursive: true })
+  const manifest = {}
+  const nextStamp = {}
+  const wanted = new Set([STAMP_FILE])
+
+  for (const item of items) {
+    const hash = item.cachedHash ?? encode(item.inputPath, outDir, item.liftId, { ffmpegBin }).hash
+    manifest[item.liftId] = { coach: item.coach, hash }
+    nextStamp[item.fileName] = {
+      liftId: item.liftId,
+      coach: item.coach,
+      hash,
+      size: item.size,
+      mtimeMs: item.mtimeMs,
+    }
+    wanted.add(`${item.liftId}.${hash}.mp4`)
+    wanted.add(`${item.liftId}.${hash}.webp`)
+  }
+
+  for (const name of readdirSync(outDir)) {
+    if (!wanted.has(name)) rmSync(join(outDir, name), { recursive: true, force: true })
+  }
+  writeFileSync(stampPath, JSON.stringify(nextStamp, null, 2))
+  return manifest
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const ids = syncDemos(process.cwd())
-  console.log(`Lift demos: ${ids.length} (${ids.length ? ids.join(', ') : 'no movekit/ folder'})`)
+  const manifest = syncDemos(process.cwd())
+  const ids = Object.keys(manifest)
+  console.log(`Lift demos: ${ids.length} clips (${ids.length ? ids.join(', ') : 'none'})`)
 }

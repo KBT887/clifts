@@ -1,25 +1,23 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import {
-  DEFAULT_SETTINGS,
-  getActiveSession,
-  getSettings,
-  listRoutines,
-  requestPersistence,
-  updateSettings,
-  useLive,
-  type ActiveSession,
-  type Routine,
-  type Settings,
-} from './db'
+import { discardActiveSession } from './db/activeSession'
+import { listRoutines } from './db/routineReads'
+import type { ActiveSession, Routine } from './db/schema'
+import { getActiveSession } from './db/sessionReads'
+import { DEFAULT_SETTINGS, getSettings, requestPersistence, updateSettings, type Settings } from './db/settings'
+import { useLive } from './db/useLive'
 import { Button } from './components/Button'
-import { LegalGate, LegalPage, type RequireLegal } from './components/Legal'
-import { SettingsSheet } from './components/SettingsSheet'
+import type { RequireLegal } from './components/Legal'
 import { TabBar, type Tab } from './components/TabBar'
-import { LEGAL_VERSION, type LegalSlug } from './config/legal'
+import { LEGAL_VERSION, type LegalSlug } from './config/legalVersion'
+import { resolveCoachStyle } from './lib/coachStyle'
 import { applyTheme, followSystemTheme } from './lib/theme'
 import { dayIndex } from './lib/week'
 import { Today } from './screens/Today'
 import { safeRead, todayRoutine } from './screens/today/helpers'
+
+const loadLegal = () => import('./components/Legal')
+const LegalGate = lazy(() => loadLegal().then((m) => ({ default: m.LegalGate })))
+const LegalPage = lazy(() => loadLegal().then((m) => ({ default: m.LegalPage })))
 
 const Progress = lazy(() => import('./screens/Progress').then((m) => ({ default: m.Progress })))
 const Log = lazy(() => import('./screens/Log').then((m) => ({ default: m.Log })))
@@ -30,6 +28,8 @@ const LiveSession = lazy(() => import('./screens/LiveSession').then((m) => ({ de
 const Onboarding = lazy(() => import('./screens/Onboarding').then((m) => ({ default: m.Onboarding })))
 const Planner = lazy(() => import('./screens/Planner').then((m) => ({ default: m.Planner })))
 const RoutineEditor = lazy(() => import('./screens/RoutineEditor').then((m) => ({ default: m.RoutineEditor })))
+const loadSettings = () => import('./components/SettingsSheet').then((m) => ({ default: m.SettingsSheet }))
+const SettingsSheet = lazy(loadSettings)
 const PostWorkout = lazy(() => import('./components/PostWorkout'))
 
 const legalFromHash = (): LegalSlug | null => {
@@ -49,9 +49,12 @@ export default function App() {
   const [loaded, setLoaded] = useState(false)
   const [tab, setTab] = useState<Tab>('workout')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsMounted, setSettingsMounted] = useState(false)
+  const [legalMounted, setLegalMounted] = useState(false)
   const [gateOpen, setGateOpen] = useState(false)
   const [liveMode, setLiveMode] = useState<'auto' | 'open' | 'closed'>('auto')
   const [liveMountedUser, setLiveMountedUser] = useState(false)
+  const [adhocRoutine, setAdhocRoutine] = useState<Routine | null>(null)
   const [afterFinish, setAfterFinish] = useState<Settings | null>(null)
   const [legal, setLegal] = useState(legalFromHash)
   const [panel, setPanel] = useState(panelFromHash)
@@ -78,6 +81,7 @@ export default function App() {
 
   const closeLive = () => {
     setLiveMode('closed')
+    setAdhocRoutine(null)
     const before = settings.completedWorkoutsCount
     void getSettings().then((fresh) => {
       setSettings(fresh)
@@ -85,6 +89,16 @@ export default function App() {
       if (fresh.completedWorkoutsCount > before) setAfterFinish(fresh)
     })
   }
+
+  const startAdhocWorkout = (r: Routine) =>
+    requireLegal(() => {
+      setAdhocRoutine(r)
+      if (activeSession && activeLoggedCount === 0) {
+        void discardActiveSession().finally(openLive)
+      } else {
+        openLive()
+      }
+    })
 
   // Leaving the builder in any way (close, build my own, save) ends the first open for good.
   const endFirstOpen = () => {
@@ -132,6 +146,39 @@ export default function App() {
     return followSystemTheme(settings.theme)
   }, [loaded, settings.theme])
 
+  // Fetch Settings and Legal chunks right after first paint, then mount closed so taps open without delay.
+  useEffect(() => {
+    if (!loaded) return
+    void loadSettings().then(() => setSettingsMounted(true))
+    void loadLegal().then(() => setLegalMounted(true))
+  }, [loaded])
+
+  // Idle maintenance: prune/LRU-cap demo cache, warm chosen coach kit art, check storage pressure once a day, and request persistence in standalone mode.
+  const coachChoice = settings.coachChoice ?? 'both'
+  useEffect(() => {
+    if (!loaded) return
+    const run = () => {
+      void import('./lib/demoCache').then(async (m) => {
+        await m.pruneStaleDemoCache()
+        await m.warmCoachArt(coachChoice)
+      })
+      void import('./lib/storageHealth').then((m) => m.runDailyStorageCheck())
+      if (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches) {
+        void requestPersistence()
+      }
+    }
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(run)
+      return () => w.cancelIdleCallback?.(id)
+    }
+    const id = window.setTimeout(run, 1500)
+    return () => window.clearTimeout(id)
+  }, [loaded, coachChoice])
+
   const change = (patch: Partial<Settings>) => {
     setSettings((s) => ({ ...s, ...patch }))
     void updateSettings(patch)
@@ -140,6 +187,7 @@ export default function App() {
   const requireLegal: RequireLegal = (action) => {
     if (settings.legalAcceptedAt && settings.legalVersion === LEGAL_VERSION) return action()
     pending.current = action
+    setLegalMounted(true)
     setGateOpen(true)
   }
 
@@ -178,12 +226,16 @@ export default function App() {
             settings={settings}
             requireLegal={requireLegal}
             onChangeSettings={change}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => {
+              setSettingsMounted(true)
+              setSettingsOpen(true)
+            }}
             onDismissInstall={() => change({ installGuideDismissedAt: new Date().toISOString() })}
             onBackupSaved={(iso) => change({ lastBackupAt: iso })}
             onOpenGym={() => openPanel('gym')}
             onOpenPlan={() => openPanel('plan')}
             onOpenBuild={() => openPanel('build')}
+            onStartAdhocWorkout={startAdhocWorkout}
             onResumeWorkout={openLive}
           />
         ) : tab === 'body' ? (
@@ -191,12 +243,12 @@ export default function App() {
             <Body requireLegal={requireLegal} />
           </Suspense>
         ) : (
-          <Suspense fallback={null}>{tab === 'progress' ? <Progress /> : <Log />}</Suspense>
+          <Suspense fallback={null}>{tab === 'progress' ? <Progress /> : <Log requireLegal={requireLegal} />}</Suspense>
         )}
       </main>
 
       {tab === 'workout' && (
-        <div className="border-t border-line bg-canvas px-6 py-3">
+        <div className="px-6 pt-2 pb-1.5">
           <Button onClick={() => requireLegal(openLive)}>
             {activeLoggedCount > 0 ? 'Resume workout' : 'Start workout'}
           </Button>
@@ -204,23 +256,33 @@ export default function App() {
       )}
       <TabBar tab={tab} onChange={setTab} />
 
-      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} onChange={change} requireLegal={requireLegal} />
-      <LegalGate
-        open={gateOpen}
-        onClose={() => {
-          pending.current = null
-          setGateOpen(false)
-        }}
-        onAccept={acceptLegal}
-      />
+      {settingsMounted && (
+        <Suspense fallback={null}>
+          <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} onChange={change} requireLegal={requireLegal} />
+        </Suspense>
+      )}
+      {(legalMounted || gateOpen) && (
+        <Suspense fallback={null}>
+          <LegalGate
+            open={gateOpen}
+            onClose={() => {
+              pending.current = null
+              setGateOpen(false)
+            }}
+            onAccept={acceptLegal}
+          />
+        </Suspense>
+      )}
       {liveMounted && (
         <Suspense fallback={null}>
           <LiveSession
             open={liveOpen}
             onClose={closeLive}
-            routine={currentRoutine}
+            routine={adhocRoutine ?? currentRoutine}
             unit={settings.unitSystem}
             requireLegal={requireLegal}
+            coachStyle={resolveCoachStyle(settings)}
+            onChangeCoachStyle={(coachStyle) => change({ coachStyle })}
           />
         </Suspense>
       )}
@@ -232,7 +294,14 @@ export default function App() {
       <Suspense fallback={null}>
         {mountedPanels.gym && <GymSheet open={panel === 'gym'} onClose={closePanel} requireLegal={requireLegal} />}
         {mountedPanels.plan && (
-          <Planner open={panel === 'plan'} onClose={closePanel} requireLegal={requireLegal} onOpenBuild={() => openPanel('build')} />
+          <Planner
+            open={panel === 'plan'}
+            onClose={closePanel}
+            requireLegal={requireLegal}
+            onOpenBuild={() => openPanel('build')}
+            trainingBlock={settings.trainingBlock ?? null}
+            onChangeTrainingBlock={(trainingBlock) => change({ trainingBlock })}
+          />
         )}
         {mountedPanels.lifts && <LiftLibrary open={panel === 'lifts'} onClose={closePanel} requireLegal={requireLegal} />}
         {mountedPanels.routine && (
@@ -244,7 +313,11 @@ export default function App() {
           <Onboarding open={panel === 'build'} intro={firstOpen} onClose={closePanel} requireLegal={requireLegal} onBuildOwn={() => openPanel('routine')} onSaved={closePanel} />
         </Suspense>
       )}
-      <LegalPage slug={legal} onClose={closeLegal} />
+      {legal !== null && (
+        <Suspense fallback={null}>
+          <LegalPage slug={legal} onClose={closeLegal} />
+        </Suspense>
+      )}
     </div>
   )
 }
