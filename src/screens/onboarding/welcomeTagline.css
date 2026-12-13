@@ -1,0 +1,192 @@
+/* Welcome screen tagline motion graphics — lazy-loaded with Onboarding.tsx (+0 kB entry CSS).
+   GPU-only (transform + opacity). Runs once during first-open data-intro="run"; instant settle on tap or reduced motion. */
+
+.welcome-tagline-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-top: 14px;
+}
+
+.welcome-rule {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 10px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.welcome-rule-bar {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 1.5px;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: linear-gradient(90deg, transparent 0%, var(--line-strong) 24%, var(--line-strong) 76%, transparent 100%);
+  transform-origin: center;
+}
+
+.welcome-rule-dot {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--emerald-dot);
+  box-shadow: 0 0 8px rgb(69 198 114 / 0.45);
+}
+
+[data-theme='light'] .welcome-rule-dot {
+  background: var(--emerald-start);
+  box-shadow: 0 0 6px rgb(39 139 76 / 0.28);
+}
+
+.welcome-rule-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.65) 50%, transparent 100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-theme='light'] .welcome-rule-sheen {
+  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.95) 50%, transparent 100%);
+}
+
+.welcome-tagline {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 280px;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+}
+
+/* Generous vertical padding + matching negative margin keeps g/y descenders razor-sharp inside the clip mask. */
+.welcome-mask {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  overflow: hidden;
+  padding-block: 0.16em;
+  margin-block: -0.16em;
+}
+
+.welcome-line-row {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.28em;
+}
+
+.welcome-line-lead {
+  display: inline-block;
+  font-weight: 500;
+  color: var(--text-ink);
+  opacity: 0.92;
+}
+
+.welcome-clause {
+  display: inline-block;
+  color: var(--text-muted);
+}
+
+/* Choreographed first-open sequence (runs right after the 1.4 s medallion settle, finishes before dock lands at 2.34 s). */
+.welcome-screen[data-intro='run'] .welcome-rule-bar {
+  animation: welcome-rule-draw 340ms cubic-bezier(0.22, 1, 0.36, 1) 1520ms both;
+}
+
+.welcome-screen[data-intro='run'] .welcome-rule-dot {
+  animation: welcome-dot-lock 240ms cubic-bezier(0.22, 1, 0.36, 1) 1620ms both;
+}
+
+.welcome-screen[data-intro='run'] .welcome-rule-sheen {
+  animation: welcome-rule-sheen 360ms cubic-bezier(0.22, 1, 0.36, 1) 1960ms both;
+}
+
+.welcome-screen[data-intro='run'] .welcome-line-lead {
+  animation: welcome-line-rise 360ms cubic-bezier(0.22, 1, 0.36, 1) 1600ms both;
+}
+
+.welcome-screen[data-intro='run'] .welcome-clause-1 {
+  animation: welcome-clause-rise 330ms cubic-bezier(0.22, 1, 0.36, 1) 1760ms both;
+}
+
+.welcome-screen[data-intro='run'] .welcome-clause-2 {
+  animation: welcome-clause-rise 330ms cubic-bezier(0.22, 1, 0.36, 1) 1910ms both;
+}
+
+@keyframes welcome-rule-draw {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes welcome-dot-lock {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes welcome-rule-sheen {
+  0% {
+    opacity: 0;
+    transform: translateX(-115%);
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(115%);
+  }
+}
+
+@keyframes welcome-line-rise {
+  from {
+    opacity: 0;
+    transform: translateY(112%);
+  }
+  to {
+    opacity: 0.92;
+    transform: translateY(0);
+  }
+}
+
+@keyframes welcome-clause-rise {
+  from {
+    opacity: 0;
+    transform: translateY(112%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-screen[data-intro='run'] .welcome-rule-bar,
+  .welcome-screen[data-intro='run'] .welcome-rule-dot,
+  .welcome-screen[data-intro='run'] .welcome-rule-sheen,
+  .welcome-screen[data-intro='run'] .welcome-line-lead,
+  .welcome-screen[data-intro='run'] .welcome-clause-1,
+  .welcome-screen[data-intro='run'] .welcome-clause-2 {
+    animation: none;
+  }
+}
