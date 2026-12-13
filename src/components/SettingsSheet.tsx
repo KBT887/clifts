@@ -1,9 +1,10 @@
-import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { GITHUB_URL, hasLink } from '../config/links'
 import { BODY_FIGURE_OPTIONS } from '../data/bodyart'
 import { countProgressPhotos, exportBackupJson, exportCsv, importBackupJson, useLive, wipeAllData, type Settings } from '../db'
 import { COACH_CHOICE_OPTIONS } from '../lib/coach'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
+import { canStore, formatMb, readStorageHealth, type StorageHealth } from '../lib/storageHealth'
 import { THEME_KEY } from '../lib/theme'
 import notices from '../../THIRD_PARTY_NOTICES.md?raw'
 import { Button } from './Button'
@@ -61,7 +62,13 @@ export function SettingsSheet({
   const [csvOpen, setCsvOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
   const [deleting, setDeleting] = useState(false)
   const [confirmText, setConfirmText] = useState('')
+  const [storageHealth, setStorageHealth] = useState<StorageHealth | null>(null)
   const photoCount = useLive(countProgressPhotos) ?? 0
+
+  useEffect(() => {
+    if (!open) return
+    void readStorageHealth().then(setStorageHealth).catch(() => {})
+  }, [open])
 
   async function run(task: () => Promise<void>) {
     setMessage(null)
@@ -89,6 +96,9 @@ export function SettingsSheet({
     if (!file) return
     void run(async () => {
       try {
+        if (!(await canStore(file.size * 3))) {
+          throw new Error('This phone is too low on storage space to restore that backup. Free up space and try again.')
+        }
         await importBackupJson(file)
       } finally {
         if (fileRef.current) fileRef.current.value = ''
@@ -107,6 +117,11 @@ export function SettingsSheet({
   return (
     <>
       <Sheet open={open} onClose={onClose} title="Settings">
+        {storageHealth?.level === 'critical' && storageHealth.free !== null && (
+          <p role="status" className="mb-4 rounded-xl border border-line-strong bg-surface px-3.5 py-2.5 t-small text-muted">
+            This phone is low on space for C&apos; Lifts ({formatMb(storageHealth.free)} left). Photos take the most room. Export a backup to keep everything safe.
+          </p>
+        )}
         <Segmented
           label="Theme"
           value={settings.theme}

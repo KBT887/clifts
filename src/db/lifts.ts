@@ -3,7 +3,10 @@ import { EQUIPMENT, type EquipmentId } from '../data/equipment'
 import { LIFTS } from '../data/lifts'
 import { MUSCLES, type MuscleId } from '../data/muscles'
 import { cleanProgressionRules, withLiftRule } from '../lib/progressionRules'
+import { listLifts } from './liftReads'
 import { db, type EquipmentKind, type Exercise, type LoadMode, type ProgressionCategory, type TrackingMode } from './schema'
+
+export { listLifts }
 
 export interface CustomLiftInput {
   name: string
@@ -41,11 +44,6 @@ export async function seedBuiltInLifts(): Promise<void> {
     await db.exercises.bulkDelete(rows.filter((r) => !r.isCustom && !catalogIds.has(r.id)).map((r) => r.id))
     await db.exercises.bulkPut(LIFTS.filter((l) => !customIds.has(l.id)).map((l) => structuredClone(l)))
   })
-}
-
-export async function listLifts(): Promise<Exercise[]> {
-  const rows = await db.exercises.toArray()
-  return rows.sort((a, b) => a.name.localeCompare(b.name))
 }
 
 async function validate(lift: Exercise): Promise<void> {

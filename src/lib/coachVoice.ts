@@ -1,4 +1,4 @@
-import type { Exercise } from '../db'
+import type { Exercise } from '../db/schema'
 import type { CoachSex } from './coach'
 import type { CoachStyle } from './coachStyle'
 

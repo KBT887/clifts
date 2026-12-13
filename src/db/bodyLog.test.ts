@@ -161,7 +161,7 @@ describe('upgrade from version 1', () => {
     v1.close()
 
     await db.open()
-    expect(db.verno).toBe(4)
+    expect(db.verno).toBe(5)
     expect(await db.settings.get('unitSystem')).toEqual({ key: 'unitSystem', value: 'kg' })
     expect(await db.routines.get('r1')).toMatchObject({ name: 'Full body' })
     expect(await db.loggedSets.where('[exerciseId+completedAt]').equals(['bench', '2026-01-02T10:00:00.000Z']).count()).toBe(1)

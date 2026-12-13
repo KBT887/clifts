@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { COACH_NAMES, coachAssetFor, type CoachAsset, type CoachPose, type CoachSex } from '../lib/coach'
-import type { CoachChoice } from '../db'
+import type { CoachChoice } from '../db/settings'
 
 export interface CoachFigureProps {
   /** Pass a pre-resolved asset or let CoachFigure resolve today's asset from coachChoice + pose. */
@@ -103,18 +104,21 @@ export function CoachFigure({
   testId,
 }: CoachFigureProps) {
   const asset = passedAsset ?? coachAssetFor(choice, pose, date)
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const tileClass = `${plain ? '' : 'coach-tile border border-line/70 '}relative overflow-hidden rounded-xl select-none ${className}`
-  const inner = asset.artUrl ? (
-    <img
-      src={asset.artUrl}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      className="h-full w-full object-contain object-bottom p-1"
-    />
-  ) : (
-    <StudioFallbackGlyph sex={asset.sex} pose={asset.pose} />
-  )
+  const inner =
+    asset.artUrl && failedUrl !== asset.artUrl ? (
+      <img
+        src={asset.artUrl}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedUrl(asset.artUrl)}
+        className="h-full w-full object-contain object-bottom p-1"
+      />
+    ) : (
+      <StudioFallbackGlyph sex={asset.sex} pose={asset.pose} />
+    )
 
   if (onClick) {
     return (

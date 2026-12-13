@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listLoggedSetsSince } from '../../db'
+import { listLoggedSetsBetween } from '../../db'
 import type { Exercise, LoggedSet, Routine } from '../../db/schema'
 import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
@@ -46,16 +46,21 @@ function MonthBars({ months, year }: { months: readonly number[]; year: number }
 /** The yearly page: plain sentences and one chart. Reads the year's sets once, when the sheet first opens. */
 export function YearSheet({ open, onClose, years, dates, lifts, routines, unit }: { open: boolean; onClose: () => void; years: readonly number[]; dates: readonly string[]; lifts: readonly Exercise[]; routines: readonly Routine[]; unit: Unit }) {
   const [year, setYear] = useState(years[0])
-  const [sets, setSets] = useState<LoggedSet[]>()
-  const oldest = years[years.length - 1]
+  const [byYear, setByYear] = useState<ReadonlyMap<number, LoggedSet[]>>(() => new Map())
   useEffect(() => {
-    if (!open || sets) return
+    if (!open || byYear.has(year)) return
     let live = true
-    listLoggedSetsSince(new Date(oldest, 0, 1).toISOString()).then((rows) => live && setSets(rows), () => live && setSets([]))
+    const from = new Date(year, 0, 1).toISOString()
+    const to = new Date(year + 1, 0, 1).toISOString()
+    listLoggedSetsBetween(from, to).then(
+      (rows) => live && setByYear((prev) => new Map(prev).set(year, rows)),
+      () => live && setByYear((prev) => new Map(prev).set(year, [])),
+    )
     return () => {
       live = false
     }
-  }, [open, sets, oldest])
+  }, [open, year, byYear])
+  const sets = byYear.get(year)
   const facts = useMemo(() => (sets ? yearFacts({ year, dates, sets, lifts, unit, planned: plannedPerWeek(routines) }) : null), [sets, year, dates, lifts, unit, routines])
   const lines = useMemo(() => (facts ? yearSentences(facts, unit) : []), [facts, unit])
 

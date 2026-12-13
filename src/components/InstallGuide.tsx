@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { exportBackupJson } from '../db'
+import { exportBackupJson } from '../db/backup'
 import { promptInstall, useInstallState } from '../lib/install'
 import { detectPlatform, isIosPlatform, type InstallPlatform } from '../lib/platform'
 import { Button } from './Button'

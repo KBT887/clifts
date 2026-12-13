@@ -1,11 +1,13 @@
 // Add, view and compare sheets for progress photos. A lazy chunk of its own, with the canvas code.
 import { useEffect, useId, useState, type FormEvent } from 'react'
+import { requestPersistence } from '../../db/settings'
 import { isPastDate, localDate } from '../../db/bodyLog'
 import { addPhoto, deletePhoto, getPhotoImage, longPhotoDate, type PhotoMeta } from '../../db/photos'
 import { Button } from '../../components/Button'
 import type { RequireLegal } from '../../components/Legal'
 import { Sheet } from '../../components/Sheet'
 import { preparePhoto } from '../../lib/photoImage'
+import { canStore } from '../../lib/storageHealth'
 
 const FIELD = 'mt-2 h-12 w-full rounded-xl border-[1.5px] border-line-strong bg-canvas px-3 t-body text-ink aria-[invalid=true]:border-ink'
 const ALERT = 'rounded-xl border-[1.5px] border-ink bg-surface-2 px-3.5 py-2.5 t-small text-ink'
@@ -81,7 +83,12 @@ export function AddPhotoSheet({ file, open, onClose, requireLegal }: { file: Fil
         setBusy(true)
         setError(null)
         try {
+          if (!(await canStore(prepared.image.size + prepared.thumb.size))) {
+            setError('This phone has no room left for the photo. Your other photos and entries are safe.')
+            return
+          }
           await addPhoto({ date, ...prepared })
+          void requestPersistence()
           onClose()
         } catch (e) {
           setError(e instanceof Error ? e.message : 'The photo could not be saved. Your other photos and entries are safe.')

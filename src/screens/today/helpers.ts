@@ -1,6 +1,6 @@
 import { MUSCLES, type MuscleId } from '../../data/muscles'
 import type { LoadKind } from '../../data/sample'
-import type { EquipmentKind, Exercise, LoggedSet, Routine, RoutineSlot } from '../../db'
+import type { EquipmentKind, Exercise, LoggedSet, Routine, RoutineSlot } from '../../db/schema'
 import { weeklyVolume } from '../../lib/volume'
 
 export const FULL_DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const

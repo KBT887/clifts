@@ -27,8 +27,17 @@ import {
   getBlockStatus,
 } from '../lib/trainingBlock'
 import { displayWeightIn, makeStoredWeight, type Unit } from '../lib/units'
-import { getActiveGymProfile } from './gym'
-import type { Settings } from './index'
+import { discardActiveSession } from './activeSession'
+import { getActiveGymProfile } from './gymReads'
+import {
+  getActiveSession,
+  lastSessionSets,
+  listExerciseHistory,
+  listProgressionStates,
+  listWorkoutTimes,
+  type ExerciseHistoryEntry,
+} from './sessionReads'
+import type { Settings } from './settings'
 import {
   db,
   type ActiveSession,
@@ -44,16 +53,14 @@ import {
   type SetType,
 } from './schema'
 
-/**
- * Every finished workout, oldest first. The retention note reads gaps and rhythm from this
- * on the device; nothing leaves the phone.
- */
-export async function listWorkoutTimes(): Promise<{ startedAt: string; completedAt: string }[]> {
-  const rows = await db.sessions.toArray()
-  return rows
-    .filter((s): s is Session & { completedAt: string } => s.completedAt !== null)
-    .map((s) => ({ startedAt: s.startedAt, completedAt: s.completedAt }))
-    .sort((a, b) => a.completedAt.localeCompare(b.completedAt))
+export {
+  discardActiveSession,
+  getActiveSession,
+  lastSessionSets,
+  listExerciseHistory,
+  listProgressionStates,
+  listWorkoutTimes,
+  type ExerciseHistoryEntry,
 }
 
 function buildSlotSets(
@@ -126,18 +133,11 @@ async function readStarterBeginner(): Promise<boolean> {
   return isStarterBeginner(row?.value as Settings['onboardingProfile'] | undefined)
 }
 
-/** Sets of `exerciseId` from its newest logged session (live or imported); empty when it was never logged. Never writes. */
-export async function lastSessionSets(exerciseId: string): Promise<LoggedSet[]> {
-  const newest = await db.loggedSets.where('[exerciseId+completedAt]').between([exerciseId, ''], [exerciseId, '￿']).last()
-  if (!newest) return []
-  return db.loggedSets.where('sessionId').equals(newest.sessionId).filter((s) => s.exerciseId === exerciseId).toArray()
-}
-
 /** Whole local days since `exerciseId` was last logged in a finished workout, off days not counted; null = never. Never writes. */
 async function daysSinceTrained(exerciseId: string, now: Date): Promise<number | null> {
   const last = await db.loggedSets
     .where('[exerciseId+completedAt]')
-    .between([exerciseId, ''], [exerciseId, '￿'])
+    .between([exerciseId, ''], [exerciseId, '\uffff'])
     .reverse()
     .filter((s) => !s.isOffDayFrozen)
     .first()
@@ -146,44 +146,6 @@ async function daysSinceTrained(exerciseId: string, now: Date): Promise<number |
   // Same local-midnight count as daysBetween in lib/momentum (safe across clock changes); importing it would pull that whole module into the entry.
   const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
   return Math.round((midnight(now) - midnight(at)) / 86_400_000)
-}
-
-/** Pure read of the active workout draft, if one is in progress. Never writes. */
-export async function getActiveSession(): Promise<ActiveSession | undefined> {
-  return db.activeSession.get('current')
-}
-
-/** Pure read of all saved progression targets. Never writes. */
-export async function listProgressionStates(): Promise<ProgressionState[]> {
-  return db.progressionState.toArray()
-}
-
-export interface ExerciseHistoryEntry {
-  session: Session
-  sets: LoggedSet[]
-}
-
-/** Recent completed sessions containing `exerciseId`, newest first (for the Live Set History sheet). */
-export async function listExerciseHistory(exerciseId: string, limit = 8): Promise<ExerciseHistoryEntry[]> {
-  const sets = await db.loggedSets
-    .where('[exerciseId+completedAt]')
-    .between([exerciseId, ''], [exerciseId, '\uffff'])
-    .reverse()
-    .toArray()
-  if (sets.length === 0) return []
-  const bySession = new Map<string, LoggedSet[]>()
-  for (const s of sets) {
-    const arr = bySession.get(s.sessionId)
-    if (arr) arr.push(s)
-    else bySession.set(s.sessionId, [s])
-  }
-  const sessionIds = [...bySession.keys()].slice(0, limit)
-  const sessions = (await db.sessions.bulkGet(sessionIds)).filter((s): s is Session => s !== undefined)
-  sessions.sort((a, b) => (b.completedAt ?? b.startedAt).localeCompare(a.completedAt ?? a.startedAt))
-  return sessions.map((session) => ({
-    session,
-    sets: (bySession.get(session.id) ?? []).sort((a, b) => a.setOrder - b.setOrder),
-  }))
 }
 
 export interface StartSessionOptions {
@@ -1006,11 +968,6 @@ export async function finishActiveSession(notes = '', nowIso?: string): Promise<
       return { session, loggedCount: loggedSets.length, updatedStates }
     },
   )
-}
-
-/** Discards an in-progress draft without saving to session history. */
-export async function discardActiveSession(): Promise<void> {
-  await db.activeSession.delete('current')
 }
 
 export type { SetType }

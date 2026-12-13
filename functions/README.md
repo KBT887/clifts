@@ -26,13 +26,18 @@ Request: `POST`, `Content-Type: application/json`, `Origin` equal to `SITE_ORIGI
 
 | Status | When |
 | :--- | :--- |
-| 204 | Forwarded. Also returned, without forwarding, when the hidden `website` field is filled (honeypot). |
-| 400 | Not JSON, body over 4 KB, or a field out of range. |
-| 403 | `Origin` is not `SITE_ORIGIN`. |
+| 204 | Forwarded (or identical confirmed delivery within 30 s deduplicated in isolate). Also returned, without forwarding, when the hidden `website` field is filled (honeypot). |
+| 400 | Not exact `application/json`, body over 4 KB, or a field out of range. |
+| 403 | `Origin` or request URL origin does not match `SITE_ORIGIN`. |
 | 405 | Any method but POST (`Allow: POST`). |
-| 429 | 4th accepted message from the same IP within 10 minutes. `Retry-After` in seconds. |
-| 502 | The webhook refused or could not be reached. |
-| 503 | A variable or binding above is missing. |
+| 429 | 4th accepted message from the same IP within 10 minutes, per-key concurrent/1.1 s burst, or upstream Discord rate limit / cooldown. `Retry-After` in seconds (`Cache-Control: no-store`). |
+| 502 | The webhook refused (non-429), redirected, timed out (> 4 s), or could not be reached. |
+| 503 | A variable/binding above is missing, KV read/write failed (including free-tier 1,000 writes/day exhaustion), or isolate burst table is saturated (`Retry-After: 60`). |
+
+## Scaling & staging isolation guardrails
+
+- **Isolate preview/staging KV before load testing:** Verify `wrangler.toml` preview/staging `FEEDBACK_KV` points to a separate namespace from production and uses a non-delivering staging sink before running k6 (`D:\Claude\clifts-scaling\load-tests\`).
+- **KV free-tier trigger (800 writes/day):** Cloudflare KV Free allows 1,000 writes/day (1 write/s per key even on Paid). The isolate burst + 30 s confirmed-success dedup guards prevent accidental double-writes, and KV errors fail closed with `503` rather than hitting Discord. If daily writes cross 800/day or Discord 429s cross 1% in 5 minutes on two checks in a row, upgrade to Workers Paid + atomic D1/Durable Object limiter (and a Queue buffer if Discord bursts persist).
 
 The forwarded message sits inside a code block with `@` neutralised and `allowed_mentions: { parse: [] }`, so it cannot ping anyone or render a link. No IP, hash or header is forwarded or logged.
 
