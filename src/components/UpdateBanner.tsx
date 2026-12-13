@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createSwUpdateMonitor, shouldShowUpdateBanner, type SwUpdateController } from '../lib/swUpdate'
+export { PullToRefresh } from './PullToRefresh'
 
 export interface UpdateBannerProps {
   /** True when a workout has logged sets in progress so updates never interrupt a live session. */
