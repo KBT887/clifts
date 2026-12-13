@@ -164,6 +164,7 @@ function RoutineForm({
     setError(null)
     setSaving(true)
     try {
+      await (await import('../db/boot')).bootSeed()
       const payloadSlots: RoutineSlot[] = cleanSupersets(slots).map((s, index) => {
         const slot: RoutineSlot = {
           exerciseId: s.exerciseId,

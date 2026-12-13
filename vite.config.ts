@@ -1,5 +1,6 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -19,6 +20,7 @@ const pagesHeaders = Object.fromEntries(
 )
 
 const root = fileURLToPath(new URL('.', import.meta.url))
+const tmpDir = join(root, 'node_modules', '.tmp')
 
 function listCoachArt(rootDir: string): string[] {
   const dir = join(rootDir, 'public', 'coach')
@@ -29,9 +31,15 @@ function listCoachArt(rootDir: string): string[] {
     .sort()
 }
 
-const coachArt = listCoachArt(root)
+function liftCatalogVersion(rootDir: string): string {
+  const raw = readFileSync(join(rootDir, 'src', 'data', 'lifts.ts'))
+  return createHash('sha256').update(raw).digest('hex').slice(0, 12)
+}
 
-// Encodes approved Tone C form clips into git-ignored public/demos/ and injects the hashed manifest.
+const coachArt = listCoachArt(root)
+const catalogVersion = liftCatalogVersion(root)
+
+// Encodes approved Tone C form clips into git-ignored public/demos/ and injects build-time manifests.
 const liftDemos: Plugin = {
   name: 'lift-demos',
   config() {
@@ -42,14 +50,57 @@ const liftDemos: Plugin = {
       define: {
         __LIFT_DEMOS__: JSON.stringify(manifest),
         __COACH_ART__: JSON.stringify(coachArt),
+        __LIFT_CATALOG_VERSION__: JSON.stringify(catalogVersion),
       },
     }
   },
 }
 
+// Writes the real static entry chunk & module list outside dist/ so scripts/check-bundle.mjs never guesses filenames.
+const entryGraph: Plugin = {
+  name: 'entry-graph',
+  apply: 'build',
+  generateBundle(_o, bundle) {
+    const entry = Object.values(bundle).find((c) => c.type === 'chunk' && c.isEntry)
+    if (!entry || entry.type !== 'chunk') return this.error('entry-graph: no entry chunk found')
+    const chunks = new Set<string>()
+    const visit = (fileName: string) => {
+      if (chunks.has(fileName)) return
+      chunks.add(fileName)
+      const chunk = bundle[fileName]
+      if (chunk?.type === 'chunk') chunk.imports.forEach(visit)
+    }
+    visit(entry.fileName)
+    const rel = (id: string) => {
+      const cleanId = id.replace(/^\0/, '')
+      if (cleanId.includes('node_modules')) return 'nm:' + cleanId.split(/node_modules[\\/]/).pop()!.replace(/\\/g, '/')
+      if (cleanId.startsWith(root) || /^[a-zA-Z]:[\\/]/.test(cleanId) || cleanId.startsWith('/')) {
+        return relative(root, cleanId).replace(/\\/g, '/')
+      }
+      return cleanId
+    }
+    const modules = [...chunks].flatMap((fileName) => {
+      const chunk = bundle[fileName]
+      return chunk?.type === 'chunk' ? chunk.moduleIds.map(rel) : []
+    })
+    mkdirSync(tmpDir, { recursive: true })
+    writeFileSync(
+      join(tmpDir, 'entry-graph.json'),
+      JSON.stringify({ entry: entry.fileName, chunks: [...chunks], modules: [...new Set(modules)].sort() }, null, 2) + '\n',
+    )
+  },
+}
+
+const recordPrecache = async (entries: { url: string; size: number; revision: string | null }[]) => {
+  mkdirSync(tmpDir, { recursive: true })
+  writeFileSync(join(tmpDir, 'precache.json'), JSON.stringify(entries, null, 2) + '\n')
+  return { manifest: entries, warnings: [] }
+}
+
 export default defineConfig({
   plugins: [
     liftDemos,
+    entryGraph,
     react(),
     tailwindcss(),
     VitePWA({
@@ -74,9 +125,15 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Manifest and its icons are added by the plugin; listing png here would precache them twice.
-        // Zero demo clips or posters in install precache; clips are cached on demand in 'lift-demos'.
-        globPatterns: ['**/*.{js,css,html,svg,woff2}', 'grain.png', ...(coachArt.length > 0 ? ['coach/*.webp'] : [])],
+        // Keep every JS chunk, CSS, Latin display font, and the 8 coach pose WebPs in install precache so offline
+        // tab switches never fail. Move daily coach kit rotations and extra font subsets to bounded runtime caches.
+        globPatterns: [
+          '**/*.{js,css,html,svg}',
+          'assets/archivo-latin-wdth-normal-*.woff2',
+          'grain.png',
+          ...(coachArt.length > 0 ? ['coach/*-{ready,rest,pr,form}.webp'] : []),
+        ],
+        manifestTransforms: [recordPrecache],
         runtimeCaching: [
           {
             urlPattern: /\/demos\/.*\.(mp4|webp)$/,
@@ -85,10 +142,30 @@ export default defineConfig({
               cacheName: 'lift-demos',
               cacheableResponse: { statuses: [200] },
               rangeRequests: true,
+              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 86_400, purgeOnQuotaError: true },
+            },
+          },
+          {
+            urlPattern: /\/coach\/[fm]-kit\d+\.webp$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'coach-art',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 40, maxAgeSeconds: 365 * 86_400, purgeOnQuotaError: true },
+            },
+          },
+          {
+            urlPattern: /\/assets\/archivo-.*\.woff2$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'fonts-extra',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 6, purgeOnQuotaError: true },
             },
           },
         ],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
       },
     }),

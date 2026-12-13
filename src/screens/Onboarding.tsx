@@ -279,11 +279,9 @@ function OnboardingContent({
     bodyLogPrefilledRef.current = true
     let cancelled = false
     void import('../db/bodyLog')
-      .then(async ({ bodyValueIn, listBodyEntries }) => {
-        const entries = await listBodyEntries()
-        if (cancelled) return
-        const latestWeight = entries.filter((e) => e.kind === 'weight').at(-1)
-        if (!latestWeight || weightTouchedRef.current) return
+      .then(async ({ bodyValueIn, latestBodyEntry }) => {
+        const latestWeight = await latestBodyEntry('weight')
+        if (cancelled || !latestWeight || weightTouchedRef.current) return
         const unit = weightUnitTouchedRef.current ? weightUnit : initialUnitRef.current
         const shown = bodyValueIn(latestWeight, unit)
         initialWeightRef.current = { value: shown, unit, canonical: latestWeight.value }
@@ -541,6 +539,7 @@ function OnboardingContent({
         setSaving(true)
         setSaveError(null)
         try {
+          await (await import('../db/boot')).bootSeed()
           await replacePlan(plan.days, profile)
           const prefPatch: Partial<Settings> = {}
           if (cleanedName) prefPatch.firstName = cleanedName

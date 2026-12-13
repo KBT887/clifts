@@ -1,14 +1,13 @@
 import { cleanSupersets } from '../lib/supersets'
 import { normalizeTuning } from '../lib/tuning'
-import type { Settings } from './index'
+import { listRoutines, sortRoutines } from './routineReads'
+import type { Settings } from './settings'
 import { db, type Exercise, type PlanDay, type Routine, type RoutineSlot } from './schema'
+
+export { listRoutines }
 
 const MAX_NAME = 40
 const MAX_SLOTS = 20
-
-const earliestDay = (r: Routine): number => (r.scheduleDays.length > 0 ? Math.min(...r.scheduleDays) : 7)
-const sortRoutines = (rows: Routine[]): Routine[] =>
-  rows.sort((a, b) => earliestDay(a) - earliestDay(b) || a.name.localeCompare(b.name))
 
 function checkName(raw: unknown): string {
   if (typeof raw !== 'string') throw new Error('Give the routine a name.')
@@ -89,12 +88,6 @@ function checkSlots(slots: unknown, exercisesById: ReadonlyMap<string, Exercise>
 async function exerciseMap(): Promise<Map<string, Exercise>> {
   const rows = await db.exercises.toArray()
   return new Map(rows.map((e) => [e.id, e]))
-}
-
-/** The user's routines (isTemplate false), ordered by their earliest schedule day (unscheduled last), then by name. */
-export async function listRoutines(): Promise<Routine[]> {
-  const rows = await db.routines.toArray()
-  return sortRoutines(rows.filter((r) => !r.isTemplate))
 }
 
 /**

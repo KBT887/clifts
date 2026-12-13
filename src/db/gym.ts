@@ -1,8 +1,11 @@
 import { EQUIPMENT } from '../data/equipment'
 import { GYM_PRESETS } from '../data/gymPresets'
 import { DEFAULT_BAR, DEFAULT_PLATES } from '../lib/plates'
-import type { UnitSystem } from './index'
+import type { UnitSystem } from './settings'
+import { barAndPlates, getActiveGymProfile, listGymProfiles } from './gymReads'
 import { db, type GymProfile } from './schema'
+
+export { barAndPlates, getActiveGymProfile, listGymProfiles }
 
 const KNOWN_EQUIPMENT: ReadonlySet<string> = new Set(EQUIPMENT.map((e) => e.id))
 const range = (from: number, to: number, step: number) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step)
@@ -31,22 +34,6 @@ export async function ensureGymProfiles(): Promise<void> {
     await db.gymProfiles.bulkAdd(GYM_PRESETS.map((p) => defaultProfile(p.id, p.name, [...p.equipmentIds])))
     await db.settings.put({ key: 'activeGymProfileId', value: GYM_PRESETS[0].id })
   })
-}
-
-/** The presets first, in preset order, then the user's own gyms by name. */
-export async function listGymProfiles(): Promise<GymProfile[]> {
-  const all = await db.gymProfiles.toArray()
-  const rank = (id: string) => {
-    const i = GYM_PRESETS.findIndex((p) => p.id === id)
-    return i < 0 ? GYM_PRESETS.length : i
-  }
-  return all.sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
-}
-
-/** The active profile; the first profile when the stored id is stale; `undefined` only while the table is still empty. Never writes. */
-export async function getActiveGymProfile(): Promise<GymProfile | undefined> {
-  const [row, all] = await Promise.all([db.settings.get('activeGymProfileId'), listGymProfiles()])
-  return all.find((p) => p.id === row?.value) ?? all[0]
 }
 
 /** Stores settings.activeGymProfileId. Rejects for an unknown id. */
@@ -135,9 +122,4 @@ export async function deleteGymProfile(id: string): Promise<void> {
       await db.settings.put({ key: 'activeGymProfileId', value: all.find((p) => p.id !== id)!.id })
     }
   })
-}
-
-/** What loadBar needs from a profile: `loadBar(total, bar, plates)`. */
-export function barAndPlates(profile: GymProfile, unit: UnitSystem): { bar: number; plates: number[] } {
-  return unit === 'lb' ? { bar: profile.barWeightLb, plates: profile.platesLb } : { bar: profile.barWeightKg, plates: profile.platesKg }
 }

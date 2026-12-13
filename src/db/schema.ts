@@ -175,6 +175,8 @@ export interface ProgressPhoto {
   height: number
   bytes: number // image.size
 }
+/** Metadata + thumbnail projection of ProgressPhoto so thumbnail grids never load full-size Blobs into memory. */
+export type PhotoMetaRow = Omit<ProgressPhoto, 'image'>
 
 /** One note a person keeps on a lift ("seat height 4"), keyed by the lift id. Its own table so re-seeding lifts never touches it. */
 export interface LiftNote {
@@ -213,6 +215,7 @@ export class CLiftsDB extends Dexie {
   declare progressionState: Table<ProgressionState, string>
   declare bodyLog: Table<BodyEntry, string>
   declare progressPhotos: Table<ProgressPhoto, string>
+  declare progressPhotoMeta: Table<PhotoMetaRow, string>
   declare liftNotes: Table<LiftNote, string>
 
   constructor() {
@@ -234,7 +237,36 @@ export class CLiftsDB extends Dexie {
     this.version(3).stores({ progressPhotos: 'id' })
     // v4 only adds the lift notes table (in PRIMARY_KEYS, so in the backup). Read by id, so only the key is indexed.
     this.version(4).stores({ liftNotes: 'id' })
+    // v5 adds multi-year query indexes and a thumbnail-only photo meta projection so listPhotos never opens full images.
+    this.version(5)
+      .stores({
+        loggedSets: 'id, sessionId, completedAt, [exerciseId+completedAt]',
+        bodyLog: 'id, date, [kind+date]',
+        progressPhotoMeta: 'id, [date+createdAt]',
+      })
+      .upgrade(async (tx) => {
+        const images = tx.table('progressPhotos')
+        const meta = tx.table('progressPhotoMeta')
+        // Key-by-key so at most one Blob handle is live at once and full images are never rewritten during upgrade.
+        for (const id of (await images.toCollection().primaryKeys()) as string[]) {
+          const r = (await images.get(id)) as ProgressPhoto | undefined
+          if (!r) continue
+          await meta.put({
+            id: r.id,
+            date: r.date,
+            createdAt: r.createdAt,
+            thumb: r.thumb,
+            width: r.width,
+            height: r.height,
+            bytes: r.bytes ?? r.image?.size ?? 0,
+          })
+        }
+      })
   }
 }
 
 export const db = new CLiftsDB()
+db.on('versionchange', () => {
+  db.close()
+  if (typeof location !== 'undefined' && typeof location.reload === 'function') location.reload()
+})

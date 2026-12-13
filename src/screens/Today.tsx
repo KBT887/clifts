@@ -1,40 +1,32 @@
-import { lazy, Suspense, useState } from 'react'
-import {
-  getActiveGymProfile,
-  getActiveSession,
-  getSettings,
-  lastSessionSets,
-  listLifts,
-  listLoggedSetsSince,
-  listProgressionStates,
-  listRoutines,
-  listWorkoutTimes,
-  useLive,
-  type ActiveSession,
-  type Exercise,
-  type LoggedSet,
-  type ProgressionState,
-  type Routine,
-  type Settings,
-} from '../db'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { getActiveGymProfile } from '../db/gymReads'
+import { listLifts } from '../db/liftReads'
+import { listRoutines } from '../db/routineReads'
+import type { ActiveSession, Exercise, LoggedSet, ProgressionState, Routine } from '../db/schema'
+import { getActiveSession, lastSessionSets, listProgressionStates, listWorkoutTimes } from '../db/sessionReads'
+import { listLoggedSetsSince } from '../db/setReads'
+import { getSettings, type Settings } from '../db/settings'
+import { useLive } from '../db/useLive'
 import { Button } from '../components/Button'
 import { Chip } from '../components/Chip'
 import { CoachFigure } from '../components/CoachFigure'
-import { InstallGuide } from '../components/InstallGuide'
 import type { RequireLegal } from '../components/Legal'
 import { PlannedLiftRow } from '../components/LiftRow'
 import { MuscleRow } from '../components/VolumeBar'
 
-import { LIFTS } from '../data/lifts'
+import { SAMPLE_EXERCISES } from '../data/sampleExercises'
 import { SAMPLE_TODAY as T } from '../data/sample'
 import { resolveCoachStyle } from '../lib/coachStyle'
-import { firstWeight, isStarterBeginner, progressionStateKey } from '../lib/progression'
+import '../lib/install'
+import { firstWeight, isStarterBeginner, progressionStateKey } from '../lib/progressionCore'
 import { isTimedLift } from '../lib/timed'
 import { easyWeekHoldSeconds, easyWeekSets, easyWeekWeight, getBlockStatus } from '../lib/trainingBlock'
 import { displayWeightIn } from '../lib/units'
 import { dayIndex, weekStart } from '../lib/week'
 import { FULL_DAY_NAMES, estimateMinutes, formatScheme, nextTrainingDay, safeRead, scheduledDays, todayPrimaryVolume, todayRoutine } from './today/helpers'
 import { WeekStrip } from './today/WeekStrip'
+
+const InstallGuide = lazy(() => import('../components/InstallGuide').then((m) => ({ default: m.InstallGuide })))
 
 
 const LiftDetailsSheet = lazy(() => import('./library/LiftDetailsSheet').then((m) => ({ default: m.LiftDetailsSheet })))
@@ -61,7 +53,23 @@ export interface TodayProps {
 }
 
 export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onStartAdhocWorkout, onResumeWorkout }: TodayProps) {
-  const [now] = useState(() => new Date())
+  const [now, setNow] = useState(() => new Date())
+  // Refresh local date if the installed PWA stays open across midnight.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      const fresh = new Date()
+      setNow((prev) =>
+        prev.getFullYear() === fresh.getFullYear() &&
+        prev.getMonth() === fresh.getMonth() &&
+        prev.getDate() === fresh.getDate()
+          ? prev
+          : fresh,
+      )
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
   const [detailsLift, setDetailsLift] = useState<Exercise | null>(null)
   const [detailsMounted, setDetailsMounted] = useState(false)
   const [coachOpen, setCoachOpen] = useState(false)
@@ -98,9 +106,12 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
 
   const gymName = gym?.name ?? T.gym
   const hasPlan = (routines?.length ?? 0) > 0
-  const lifts: readonly Exercise[] = storedLifts && storedLifts.length > 0 ? storedLifts : LIFTS
-  const liftById = new Map(lifts.map((l) => [l.id, l]))
-  const progByKey = new Map((progressionStates ?? []).map((st) => [st.stateKey, st]))
+  const lifts: readonly Exercise[] = useMemo(
+    () => (storedLifts && storedLifts.length > 0 ? storedLifts : SAMPLE_EXERCISES),
+    [storedLifts],
+  )
+  const liftById = useMemo(() => new Map(lifts.map((l) => [l.id, l])), [lifts])
+  const progByKey = useMemo(() => new Map((progressionStates ?? []).map((st) => [st.stateKey, st])), [progressionStates])
   const starterBeginner = isStarterBeginner(settings.onboardingProfile)
   const activeLoggedCount = activeSession ? activeSession.draftSets.filter((s) => s.completed).length : 0
 
@@ -480,14 +491,16 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
 
       {hasPlan && !currentRoutine && noteCard}
 
-      <InstallGuide
-        variant="card"
-        dismissed={Boolean(settings.installGuideDismissedAt)}
-        completedWorkouts={settings.completedWorkoutsCount}
-        lastBackupAt={settings.lastBackupAt}
-        onDismiss={onDismissInstall}
-        onBackupSaved={onBackupSaved}
-      />
+      <Suspense fallback={null}>
+        <InstallGuide
+          variant="card"
+          dismissed={Boolean(settings.installGuideDismissedAt)}
+          completedWorkouts={settings.completedWorkoutsCount}
+          lastBackupAt={settings.lastBackupAt}
+          onDismiss={onDismissInstall}
+          onBackupSaved={onBackupSaved}
+        />
+      </Suspense>
 
       {detailsMounted && (
         <Suspense fallback={null}>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { onRequest, onRequestPost, threadTitle, webhookContent, type Env } from '../../functions/api/feedback'
+import { onRequest, onRequestPost, resetRelayState, threadTitle, webhookContent, type Env } from '../../functions/api/feedback'
 
 const ORIGIN = 'https://clifts.example'
 
@@ -35,6 +35,7 @@ function stubFetch(status = 204) {
 }
 
 afterEach(() => {
+  resetRelayState()
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
@@ -104,17 +105,134 @@ describe('POST /api/feedback', () => {
 
   it('allows 3 per 10 minutes per IP, then 429 with Retry-After; other IPs are unaffected; the window reopens', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-12-11T12:00:00Z'))
+    const start = Date.parse('2026-12-11T12:00:00Z')
+    vi.setSystemTime(start)
     const fetch = stubFetch()
     const env = makeEnv()
-    for (let i = 0; i < 3; i++) expect((await onRequestPost({ request: req(valid), env })).status).toBe(204)
-    const blocked = await onRequestPost({ request: req(valid), env })
+    for (let i = 0; i < 3; i++) {
+      vi.setSystemTime(start + i * 2000)
+      expect((await onRequestPost({ request: req({ ...valid, message: `${valid.message} #${i}` }), env })).status).toBe(204)
+    }
+    vi.setSystemTime(start + 6000)
+    const blocked = await onRequestPost({ request: req({ ...valid, message: `${valid.message} #4` }), env })
     expect(blocked.status).toBe(429)
-    expect(Number(blocked.headers.get('Retry-After'))).toBe(600)
+    expect(Number(blocked.headers.get('Retry-After'))).toBe(594)
     expect(fetch).toHaveBeenCalledTimes(3)
     expect((await onRequestPost({ request: req(valid, { ip: '198.51.100.1' }), env })).status).toBe(204)
-    vi.setSystemTime(new Date('2026-12-11T12:10:01Z'))
+    vi.setSystemTime(Date.parse('2026-12-11T12:10:01Z'))
+    expect((await onRequestPost({ request: req({ ...valid, message: `${valid.message} #5` }), env })).status).toBe(204)
+  })
+
+  it('deduplicates identical confirmed deliveries within 30 s without extra KV writes or webhook posts', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-11T12:00:00Z'))
+    const fetch = stubFetch()
+    const put = vi.fn(async () => {})
+    const env = makeEnv({ FEEDBACK_KV: { get: async () => null, put } })
     expect((await onRequestPost({ request: req(valid), env })).status).toBe(204)
+    expect((await onRequestPost({ request: req(valid), env })).status).toBe(204)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(put).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects concurrent / rapid per-key bursts with 429 without extra KV writes', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-11T12:00:00Z'))
+    const fetch = stubFetch()
+    const put = vi.fn(async () => {})
+    const env = makeEnv({ FEEDBACK_KV: { get: async () => null, put } })
+    expect((await onRequestPost({ request: req({ ...valid, message: 'First distinct feedback item.' }), env })).status).toBe(204)
+    const burst = await onRequestPost({ request: req({ ...valid, message: 'Second distinct feedback item.' }), env })
+    expect(burst.status).toBe(429)
+    expect(Number(burst.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(put).toHaveBeenCalledTimes(1)
+  })
+
+  it('fails closed with 503 and zero webhook calls when KV get or put throws (e.g. free-tier exhaustion)', async () => {
+    const fetch = stubFetch()
+    const envGetFail = makeEnv({
+      FEEDBACK_KV: {
+        get: async () => {
+          throw new Error('KV read error')
+        },
+        put: async () => {},
+      },
+    })
+    const resGet = await onRequestPost({ request: req(valid), env: envGetFail })
+    expect(resGet.status).toBe(503)
+    expect(resGet.headers.get('Retry-After')).toBe('60')
+
+    resetRelayState()
+    const envPutFail = makeEnv({
+      FEEDBACK_KV: {
+        get: async () => null,
+        put: async () => {
+          throw new Error('KV put limit exceeded')
+        },
+      },
+    })
+    const resPut = await onRequestPost({ request: req(valid), env: envPutFail })
+    expect(resPut.status).toBe(503)
+    expect(resPut.headers.get('Retry-After')).toBe('60')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('propagates Discord 429 Retry-After and arms isolate cooldown before hitting KV on the next request', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const start = Date.parse('2026-12-11T12:00:00Z')
+    vi.setSystemTime(start)
+    const fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ retry_after: 12.4 }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '10' },
+        }),
+    )
+    vi.stubGlobal('fetch', fetch)
+    const get = vi.fn(async () => null)
+    const put = vi.fn(async () => {})
+    const env = makeEnv({ FEEDBACK_KV: { get, put } })
+
+    const first = await onRequestPost({ request: req(valid), env })
+    expect(first.status).toBe(429)
+    expect(first.headers.get('Retry-After')).toBe('13')
+    expect(first.headers.get('Cache-Control')).toBe('no-store')
+
+    // Subsequent caller on a different IP hits isolate cooldown immediately (0 KV reads/writes, 0 upstream fetch).
+    vi.setSystemTime(start + 2000)
+    const cooled = await onRequestPost({ request: req({ ...valid, message: 'Another user feedback text.' }, { ip: '198.51.100.9' }), env })
+    expect(cooled.status).toBe(429)
+    expect(Number(cooled.headers.get('Retry-After'))).toBe(11)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(put).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects alternate request hostnames that do not match SITE_ORIGIN with 403', async () => {
+    const fetch = stubFetch()
+    const badHostReq = new Request('https://other-preview.pages.dev/api/feedback', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.7' },
+      body: JSON.stringify(valid),
+    })
+    expect((await onRequestPost({ request: badHostReq, env: makeEnv() })).status).toBe(403)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('rejects non-exact MIME prefixes like application/json-evil with 400 and recovers from corrupt KV JSON', async () => {
+    const fetch = stubFetch()
+    const env = makeEnv()
+    expect((await onRequestPost({ request: req(valid, { type: 'application/json-evil' }), env })).status).toBe(400)
+    // Corrupt stored counter resets gracefully rather than bricking the sender.
+    const corruptEnv = makeEnv({
+      FEEDBACK_KV: {
+        get: async () => '{not-valid-json',
+        put: async () => {},
+      },
+    })
+    expect((await onRequestPost({ request: req(valid, { type: 'application/json; charset=utf-8' }), env: corruptEnv })).status).toBe(204)
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it('stores the counter with a TTL of at least 60 s (the KV minimum)', async () => {
@@ -133,6 +251,7 @@ describe('POST /api/feedback', () => {
   it('answers 502 when the webhook fails or cannot be reached', async () => {
     stubFetch(500)
     expect((await onRequestPost({ request: req(valid), env: makeEnv() })).status).toBe(502)
+    resetRelayState()
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('network'))))
     expect((await onRequestPost({ request: req(valid), env: makeEnv() })).status).toBe(502)
   })

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLive } from '../../db'
-import { bodyValueIn, byKind, listBodyEntries, shortDate } from '../../db/bodyLog'
+import { bodyValueIn, latestBodyEntry, shortDate } from '../../db/bodyLog'
 import type { Exercise } from '../../db/schema'
 import { isTimedLift } from '../../lib/timed'
 import type { Unit } from '../../lib/units'
@@ -11,10 +11,10 @@ const STALE_DAYS = 90
 /** A lift's best e1RM next to the person's own body weight, with the next round mark. No scales, labels or comparisons. */
 export function StrengthRatio({ lift, e1rm, unit }: { lift: Pick<Exercise, 'loadMode' | 'equipment' | 'trackingMode'>; e1rm: number | undefined; unit: Unit }) {
   const [now] = useState(() => Date.now())
-  const entries = useLive(() => listBodyEntries(), [])
-  if (lift.loadMode !== 'external' || isTimedLift(lift) || !entries) return null
+  const latestLoad = useLive(() => latestBodyEntry('weight').then((entry) => ({ entry: entry ?? null })), [])
+  if (lift.loadMode !== 'external' || isTimedLift(lift) || !latestLoad) return null
 
-  const latest = byKind(entries).weight.at(-1)
+  const latest = latestLoad.entry
   if (!latest) return <p className="mt-4 t-small text-muted" data-testid="strength-ratio">Log your body weight on the Body tab to see this lift next to it.</p>
 
   const body = bodyValueIn(latest, unit)

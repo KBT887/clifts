@@ -1,26 +1,23 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import {
-  DEFAULT_SETTINGS,
-  discardActiveSession,
-  getActiveSession,
-  getSettings,
-  listRoutines,
-  requestPersistence,
-  updateSettings,
-  useLive,
-  type ActiveSession,
-  type Routine,
-  type Settings,
-} from './db'
+import { discardActiveSession } from './db/activeSession'
+import { listRoutines } from './db/routineReads'
+import type { ActiveSession, Routine } from './db/schema'
+import { getActiveSession } from './db/sessionReads'
+import { DEFAULT_SETTINGS, getSettings, requestPersistence, updateSettings, type Settings } from './db/settings'
+import { useLive } from './db/useLive'
 import { Button } from './components/Button'
-import { LegalGate, LegalPage, type RequireLegal } from './components/Legal'
+import type { RequireLegal } from './components/Legal'
 import { TabBar, type Tab } from './components/TabBar'
-import { LEGAL_VERSION, type LegalSlug } from './config/legal'
+import { LEGAL_VERSION, type LegalSlug } from './config/legalVersion'
 import { resolveCoachStyle } from './lib/coachStyle'
 import { applyTheme, followSystemTheme } from './lib/theme'
 import { dayIndex } from './lib/week'
 import { Today } from './screens/Today'
 import { safeRead, todayRoutine } from './screens/today/helpers'
+
+const loadLegal = () => import('./components/Legal')
+const LegalGate = lazy(() => loadLegal().then((m) => ({ default: m.LegalGate })))
+const LegalPage = lazy(() => loadLegal().then((m) => ({ default: m.LegalPage })))
 
 const Progress = lazy(() => import('./screens/Progress').then((m) => ({ default: m.Progress })))
 const Log = lazy(() => import('./screens/Log').then((m) => ({ default: m.Log })))
@@ -53,6 +50,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('workout')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsMounted, setSettingsMounted] = useState(false)
+  const [legalMounted, setLegalMounted] = useState(false)
   const [gateOpen, setGateOpen] = useState(false)
   const [liveMode, setLiveMode] = useState<'auto' | 'open' | 'closed'>('auto')
   const [liveMountedUser, setLiveMountedUser] = useState(false)
@@ -148,16 +146,26 @@ export default function App() {
     return followSystemTheme(settings.theme)
   }, [loaded, settings.theme])
 
-  // Fetch the Settings chunk right after first paint, then mount it closed, so a tap only opens it.
+  // Fetch Settings and Legal chunks right after first paint, then mount closed so taps open without delay.
   useEffect(() => {
-    if (loaded) void loadSettings().then(() => setSettingsMounted(true))
+    if (!loaded) return
+    void loadSettings().then(() => setSettingsMounted(true))
+    void loadLegal().then(() => setLegalMounted(true))
   }, [loaded])
 
-  // Prune stale hashed demo files from Cache Storage during idle time (lazy import keeps entry chunk lean).
+  // Idle maintenance: prune/LRU-cap demo cache, warm chosen coach kit art, check storage pressure once a day, and request persistence in standalone mode.
+  const coachChoice = settings.coachChoice ?? 'both'
   useEffect(() => {
     if (!loaded) return
     const run = () => {
-      void import('./lib/demoCache').then((m) => m.pruneStaleDemoCache())
+      void import('./lib/demoCache').then(async (m) => {
+        await m.pruneStaleDemoCache()
+        await m.warmCoachArt(coachChoice)
+      })
+      void import('./lib/storageHealth').then((m) => m.runDailyStorageCheck())
+      if (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches) {
+        void requestPersistence()
+      }
     }
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void) => number
@@ -169,7 +177,7 @@ export default function App() {
     }
     const id = window.setTimeout(run, 1500)
     return () => window.clearTimeout(id)
-  }, [loaded])
+  }, [loaded, coachChoice])
 
   const change = (patch: Partial<Settings>) => {
     setSettings((s) => ({ ...s, ...patch }))
@@ -179,6 +187,7 @@ export default function App() {
   const requireLegal: RequireLegal = (action) => {
     if (settings.legalAcceptedAt && settings.legalVersion === LEGAL_VERSION) return action()
     pending.current = action
+    setLegalMounted(true)
     setGateOpen(true)
   }
 
@@ -252,14 +261,18 @@ export default function App() {
           <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} onChange={change} requireLegal={requireLegal} />
         </Suspense>
       )}
-      <LegalGate
-        open={gateOpen}
-        onClose={() => {
-          pending.current = null
-          setGateOpen(false)
-        }}
-        onAccept={acceptLegal}
-      />
+      {(legalMounted || gateOpen) && (
+        <Suspense fallback={null}>
+          <LegalGate
+            open={gateOpen}
+            onClose={() => {
+              pending.current = null
+              setGateOpen(false)
+            }}
+            onAccept={acceptLegal}
+          />
+        </Suspense>
+      )}
       {liveMounted && (
         <Suspense fallback={null}>
           <LiveSession
@@ -300,7 +313,11 @@ export default function App() {
           <Onboarding open={panel === 'build'} intro={firstOpen} onClose={closePanel} requireLegal={requireLegal} onBuildOwn={() => openPanel('routine')} onSaved={closePanel} />
         </Suspense>
       )}
-      <LegalPage slug={legal} onClose={closeLegal} />
+      {legal !== null && (
+        <Suspense fallback={null}>
+          <LegalPage slug={legal} onClose={closeLegal} />
+        </Suspense>
+      )}
     </div>
   )
 }

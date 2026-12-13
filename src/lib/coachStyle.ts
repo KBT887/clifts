@@ -1,4 +1,4 @@
-import type { Settings } from '../db'
+import type { Settings } from '../db/settings'
 
 export type CoachStyle = 'explain' | 'encouraging' | 'straight'
 

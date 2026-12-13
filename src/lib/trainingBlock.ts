@@ -1,5 +1,5 @@
 import type { EquipmentKind, GymProfile, LoadMode, ProgressionCategory } from '../db/schema'
-import { roundToGymWeight } from './progression'
+import { roundToGymWeight } from './progressionCore'
 import type { Unit } from './units'
 import { weekStart } from './week'
 

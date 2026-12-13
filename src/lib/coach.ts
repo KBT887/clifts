@@ -1,4 +1,4 @@
-import type { CoachChoice } from '../db'
+import type { CoachChoice } from '../db/settings'
 import { dayIndex, weekStart } from './week'
 
 export {

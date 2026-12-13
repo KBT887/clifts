@@ -52,7 +52,7 @@ describe('photo store', () => {
 describe('photos and the backup file', () => {
   it('keeps every other table in the backup and only the photo table out of it', () => {
     // A new table must be added to PRIMARY_KEYS (backed up) or here (deliberately local only).
-    const localOnly = ['progressPhotos']
+    const localOnly = ['progressPhotoMeta', 'progressPhotos']
     expect(db.tables.map((t) => t.name).sort()).toEqual([...TABLE_NAMES, ...localOnly].sort())
   })
   it('exports no photo data', async () => {
@@ -104,7 +104,7 @@ describe('upgrade from version 2', () => {
     v2.close()
 
     await db.open()
-    expect(db.verno).toBe(4)
+    expect(db.verno).toBe(5)
     expect(await db.bodyLog.toArray()).toEqual([body])
     expect(await db.settings.get('unitSystem')).toEqual({ key: 'unitSystem', value: 'kg' })
     expect(await db.progressPhotos.count()).toBe(0)

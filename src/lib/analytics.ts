@@ -1,7 +1,10 @@
 import type { Exercise, LoggedSet, Routine } from '../db/schema'
+import { epley } from './epley'
 import { formatSetScore, isTimedLift } from './timed'
 import { displayWeightIn, type Unit } from './units'
 import { dayIndex, weekStart } from './week'
+
+export { epley }
 
 export type SetRow = Pick<LoggedSet, 'sessionId' | 'setType' | 'reps' | 'weightKg' | 'displayWeight' | 'loggedUnit' | 'completedAt'>
 
@@ -9,12 +12,6 @@ export type SetRow = Pick<LoggedSet, 'sessionId' | 'setType' | 'reps' | 'weightK
 const counts = (s: SetRow) => (s.setType === 'working' || s.setType === 'failure') && s.reps >= 1
 const round1 = (n: number) => Math.round(n * 10) / 10
 const weightOf = (s: SetRow, unit: Unit) => displayWeightIn(s, unit)
-
-/** Epley: weight x (1 + reps / 30). Only 1 to 12 reps with a real load; a single is the exact weight. */
-export function epley(weight: number, reps: number): number | null {
-  if (!(weight > 0) || !Number.isInteger(reps) || reps < 1 || reps > 12) return null
-  return reps === 1 ? weight : weight * (1 + reps / 30)
-}
 
 export type LiftMetric = 'e1rm' | 'reps' | 'seconds'
 

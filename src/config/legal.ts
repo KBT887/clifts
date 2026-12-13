@@ -1,7 +1,9 @@
 // v1 legal text: Ontario governing law and privacy@ghostaistudio.dev confirmed by Kelvin (11 Dec 2026).
 // Changing any text the user agrees to means bumping LEGAL_VERSION so the clickwrap asks again.
 
-export const LEGAL_VERSION = '2026-12-12'
+import { LEGAL_VERSION, type LegalSlug } from './legalVersion'
+
+export { LEGAL_VERSION, type LegalSlug }
 export const LEGAL_IS_DRAFT = false
 export const PROVINCE = 'Ontario'
 export const PRIVACY_EMAIL = 'privacy@ghostaistudio.dev'
@@ -15,8 +17,6 @@ export const MEDICAL_SUMMARY = [
   'Talk to a doctor before you start a new training program, especially if you have an injury, a heart condition or any other health concern.',
   'Stop immediately if you feel sharp pain, dizziness or anything that feels like an injury.',
 ]
-
-export type LegalSlug = 'terms' | 'privacy' | 'medical'
 
 export interface LegalDoc {
   title: string

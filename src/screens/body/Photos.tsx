@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ChangeEvent } from 'react'
 import { useLive } from '../../db'
 import { shortDate } from '../../db/bodyLog'
-import { listPhotos, longPhotoDate, type PhotoMeta } from '../../db/photos'
+import { listPhotos, longPhotoDate, reconcilePhotoMeta, type PhotoMeta } from '../../db/photos'
+import { formatMb, readStorageHealth, type StorageHealth } from '../../lib/storageHealth'
 import { Button } from '../../components/Button'
 import type { RequireLegal } from '../../components/Legal'
 
@@ -46,6 +47,11 @@ export function Photos({ requireLegal }: { requireLegal: RequireLegal }) {
   const ids = useId()
   const photos = useLive(() => listPhotos().catch(() => [] as PhotoMeta[]), [])
   const urls = useThumbUrls(photos)
+  const [storageHealth, setStorageHealth] = useState<StorageHealth | null>(null)
+  useEffect(() => {
+    void reconcilePhotoMeta().catch(() => {})
+    void readStorageHealth().then(setStorageHealth).catch(() => {})
+  }, [])
   // Sheets stay mounted after closing so they can animate out; `n` remounts the add sheet for each new file.
   const [adding, setAdding] = useState<{ file: File; n: number } | null>(null)
   const [addOpen, setAddOpen] = useState(false)
@@ -106,6 +112,12 @@ export function Photos({ requireLegal }: { requireLegal: RequireLegal }) {
           </span>
         )}
       </div>
+
+      {storageHealth?.level === 'critical' && storageHealth.free !== null && (
+        <p role="status" className="mt-2 rounded-xl border border-line-strong bg-surface px-3.5 py-2.5 t-small text-muted">
+          This phone is low on space for C&apos; Lifts ({formatMb(storageHealth.free)} left). Photos take the most room. Export a backup in Settings to keep everything safe.
+        </p>
+      )}
 
       {photos.length === 0 ? (
         <>

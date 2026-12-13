@@ -87,10 +87,19 @@ export function badBodyField(input: object, dateSlackDays = 0): string | null {
   return null
 }
 
-/** Every entry, oldest first (by date, then by when it was saved). */
+/** Every entry, oldest first (by date, then by when it was saved), using the v5 `date` index. */
 export async function listBodyEntries(): Promise<BodyEntry[]> {
-  const rows = await db.bodyLog.toArray()
+  const rows = await db.bodyLog.orderBy('date').toArray()
   return rows.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
+}
+
+/** The newest entry for a single `kind`, using the v5 `[kind+date]` compound index. */
+export async function latestBodyEntry(kind: BodyKind): Promise<BodyEntry | undefined> {
+  const last = await db.bodyLog.where('[kind+date]').between([kind, ''], [kind, '\uffff']).last()
+  if (!last) return undefined
+  // Tie-break multiple entries logged on the same day by createdAt.
+  const sameDay = await db.bodyLog.where('[kind+date]').equals([kind, last.date]).toArray()
+  return sameDay.sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1)
 }
 
 /** Group a sorted list by kind, keeping the order. */

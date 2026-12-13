@@ -39,7 +39,7 @@ import {
   type UnitSystem,
 } from '../db'
 import { demoDisclosureText, demoFor } from '../data/demos'
-import { listLiftsWithHistory, listWorkoutDates } from '../db/history'
+import { listLiftSets, listLiftsWithHistory, listWorkoutDates } from '../db/history'
 import { getLiftNote } from '../db/liftNotes'
 import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY } from '../data/sample'
@@ -142,7 +142,9 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   useEffect(() => {
     if (!open || sessionLoad === undefined || gymLoad === undefined || activeSession !== undefined || initRunningRef.current) return
     initRunningRef.current = true
-    void startActiveSession({ routine, gym, unit })
+    void import('../db/boot')
+      .then((m) => m.bootSeed())
+      .then(() => startActiveSession({ routine, gym, unit }))
       .catch((e: unknown) => {
         setError(e instanceof Error ? e.message : 'Could not start workout.')
       })
@@ -319,7 +321,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     async () =>
       finishIds
         ? Object.fromEntries(
-            await Promise.all(finishIds.split('|').map(async (id) => [id, (await listExerciseHistory(id, 100_000).catch(() => [])).flatMap((e) => e.sets)] as const)),
+            await Promise.all(finishIds.split('|').map(async (id) => [id, await listLiftSets(id).catch(() => [])] as const)),
           ) as Record<string, SetRow[]>
         : undefined,
     [finishIds],
