@@ -98,6 +98,17 @@ const recordPrecache = async (entries: { url: string; size: number; revision: st
 }
 
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      output: {
+        // Isolate Milestone 6a online-only modules into assets/online-*.js so Workbox never precaches them.
+        chunkFileNames(chunkInfo) {
+          const isOnline = chunkInfo.moduleIds.some((id) => /[\\/]src[\\/]online[\\/]/.test(id))
+          return isOnline ? 'assets/online-[name]-[hash].js' : 'assets/[name]-[hash].js'
+        },
+      },
+    },
+  },
   plugins: [
     liftDemos,
     entryGraph,
@@ -133,6 +144,7 @@ export default defineConfig({
           'grain.png',
           ...(coachArt.length > 0 ? ['coach/*-{ready,rest,pr,form}.webp'] : []),
         ],
+        globIgnores: ['assets/online-*.js'],
         manifestTransforms: [recordPrecache],
         runtimeCaching: [
           {

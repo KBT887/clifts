@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState, type ComponentType } from 'react'
 import { getSettings, listLifts, listLoggedSetsSince, listRoutines, useLive } from '../db'
 import { listLiftSets, listLiftsWithHistory, listWorkoutDates } from '../db/history'
 import { Segmented } from '../components/Segmented'
@@ -16,6 +16,11 @@ import { WeekRecap } from './progress/WeekRecap'
 
 const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const RANGES: readonly [Range, string][] = [['1M', '1M'], ['3M', '3M'], ['1Y', '1Y'], ['All', 'All']]
+const ConsistencyRankingsCard = lazy(() =>
+  import('../online/ConsistencyRankingsCard')
+    .then((m) => ({ default: m.ConsistencyRankingsCard as ComponentType }))
+    .catch(() => ({ default: (() => null) as ComponentType })),
+)
 
 /** Progress tab: weekly streak, one lift's trend and records, and this week's sets per muscle. */
 export function Progress() {
@@ -23,7 +28,9 @@ export function Progress() {
   const [picked, setPicked] = useState<string>()
   const [now] = useState(() => Date.now())
   const [range, setRange] = useState<Range>('All')
-  const unit = useLive(() => getSettings().then((s) => s.unitSystem))
+  const settings = useLive(() => getSettings())
+  const unit = settings?.unitSystem
+  const cloudSyncEnabled = settings?.cloudSyncEnabled === true
   const lifts = useLive(() => listLifts().catch(() => []), [])
   const routines = useLive(() => listRoutines().catch(() => []), [])
   const dates = useLive(() => listWorkoutDates(), [])
@@ -47,6 +54,11 @@ export function Progress() {
       <div className="px-6 pt-4 pb-8">
         <h1 className="t-display">Progress</h1>
         <p className="mt-4 t-body text-muted">Finish a workout and your progress shows up here.</p>
+        {cloudSyncEnabled && (
+          <Suspense fallback={null}>
+            <ConsistencyRankingsCard />
+          </Suspense>
+        )}
       </div>
     )
   }
@@ -58,6 +70,12 @@ export function Progress() {
       <section className="mt-4" aria-labelledby="streak-title">
         <StreakCard streak={streak} todayIndex={todayIdx} headingId="streak-title" note={streakNote(streak)} testId="progress-streak" />
       </section>
+
+      {cloudSyncEnabled && (
+        <Suspense fallback={null}>
+          <ConsistencyRankingsCard />
+        </Suspense>
+      )}
 
       <section className="mt-8" aria-labelledby="lift-title">
         <h2 id="lift-title" className="t-title">Lift</h2>

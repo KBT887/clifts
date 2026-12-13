@@ -1,4 +1,5 @@
 import { db, type LoggedSet, type Session, type SetType } from './schema'
+import { enqueueWorkoutDeleteInTx, enqueueWorkoutUpsertInTx } from './syncQueue'
 import { cleanRepsLeft, type RepsLeft } from '../lib/effort'
 import { makeStoredWeight, type Unit } from '../lib/units'
 
@@ -45,7 +46,7 @@ export interface SetEdit {
  * session as first logged and are not recomputed from history edits.
  */
 export async function updateLoggedSet(id: string, edit: SetEdit): Promise<void> {
-  await db.transaction('rw', db.loggedSets, async () => {
+  await db.transaction('rw', [db.sessions, db.loggedSets, db.settings, db.syncOutbox, db.syncState], async () => {
     const cur = await db.loggedSets.get(id)
     if (!cur) throw new Error('That set no longer exists.')
     const patch: Partial<LoggedSet> = {}
@@ -64,23 +65,37 @@ export async function updateLoggedSet(id: string, edit: SetEdit): Promise<void> 
       patch.repsLeft = edit.repsLeft === null ? null : cleanRepsLeft(edit.repsLeft)
     }
     await db.loggedSets.update(id, patch)
+    const session = await db.sessions.get(cur.sessionId)
+    if (session) {
+      const sets = await db.loggedSets.where('sessionId').equals(cur.sessionId).toArray()
+      await enqueueWorkoutUpsertInTx(session, sets)
+    }
   })
 }
 
 /** Deletes a set; a session left with no sets is deleted with it. */
 export async function deleteLoggedSet(id: string): Promise<void> {
-  await db.transaction('rw', db.sessions, db.loggedSets, async () => {
+  await db.transaction('rw', [db.sessions, db.loggedSets, db.settings, db.syncOutbox, db.syncState], async () => {
     const cur = await db.loggedSets.get(id)
     if (!cur) return
+    const session = await db.sessions.get(cur.sessionId)
     await db.loggedSets.delete(id)
-    if ((await db.loggedSets.where('sessionId').equals(cur.sessionId).count()) === 0) await db.sessions.delete(cur.sessionId)
+    const remaining = await db.loggedSets.where('sessionId').equals(cur.sessionId).toArray()
+    if (remaining.length === 0) {
+      await db.sessions.delete(cur.sessionId)
+      if (session) await enqueueWorkoutDeleteInTx(session)
+    } else if (session) {
+      await enqueueWorkoutUpsertInTx(session, remaining)
+    }
   })
 }
 
 export async function deleteSession(id: string): Promise<void> {
-  await db.transaction('rw', db.sessions, db.loggedSets, async () => {
+  await db.transaction('rw', [db.sessions, db.loggedSets, db.settings, db.syncOutbox, db.syncState], async () => {
+    const session = await db.sessions.get(id)
     await db.loggedSets.where('sessionId').equals(id).delete()
     await db.sessions.delete(id)
+    if (session) await enqueueWorkoutDeleteInTx(session)
   })
 }
 

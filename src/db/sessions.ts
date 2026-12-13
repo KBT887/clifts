@@ -37,6 +37,7 @@ import {
   listWorkoutTimes,
   type ExerciseHistoryEntry,
 } from './sessionReads'
+import { enqueueWorkoutUpsertInTx } from './syncQueue'
 import type { Settings } from './settings'
 import {
   db,
@@ -863,7 +864,7 @@ export interface FinishSessionResult {
 export async function finishActiveSession(notes = '', nowIso?: string): Promise<FinishSessionResult> {
   return db.transaction(
     'rw',
-    [db.activeSession, db.sessions, db.loggedSets, db.progressionState, db.exercises, db.gymProfiles, db.settings],
+    [db.activeSession, db.sessions, db.loggedSets, db.progressionState, db.exercises, db.gymProfiles, db.settings, db.syncOutbox, db.syncState],
     async () => {
       const current = await db.activeSession.get('current')
       if (!current) throw new Error('No active workout to finish.')
@@ -962,6 +963,7 @@ export async function finishActiveSession(notes = '', nowIso?: string): Promise<
         const countRow = await db.settings.get('completedWorkoutsCount')
         const prevCount = typeof countRow?.value === 'number' ? countRow.value : 0
         await db.settings.put({ key: 'completedWorkoutsCount', value: prevCount + 1 })
+        await enqueueWorkoutUpsertInTx(session, loggedSets)
       }
 
       await db.activeSession.delete('current')

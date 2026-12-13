@@ -17,8 +17,8 @@ afterEach(async () => {
   await db.open()
 })
 
-describe('Dexie v5 migrations and rollback safety', () => {
-  it('upgrades v1 (production v1.0.2) directly to v5 with all indexes and zero lost rows', async () => {
+describe('Dexie v6 migrations and rollback safety', () => {
+  it('upgrades v1 (production v1.0.2) directly to v6 with all indexes, syncOutbox, and zero lost rows', async () => {
     await resetRawDb()
     const legacy = new Dexie('CLiftsDB')
     legacy.version(1).stores({
@@ -51,13 +51,16 @@ describe('Dexie v5 migrations and rollback safety', () => {
     legacy.close()
 
     await db.open()
-    expect(db.verno).toBe(5)
+    expect(db.verno).toBe(6)
     expect(db.loggedSets.schema.idxByName.completedAt).toBeDefined()
     expect(db.bodyLog.schema.idxByName['[kind+date]']).toBeDefined()
     expect(db.progressPhotoMeta.schema.idxByName['[date+createdAt]']).toBeDefined()
+    expect(db.syncOutbox.schema.idxByName['[status+nextAttemptAt]']).toBeDefined()
+    expect(db.syncOutbox.schema.idxByName.entityId).toBeDefined()
     expect(await db.settings.get('unitSystem')).toEqual({ key: 'unitSystem', value: 'kg' })
     expect(await db.loggedSets.where('completedAt').aboveOrEqual('2026-01-01T00:00:00.000Z').toArray()).toEqual([setRow])
     expect(await db.progressPhotoMeta.count()).toBe(0)
+    expect(await db.syncOutbox.count()).toBe(0)
   })
 
   it('upgrades v3 with 5 photos to v5, backfilling progressPhotoMeta without altering full image blobs', async () => {
@@ -91,7 +94,7 @@ describe('Dexie v5 migrations and rollback safety', () => {
     legacy.close()
 
     await db.open()
-    expect(db.verno).toBe(5)
+    expect(db.verno).toBe(6)
     const metas = await listPhotos()
     expect(metas.map((m) => m.id)).toEqual(['photo-4', 'photo-3', 'photo-2', 'photo-1', 'photo-0'])
     for (let i = 0; i < 5; i++) {
@@ -122,7 +125,7 @@ describe('Dexie v5 migrations and rollback safety', () => {
     v4.close()
 
     await db.open()
-    expect(db.verno).toBe(5)
+    expect(db.verno).toBe(6)
     expect(await db.liftNotes.get('barbell_bench_press')).toEqual({ id: 'barbell_bench_press', note: 'Pin height 4' })
     const saved = await addPhoto({
       date: '2026-12-10',
@@ -171,5 +174,58 @@ describe('Dexie v5 migrations and rollback safety', () => {
     expect(listed.map((p) => p.id)).toEqual(['photo-from-rollback'])
     await deletePhoto('photo-from-rollback')
     expect(await listPhotos()).toEqual([])
+  })
+
+  it('upgrades v5 (production v2.0.0) cleanly to v6 preserving sessions, sets, photo meta, and initializing syncOutbox + syncState', async () => {
+    await resetRawDb()
+    const v5 = new Dexie('CLiftsDB')
+    v5.version(1).stores({
+      settings: 'key',
+      gymProfiles: 'id',
+      exercises: 'id, equipment, loadMode, *requiredEquipment, *primaryMuscles, *aliases',
+      routines: 'id',
+      activeSession: 'id',
+      sessions: 'id, startedAt, completedAt, routineId',
+      loggedSets: 'id, sessionId, [exerciseId+completedAt]',
+      progressionState: 'stateKey, exerciseId',
+    })
+    v5.version(2).stores({ bodyLog: 'id' })
+    v5.version(3).stores({ progressPhotos: 'id' })
+    v5.version(4).stores({ liftNotes: 'id' })
+    v5.version(5).stores({
+      loggedSets: 'id, sessionId, completedAt, [exerciseId+completedAt]',
+      bodyLog: 'id, date, [kind+date]',
+      progressPhotoMeta: 'id, [date+createdAt]',
+    })
+    await v5.open()
+    await v5.table('sessions').add({
+      id: 'sess_11111111-1111-4111-8111-111111111111',
+      startedAt: '2026-12-12T18:00:00.000Z',
+      completedAt: '2026-12-12T18:45:00.000Z',
+      routineId: null,
+      routineSnapshotName: 'Push Day',
+      isOffDayFrozen: false,
+      notes: '',
+      source: 'live',
+    })
+    await v5.table('progressPhotoMeta').add({
+      id: 'meta-v5',
+      date: '2026-12-12',
+      createdAt: '2026-12-12T19:00:00.000Z',
+      thumb: makeBlob('thumb'),
+      width: 800,
+      height: 1000,
+      bytes: 123,
+    })
+    v5.close()
+
+    await db.open()
+    expect(db.verno).toBe(6)
+    expect(await db.sessions.get('sess_11111111-1111-4111-8111-111111111111')).toMatchObject({
+      routineSnapshotName: 'Push Day',
+    })
+    expect(await db.progressPhotoMeta.get('meta-v5')).toBeDefined()
+    expect(await db.syncOutbox.count()).toBe(0)
+    expect(await db.syncState.count()).toBe(0)
   })
 })

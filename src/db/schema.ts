@@ -184,6 +184,32 @@ export interface LiftNote {
   note: string // trimmed, 1 to 280 characters
 }
 
+export type SyncOutboxOp = 'upsert_workout' | 'delete_workout'
+export type SyncOutboxStatus = 'pending' | 'conflict'
+
+/** Durable offline-first cloud sync mutation persisted before any network attempt (M6a). Not in JSON backups. */
+export interface SyncOutboxItem {
+  id: string // client operation UUID
+  idemKey: string // stable idempotency key sent to /api/m6/sync
+  entityId: string // canonical lowercase workout UUID
+  sessionId: string // local Session.id
+  operation: SyncOutboxOp
+  revision: number // monotonic per-workout revision (>= 1)
+  finishedAt: number // UTC epoch ms
+  privateJson: string | null // serialized { schema: 1, session, sets } or null on delete
+  status: SyncOutboxStatus
+  attempts: number
+  nextAttemptAt: number // UTC epoch ms
+  createdAt: number // UTC epoch ms
+  lastError?: string | null
+}
+
+/** Local cloud-sync bookkeeping (cursor, workout revisions, ID maps, last sync status). Not in JSON backups. */
+export interface SyncStateRow {
+  key: string
+  value: unknown
+}
+
 /**
  * Table name -> primary key field. Drives backup export and validation for every table listed.
  * progressPhotos is left out on purpose: photos are never in the backup file, so import leaves them alone,
@@ -217,6 +243,8 @@ export class CLiftsDB extends Dexie {
   declare progressPhotos: Table<ProgressPhoto, string>
   declare progressPhotoMeta: Table<PhotoMetaRow, string>
   declare liftNotes: Table<LiftNote, string>
+  declare syncOutbox: Table<SyncOutboxItem, string>
+  declare syncState: Table<SyncStateRow, string>
 
   constructor() {
     super('CLiftsDB', { chromeTransactionDurability: 'strict' })
@@ -262,6 +290,11 @@ export class CLiftsDB extends Dexie {
           })
         }
       })
+    // v6 adds the durable cloud-sync outbox and sync state tables (not in PRIMARY_KEYS, so backups stay v1-compatible).
+    this.version(6).stores({
+      syncOutbox: 'id, [status+nextAttemptAt], entityId, createdAt',
+      syncState: 'key',
+    })
   }
 }
 

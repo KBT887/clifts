@@ -40,7 +40,10 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       },
       {
         heading: 'Your data',
-        body: ['Everything you log stays on your device. You are responsible for keeping backups. Clearing your browser data or deleting the app can erase your log.'],
+        body: [
+          'By default, everything you log stays on your device. You are responsible for keeping backups. Clearing your browser data or deleting the app can erase your local log.',
+          'Optional accounts and cloud sync (Online Mode) are strictly opt-in. Offline logging stays free forever. Founding Member spots (#1 to #10,000, assigned in order by our server counter and never reissued after deletion) include lifetime cloud sync and friend consistency rankings.',
+        ],
       },
       {
         heading: 'Feedback you send',
@@ -69,8 +72,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         heading: 'The short version',
         body: [
-          "C' Lifts has no accounts, no analytics, no ads, no trackers and no cookies. Your training log stays on your device.",
-          'The only thing that ever leaves your device is a feedback message, and only when you choose to send one.',
+          "Without an account, C' Lifts has no analytics, no ads, no trackers and no cookies. Your training log stays on your device.",
+          'Nothing leaves your device unless you choose to send feedback or explicitly opt into an optional account and cloud sync.',
         ],
       },
       {
@@ -96,10 +99,19 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         ],
       },
       {
+        heading: 'Optional account, cloud sync and rankings (draft for M6a)',
+        body: [
+          'Accounts and cloud sync are completely optional and off by default. Turning on cloud sync requires a separate opt-in checkbox.',
+          'Sign-in is handled by Clerk (US-hosted identity processing; subject to foreign lawful access requests). Clerk scripts are loaded only when you choose to sign in or keep an active account.',
+          'When cloud sync is turned on, your display name, membership number, invite-only mutual friend connections, workout completion timestamps, and private workout log snapshots are stored in Cloudflare D1 so you can sync across devices.',
+          'Consistency rankings compare only weekly streaks, workout counts, and plan adherence with mutual friends you explicitly approve. Your lift weights, set logs, body measurements, and progress photos are never shared with friends. Progress photos always remain on this device only.',
+        ],
+      },
+      {
         heading: 'Deleting your data',
         body: [
           "Settings > Delete all data erases everything C' Lifts stored on this device. It cannot be undone, so export a backup first if you want one.",
-          'Because the developer holds no copy of your log, there is nothing else to delete.',
+          'If you created an optional account, Settings > Account & sync > Delete account & cloud data permanently deletes your cloud workouts, friend connections, invite codes, and Clerk account. A one-way anonymized hash is kept in an erasure ledger so deleted member numbers are never reissued.',
         ],
       },
       {

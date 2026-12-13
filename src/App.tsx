@@ -32,6 +32,7 @@ const loadSettings = () => import('./components/SettingsSheet').then((m) => ({ d
 const SettingsSheet = lazy(loadSettings)
 const PostWorkout = lazy(() => import('./components/PostWorkout'))
 
+const inviteFromSearch = (): string => new URLSearchParams(location.search).get('invite')?.trim() ?? ''
 const legalFromHash = (): LegalSlug | null => {
   const m = location.hash.match(/^#\/(terms|privacy|medical)$/)
   return m ? (m[1] as LegalSlug) : null
@@ -63,6 +64,7 @@ export default function App() {
     return initial ? { [initial]: true } : {}
   })
   const [firstOpen, setFirstOpen] = useState(false)
+  const [inviteCode, setInviteCode] = useState(inviteFromSearch)
   const pending = useRef<(() => void) | null>(null)
   const hashNavigated = useRef(false)
   const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
@@ -86,7 +88,10 @@ export default function App() {
     void getSettings().then((fresh) => {
       setSettings(fresh)
       // Only a finish raises the count (closing or discarding does not), so this is the one post-workout moment.
-      if (fresh.completedWorkoutsCount > before) setAfterFinish(fresh)
+      if (fresh.completedWorkoutsCount > before) {
+        setAfterFinish(fresh)
+        if (fresh.cloudSyncEnabled) void import('./online/sync').then((m) => m.triggerSyncNow()).catch(() => {})
+      }
     })
   }
 
@@ -120,7 +125,10 @@ export default function App() {
       // First open only: no plan, builder never left, not a returning user. Opens on the welcome intro.
       const fresh =
         rs.length === 0 && !s.firstBuilderDoneAt && !s.onboardingProfile && !s.legalAcceptedAt && s.completedWorkoutsCount === 0
-      if (fresh && !panelFromHash() && !legalFromHash()) {
+      if (inviteFromSearch()) {
+        setSettingsMounted(true)
+        setSettingsOpen(true)
+      } else if (fresh && !panelFromHash() && !legalFromHash()) {
         setFirstOpen(true)
         setMountedPanels((prev) => ({ ...prev, build: true }))
         setPanel('build')
@@ -153,8 +161,9 @@ export default function App() {
     void loadLegal().then(() => setLegalMounted(true))
   }, [loaded])
 
-  // Idle maintenance: prune/LRU-cap demo cache, warm chosen coach kit art, check storage pressure once a day, and request persistence in standalone mode.
+  // Idle maintenance: prune/LRU-cap demo cache, warm chosen coach kit art, check storage pressure once a day, request persistence, and sync if opted in.
   const coachChoice = settings.coachChoice ?? 'both'
+  const cloudSyncEnabled = settings.cloudSyncEnabled === true
   useEffect(() => {
     if (!loaded) return
     const run = () => {
@@ -163,6 +172,7 @@ export default function App() {
         await m.warmCoachArt(coachChoice)
       })
       void import('./lib/storageHealth').then((m) => m.runDailyStorageCheck())
+      if (cloudSyncEnabled) void import('./online/sync').then((m) => m.startBackgroundSync()).catch(() => {})
       if (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches) {
         void requestPersistence()
       }
@@ -177,7 +187,7 @@ export default function App() {
     }
     const id = window.setTimeout(run, 1500)
     return () => window.clearTimeout(id)
-  }, [loaded, coachChoice])
+  }, [loaded, coachChoice, cloudSyncEnabled])
 
   const change = (patch: Partial<Settings>) => {
     setSettings((s) => ({ ...s, ...patch }))
@@ -258,7 +268,20 @@ export default function App() {
 
       {settingsMounted && (
         <Suspense fallback={null}>
-          <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} onChange={change} requireLegal={requireLegal} />
+          <SettingsSheet
+            open={settingsOpen}
+            onClose={() => {
+              setSettingsOpen(false)
+              if (inviteCode) {
+                setInviteCode('')
+                history.replaceState(null, '', location.pathname + location.hash)
+              }
+            }}
+            settings={settings}
+            onChange={change}
+            requireLegal={requireLegal}
+            initialInviteCode={inviteCode}
+          />
         </Suspense>
       )}
       {(legalMounted || gateOpen) && (
