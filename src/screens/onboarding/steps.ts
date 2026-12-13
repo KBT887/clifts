@@ -15,6 +15,8 @@ import {
 import { LB_PER_KG, toKg, type Unit } from '../../lib/units'
 
 export type ExperienceId = 'new' | 'some' | 'experienced'
+export type GoalIntent = 'muscle' | 'strength' | 'lean'
+export type MuscleFocus = 'balanced' | 'upper' | 'lower'
 
 export interface OnboardingAnswers {
   days: DaysPerWeek | null
@@ -66,7 +68,8 @@ export const SURVEY_STEPS: readonly SurveyStep[] = [
     phase: 'plan',
     phaseIndex: 3,
     phaseTotal: 4,
-    question: 'What is the priority?',
+    question: 'What is your main goal?',
+    subtitle: 'Shapes your rep ranges, set volume, and how Theo and Tess coach you.',
     isComplete: (a) => a.goal !== null,
   },
   {
@@ -142,6 +145,54 @@ export const GOAL_DESCRIPTIONS: Record<GoalId, string> = {
   upper: 'More weekly sets for chest, back, shoulders, and arms while keeping legs steady.',
   lower: 'More weekly sets for quads, hamstrings, and glutes alongside steady upper-body work.',
   strength: 'Heavy lower-rep barbell compounds first, with focused accessory work to support them.',
+}
+
+export const MAIN_GOAL_OPTIONS: readonly ChoiceOption<GoalIntent>[] = [
+  {
+    id: 'muscle',
+    name: 'Build muscle & physique',
+    description: 'Bodybuilding volume in the 6\u201315 rep growth range across every major muscle.',
+  },
+  {
+    id: 'strength',
+    name: 'Get stronger',
+    description: 'Heavy lower-rep barbell compounds first with full rest and focused support work.',
+  },
+  {
+    id: 'lean',
+    name: 'Lose weight & keep muscle',
+    description: 'Recovery-friendly volume that protects your strength while cutting. Nutrition stays up to you.',
+  },
+]
+
+export const MUSCLE_FOCUS_OPTIONS: readonly { id: MuscleFocus; label: string }[] = [
+  { id: 'balanced', label: 'Balanced' },
+  { id: 'upper', label: 'Upper body' },
+  { id: 'lower', label: 'Lower & glutes' },
+]
+
+const GOAL_INTENTS: readonly GoalIntent[] = ['muscle', 'strength', 'lean']
+
+export function parseGoalIntent(value: unknown): GoalIntent | null {
+  return typeof value === 'string' && (GOAL_INTENTS as readonly string[]).includes(value) ? (value as GoalIntent) : null
+}
+
+export function resolveMatcherGoal(intent: GoalIntent | null, focus: MuscleFocus): GoalId | null {
+  if (!intent) return null
+  return intent === 'strength' ? 'strength' : focus
+}
+
+/** Restore Step 3 intent + optional muscle focus from a saved profile (including legacy profiles without goalIntent). */
+export function intentFromSavedProfile(
+  focus: GoalId | null,
+  savedIntent?: unknown,
+): { goalIntent: GoalIntent | null; muscleFocus: MuscleFocus } {
+  const muscleFocus: MuscleFocus = focus === 'upper' || focus === 'lower' ? focus : 'balanced'
+  const parsed = parseGoalIntent(savedIntent)
+  if (parsed) return { goalIntent: parsed, muscleFocus }
+  if (focus === 'strength') return { goalIntent: 'strength', muscleFocus: 'balanced' }
+  if (focus !== null) return { goalIntent: 'muscle', muscleFocus }
+  return { goalIntent: null, muscleFocus: 'balanced' }
 }
 
 export interface FigureChoice {
@@ -256,6 +307,7 @@ export function buildOnboardingProfile(
   focus: GoalId,
   equipment: readonly string[],
   tuning: ScheduleTuning,
+  goalIntent?: GoalIntent | null,
 ): NonNullable<Settings['onboardingProfile']> {
   const savedTuning = normalizeTuning(tuning)
   return {
@@ -263,6 +315,7 @@ export function buildOnboardingProfile(
     focus,
     equipment: [...equipment],
     ...(savedTuning ? { tuning: savedTuning } : {}),
+    ...(goalIntent ? { goalIntent } : {}),
   }
 }
 

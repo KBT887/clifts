@@ -65,9 +65,20 @@ test('7-step flow with Showcase B muscle map, mixed lb + cm stats, Plan Preview 
   await dialog.getByRole('button', { name: /^Starting out, or returning/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
 
-  // Part 1 · 3 of 4: Priority.
+  // Part 1 · 3 of 4: Main Goal (Build muscle / Get stronger / Lose weight) + inline optional focus strip.
   await expect(dialog.getByText('Your plan · 3 of 4')).toBeVisible()
-  await dialog.getByRole('button', { name: /Balanced strength and size/ }).click()
+  await expect(dialog.getByRole('heading', { name: 'What is your main goal?' })).toBeVisible()
+  // Get stronger hides the muscle-focus strip; Lose weight shows focus strip + honest lifting-only note.
+  await dialog.getByRole('button', { name: /^Get stronger/ }).click()
+  await expect(dialog.getByTestId('onboarding-muscle-focus')).toHaveCount(0)
+  await dialog.getByRole('button', { name: /^Lose weight & keep muscle/ }).click()
+  await expect(dialog.getByTestId('onboarding-muscle-focus')).toBeVisible()
+  await expect(dialog.getByTestId('onboarding-lean-note')).toBeVisible()
+  // Switch to Build muscle & physique (Balanced default) for the 4-day Upper / Lower run.
+  await dialog.getByRole('button', { name: /^Build muscle & physique/ }).click()
+  await expect(dialog.getByTestId('onboarding-lean-note')).toHaveCount(0)
+  await expect(dialog.getByTestId('onboarding-muscle-focus').getByRole('button', { name: 'Balanced' })).toHaveAttribute('aria-pressed', 'true')
+  await assertNoOverflow(page, dialog)
   await dialog.getByRole('button', { name: 'Next' }).click()
 
   // Part 1 · 4 of 4: Gym -> Next · Personalize.
@@ -197,7 +208,8 @@ test('Mixed kg + ft/in independent units save cleanly and skipping all Personali
   await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: /^Lifting consistently/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
-  await dialog.getByRole('button', { name: /Balanced/ }).click()
+  await dialog.getByRole('button', { name: /^Lose weight & keep muscle/ }).click()
+  await dialog.getByTestId('onboarding-muscle-focus').getByRole('button', { name: 'Lower & glutes' }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: /^Commercial Gym/ }).click()
   await dialog.getByRole('button', { name: 'Next · Personalize' }).click()

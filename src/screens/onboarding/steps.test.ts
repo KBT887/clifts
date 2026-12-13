@@ -4,6 +4,7 @@ import { EQUIPMENT } from '../../data/equipment'
 import { GYM_PRESETS } from '../../data/gymPresets'
 import { DAY_OPTIONS, GOALS, matchRoutine } from '../../lib/matcher'
 import onboardingSrc from '../Onboarding.tsx?raw'
+import goalStepSrc from './GoalStep.tsx?raw'
 import planPreviewSrc from './PlanPreview.tsx?raw'
 import statsStepSrc from './StatsStep.tsx?raw'
 import {
@@ -11,6 +12,8 @@ import {
   EXPERIENCE_OPTIONS,
   FALLBACK_GYMS,
   GOAL_DESCRIPTIONS,
+  MAIN_GOAL_OPTIONS,
+  MUSCLE_FOCUS_OPTIONS,
   ONBOARDING_FIGURE_OPTIONS,
   SURVEY_STEPS,
   buildMatchInput,
@@ -20,12 +23,15 @@ import {
   formatScheme,
   formatSwap,
   gymSubtitle,
+  intentFromSavedProfile,
   liftName,
   parseBodyFigure,
   parseDays,
   parseGoal,
+  parseGoalIntent,
   parseOptionalWeight,
   replacePlanNotice,
+  resolveMatcherGoal,
   sameEquipmentSet,
 } from './steps'
 
@@ -107,7 +113,7 @@ describe('profile parsing and step completion', () => {
     expect(SURVEY_STEPS.map((s) => s.question)).toEqual([
       'How many days a week can you lift?',
       'How long have you been lifting consistently?',
-      'What is the priority?',
+      'What is your main goal?',
       'Where do you train?',
       'Which body should the muscle map show?',
       'Your weight and height',
@@ -130,6 +136,26 @@ describe('profile parsing and step completion', () => {
     expect(SURVEY_STEPS[5].isComplete(empty, null, null, false)).toBe(false)
     // Optional first-name step is always skippable / complete even when blank.
     expect(SURVEY_STEPS[6].isComplete(empty, null)).toBe(true)
+  })
+
+  it('maps main training goals and optional muscle focus cleanly and restores legacy profiles', () => {
+    expect(MAIN_GOAL_OPTIONS.map((o) => o.id)).toEqual(['muscle', 'strength', 'lean'])
+    expect(MUSCLE_FOCUS_OPTIONS.map((o) => o.id)).toEqual(['balanced', 'upper', 'lower'])
+    expect(parseGoalIntent('muscle')).toBe('muscle')
+    expect(parseGoalIntent('lean')).toBe('lean')
+    expect(parseGoalIntent('other')).toBeNull()
+
+    expect(resolveMatcherGoal(null, 'balanced')).toBeNull()
+    expect(resolveMatcherGoal('muscle', 'upper')).toBe('upper')
+    expect(resolveMatcherGoal('lean', 'lower')).toBe('lower')
+    expect(resolveMatcherGoal('strength', 'lower')).toBe('strength')
+
+    // Saved explicit goalIntent restores cleanly.
+    expect(intentFromSavedProfile('lower', 'lean')).toEqual({ goalIntent: 'lean', muscleFocus: 'lower' })
+    // Legacy profiles without goalIntent default cleanly.
+    expect(intentFromSavedProfile('strength')).toEqual({ goalIntent: 'strength', muscleFocus: 'balanced' })
+    expect(intentFromSavedProfile('upper')).toEqual({ goalIntent: 'muscle', muscleFocus: 'upper' })
+    expect(intentFromSavedProfile('balanced')).toEqual({ goalIntent: 'muscle', muscleFocus: 'balanced' })
   })
 
   it('offers three experience levels with clear tenure copy', () => {
@@ -180,8 +206,14 @@ describe('profile parsing and step completion', () => {
     expect(onboardingSrc).not.toMatch(/^import\s+.*from\s+['"]\.\.\/db\/bodyLog['"]/m)
     expect(onboardingSrc).toContain("import('../db/bodyLog')")
 
-    // Guard: StatsStep privacy copy never mentions BMI or calories.
+    const leanProfile = buildOnboardingProfile(4, 'lower', GYM_PRESETS[2].equipmentIds, { busyStretch: true }, 'lean')
+    expect(Object.keys(leanProfile).sort()).toEqual(['daysPerWeek', 'equipment', 'focus', 'goalIntent', 'tuning'])
+    expect(leanProfile.goalIntent).toBe('lean')
+    for (const key of forbidden) expect(key in leanProfile).toBe(false)
+
+    // Guard: StatsStep and GoalStep copy never mentions BMI or calories.
     expect(statsStepSrc).not.toMatch(/\b(bmi|calories?)\b/i)
+    expect(goalStepSrc).not.toMatch(/\b(bmi|calories?|spot reduction|guaranteed)\b/i)
 
     // Guard: PlanPreview filters out duplicate beginner chip.
     expect(planPreviewSrc).toContain("opt.id !== 'beginner'")

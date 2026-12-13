@@ -75,7 +75,13 @@ export interface Settings {
   starPromptDismissedAt: string | null
   installGuideDismissedAt: string | null
   firstBuilderDoneAt: string | null // set when the auto-opened plan builder is first left; it never auto-opens again
-  onboardingProfile: { daysPerWeek: number; focus: string; equipment: string[]; tuning?: ScheduleTuning } | null
+  onboardingProfile: {
+    daysPerWeek: number
+    focus: string
+    equipment: string[]
+    tuning?: ScheduleTuning
+    goalIntent?: 'muscle' | 'strength' | 'lean'
+  } | null
   bodyFigure?: BodyFigure // missing means 'mixed'
   firstName?: string // optional, trimmed, max 30 chars; empty or missing means no name
   coachChoice?: CoachChoice // missing means 'both' (alternates daily)

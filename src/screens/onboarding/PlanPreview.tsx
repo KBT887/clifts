@@ -8,7 +8,7 @@ import { COACH_NAMES, coachAssetFor, coachStyleLabel } from '../../lib/coach'
 import { primaryEquipmentId } from '../../lib/liftEquipment'
 import { TUNING_OPTIONS, type DaysPerWeek, type MatchedPlan, type ScheduleTuning, type TuningKey } from '../../lib/matcher'
 import { DAY_NAMES } from '../../lib/week'
-import { formatScheme, formatSwap, liftById, liftName } from './steps'
+import { formatScheme, formatSwap, liftById, liftName, type GoalIntent } from './steps'
 
 export interface PlanPreviewProps {
   plan: MatchedPlan | null
@@ -17,6 +17,7 @@ export interface PlanPreviewProps {
   tuning: ScheduleTuning
   onToggleTuning: (key: TuningKey) => void
   firstName?: string
+  goalIntent?: GoalIntent | null
   coachChoice?: CoachChoice
   coachStyle?: CoachStyle
   showCoach?: boolean
@@ -31,6 +32,7 @@ export function PlanPreview({
   tuning,
   onToggleTuning,
   firstName,
+  goalIntent = null,
   coachChoice = 'both',
   coachStyle = 'explain',
   showCoach = true,
@@ -110,6 +112,11 @@ export function PlanPreview({
           styleLabel={coachStyleLabel(coachStyle)}
           lead={plan.advice.why}
         >
+          {goalIntent === 'lean' && (
+            <p className="t-small text-muted" data-testid="plan-lean-note">
+              Volume is trimmed for recovery while cutting; keep working weights steady and focus on longer trends rather than single weigh-ins.
+            </p>
+          )}
           {firstNote && <p className="t-small text-muted">{firstNote}</p>}
           {moreNotes.length > 0 && (
             <details className="border-t border-line">

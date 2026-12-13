@@ -272,7 +272,7 @@ test('7-step two-phase plan builder picks body figure, previews target muscles, 
   await dialog.getByRole('button', { name: /^Experienced/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await expect(dialog.getByText('Your plan · 3 of 4')).toBeVisible()
-  await dialog.getByRole('button', { name: /Balanced/ }).click()
+  await dialog.getByRole('button', { name: /^Build muscle & physique/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await expect(dialog.getByText('Your plan · 4 of 4')).toBeVisible()
   await dialog.getByRole('button', { name: /^Hotel \/ Travel/ }).click()

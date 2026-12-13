@@ -27,37 +27,39 @@ import { cmToFeetInches, defaultHeightUnit, parseHeightCm } from '../lib/height'
 import { useInstallState } from '../lib/install'
 import {
   DAY_OPTIONS,
-  GOALS,
   matchRoutine,
   type DaysPerWeek,
-  type GoalId,
   type MatchedPlan,
   type ScheduleTuning,
   type TuningKey,
 } from '../lib/matcher'
 import { cleanHidden } from './live/hiddenSwaps'
 import { FigureStep } from './onboarding/FigureStep'
+import { GoalStep } from './onboarding/GoalStep'
 import { PlanPreview } from './onboarding/PlanPreview'
 import { StatsStep } from './onboarding/StatsStep'
 import {
   DAY_DESCRIPTIONS,
   EXPERIENCE_OPTIONS,
   FALLBACK_GYMS,
-  GOAL_DESCRIPTIONS,
   SURVEY_STEPS,
   buildMatchInput,
   buildOnboardingProfile,
   convertWeightText,
   findMatchingGymId,
   gymSubtitle,
+  intentFromSavedProfile,
   parseBodyFigure,
   parseDays,
   parseGoal,
   parseOptionalWeight,
   replacePlanNotice,
+  resolveMatcherGoal,
   type ChoiceOption,
   type ExperienceId,
+  type GoalIntent,
   type GymOption,
+  type MuscleFocus,
   type OnboardingAnswers,
 } from './onboarding/steps'
 
@@ -116,12 +118,6 @@ function ChoiceList<T extends string>({
   )
 }
 
-const GOAL_OPTIONS: readonly ChoiceOption<GoalId>[] = GOALS.map((g) => ({
-  id: g.id,
-  name: g.name,
-  description: GOAL_DESCRIPTIONS[g.id],
-}))
-
 function OnboardingContent({
   requireLegal,
   onBuildOwn,
@@ -141,8 +137,11 @@ function OnboardingContent({
     goal: null,
     gymId: null,
   })
+  const [goalIntent, setGoalIntent] = useState<GoalIntent | null>(null)
+  const [muscleFocus, setMuscleFocus] = useState<MuscleFocus>('balanced')
   const [tuning, setTuning] = useState<ScheduleTuning>({})
   const tuningTouchedRef = useRef(false)
+  const goalTouchedRef = useRef(false)
   const [storedEquipment, setStoredEquipment] = useState<readonly string[] | null>(null)
   const [gymTouched, setGymTouched] = useState(false)
   const [bodyFigure, setBodyFigure] = useState<BodyFigure | null>(null)
@@ -233,10 +232,15 @@ function OnboardingContent({
           setBodyFigure(savedFigure)
         }
         if (!settings.onboardingProfile) return
-        const { daysPerWeek, focus, equipment, tuning: savedTuning } = settings.onboardingProfile
+        const { daysPerWeek, focus, equipment, tuning: savedTuning, goalIntent: savedIntent } = settings.onboardingProfile
         const savedDays = parseDays(daysPerWeek)
         const savedGoal = parseGoal(focus)
+        const restored = intentFromSavedProfile(savedGoal, savedIntent)
         setStoredEquipment(equipment)
+        if (!goalTouchedRef.current) {
+          setGoalIntent(restored.goalIntent)
+          setMuscleFocus(restored.muscleFocus)
+        }
         // Only "new" can be told from the saved tuning.
         setAnswers((prev) => ({
           ...prev,
@@ -335,7 +339,19 @@ function OnboardingContent({
     setAnswers((a) => ({ ...a, experience }))
     setTuning((prev) => ({ ...prev, beginner: experience === 'new' }))
   }
-  const selectGoal = (goal: GoalId) => setAnswers((a) => ({ ...a, goal }))
+  const selectGoalIntent = (intent: GoalIntent) => {
+    goalTouchedRef.current = true
+    setGoalIntent(intent)
+    setAnswers((a) => ({ ...a, goal: resolveMatcherGoal(intent, muscleFocus) }))
+    setTuning((prev) => ({ ...prev, busyStretch: intent === 'lean' }))
+  }
+  const selectMuscleFocus = (focus: MuscleFocus) => {
+    goalTouchedRef.current = true
+    setMuscleFocus(focus)
+    if (goalIntent && goalIntent !== 'strength') {
+      setAnswers((a) => ({ ...a, goal: focus }))
+    }
+  }
   const selectGym = (gymId: string) => {
     setGymTouched(true)
     setAnswers((a) => ({ ...a, gymId }))
@@ -473,7 +489,7 @@ function OnboardingContent({
     if (!planResult?.ok || answers.days === null || answers.goal === null || !selectedGym || saving) return
     const plan = planResult.plan
     const gym = selectedGym
-    const profile = buildOnboardingProfile(answers.days, answers.goal, gym.equipmentIds, tuning)
+    const profile = buildOnboardingProfile(answers.days, answers.goal, gym.equipmentIds, tuning, goalIntent)
     const cleanedName = cleanFirstName(firstName)
     const weightToSave = !('error' in parsedWeight) && !parsedWeight.empty ? parsedWeight.value : null
     const heightToSave = !('error' in parsedHeight) && !parsedHeight.empty ? parsedHeight.cm : null
@@ -635,7 +651,13 @@ function OnboardingContent({
               )}
 
               {currentStep.id === 'goal' && (
-                <ChoiceList key={currentStep.id} labelId={questionId} options={GOAL_OPTIONS} value={answers.goal} onSelect={selectGoal} />
+                <GoalStep
+                  questionId={questionId}
+                  goalIntent={goalIntent}
+                  muscleFocus={muscleFocus}
+                  onSelectGoal={selectGoalIntent}
+                  onSelectFocus={selectMuscleFocus}
+                />
               )}
 
               {currentStep.id === 'gym' && (
@@ -739,6 +761,7 @@ function OnboardingContent({
               tuning={tuning}
               onToggleTuning={toggleTuning}
               firstName={cleanFirstName(firstName)}
+              goalIntent={goalIntent}
               coachChoice={coachPref.choice}
               coachStyle={coachPref.explicitStyle ?? defaultCoachStyleForExperience(answers.experience)}
               showCoach={coachPref.show}
