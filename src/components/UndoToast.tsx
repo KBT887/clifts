@@ -105,7 +105,7 @@ export function UndoToast({ item, onDismiss, placement = 'page', durationMs = DE
   const position =
     placement === 'sheet'
       ? 'fixed inset-x-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-50 mx-auto max-w-[440px]'
-      : 'fixed inset-x-4 bottom-[calc(80px+env(safe-area-inset-bottom))] z-50 mx-auto max-w-[440px]'
+      : 'fixed inset-x-4 bottom-[calc(88px+env(safe-area-inset-bottom))] z-50 mx-auto max-w-[440px]'
 
   return (
     <div className={`${position} ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open || undefined}>
@@ -125,7 +125,7 @@ export function UndoToast({ item, onDismiss, placement = 'page', durationMs = DE
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false)
         }}
-        className="undo-toast flex items-center justify-between gap-2 rounded-2xl border-[1.5px] border-line-strong bg-surface py-1.5 pl-4 pr-1.5 text-ink shadow-[0_8px_24px_var(--shadow)]"
+        className="undo-toast glass-chrome flex items-center justify-between gap-2 rounded-2xl border py-1.5 pl-4 pr-1.5 text-ink"
       >
         <span className="min-w-0 flex-1 truncate t-strong">{shown.label}</span>
         <div className="flex shrink-0 items-center gap-1">

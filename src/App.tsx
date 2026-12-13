@@ -220,7 +220,7 @@ export default function App() {
       </main>
 
       {tab === 'workout' && (
-        <div className="border-t border-line bg-canvas px-6 py-3">
+        <div className="px-6 pt-2 pb-1.5">
           <Button onClick={() => requireLegal(openLive)}>
             {activeLoggedCount > 0 ? 'Resume workout' : 'Start workout'}
           </Button>

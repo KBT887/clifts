@@ -11,9 +11,9 @@ const PhotoViewer = lazy(() => import('./PhotoSheets').then((m) => ({ default: m
 const CompareSheet = lazy(() => import('./PhotoSheets').then((m) => ({ default: m.CompareSheet })))
 
 const LABEL_BASE =
-  'press inline-flex cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-[2.5px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink has-[:focus-visible]:outline-solid'
-const LABEL_PRIMARY = 'mt-4 h-14 w-full px-5 bg-sweep t-button'
-const LABEL_SMALL = 'min-h-12 px-4 border-[1.5px] border-line-strong t-strong hover-surface'
+  'press inline-flex cursor-pointer items-center justify-center has-[:focus-visible]:outline-[2.5px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink has-[:focus-visible]:outline-solid'
+const LABEL_PRIMARY = 'mt-4 h-14 w-full px-5 rounded-full btn-primary t-button'
+const LABEL_SMALL = 'min-h-12 px-4 rounded-full glass-pill t-strong'
 
 /** One object URL per thumbnail, made once per photo and revoked when the photo goes or the grid unmounts. */
 function useThumbUrls(photos: readonly PhotoMeta[] | undefined): ReadonlyMap<string, string> {

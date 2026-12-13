@@ -6,8 +6,8 @@ const H = 180
 const M = { l: 46, r: 14, t: 12, b: 30 }
 const date = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' })
 
-/** Hand-drawn trend line with the One sweep progress gradient; grey grid, no chart library. */
-export function TrendChart({ points, unitLabel, label, noun = ['session', 'sessions'], plain = false }: { points: readonly Point[]; unitLabel: string; label: string; noun?: readonly [string, string]; /** Ink line and dots instead of the sweep: for values where up or down is not better. */ plain?: boolean }) {
+/** Hand-drawn trend line with the Competition Emerald progress gradient; grey grid, no chart library. */
+export function TrendChart({ points, unitLabel, label, noun = ['session', 'sessions'], plain = false }: { points: readonly Point[]; unitLabel: string; label: string; noun?: readonly [string, string]; /** Ink line and dots instead of emerald: for values where up or down is not better. */ plain?: boolean }) {
   const gradId = useId()
   const vals = points.map((p) => p.value)
   const lo = Math.floor(Math.min(...vals))
@@ -24,11 +24,8 @@ export function TrendChart({ points, unitLabel, label, noun = ['session', 'sessi
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}: ${points.length} ${noun[points.length === 1 ? 0 : 1]}, latest ${last.value} ${unitLabel}`} className="block h-auto w-full">
       <defs>
         <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#ff6b63" />
-          <stop offset="30%" stopColor="#fa7a3c" />
-          <stop offset="52%" stopColor="#eaa53a" />
-          <stop offset="74%" stopColor="#a9b84e" />
-          <stop offset="100%" stopColor="#5bb576" />
+          <stop offset="0%" style={{ stopColor: 'var(--emerald-start)' }} />
+          <stop offset="100%" style={{ stopColor: 'var(--emerald-end)' }} />
         </linearGradient>
       </defs>
       {ticks.map((v) => (
@@ -41,7 +38,7 @@ export function TrendChart({ points, unitLabel, label, noun = ['session', 'sessi
       ))}
       {points.length > 1 && <path d={path} fill="none" stroke={plain ? undefined : `url(#${gradId})`} className={plain ? 'stroke-ink' : undefined} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
       {points.length <= 40 && points.slice(0, -1).map((p) => <circle key={p.t} cx={x(p.t)} cy={y(p.value)} r="2.5" className="fill-ink" />)}
-      <circle cx={x(last.t)} cy={y(last.value)} r="4.5" fill={plain ? undefined : '#5bb576'} className={plain ? 'fill-ink' : undefined} stroke="var(--bg-canvas)" strokeWidth="1.5" />
+      <circle cx={x(last.t)} cy={y(last.value)} r="4.5" style={plain ? undefined : { fill: 'var(--emerald-dot)' }} className={plain ? 'fill-ink' : undefined} stroke="var(--bg-canvas)" strokeWidth="1.5" />
       <text x={M.l} y={H - 8} className="fill-muted" fontSize="11">
         {date.format(t0)}
       </text>

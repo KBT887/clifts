@@ -85,12 +85,12 @@ export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line, 
     <div
       role="region"
       aria-label="Rest timer"
-      className="mb-3 rounded-2xl border border-line bg-surface px-3.5 pt-2.5 pb-3 shadow-[0_-6px_20px_var(--shadow)]"
+      className="glass-chrome mb-3 rounded-2xl border px-3.5 pt-2.5 pb-3"
     >
-      <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-line-strong" aria-hidden="true" />
-      <div className="mb-2.5 h-[5px] overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+      <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-line-strong/80" aria-hidden="true" />
+      <div className="recessed-well mb-2.5 h-[5px] overflow-hidden rounded-full" aria-hidden="true">
         <div
-          className="h-full origin-left bg-sweep transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
+          className="h-full origin-left rounded-full bg-progress transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
           style={{ transform: `scaleX(${ratio})` }}
         />
       </div>
@@ -98,7 +98,7 @@ export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line, 
       {active ? (
         <>
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
+          <div className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
             <span className="hidden t-small text-muted sm:inline">Rest</span>
             <span className="t-num-l" aria-live="off" data-testid="rest-countdown">
               {formatRestRemaining(remainingMs)}
@@ -107,12 +107,12 @@ export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line, 
               <span className="t-small text-muted">of {formatRestRemaining(durationSeconds * 1000)}</span>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => onAdjust(-15)}
               aria-label="15 seconds less rest"
-              className="press hover-surface min-h-12 min-w-12 rounded-xl bg-surface-2 px-2.5 t-strong"
+              className="press glass-pill min-h-12 min-w-12 rounded-full px-2 t-small font-semibold"
             >
               −15s
             </button>
@@ -120,14 +120,14 @@ export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line, 
               type="button"
               onClick={() => onAdjust(15)}
               aria-label="15 seconds more rest"
-              className="press hover-surface min-h-12 min-w-12 rounded-xl bg-surface-2 px-2.5 t-strong"
+              className="press glass-pill min-h-12 min-w-12 rounded-full px-2 t-small font-semibold"
             >
               +15s
             </button>
             <button
               type="button"
               onClick={onSkip}
-              className="press hover-surface min-h-12 min-w-12 rounded-xl bg-surface-2 px-3 t-strong"
+              className="press glass-pill min-h-12 min-w-12 rounded-full px-2.5 t-small font-semibold"
             >
               Skip
             </button>
@@ -156,7 +156,7 @@ export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line, 
               setDismissedEndAt(endAt)
               onSkip()
             }}
-            className="press hover-surface min-h-12 min-w-12 rounded-xl bg-surface-2 px-3 t-strong"
+            className="press glass-pill min-h-12 min-w-12 rounded-full px-3 t-strong"
           >
             Dismiss
           </button>

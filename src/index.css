@@ -7,8 +7,16 @@
   color-scheme: dark;
   /* Rubber floor */
   --bg-canvas: #1c1d1f;
+  --canvas-bg: radial-gradient(120% 55% at 50% 0%, rgb(255 255 255 / 0.05) 0%, transparent 55%), linear-gradient(180deg, #1f2124 0%, #18191b 100%);
+  --grain-opacity: 0.035;
+  --grain-blend: overlay;
   --bg-surface: #26282b;
   --bg-surface-2: #303337;
+  --emerald-start: #278b4c;
+  --emerald-end: #45c672;
+  --emerald-dot: #45c672;
+  --progress-bg: linear-gradient(90deg, #278b4c 0%, #45c672 100%);
+  --progress-ink: #141517;
   --text-ink: #ededea;
   --text-on-ink: #1a1b1d;
   --text-muted: #a6a8ab;
@@ -43,8 +51,16 @@
   color-scheme: light;
   /* Concrete */
   --bg-canvas: #e3e4e1;
+  --canvas-bg: radial-gradient(120% 55% at 50% 0%, rgb(255 255 255 / 0.45) 0%, transparent 55%), linear-gradient(180deg, #e7e8e5 0%, #dcded9 100%);
+  --grain-opacity: 0.025;
+  --grain-blend: multiply;
   --bg-surface: #f6f6f4;
   --bg-surface-2: #e9eae7;
+  --emerald-start: #1d6e3b;
+  --emerald-end: #217840;
+  --emerald-dot: #217840;
+  --progress-bg: linear-gradient(90deg, #1d6e3b 0%, #217840 100%);
+  --progress-ink: #f6f6f4;
   --text-ink: #1a1b1d;
   --text-on-ink: #f6f6f4;
   --text-muted: #53565a;
@@ -83,17 +99,7 @@
   --plate-white: #f4f4f2;
   /* shortcut: plate/change has no hex in the spec, this mid grey matches the mockup; replace with the Figma value when set. */
   --plate-change: #8e9298;
-  /* One sweep (approved 11 Dec 2026): lightened logo red through orange, amber, leaf to lightened logo green.
-     Dark text #1A1B1D holds 6.18:1 at the weakest point; white text (2.11:1) is never used on the sweep. */
-  --sweep-bg: linear-gradient(90deg, #ff6b63 0%, #fa7a3c 30%, #eaa53a 52%, #a9b84e 74%, #5bb576 100%);
-  --sweep-ink: #1a1b1d;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-@supports (background: linear-gradient(90deg in oklch, red, green)) {
-  :root {
-    --sweep-bg: linear-gradient(90deg in oklch, #ff6b63 0%, #fa7a3c 30%, #eaa53a 52%, #a9b84e 74%, #5bb576 100%);
-  }
 }
 
 @theme inline {
@@ -150,7 +156,10 @@
 
 @layer base {
   html {
-    background: var(--bg-canvas);
+    min-height: 100%;
+    background-color: var(--bg-canvas);
+    background-image: var(--canvas-bg);
+    background-attachment: fixed;
     color: var(--text-ink);
     font-family: var(--font-sans);
     font-stretch: 100%;
@@ -160,8 +169,25 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
+    min-height: 100%;
     font-size: 15px;
     line-height: 22px;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image: url("/grain.png");
+    background-repeat: repeat;
+    background-size: 256px 256px;
+    opacity: var(--grain-opacity);
+    mix-blend-mode: var(--grain-blend);
+  }
+  #root {
+    position: relative;
+    z-index: 1;
   }
   input, button, select, textarea {
     font-variant-numeric: inherit;
@@ -172,21 +198,113 @@
   }
 }
 
-/* One sweep surface: primary CTA and progress indicators only (never gradient text, never sliced). */
-.bg-sweep {
-  background-image: var(--sweep-bg);
-  color: var(--sweep-ink);
+/* Studio Glass & Machined material system (Figma 75:763): Liquid Chalk / Obsidian CTA + Competition Emerald progress. */
+.btn-primary {
+  background-color: #ecece8;
+  background-image: linear-gradient(180deg, #f8f8f5 0%, #dfdfda 100%);
+  color: #141517;
+  border: 1px solid rgb(255 255 255 / 0.45);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 8px 22px rgb(0 0 0 / 0.42);
 }
-[data-theme="light"] .bg-sweep {
-  box-shadow: inset 0 0 0 1px rgb(26 27 29 / 0.16);
+[data-theme="light"] .btn-primary {
+  background-color: #1f2125;
+  background-image: linear-gradient(180deg, #2b2e33 0%, #151618 100%);
+  color: #f6f6f4;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 8px 22px rgb(26 27 29 / 0.24);
 }
 
-/* Coach lit studio tile (Figma One sweep/Coach spot): holds >= 3.05:1 against both black kits and chalk skin. */
+/* Competition Emerald progress indicators (progress bars, streak marks, done set badges, rest bar). */
+.bg-progress {
+  background-image: var(--progress-bg);
+  color: var(--progress-ink);
+}
+
+/* Satin scrolling cards (zero backdrop-filter so scrolling stays locked at 60-120 fps). */
+.satin-card,
+.bg-surface.border-line:not(.glass-chrome):not(input):not(select):not(textarea) {
+  background-color: var(--bg-surface);
+  background-image: linear-gradient(180deg, #2b2e33 0%, #24262a 100%);
+  border-color: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 6px 18px rgb(0 0 0 / 0.28);
+}
+[data-theme="light"] .satin-card,
+[data-theme="light"] .bg-surface.border-line:not(.glass-chrome):not(input):not(select):not(textarea) {
+  background-color: var(--bg-surface);
+  background-image: linear-gradient(180deg, #fafaf8 0%, #f3f3f0 100%);
+  border-color: rgb(26 27 29 / 0.09);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 6px 16px rgb(26 27 29 / 0.08);
+}
+
+/* Smoked / Light glass pills for secondary and compact actions. */
+.glass-pill {
+  background-color: rgb(255 255 255 / 0.07);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.11) 0%, rgb(255 255 255 / 0.045) 100%);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
+  color: #ededea;
+}
+[data-theme="light"] .glass-pill {
+  background-color: rgb(255 255 255 / 0.78);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.88) 0%, rgb(246 246 244 / 0.68) 100%);
+  border: 1px solid rgb(26 27 29 / 0.13);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 3px rgb(26 27 29 / 0.06);
+  color: #1a1b1d;
+}
+
+/* Frosted floating chrome ONLY (TabBar, RestTimerDock, UndoToast, bottom modal sheets; max 1-2 live blurs). */
+.glass-chrome {
+  background-color: rgb(34 36 40 / 0.78);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
+  border-color: rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.20), 0 -10px 30px rgb(0 0 0 / 0.45);
+}
+[data-theme="light"] .glass-chrome {
+  background-color: rgb(246 246 244 / 0.80);
+  border-color: rgb(26 27 29 / 0.11);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 -8px 26px rgb(26 27 29 / 0.14);
+}
+
+/* Active capsule highlight inside the floating TabBar dock. */
+.tab-pill-active {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.14) 0%, rgb(255 255 255 / 0.06) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 2px 8px rgb(0 0 0 / 0.24);
+}
+[data-theme="light"] .tab-pill-active {
+  background-image: linear-gradient(180deg, #ffffff 0%, #f3f3f0 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 2px 8px rgb(26 27 29 / 0.10);
+}
+
+/* Recessed machined wells for progress tracks. */
+.recessed-well {
+  background-color: #17181b;
+  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.65), 0 1px 0 rgb(255 255 255 / 0.07);
+}
+[data-theme="light"] .recessed-well {
+  background-color: #d7d9d4;
+  box-shadow: inset 0 1.5px 3px rgb(26 27 29 / 0.16), 0 1px 0 rgb(255 255 255 / 0.75);
+}
+
+/* Rim-lit studio coach surfaces (tile for rectangular spots, disc for circular avatars). */
 .coach-tile {
-  background: radial-gradient(circle at 50% 42%, #6a6e73 0%, #484b50 56%, #303337 100%);
+  background: radial-gradient(circle at 50% 38%, #52565e 0%, #2b2e33 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
 }
 [data-theme="light"] .coach-tile {
-  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #e9eae7 62%, #d5d7d3 100%);
+  background: radial-gradient(circle at 50% 38%, #ffffff 0%, #e5e6e2 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9);
+}
+.coach-disc {
+  border-radius: 9999px;
+  background: radial-gradient(circle at 50% 38%, #52565e 0%, #2b2e33 100%);
+  border: 1px solid rgb(255 255 255 / 0.22);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 2px 6px rgb(0 0 0 / 0.35);
+}
+[data-theme="light"] .coach-disc {
+  background: radial-gradient(circle at 50% 38%, #ffffff 0%, #e5e6e2 100%);
+  border: 1px solid rgb(26 27 29 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 2px 6px rgb(26 27 29 / 0.10);
 }
 
 /* Demo clips and posters are colour renders; the app stays monochrome. Contrast runs before
@@ -209,6 +327,12 @@
   }
   .hover-surface:hover:not(:disabled) {
     background-color: var(--bg-surface-2);
+  }
+  .glass-pill:hover:not(:disabled) {
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16) 0%, rgb(255 255 255 / 0.08) 100%);
+  }
+  [data-theme="light"] .glass-pill:hover:not(:disabled) {
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.96) 0%, rgb(246 246 244 / 0.84) 100%);
   }
 }
 
@@ -259,13 +383,40 @@ dialog.sheet:not([open]) {
     transform: translateY(32px);
   }
 }
+dialog.sheet:not(.sheet-full) {
+  background: rgb(34 36 40 / 0.78);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.20), 0 -10px 30px rgb(0 0 0 / 0.45);
+}
+[data-theme="light"] dialog.sheet:not(.sheet-full) {
+  background: rgb(246 246 244 / 0.80);
+  border-top: 1px solid rgb(26 27 29 / 0.11);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 -8px 26px rgb(26 27 29 / 0.14);
+}
 dialog.sheet.sheet-full {
   inset: 0;
   max-height: none;
   height: 100dvh;
   border-radius: 0;
-  background: var(--bg-canvas);
+  background-color: var(--bg-canvas);
+  background-image: var(--canvas-bg);
   box-shadow: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-chrome,
+  dialog.sheet:not(.sheet-full) {
+    background: #222428;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  [data-theme="light"] .glass-chrome,
+  [data-theme="light"] dialog.sheet:not(.sheet-full) {
+    background: #f6f6f4;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 dialog.sheet::backdrop {
   background: rgb(0 0 0 / 0.5);
