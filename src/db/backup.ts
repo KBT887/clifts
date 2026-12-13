@@ -73,7 +73,7 @@ export async function importBackupJson(file: Blob): Promise<void> {
   }
   const backupTables = TABLE_NAMES.map((name) => db.table(name))
   try {
-    await db.transaction('rw', backupTables, async () => {
+    await db.transaction('rw', [...backupTables, db.syncOutbox, db.syncState], async () => {
       for (const name of TABLE_NAMES) {
         const table = db.table(name)
         const rows = (tables as Record<TableName, unknown[]>)[name]
@@ -82,6 +82,10 @@ export async function importBackupJson(file: Blob): Promise<void> {
           await table.bulkAdd(rows.slice(i, i + IMPORT_BATCH_SIZE))
         }
       }
+      // P0 Fix #4: Restoring a local backup NEVER silently enables cloud sync or replays stale outbox rows.
+      await db.settings.where('key').equals('cloudSyncEnabled').modify({ value: false })
+      await db.syncOutbox.clear()
+      await db.syncState.clear()
     })
   } catch {
     throw new Error('The backup could not be restored. Your existing data was not changed.')

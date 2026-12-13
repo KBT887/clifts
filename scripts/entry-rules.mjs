@@ -27,7 +27,9 @@ export const FORBIDDEN_ENTRY_MODULES = [
   'src/online/api.ts',
   'src/online/sync.ts',
   'src/online/AccountSheet.tsx',
-  'src/online/FriendsSheet.tsx',
+  'src/online/FeedScreen.tsx',
+  'src/online/PeopleSheet.tsx',
+  'src/online/ProfileSheet.tsx',
   'src/online/ConsistencyRankingsCard.tsx',
   'src/data/lifts.ts',
   'src/data/coaching.ts',
@@ -46,6 +48,8 @@ export const FORBIDDEN_ENTRY_MODULES = [
   'src/components/SettingsSheet.tsx',
   'src/components/MiniLoad.tsx',
 ]
+
+export const FORBIDDEN_ENTRY_PREFIXES = ['src/online/']
 
 export const FORBIDDEN_PRECACHE = [/^demos\//, /^coach\/[fm]-kit\d+\.webp$/, /archivo-(latin-ext|vietnamese)-/, /^assets\/online-/]
 

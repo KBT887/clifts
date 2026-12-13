@@ -1,6 +1,6 @@
 // Cloudflare Pages Function: GET /api/m6/rankings
 // Server-computed consistency rankings (streaks, workouts completed, plan adherence)
-// strictly scoped to self + mutually accepted, unblocked friends. Zero lift weights ever exposed.
+// strictly scoped to self + actively followed, unblocked accounts. Zero lift weights ever exposed.
 
 import {
   authenticateRequest,

@@ -3,6 +3,7 @@ import { normalizeTuning } from '../lib/tuning'
 import { listRoutines, sortRoutines } from './routineReads'
 import type { Settings } from './settings'
 import { db, type Exercise, type PlanDay, type Routine, type RoutineSlot } from './schema'
+import { enqueueRoutineDeleteInTx, enqueueRoutineUpsertInTx } from './syncQueue'
 
 export { listRoutines }
 
@@ -95,7 +96,7 @@ async function exerciseMap(): Promise<Map<string, Exercise>> {
  * One routine per day: any day in `scheduleDays` is taken away from the routine that had it, in the same transaction.
  */
 export async function saveRoutine(input: Omit<Routine, 'id' | 'isTemplate'> & { id?: string }): Promise<Routine> {
-  return db.transaction('rw', db.routines, db.exercises, async () => {
+  return db.transaction('rw', [db.routines, db.exercises, db.settings, db.syncOutbox, db.syncState], async () => {
     const exercisesById = await exerciseMap()
     const name = checkName(input.name)
     const scheduleDays = checkScheduleDays(input.scheduleDays)
@@ -128,15 +129,17 @@ export async function saveRoutine(input: Omit<Routine, 'id' | 'isTemplate'> & { 
     }
 
     await db.routines.put(routine)
+    await enqueueRoutineUpsertInTx(routine, exercisesById)
     return routine
   })
 }
 
 export async function deleteRoutine(id: string): Promise<void> {
-  await db.transaction('rw', db.routines, async () => {
+  await db.transaction('rw', [db.routines, db.settings, db.syncOutbox, db.syncState], async () => {
     const row = await db.routines.get(id)
     if (!row || row.isTemplate) return
     await db.routines.delete(id)
+    await enqueueRoutineDeleteInTx(row)
   })
 }
 
@@ -163,7 +166,7 @@ export async function assignDay(day: number, routineId: string | null): Promise<
 
 /** Onboarding save: replaces every user routine with the matched plan and stores settings.onboardingProfile, in one transaction. */
 export async function replacePlan(days: readonly PlanDay[], profile: NonNullable<Settings['onboardingProfile']>): Promise<Routine[]> {
-  return db.transaction('rw', db.routines, db.exercises, db.settings, async () => {
+  return db.transaction('rw', [db.routines, db.exercises, db.settings, db.syncOutbox, db.syncState], async () => {
     if (!Array.isArray(days) || days.length === 0) throw new Error('A plan needs at least one training day.')
     if (!profile || typeof profile.daysPerWeek !== 'number' || typeof profile.focus !== 'string' || !Array.isArray(profile.equipment)) {
       throw new Error('The plan settings are incomplete.')
@@ -188,9 +191,17 @@ export async function replacePlan(days: readonly PlanDay[], profile: NonNullable
     }
 
     const existing = await db.routines.toArray()
-    const userIds = existing.filter((r) => !r.isTemplate).map((r) => r.id)
-    if (userIds.length > 0) await db.routines.bulkDelete(userIds)
+    const oldUserRoutines = existing.filter((r) => !r.isTemplate)
+    if (oldUserRoutines.length > 0) {
+      await db.routines.bulkDelete(oldUserRoutines.map((r) => r.id))
+      for (const old of oldUserRoutines) {
+        await enqueueRoutineDeleteInTx(old)
+      }
+    }
     await db.routines.bulkAdd(created)
+    for (const r of created) {
+      await enqueueRoutineUpsertInTx(r, exercisesById)
+    }
     const storedProfile: NonNullable<Settings['onboardingProfile']> = {
       daysPerWeek: profile.daysPerWeek,
       focus: profile.focus,

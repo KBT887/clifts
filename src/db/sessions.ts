@@ -37,7 +37,7 @@ import {
   listWorkoutTimes,
   type ExerciseHistoryEntry,
 } from './sessionReads'
-import { enqueueWorkoutUpsertInTx } from './syncQueue'
+import { enqueueRoutineUpsertInTx, enqueueWorkoutUpsertInTx } from './syncQueue'
 import type { Settings } from './settings'
 import {
   db,
@@ -538,7 +538,10 @@ export async function replaceSessionSlot(
   gym: GymProfile | undefined,
   unit: Unit,
 ): Promise<ActiveSession> {
-  return db.transaction('rw', [db.activeSession, db.exercises, db.progressionState, db.routines, db.settings, db.loggedSets, db.sessions], async () => {
+  return db.transaction(
+    'rw',
+    [db.activeSession, db.exercises, db.progressionState, db.routines, db.settings, db.loggedSets, db.sessions, db.syncOutbox, db.syncState],
+    async () => {
     const current = await db.activeSession.get('current')
     if (!current) throw new Error('No workout is active.')
     const slots = current.slots ?? []
@@ -599,7 +602,9 @@ export async function replaceSessionSlot(
         const nextRoutineSlots = routine.slots.map((rs, idx) =>
           idx === slotIndex ? { ...rs, exerciseId: newExerciseId } : rs,
         )
-        await db.routines.put({ ...routine, slots: nextRoutineSlots })
+        const updatedRoutine = { ...routine, slots: nextRoutineSlots }
+        await db.routines.put(updatedRoutine)
+        await enqueueRoutineUpsertInTx(updatedRoutine)
       }
     }
 
@@ -963,7 +968,7 @@ export async function finishActiveSession(notes = '', nowIso?: string): Promise<
         const countRow = await db.settings.get('completedWorkoutsCount')
         const prevCount = typeof countRow?.value === 'number' ? countRow.value : 0
         await db.settings.put({ key: 'completedWorkoutsCount', value: prevCount + 1 })
-        await enqueueWorkoutUpsertInTx(session, loggedSets)
+        await enqueueWorkoutUpsertInTx(session, loggedSets, exById)
       }
 
       await db.activeSession.delete('current')

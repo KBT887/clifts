@@ -14,7 +14,7 @@ const monthName = new Intl.DateTimeFormat('en-US', { month: 'long' })
 const SOURCE_LABEL = { live: '', strong_csv: 'Imported from Strong', hevy_csv: 'Imported from Hevy' } as const
 
 /** Log tab: every finished workout, newest first, loaded 30 at a time so years of imports stay light. */
-export function Log({ requireLegal }: { requireLegal: RequireLegal }) {
+export function Log({ requireLegal, embedded = false }: { requireLegal: RequireLegal; embedded?: boolean }) {
   const [limit, setLimit] = useState(PAGE)
   const [openId, setOpenId] = useState<string | null>(null)
   const [undo, setUndo] = useState<UndoToastItem | null>(null)
@@ -31,8 +31,8 @@ export function Log({ requireLegal }: { requireLegal: RequireLegal }) {
   const items = picked && dayItems ? dayItems : page?.items
 
   return (
-    <div className={`px-6 pt-4 ${undo && openId === null ? 'pb-24' : 'pb-8'}`}>
-      <h1 className="t-display">Log</h1>
+    <div className={`${embedded ? '' : 'px-6 pt-4 '} ${undo && openId === null ? 'pb-24' : embedded ? 'pb-4' : 'pb-8'}`}>
+      {!embedded && <h1 className="t-display">Log</h1>}
       {page && page.total === 0 && <p className="mt-4 t-body text-muted">Finished workouts are listed here.</p>}
       {page && page.total > 0 && <TrainingCalendar selected={picked} onSelect={setPicked} />}
       {picked && (

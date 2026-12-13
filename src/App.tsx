@@ -21,6 +21,13 @@ const LegalPage = lazy(() => loadLegal().then((m) => ({ default: m.LegalPage }))
 
 const Progress = lazy(() => import('./screens/Progress').then((m) => ({ default: m.Progress })))
 const Log = lazy(() => import('./screens/Log').then((m) => ({ default: m.Log })))
+const FeedScreen = lazy(() =>
+  import('./online/FeedScreen')
+    .then((m) => ({ default: m.FeedScreen }))
+    .catch(() => ({
+      default: ({ requireLegal }: { requireLegal: RequireLegal }) => <Log requireLegal={requireLegal} />,
+    })),
+)
 const Body = lazy(() => import('./screens/Body').then((m) => ({ default: m.Body })))
 const GymSheet = lazy(() => import('./screens/GymSheet').then((m) => ({ default: m.GymSheet })))
 const LiftLibrary = lazy(() => import('./screens/LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
@@ -32,7 +39,10 @@ const loadSettings = () => import('./components/SettingsSheet').then((m) => ({ d
 const SettingsSheet = lazy(loadSettings)
 const PostWorkout = lazy(() => import('./components/PostWorkout'))
 
-const inviteFromSearch = (): string => new URLSearchParams(location.search).get('invite')?.trim() ?? ''
+const handleFromPath = (): string => {
+  const m = location.pathname.match(/^\/@([A-Za-z][A-Za-z0-9_]{2,19})$/)
+  return m ? m[1] : ''
+}
 const legalFromHash = (): LegalSlug | null => {
   const m = location.hash.match(/^#\/(terms|privacy|medical)$/)
   return m ? (m[1] as LegalSlug) : null
@@ -64,7 +74,7 @@ export default function App() {
     return initial ? { [initial]: true } : {}
   })
   const [firstOpen, setFirstOpen] = useState(false)
-  const [inviteCode, setInviteCode] = useState(inviteFromSearch)
+  const [profileHandle, setProfileHandle] = useState(handleFromPath)
   const pending = useRef<(() => void) | null>(null)
   const hashNavigated = useRef(false)
   const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
@@ -125,9 +135,14 @@ export default function App() {
       // First open only: no plan, builder never left, not a returning user. Opens on the welcome intro.
       const fresh =
         rs.length === 0 && !s.firstBuilderDoneAt && !s.onboardingProfile && !s.legalAcceptedAt && s.completedWorkoutsCount === 0
-      if (inviteFromSearch()) {
-        setSettingsMounted(true)
-        setSettingsOpen(true)
+      const pathHandle = handleFromPath()
+      if (pathHandle) {
+        if (s.cloudSyncEnabled) {
+          setTab('log')
+        } else {
+          setSettingsMounted(true)
+          setSettingsOpen(true)
+        }
       } else if (fresh && !panelFromHash() && !legalFromHash()) {
         setFirstOpen(true)
         setMountedPanels((prev) => ({ ...prev, build: true }))
@@ -253,7 +268,22 @@ export default function App() {
             <Body requireLegal={requireLegal} />
           </Suspense>
         ) : (
-          <Suspense fallback={null}>{tab === 'progress' ? <Progress /> : <Log requireLegal={requireLegal} />}</Suspense>
+          <Suspense fallback={null}>
+            {tab === 'progress' ? (
+              <Progress />
+            ) : cloudSyncEnabled ? (
+              <FeedScreen
+                requireLegal={requireLegal}
+                initialProfileHandle={profileHandle}
+                onClearInitialProfileHandle={() => {
+                  setProfileHandle('')
+                  if (handleFromPath()) history.replaceState(null, '', '/' + location.hash)
+                }}
+              />
+            ) : (
+              <Log requireLegal={requireLegal} />
+            )}
+          </Suspense>
         )}
       </main>
 
@@ -264,7 +294,7 @@ export default function App() {
           </Button>
         </div>
       )}
-      <TabBar tab={tab} onChange={setTab} />
+      <TabBar tab={tab} onChange={setTab} showFeedTab={cloudSyncEnabled} />
 
       {settingsMounted && (
         <Suspense fallback={null}>
@@ -272,15 +302,19 @@ export default function App() {
             open={settingsOpen}
             onClose={() => {
               setSettingsOpen(false)
-              if (inviteCode) {
-                setInviteCode('')
-                history.replaceState(null, '', location.pathname + location.hash)
+              if (profileHandle && !cloudSyncEnabled) {
+                setProfileHandle('')
+                if (handleFromPath()) history.replaceState(null, '', '/' + location.hash)
               }
             }}
             settings={settings}
             onChange={change}
             requireLegal={requireLegal}
-            initialInviteCode={inviteCode}
+            pendingProfileHandle={!cloudSyncEnabled ? profileHandle : ''}
+            onOpenFeed={(handle) => {
+              if (handle) setProfileHandle(handle)
+              setTab('log')
+            }}
           />
         </Suspense>
       )}

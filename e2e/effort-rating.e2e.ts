@@ -121,8 +121,10 @@ test('RestTimerDock shows optional Reps left on working Set 1, toggles, persists
 
   // Reload and resume workout -> 0 left persists on completed Set 1 and in RestTimerDock.
   await page.reload()
-  await page.getByRole('button', { name: /Resume workout/ }).click()
   const resumed = page.getByRole('dialog', { name: 'Upper A' })
+  if (!(await resumed.waitFor({ state: 'visible', timeout: 2500 }).then(() => true, () => false))) {
+    await page.getByRole('button', { name: /Resume workout/ }).click()
+  }
   await expect(resumed).toBeVisible()
   await expect(resumed.getByTestId('set-effort-chip').first()).toHaveText('0 left')
   await expect(

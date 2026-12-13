@@ -184,19 +184,23 @@ export interface LiftNote {
   note: string // trimmed, 1 to 280 characters
 }
 
-export type SyncOutboxOp = 'upsert_workout' | 'delete_workout'
+export type SyncOutboxOp = 'upsert_workout' | 'delete_workout' | 'upsert_routine' | 'delete_routine'
 export type SyncOutboxStatus = 'pending' | 'conflict'
 
 /** Durable offline-first cloud sync mutation persisted before any network attempt (M6a). Not in JSON backups. */
 export interface SyncOutboxItem {
   id: string // client operation UUID
   idemKey: string // stable idempotency key sent to /api/m6/sync
-  entityId: string // canonical lowercase workout UUID
-  sessionId: string // local Session.id
+  entityId: string // canonical lowercase workout or routine UUID
+  sessionId: string // local Session.id or Routine.id
   operation: SyncOutboxOp
-  revision: number // monotonic per-workout revision (>= 1)
-  finishedAt: number // UTC epoch ms
-  privateJson: string | null // serialized { schema: 1, session, sets } or null on delete
+  revision: number // monotonic per-entity revision (>= 1)
+  finishedAt: number // UTC epoch ms (workout finishedAt or routine updatedAt)
+  privateJson: string | null // serialized { schema: 1, session, sets } or null
+  summaryJson?: string | null // allowlisted workout summary projection (never private notes/gym/clock time)
+  routineName?: string | null // routine title for upsert_routine
+  routineSlotsJson?: string | null // allowlisted SharedRoutineSlot[] JSON for upsert_routine
+  accountId?: string | null // owner cloud userId to prevent cross-account uploads on shared devices
   status: SyncOutboxStatus
   attempts: number
   nextAttemptAt: number // UTC epoch ms

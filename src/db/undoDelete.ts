@@ -1,6 +1,6 @@
 import { cleanProgressionRules, ruleForLift, withLiftRule, type ProgressionRule } from '../lib/progressionRules'
 import { db, type Exercise, type LiftNote, type LoggedSet, type Routine, type Session } from './schema'
-import { enqueueWorkoutUpsertInTx } from './syncQueue'
+import { enqueueRoutineUpsertInTx, enqueueWorkoutUpsertInTx } from './syncQueue'
 import { deleteLoggedSet, deleteSession } from './history'
 import { deleteCustomLift } from './lifts'
 import { deleteRoutine } from './routines'
@@ -36,7 +36,7 @@ function make(restore: () => Promise<void>): Undoable {
 
 function makeSessionUndo(sets: LoggedSet[], session: Session | undefined): Undoable {
   return make(async () => {
-    await db.transaction('rw', [db.sessions, db.loggedSets, db.settings, db.syncOutbox, db.syncState], async () => {
+    await db.transaction('rw', [db.sessions, db.loggedSets, db.exercises, db.settings, db.syncOutbox, db.syncState], async () => {
       // A session that still exists (a set delete that left others) is left as it is.
       if (session && !(await db.sessions.get(session.id))) await db.sessions.put(session)
       await db.loggedSets.bulkPut(sets)
@@ -67,7 +67,7 @@ function makeCustomLiftUndo(lift: Exercise, note: LiftNote | undefined, rule: Pr
 
 function makeRoutineUndo(routine: Routine): Undoable {
   return make(async () => {
-    await db.transaction('rw', db.routines, async () => {
+    await db.transaction('rw', [db.routines, db.exercises, db.settings, db.syncOutbox, db.syncState], async () => {
       // One routine per day: strip any scheduleDays another routine claimed while this one was deleted.
       if (routine.scheduleDays.length > 0) {
         const claimed = new Set(routine.scheduleDays)
@@ -83,13 +83,14 @@ function makeRoutineUndo(routine: Routine): Undoable {
         if (displaced.length > 0) await db.routines.bulkPut(displaced)
       }
       await db.routines.put(routine)
+      await enqueueRoutineUpsertInTx(routine)
     })
   })
 }
 
 /** Deletes one set (and its session if that was the last set), keeping what is needed to restore both. */
 export async function deleteLoggedSetUndoable(id: string): Promise<Undoable | null> {
-  const kept = await db.transaction('rw', [db.sessions, db.loggedSets, db.settings, db.syncOutbox, db.syncState], async () => {
+  const kept = await db.transaction('rw', [db.sessions, db.loggedSets, db.exercises, db.settings, db.syncOutbox, db.syncState], async () => {
     const set = await db.loggedSets.get(id)
     if (!set) return null
     const session = await db.sessions.get(set.sessionId)
@@ -101,7 +102,7 @@ export async function deleteLoggedSetUndoable(id: string): Promise<Undoable | nu
 
 /** Deletes a whole workout with all its sets, keeping them to restore. */
 export async function deleteSessionUndoable(id: string): Promise<Undoable | null> {
-  const kept = await db.transaction('rw', [db.sessions, db.loggedSets, db.settings, db.syncOutbox, db.syncState], async () => {
+  const kept = await db.transaction('rw', [db.sessions, db.loggedSets, db.exercises, db.settings, db.syncOutbox, db.syncState], async () => {
     const session = await db.sessions.get(id)
     if (!session) return null
     const sets = await db.loggedSets.where('sessionId').equals(id).toArray()
@@ -127,7 +128,7 @@ export async function deleteCustomLiftUndoable(id: string): Promise<Undoable | n
 
 /** Deletes a user routine, keeping a snapshot (including its scheduleDays) to restore atomically on undo. */
 export async function deleteRoutineUndoable(id: string): Promise<Undoable | null> {
-  const kept = await db.transaction('rw', db.routines, async () => {
+  const kept = await db.transaction('rw', [db.routines, db.settings, db.syncOutbox, db.syncState], async () => {
     const routine = await db.routines.get(id)
     if (!routine || routine.isTemplate) return null
     await deleteRoutine(id)

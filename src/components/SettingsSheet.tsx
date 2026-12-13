@@ -58,7 +58,8 @@ export function SettingsSheet({
   settings,
   onChange,
   requireLegal,
-  initialInviteCode = '',
+  pendingProfileHandle = '',
+  onOpenFeed,
 }: {
   open: boolean
   onClose: () => void
@@ -66,7 +67,8 @@ export function SettingsSheet({
   onChange: (patch: Partial<Settings>) => void
   /** Runs `action` now if the clickwrap is accepted, otherwise after the user accepts it. */
   requireLegal: (action: () => void) => void
-  initialInviteCode?: string
+  pendingProfileHandle?: string
+  onOpenFeed?: (handle?: string) => void
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -74,12 +76,12 @@ export function SettingsSheet({
   const [feedbackOpen, setFeedbackOpen] = useState<boolean | null>(null) // null until first opened, so PostWorkout stays lazy
   const [csvOpen, setCsvOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
   const [accountOpen, setAccountOpen] = useState<boolean | null>(null) // null until first opened, so assets/online-* never loads offline
-  const [inviteDismissed, setInviteDismissed] = useState(false)
+  const [handleDismissed, setHandleDismissed] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [confirmText, setConfirmText] = useState('')
   const [storageHealth, setStorageHealth] = useState<StorageHealth | null>(null)
   const photoCount = useLive(countProgressPhotos) ?? 0
-  const autoOpenAccount = open && Boolean(initialInviteCode) && !inviteDismissed
+  const autoOpenAccount = open && Boolean(pendingProfileHandle) && !handleDismissed
   const showAccount = accountOpen === true || autoOpenAccount
 
   useEffect(() => {
@@ -211,8 +213,8 @@ export function SettingsSheet({
         <Section title="Account & sync">
           <p className="mt-1 t-small text-muted">
             {settings.cloudSyncEnabled
-              ? 'Cloud sync is enabled. Manage your Founding Member status, sync status, or mutual friends.'
-              : 'Optional multi-device cloud sync, Founding #1–#10,000 membership, and friend consistency rankings. Offline lifting stays free forever.'}
+              ? 'Cloud sync is enabled. Manage your @username, privacy, Founding status, or sync status.'
+              : 'Optional @username account, multi-device cloud sync, and Founding #1–#10,000 status. Offline lifting stays free forever.'}
           </p>
           <Button variant="secondary" className="mt-3" onClick={() => setAccountOpen(true)}>
             {settings.cloudSyncEnabled ? 'Manage account & sync' : 'Set up account & sync'}
@@ -351,12 +353,17 @@ export function SettingsSheet({
             open={showAccount}
             onClose={() => {
               setAccountOpen(false)
-              if (initialInviteCode) setInviteDismissed(true)
+              if (pendingProfileHandle) setHandleDismissed(true)
             }}
             settings={settings}
             onChange={onChange}
             requireLegal={requireLegal}
-            initialInviteCode={initialInviteCode}
+            pendingProfileHandle={pendingProfileHandle}
+            onOpenFeed={(handle) => {
+              setAccountOpen(false)
+              onClose()
+              onOpenFeed?.(handle)
+            }}
           />
         </Suspense>
       )}

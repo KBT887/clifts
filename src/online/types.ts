@@ -1,14 +1,35 @@
 // Client-side types for Milestone 6a Online Mode (lazy-loaded online-* chunk only).
 
+import type { AllowlistedRoutineSlot, AllowlistedWorkoutSummary } from '../db/syncQueue'
+
+export type Visibility = 'private' | 'public'
+export type FollowRelationship = 'none' | 'pending' | 'following' | 'self'
+export type FollowScope = 'following' | 'followers' | 'incoming' | 'outgoing' | 'blocked'
+export type AccountReportReason = 'offensive_handle' | 'impersonation' | 'harassment'
+
 export interface AccountProfile {
   userId: string
+  username: string
   displayName: string
   memberNumber: number
   isFoundingMember: boolean
+  visibility: Visibility
+  showWeightsPublic: boolean
+  usernameChangedAt: number | null
   cloudSyncOptInAt: number | null
+  profileSharingOptInAt: number | null
   plannedDaysPerWeek: number
   tzOffsetMin: number
+  privacyVersion: number
+  audienceEpoch: number
+  pendingIncomingCount: number
   createdAt: number
+}
+
+export interface UsernameCheckResult {
+  available: boolean
+  normalized?: string
+  reason?: 'invalid'
 }
 
 export interface RemoteWorkout {
@@ -21,6 +42,7 @@ export interface RemoteWorkout {
 }
 
 export interface SyncBatchItemResult {
+  kind: 'workout' | 'routine'
   id: string
   status: number
   replayed: boolean
@@ -28,41 +50,7 @@ export interface SyncBatchItemResult {
   code?: string
 }
 
-export interface FriendSummary {
-  userId: string
-  displayName: string
-  memberNumber: number
-  isFoundingMember: boolean
-  sinceMs: number
-}
-
-export interface FriendRequestSummary {
-  userId: string
-  displayName: string
-  memberNumber: number
-  isFoundingMember: boolean
-  requestedAt: number
-}
-
-export interface BlockedSummary {
-  userId: string
-  displayName: string
-  blockedAt: number
-}
-
-export interface FriendList {
-  friends: FriendSummary[]
-  incoming: FriendRequestSummary[]
-  outgoing: FriendRequestSummary[]
-  blocked: BlockedSummary[]
-}
-
-export interface RankingEntry {
-  userId: string
-  displayName: string
-  memberNumber: number
-  isFoundingMember: boolean
-  isSelf: boolean
+export interface ConsistencyMetrics {
   streakWeeks: number
   adherencePct: number
   workouts28d: number
@@ -71,17 +59,94 @@ export interface RankingEntry {
   weeklyTarget: number
 }
 
+export interface SharedRoutineView {
+  id: string
+  name: string
+  slots: AllowlistedRoutineSlot[]
+  updatedAt: number
+}
+
+export interface SharedWorkoutView extends AllowlistedWorkoutSummary {
+  id: string
+}
+
+export interface CrewActivityItem extends SharedWorkoutView {
+  username: string
+  displayName: string
+  memberNumber: number
+  isFoundingMember: boolean
+  isSelf: boolean
+  isMutual: boolean
+}
+
+export type SearchResult =
+  | {
+      username: string
+      visibility: 'public'
+      displayName: string
+      memberNumber: number
+      isFoundingMember: boolean
+      relationship: Exclude<FollowRelationship, 'self'>
+    }
+  | {
+      username: string
+      visibility: 'private'
+      relationship: Exclude<FollowRelationship, 'self'>
+    }
+
+export type ProfileView =
+  | {
+      kind: 'private'
+      username: string
+      relationship: 'none' | 'pending'
+      edgeId: string | null
+    }
+  | {
+      kind: 'shared'
+      username: string
+      displayName: string
+      memberNumber: number
+      isFoundingMember: boolean
+      visibility: Visibility
+      relationship: FollowRelationship
+      isMutual: boolean
+      edgeId: string | null
+      showWeightsPublic: boolean
+      consistency: ConsistencyMetrics | null
+      routines: SharedRoutineView[]
+      recentWorkouts: SharedWorkoutView[]
+    }
+
+export interface FollowSummaryItem {
+  edgeId: string
+  username: string
+  displayName: string | null
+  memberNumber: number | null
+  isFoundingMember: boolean
+  visibility: Visibility
+  isMutual: boolean
+  updatedAt: number
+}
+
+export interface BlockedUserItem {
+  blockId: string
+  username: string
+  blockedAt: number
+}
+
+export interface RankingEntry extends ConsistencyMetrics {
+  username: string
+  displayName: string
+  memberNumber: number
+  isFoundingMember: boolean
+  isSelf: boolean
+  isMutual: boolean
+}
+
 export interface ConsistencyRankings {
   generatedAt: number
   windowDays: number
   entries: RankingEntry[]
-}
-
-export interface CreatedInvite {
-  id: string
-  code: string
-  expiresAt: number
-  usesLeft: number
 }
 
 export type AuthProviderMode = 'clerk' | 'local' | 'unconfigured'
@@ -98,4 +163,5 @@ export interface SyncSummary {
   lastSyncedAt: number | null
   lastError: string | null
   cachedProfile: AccountProfile | null
+  blockedByForeignOwner: boolean
 }

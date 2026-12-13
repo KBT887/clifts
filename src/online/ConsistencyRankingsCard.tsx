@@ -1,12 +1,11 @@
-// Studio Glass Crew Consistency Rankings Card for Progress tab (lazy online-* chunk).
-// Mounted ONLY when the lifter is signed in with cloud sync enabled (zero social UI for offline/signed-out users).
-// Ranks strictly on weekly streaks, workouts completed, and plan adherence — zero lift weights ever shared.
+// Studio Glass Crew Consistency Rankings Card — lives strictly inside Tab 4 Feed > Crew (lazy online-* chunk).
+// Decision 3.A: ranks self + actively followed accounts (top 20 + self, Mutual tag on mutuals).
+// Ranks strictly on weekly streaks, workouts completed, and plan adherence — zero lift weights ever exposed.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Segmented } from '../components/Segmented'
 import { fetchConsistencyRankings } from './api'
 import { FoundingBadge } from './FoundingBadge'
-import { FriendsSheet } from './FriendsSheet'
 import type { ConsistencyRankings, RankingEntry } from './types'
 
 type MetricKey = 'streak' | 'adherence' | 'workouts'
@@ -41,24 +40,19 @@ function barRatio(entry: RankingEntry, metric: MetricKey, maxWorkouts: number): 
   return Math.min(1, Math.max(0, entry.thisWeekWorkouts / Math.max(1, entry.weeklyTarget)))
 }
 
-export function ConsistencyRankingsCard() {
+export function ConsistencyRankingsCard({
+  onOpenProfile,
+  onFocusSearch,
+  refreshNonce = 0,
+}: {
+  onOpenProfile: (username: string) => void
+  onFocusSearch?: () => void
+  refreshNonce?: number
+}) {
   const [data, setData] = useState<ConsistencyRankings | null>(null)
   const [metric, setMetric] = useState<MetricKey>('streak')
   const [loading, setLoading] = useState(true)
   const [offlineNote, setOfflineNote] = useState<string | null>(null)
-  const [friendsOpen, setFriendsOpen] = useState(false)
-
-  const load = useCallback(async () => {
-    try {
-      const res = await fetchConsistencyRankings()
-      setData(res)
-      setOfflineNote(null)
-    } catch {
-      setOfflineNote('Connect to refresh crew rankings. Your own streak stays offline above.')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
 
   useEffect(() => {
     let active = true
@@ -68,64 +62,60 @@ export function ConsistencyRankingsCard() {
         : fetchConsistencyRankings()
     void run
       .then((res) => {
-        if (active) {
-          setData(res)
-          setOfflineNote(null)
-          setLoading(false)
-        }
+        if (!active) return
+        setData(res)
+        setOfflineNote(null)
+        setLoading(false)
       })
       .catch(() => {
-        if (active) {
-          setOfflineNote('Connect to refresh crew rankings. Your own streak stays offline above.')
-          setLoading(false)
-        }
+        if (!active) return
+        setOfflineNote('Connect to refresh crew rankings. Your own streak stays offline on Progress.')
+        setLoading(false)
       })
     return () => {
       active = false
     }
-  }, [])
+  }, [refreshNonce])
 
   const sorted = useMemo(() => (data ? sortEntries(data.entries, metric) : []), [data, metric])
   const maxWorkouts = useMemo(() => Math.max(1, ...sorted.map((e) => e.workouts28d)), [sorted])
 
   return (
-    <>
-      <section className="mt-6" aria-labelledby="rankings-title" data-testid="consistency-rankings-card">
-        <div className="satin-card rounded-2xl border border-line bg-surface p-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="rankings-title" className="t-title">Crew consistency</h2>
-            <button
-              type="button"
-              onClick={() => setFriendsOpen(true)}
-              className="press glass-pill inline-flex min-h-9 items-center rounded-full px-3 t-small font-semibold"
-            >
-              Friends
-            </button>
-          </div>
+    <section aria-labelledby="rankings-title" data-testid="consistency-rankings-card">
+      <div className="satin-card rounded-2xl border border-line bg-surface p-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="rankings-title" className="t-title">Crew consistency</h2>
+          <span className="t-small text-muted">Following</span>
+        </div>
 
-          <Segmented
-            label="Ranking metric"
-            hideLabel
-            value={metric}
-            options={METRICS}
-            onChange={setMetric}
-            track="bg-surface-2"
-            className="mt-3"
-          />
+        <Segmented
+          label="Ranking metric"
+          hideLabel
+          value={metric}
+          options={METRICS}
+          onChange={setMetric}
+          track="bg-surface-2"
+          className="mt-3"
+        />
 
-          {loading && !data ? (
-            <p className="mt-4 t-small text-muted">Loading crew consistency…</p>
-          ) : offlineNote && !data ? (
-            <p className="mt-4 t-small text-muted">{offlineNote}</p>
-          ) : sorted.length === 0 ? (
-            <p className="mt-4 t-small text-muted">Enable cloud sync in Settings to see crew consistency.</p>
-          ) : (
-            <ol className="mt-3 flex flex-col divide-y divide-line">
-              {sorted.map((entry, idx) => {
-                const rank = idx + 1
-                const ratio = barRatio(entry, metric, maxWorkouts)
-                return (
-                  <li key={entry.userId} data-testid={`ranking-row-${rank}`} className="py-3 first:pt-1 last:pb-1">
+        {loading && !data ? (
+          <p className="mt-4 t-small text-muted">Loading crew consistency…</p>
+        ) : offlineNote && !data ? (
+          <p className="mt-4 t-small text-muted">{offlineNote}</p>
+        ) : sorted.length === 0 ? (
+          <p className="mt-4 t-small text-muted">Sign in to see crew consistency.</p>
+        ) : (
+          <ol className="mt-3 flex flex-col divide-y divide-line">
+            {sorted.map((entry, idx) => {
+              const rank = idx + 1
+              const ratio = barRatio(entry, metric, maxWorkouts)
+              return (
+                <li key={entry.username} data-testid={`ranking-row-${rank}`} className="py-2.5 first:pt-1 last:pb-1">
+                  <button
+                    type="button"
+                    onClick={() => onOpenProfile(entry.username)}
+                    className="press block w-full text-left"
+                  >
                     <div className="flex items-center gap-3">
                       <span
                         aria-label={`Rank ${rank}`}
@@ -136,17 +126,22 @@ export function ConsistencyRankingsCard() {
                         {rank}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="truncate t-strong">{entry.displayName}</span>
                           {entry.isSelf && (
                             <span className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-muted">
                               You
                             </span>
                           )}
+                          {!entry.isSelf && entry.isMutual && (
+                            <span className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-muted">
+                              Mutual
+                            </span>
+                          )}
                           {entry.isFoundingMember && <FoundingBadge memberNumber={entry.memberNumber} compact />}
                         </div>
                         <span className="mt-0.5 block t-small tabular-nums text-muted">
-                          {entry.thisWeekWorkouts}/{entry.weeklyTarget} this week · {entry.adherencePct}% plan · {entry.workouts28d} in 28d
+                          @{entry.username} · {entry.thisWeekWorkouts}/{entry.weeklyTarget} wk · {entry.adherencePct}% plan
                         </span>
                       </div>
                       <span className="shrink-0 t-num-m tabular-nums text-ink">{primaryValue(entry, metric)}</span>
@@ -158,30 +153,28 @@ export function ConsistencyRankingsCard() {
                         style={{ transform: `scaleX(${ratio})` }}
                       />
                     </div>
-                  </li>
-                )
-              })}
-            </ol>
-          )}
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+        )}
 
-          {sorted.length === 1 && (
-            <div className="mt-3 border-t border-line pt-3">
-              <button
-                type="button"
-                onClick={() => setFriendsOpen(true)}
-                className="press glass-pill inline-flex min-h-11 w-full items-center justify-center rounded-full px-4 t-small font-semibold"
-              >
-                Invite friends to compare streaks
-              </button>
-            </div>
-          )}
-        </div>
-        <p className="mt-2 t-small text-muted">
-          Ranked on weekly streaks, workouts completed, and plan adherence. Lift weights stay private.
-        </p>
-      </section>
-
-      <FriendsSheet open={friendsOpen} onClose={() => setFriendsOpen(false)} onChanged={() => void load()} />
-    </>
+        {sorted.length === 1 && onFocusSearch && (
+          <div className="mt-3 border-t border-line pt-3">
+            <button
+              type="button"
+              onClick={onFocusSearch}
+              className="press glass-pill inline-flex min-h-11 w-full items-center justify-center rounded-full px-4 t-small font-semibold"
+            >
+              Find lifters by @username to compare streaks
+            </button>
+          </div>
+        )}
+      </div>
+      <p className="mt-2 t-small text-muted">
+        Ranked on weekly streaks, workouts completed, and plan adherence. Lift weights stay off by default.
+      </p>
+    </section>
   )
 }

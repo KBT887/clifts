@@ -5,6 +5,7 @@ import { MUSCLES, type MuscleId } from '../data/muscles'
 import { cleanProgressionRules, withLiftRule } from '../lib/progressionRules'
 import { listLifts } from './liftReads'
 import { db, type EquipmentKind, type Exercise, type LoadMode, type ProgressionCategory, type TrackingMode } from './schema'
+import { enqueueRoutineUpsertInTx } from './syncQueue'
 
 export { listLifts }
 
@@ -127,7 +128,19 @@ export async function updateCustomLift(id: string, patch: Partial<CustomLiftInpu
   }
   const lift = build(id, merged)
   await validate(lift)
-  await db.exercises.put(lift)
+  await db.transaction('rw', [db.exercises, db.routines, db.settings, db.syncOutbox, db.syncState], async () => {
+    await db.exercises.put(lift)
+    if (row.name !== lift.name || row.trackingMode !== lift.trackingMode) {
+      const affected = (await db.routines.toArray()).filter((r) => !r.isTemplate && r.slots.some((s) => s.exerciseId === id))
+      if (affected.length > 0) {
+        const allEx = await db.exercises.toArray()
+        const exMap = new Map(allEx.map((e) => [e.id, e]))
+        for (const r of affected) {
+          await enqueueRoutineUpsertInTx(r, exMap)
+        }
+      }
+    }
+  })
   return lift
 }
 

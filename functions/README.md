@@ -47,19 +47,21 @@ Only files that export `onRequest*` become routes, so `api/feedback.test.ts` is 
 
 # Online Mode — Milestone 6a (`/api/m6/*`)
 
-Optional accounts, Founding Members (`#1`–`#10,000`), multi-device workout sync, invite-only mutual friends, and server-calculated consistency rankings (streaks, workouts completed, plan adherence — zero lift weights shared).
+Optional accounts with `@usernames`, Private/Public account privacy (Private default), Founding Members (`#1`–`#10,000`), multi-device workout & routine sync, directed follows, Crew Feed activity stream, and server-calculated consistency rankings (streaks, workouts completed, plan adherence — lift weights off by default).
 
 - **Schema:** `migrations/0001_m6_init.sql` (SQLite/D1 and PostgreSQL portable).
 - **Repository boundary:** `functions/lib/repo.ts` (`CrewRepository`) + `functions/lib/d1Repo.ts` (`D1CrewRepository`).
 - **Auth:** `functions/lib/auth.ts` (Web Crypto RS256 JWKS verification; rejects `none`/`HS256`, verifies `iss`, `sub`, `exp`, `nbf`, `aud`, `azp`, refreshes on `kid` rotation).
-- **Routes:**
-  - `GET / POST / PATCH / DELETE /api/m6/account`
-  - `GET / POST /api/m6/sync` (HMAC-signed keyset cursors + idempotency receipts)
-  - `POST /api/m6/invites` (7-day expiring Crockford base32 codes; salted SHA-256 hash stored only)
-  - `GET / POST /api/m6/friends` (mutual invite redeem, recipient-only accept, remove, atomic block, unblock requiring fresh consent)
-  - `GET /api/m6/rankings` (consistency metrics computed strictly from `workouts.finished_at` + schedule metadata; never reads `private_json`)
+- **Routes (all responses send `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex`):**
+  - `GET / POST / PATCH / DELETE /api/m6/account` (incl. `?checkUsername=` live availability, CAS `expectedPrivacyVersion`, 30-day rename cooldown, 90-day handle quarantine, `audience_epoch` revocation on Public → Private)
+  - `GET / POST /api/m6/sync` (discriminated workout + routine batch sync, HMAC-signed keyset cursors with `410 CURSOR_EXPIRED`, idempotency receipts)
+  - `GET /api/m6/search?q=` (authenticated covering-index `@username` search: Public prefix `>= 3` chars, Private exact full handle stub only, 30/min rate limit)
+  - `GET /api/m6/profiles/:username` (single atomic batch ACL profile projection: Public full, Private approved full, Private unauthorized strict stub, blocked/deleted concealed `404`, optional `?preview=other`)
+  - `GET / POST /api/m6/follows` (`following | followers | incoming | outgoing | blocked` + idempotent `follow | approve | decline | unfollow | removeFollower | block | unblock | report`)
+  - `GET /api/m6/rankings` (precomputed `user_consistency` for self + actively followed accounts, top 20 + self, `Mutual` tag; never reads `private_json`)
+  - `GET /api/m6/feed` (M6a text-only allowlisted recent workout stream for self + actively followed accounts; day-only dates, zero photos/comments until M6b)
 - **Required staging/prod bindings (do not provision until M6a passes local review):**
   - `CLIFTS_DB` (D1 database binding with `migrations/0001_m6_init.sql` applied)
   - `CLERK_ISSUER` (variable: Clerk Frontend API issuer URL)
-  - `CURSOR_SECRET`, `INVITE_PEPPER`, `CLERK_SECRET_KEY` (secrets via `wrangler pages secret put`)
+  - `CURSOR_SECRET`, `HANDLE_SECRET`, `CLERK_SECRET_KEY` (secrets via `wrangler pages secret put`)
 - **Local tests:** `npx vitest run test/functions` (real Node 24 `node:sqlite` with `PRAGMA foreign_keys = ON` + real Web Crypto RS256 JWKS) and `npx playwright test e2e/m6a-online.e2e.ts`.

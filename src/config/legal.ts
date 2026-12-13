@@ -42,7 +42,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         heading: 'Your data',
         body: [
           'By default, everything you log stays on your device. You are responsible for keeping backups. Clearing your browser data or deleting the app can erase your local log.',
-          'Optional accounts and cloud sync (Online Mode) are strictly opt-in. Offline logging stays free forever. Founding Member spots (#1 to #10,000, assigned in order by our server counter and never reissued after deletion) include lifetime cloud sync and friend consistency rankings.',
+          'Optional accounts and cloud sync (Online Mode) are strictly opt-in. Offline logging stays free forever. Founding Member spots (#1 to #10,000, assigned in order by our server counter and never reissued after deletion) include lifetime cloud sync and access to the Crew Feed and consistency rankings.',
         ],
       },
       {
@@ -99,19 +99,21 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         ],
       },
       {
-        heading: 'Optional account, cloud sync and rankings (draft for M6a)',
+        heading: 'Optional account, @usernames, cloud sync and Crew Feed (draft for M6a)',
         body: [
-          'Accounts and cloud sync are completely optional and off by default. Turning on cloud sync requires a separate opt-in checkbox.',
+          'Accounts and cloud sync are completely optional and off by default. Turning on cloud sync requires a separate opt-in checkbox. New accounts default to Private.',
           'Sign-in is handled by Clerk (US-hosted identity processing; subject to foreign lawful access requests). Clerk scripts are loaded only when you choose to sign in or keep an active account.',
-          'When cloud sync is turned on, your display name, membership number, invite-only mutual friend connections, workout completion timestamps, and private workout log snapshots are stored in Cloudflare D1 so you can sync across devices.',
-          'Consistency rankings compare only weekly streaks, workout counts, and plan adherence with mutual friends you explicitly approve. Your lift weights, set logs, body measurements, and progress photos are never shared with friends. Progress photos always remain on this device only.',
+          'When cloud sync is turned on, your @username, display name, membership number, follow relationships, workout routines, workout completion summaries (day only, never clock time, notes, or gym names), and private workout log snapshots are stored in Cloudflare D1 so you can sync across devices.',
+          'Private accounts appear in search only on an exact full @username match and show zero routine or workout data until you approve a follow request. Public accounts can be found and viewed only by signed-in C\' Lifts members (never indexed by search engines). Switching from Public to Private revokes followers who followed while you were Public.',
+          'Lift weights are hidden by default. If you turn on "Show lift weights", working weights appear on shared workout summaries; turning it off immediately erases those shared weight summaries. Body measurements and progress photos always remain on this device only.',
+          'You can block or report any account from their profile or the Feed > People menu. Blocking conceals both accounts from each other and severs follows in both directions.',
         ],
       },
       {
         heading: 'Deleting your data',
         body: [
           "Settings > Delete all data erases everything C' Lifts stored on this device. It cannot be undone, so export a backup first if you want one.",
-          'If you created an optional account, Settings > Account & sync > Delete account & cloud data permanently deletes your cloud workouts, friend connections, invite codes, and Clerk account. A one-way anonymized hash is kept in an erasure ledger so deleted member numbers are never reissued.',
+          'If you created an optional account, Settings > Account & sync > Delete account & cloud data permanently deletes your cloud workouts, routines, follows, and Clerk account. One-way anonymized hashes are kept in an erasure ledger and 90-day handle cooldown so deleted member numbers are never reissued and deleted handles cannot be immediately impersonated.',
         ],
       },
       {

@@ -46,7 +46,7 @@ export interface SetEdit {
  * session as first logged and are not recomputed from history edits.
  */
 export async function updateLoggedSet(id: string, edit: SetEdit): Promise<void> {
-  await db.transaction('rw', [db.sessions, db.loggedSets, db.settings, db.syncOutbox, db.syncState], async () => {
+  await db.transaction('rw', [db.sessions, db.loggedSets, db.exercises, db.settings, db.syncOutbox, db.syncState], async () => {
     const cur = await db.loggedSets.get(id)
     if (!cur) throw new Error('That set no longer exists.')
     const patch: Partial<LoggedSet> = {}
@@ -75,7 +75,7 @@ export async function updateLoggedSet(id: string, edit: SetEdit): Promise<void> 
 
 /** Deletes a set; a session left with no sets is deleted with it. */
 export async function deleteLoggedSet(id: string): Promise<void> {
-  await db.transaction('rw', [db.sessions, db.loggedSets, db.settings, db.syncOutbox, db.syncState], async () => {
+  await db.transaction('rw', [db.sessions, db.loggedSets, db.exercises, db.settings, db.syncOutbox, db.syncState], async () => {
     const cur = await db.loggedSets.get(id)
     if (!cur) return
     const session = await db.sessions.get(cur.sessionId)

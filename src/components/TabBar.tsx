@@ -33,9 +33,18 @@ const ICONS: Record<Tab, ReactNode> = {
   ),
 }
 
+const FEED_ICON: ReactNode = (
+  <g {...stroke}>
+    <path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20" />
+    <circle cx="10" cy="8.5" r="3.5" />
+    <path d="M21 20v-1.5a3.5 3.5 0 0 0-2.5-3.35" />
+    <path d="M15.5 5.2a3.5 3.5 0 0 1 0 6.6" />
+  </g>
+)
+
 export const TAB_LABELS: Record<Tab, string> = { workout: 'Workout', body: 'Body', progress: 'Progress', log: 'Log' }
 
-export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
+export function TabBar({ tab, onChange, showFeedTab = false }: { tab: Tab; onChange: (t: Tab) => void; showFeedTab?: boolean }) {
   // The tab whose icon settles: set by a tap on an inactive tab, cleared when it ends or the tab changes any other way.
   const [settled, setSettled] = useState<Tab | null>(null)
   if (settled !== null && settled !== tab) setSettled(null)
@@ -66,9 +75,9 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void
                     className={settled === t ? 'tab-settle' : undefined}
                     onAnimationEnd={() => setSettled(null)}
                   >
-                    {ICONS[t]}
+                    {t === 'log' && showFeedTab ? FEED_ICON : ICONS[t]}
                   </svg>
-                  {TAB_LABELS[t]}
+                  {t === 'log' && showFeedTab ? 'Feed' : TAB_LABELS[t]}
                 </button>
               </li>
             )

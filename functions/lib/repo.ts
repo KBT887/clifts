@@ -9,10 +9,22 @@ export type Page<T> = { items: T[]; next: Cursor | null }
 export type Receipt = { id: UUID; status: 200 | 201 | 202 | 204; replayed: boolean }
 export type Target = { kind: 'checkin' | 'comment'; id: UUID }
 
+export type Visibility = 'private' | 'public'
+export type FollowRelationship = 'none' | 'pending' | 'following' | 'self'
+export type FollowScope = 'following' | 'followers' | 'incoming' | 'outgoing' | 'blocked'
+export type AccountReportReason = 'offensive_handle' | 'impersonation' | 'harassment'
+
 export const FOUNDING_MEMBER_LIMIT = 10_000
 export const DEFAULT_TENANT_ID: UUID = '00000000-0000-4000-8000-000000000001'
 
-export type RepoErrorCode = 'NOT_FOUND' | 'CONFLICT' | 'FORBIDDEN' | 'VALIDATION' | 'RATE_LIMITED' | 'UNAVAILABLE'
+export type RepoErrorCode =
+  | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'FORBIDDEN'
+  | 'VALIDATION'
+  | 'RATE_LIMITED'
+  | 'CURSOR_EXPIRED'
+  | 'UNAVAILABLE'
 
 export class RepoError extends Error {
   readonly code: RepoErrorCode
@@ -32,26 +44,56 @@ export class RepoError extends Error {
               ? 400
               : code === 'RATE_LIMITED'
                 ? 429
-                : 503
+                : code === 'CURSOR_EXPIRED'
+                  ? 410
+                  : 503
   }
 }
 
+/** Owner-only account profile returned by GET/POST/PATCH /api/m6/account. Never serialized for other viewers. */
 export interface AccountProfile {
   userId: UUID
+  username: string
   displayName: string
   memberNumber: number
   isFoundingMember: boolean
+  visibility: Visibility
+  showWeightsPublic: boolean
+  usernameChangedAt: number | null
   cloudSyncOptInAt: number | null
+  profileSharingOptInAt: number | null
   plannedDaysPerWeek: number
   tzOffsetMin: number
+  privacyVersion: number
+  audienceEpoch: number
+  pendingIncomingCount: number
   createdAt: number
+}
+
+export interface EnrollAccountInput {
+  username: string
+  usernameHash: string
+  displayName: string
+  visibility?: Visibility
+  cloudSyncOptIn?: boolean
+  profileSharingOptIn?: boolean
+  showWeightsPublic?: boolean
+  plannedDaysPerWeek?: number
+  tzOffsetMin?: number
 }
 
 export interface AccountProfilePatch {
   displayName?: string
+  username?: string
+  newUsernameHash?: string
+  oldUsernameHash?: string
+  visibility?: Visibility
+  showWeightsPublic?: boolean
   cloudSyncOptIn?: boolean
+  profileSharingOptIn?: boolean
   plannedDaysPerWeek?: number
   tzOffsetMin?: number
+  expectedPrivacyVersion?: number
 }
 
 export interface Workout {
@@ -63,55 +105,153 @@ export interface Workout {
   deletedAt: number | null
 }
 
+export interface SharedExerciseSummary {
+  name: string
+  setsCount: number
+  topWeightKg?: number | null
+}
+
+export interface WorkoutSummaryInput {
+  dayIso: string // YYYY-MM-DD (day only, never clock time)
+  routineName: string
+  durationMin: number
+  setsCount: number
+  prCount: number
+  exercises: SharedExerciseSummary[]
+  weightsKg?: number[] | null
+}
+
 export interface WorkoutSyncInput {
   id: UUID
   revision: number
   finishedAt: number
   privateJson: string | null
+  summary?: WorkoutSummaryInput | null
   deleted?: boolean
 }
 
-export interface FriendSummary {
-  userId: UUID
-  displayName: string
-  memberNumber: number
-  isFoundingMember: boolean
-  sinceMs: number
+export interface SharedRoutineSlot {
+  exerciseName: string
+  exerciseId?: string | null
+  targetSets: number
+  repMin: number
+  repMax: number
+  trackingMode?: 'reps' | 'seconds'
+  restSeconds?: number
 }
 
-export interface FriendRequestSummary {
-  userId: UUID
-  displayName: string
-  memberNumber: number
-  isFoundingMember: boolean
-  requestedAt: number
+export interface RoutineSyncInput {
+  id: UUID
+  revision: number
+  name: string
+  slots: SharedRoutineSlot[]
+  deleted?: boolean
 }
 
-export interface BlockedSummary {
-  userId: UUID
-  displayName: string
-  blockedAt: number
+export interface SharedRoutineView {
+  id: UUID
+  name: string
+  slots: SharedRoutineSlot[]
+  updatedAt: number
 }
 
-export interface FriendList {
-  friends: FriendSummary[]
-  incoming: FriendRequestSummary[]
-  outgoing: FriendRequestSummary[]
-  blocked: BlockedSummary[]
+export interface SharedWorkoutView {
+  id: UUID
+  dayIso: string
+  routineName: string
+  durationMin: number
+  setsCount: number
+  prCount: number
+  exercises: SharedExerciseSummary[]
+  weightsKg: number[] | null
 }
 
-export interface RankingEntry {
-  userId: UUID
+export interface CrewActivityItem extends SharedWorkoutView {
+  username: string
   displayName: string
   memberNumber: number
   isFoundingMember: boolean
   isSelf: boolean
+  isMutual: boolean
+}
+
+export interface ConsistencyMetrics {
   streakWeeks: number
   adherencePct: number
   workouts28d: number
   workoutsTotal: number
   thisWeekWorkouts: number
   weeklyTarget: number
+}
+
+export type SearchResult =
+  | {
+      username: string
+      visibility: 'public'
+      displayName: string
+      memberNumber: number
+      isFoundingMember: boolean
+      relationship: Exclude<FollowRelationship, 'self'>
+    }
+  | {
+      username: string
+      visibility: 'private'
+      relationship: Exclude<FollowRelationship, 'self'>
+    }
+
+export type ProfileView =
+  | {
+      kind: 'private'
+      username: string
+      relationship: 'none' | 'pending'
+      edgeId: UUID | null
+    }
+  | {
+      kind: 'shared'
+      username: string
+      displayName: string
+      memberNumber: number
+      isFoundingMember: boolean
+      visibility: Visibility
+      relationship: FollowRelationship
+      isMutual: boolean
+      edgeId: UUID | null
+      showWeightsPublic: boolean
+      consistency: ConsistencyMetrics | null
+      routines: SharedRoutineView[]
+      recentWorkouts: SharedWorkoutView[]
+    }
+
+export interface FollowSummaryItem {
+  edgeId: UUID
+  username: string
+  displayName: string | null
+  memberNumber: number | null
+  isFoundingMember: boolean
+  visibility: Visibility
+  isMutual: boolean
+  updatedAt: number
+}
+
+export interface BlockedUserItem {
+  blockId: UUID
+  username: string
+  blockedAt: number
+}
+
+export type FollowInstruction =
+  | { action: 'follow'; username: string }
+  | { action: 'approve' | 'decline' | 'unfollow' | 'removeFollower'; edgeId: UUID }
+  | { action: 'block'; username: string }
+  | { action: 'unblock'; blockId: UUID }
+
+export interface RankingEntry extends ConsistencyMetrics {
+  username: string
+  displayName: string
+  memberNumber: number
+  isFoundingMember: boolean
+  isSelf: boolean
+  isMutual: boolean
 }
 
 export interface ConsistencyRankings {
@@ -144,36 +284,35 @@ export type Comment = {
   likesCount: number
 }
 
-export type FriendshipInstruction =
-  | { action: 'redeem'; codeHash: string }
-  | { action: 'accept' | 'remove' | 'block' | 'unblock'; otherId: UUID }
-
 export interface CrewRepository {
-  // --- M6a: Accounts, Founding #1-#10,000, Multi-Device Cloud Sync, Mutual Friends & Consistency Rankings ---
-  enroll(
-    tenantId: UUID,
-    issuer: string,
-    subject: string,
-    name: string,
-    opts?: { cloudSyncOptIn?: boolean; plannedDaysPerWeek?: number; tzOffsetMin?: number },
-  ): Promise<AccountProfile>
+  // --- M6a: Accounts, @Usernames, Founding #1-#10,000, Private/Public Follows, Sync, Profiles & Consistency ---
+  checkUsernameAvailable(tenantId: UUID, usernameLower: string, usernameHash: string, nowMs?: number): Promise<boolean>
+  enroll(tenantId: UUID, issuer: string, subject: string, input: EnrollAccountInput): Promise<AccountProfile>
   findUserByIdentity(tenantId: UUID, issuer: string, subject: string): Promise<AccountProfile | null>
   getProfile(v: Viewer): Promise<AccountProfile | null>
   updateProfile(v: Viewer, patch: AccountProfilePatch): Promise<AccountProfile>
-  deleteAccount(v: Viewer, subjectHash: string, nowMs?: number): Promise<{ deleted: boolean; memberNumber: number | null }>
+  deleteAccount(
+    v: Viewer,
+    subjectHash: string,
+    usernameHash: string,
+    nowMs?: number,
+  ): Promise<{ deleted: boolean; memberNumber: number | null }>
 
   sync(m: Mutation, change: WorkoutSyncInput): Promise<Receipt>
+  syncRoutine(m: Mutation, input: RoutineSyncInput): Promise<Receipt>
   changes(v: Viewer, after: Cursor | null, limit?: number): Promise<Page<Workout>>
 
-  createInvite(
-    v: Viewer,
-    input: { id: UUID; codeHash: string; expiresAt: number; maxUses: number },
-  ): Promise<{ id: UUID; expiresAt: number; usesLeft: number }>
-  friendship(m: Mutation, instruction: FriendshipInstruction): Promise<Receipt>
-  listFriends(v: Viewer): Promise<FriendList>
-  rankings(v: Viewer, nowMs?: number): Promise<ConsistencyRankings>
+  searchUsers(v: Viewer, prefixLower: string): Promise<SearchResult[]>
+  viewProfile(v: Viewer, usernameLower: string, asOther?: boolean): Promise<ProfileView | null>
+  follow(m: Mutation, instruction: FollowInstruction): Promise<Receipt>
+  listFollows(v: Viewer, scope: Exclude<FollowScope, 'blocked'>, before: Cursor | null, limit?: number): Promise<Page<FollowSummaryItem>>
+  listBlocked(v: Viewer): Promise<BlockedUserItem[]>
+  reportAccount(m: Mutation, usernameLower: string, reasonCode: AccountReportReason): Promise<Receipt>
 
-  // --- M6b: Private Crew Feed, 1-Level Comments & Private R2 Media (contract ready, endpoints ship in M6b) ---
+  rankings(v: Viewer, nowMs?: number): Promise<ConsistencyRankings>
+  crewActivity(v: Viewer, limit?: number): Promise<CrewActivityItem[]>
+
+  // --- M6b: Private Crew Feed Photos & 1-Level Comments (strict mutual ACLs; writes stay locked until lawyer review) ---
   feed(v: Viewer, before: Cursor | null): Promise<Page<Card>>
   checkIn(m: Mutation, input: { workoutId: UUID; caption: string; showWeights: boolean; uploadId?: UUID }): Promise<Receipt>
   comments(v: Viewer, postId: UUID, parentId: UUID | null, before: Cursor | null): Promise<Page<Comment>>
@@ -190,11 +329,6 @@ export function isValidUuid(raw: unknown): raw is UUID {
   return typeof raw === 'string' && UUID_RE.test(raw)
 }
 
-export function cleanDisplayName(raw: unknown): string {
-  if (typeof raw !== 'string') return ''
-  return raw.replace(/\s+/g, ' ').trim().slice(0, 30)
-}
-
 export function clampPlannedDays(raw: unknown, fallback = 1): number {
   const n = typeof raw === 'number' && Number.isInteger(raw) ? raw : fallback
   return Math.min(7, Math.max(1, n))
@@ -205,10 +339,6 @@ export function clampTzOffsetMin(raw: unknown, fallback = 0): number {
   return Math.min(840, Math.max(-840, n))
 }
 
-export function orderedPair(a: UUID, b: UUID): [UUID, UUID] {
-  return a < b ? [a, b] : [b, a]
-}
-
 const WEEK_MS = 7 * 86_400_000
 const DAY_MS = 86_400_000
 
@@ -217,15 +347,6 @@ export function localWeekStartMs(utcMs: number, tzOffsetMin: number): number {
   const shifted = new Date(utcMs + tzOffsetMin * 60_000)
   const dayIdx = (shifted.getUTCDay() + 6) % 7 // 0 = Mon ... 6 = Sun
   return Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() - dayIdx)
-}
-
-export interface ConsistencyMetrics {
-  streakWeeks: number
-  adherencePct: number
-  workouts28d: number
-  workoutsTotal: number
-  thisWeekWorkouts: number
-  weeklyTarget: number
 }
 
 /**

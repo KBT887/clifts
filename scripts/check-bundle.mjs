@@ -2,13 +2,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { BUDGETS, ENTRY_ALLOWLIST, FORBIDDEN_ENTRY_MODULES, FORBIDDEN_PRECACHE } from './entry-rules.mjs'
+import { BUDGETS, ENTRY_ALLOWLIST, FORBIDDEN_ENTRY_MODULES, FORBIDDEN_ENTRY_PREFIXES, FORBIDDEN_PRECACHE } from './entry-rules.mjs'
 
 export function checkBundle({
   cwd = process.cwd(),
   updateAllowlist = false,
   budgets = BUDGETS,
   forbiddenModules = FORBIDDEN_ENTRY_MODULES,
+  forbiddenPrefixes = FORBIDDEN_ENTRY_PREFIXES,
   forbiddenPrecache = FORBIDDEN_PRECACHE,
   allowlistPath = ENTRY_ALLOWLIST,
 } = {}) {
@@ -40,7 +41,9 @@ export function checkBundle({
     failures.push(`CSS ${cssKb.toFixed(2)} kB gzip > ${budgets.entryCssGzipKb} kB`)
   }
 
-  const forbiddenHits = graph.modules.filter((m) => forbiddenModules.includes(m))
+  const forbiddenHits = graph.modules.filter(
+    (m) => forbiddenModules.includes(m) || forbiddenPrefixes.some((p) => m.startsWith(p)),
+  )
   if (forbiddenHits.length > 0) {
     failures.push(`forbidden modules in entry: ${forbiddenHits.join(', ')} (find importer with: npm test -- entry-graph)`)
   }

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { walkEntryGraph } from './entry-graph.mjs'
-import { FORBIDDEN_ENTRY_MODULES } from './entry-rules.mjs'
+import { FORBIDDEN_ENTRY_MODULES, FORBIDDEN_ENTRY_PREFIXES } from './entry-rules.mjs'
 
 describe('entry static import graph', () => {
   it('keeps write engines, full catalogs, legal prose and the db barrel out of the cold entry', () => {
-    const hits = walkEntryGraph().filter((node) => FORBIDDEN_ENTRY_MODULES.includes(node.file))
+    const hits = walkEntryGraph().filter(
+      (node) => FORBIDDEN_ENTRY_MODULES.includes(node.file) || FORBIDDEN_ENTRY_PREFIXES.some((p) => node.file.startsWith(p)),
+    )
     expect(hits).toEqual([])
   })
 
