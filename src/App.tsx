@@ -33,6 +33,7 @@ const loadSettings = () => import('./components/SettingsSheet').then((m) => ({ d
 const SettingsSheet = lazy(loadSettings)
 const PostWorkout = lazy(() => import('./components/PostWorkout'))
 const DailyCoachCheckin = lazy(() => import('./screens/daily/DailyCoachCheckin').then((m) => ({ default: m.DailyCoachCheckin })))
+const PullToRefresh = lazy(() => import('./components/UpdateBanner').then((m) => ({ default: m.PullToRefresh })))
 
 const legalFromHash = (): LegalSlug | null => {
   const m = location.hash.match(/^#\/(terms|privacy|medical)$/)
@@ -68,6 +69,8 @@ export default function App() {
   const [dailyCheckin, setDailyCheckin] = useState<{ open: boolean; date: Date } | null>(null)
   const pending = useRef<(() => void) | null>(null)
   const hashNavigated = useRef(false)
+  const mainRef = useRef<HTMLElement>(null)
+  const shellRef = useRef<HTMLDivElement>(null)
   const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
   const activeSession = useLive(() => safeRead<ActiveSession | undefined>(() => getActiveSession(), undefined), [])
   const activeLoggedCount = activeSession ? activeSession.draftSets.filter((s) => s.completed).length : 0
@@ -287,12 +290,20 @@ export default function App() {
     setLegal(null)
   }
 
+  const pullRefreshDisabled = Boolean(
+    liveOpen || panel || legal !== null || settingsOpen || gateOpen || afterFinish || dailyCheckin?.open,
+  )
+
   // Hold the canvas blank until stored settings load so Today never flashes ahead of the first-open intro.
   if (!loaded) return <div className="h-dvh bg-canvas" aria-busy="true" />
 
   return (
-    <div className="mx-auto flex h-dvh max-w-[520px] flex-col">
-      <main className="flex-1 overflow-y-auto overscroll-contain pt-[env(safe-area-inset-top)]">
+    <div className="relative mx-auto h-dvh max-w-[520px] overflow-hidden">
+      <Suspense fallback={null}>
+        <PullToRefresh scrollRef={mainRef} shellRef={shellRef} disabled={pullRefreshDisabled} />
+      </Suspense>
+      <div ref={shellRef} className="ptr-shell flex h-full flex-col">
+        <main ref={mainRef} className="flex-1 overflow-y-auto overscroll-contain pt-[env(safe-area-inset-top)]">
         {tab === 'workout' ? (
           <Today
             settings={settings}
@@ -317,16 +328,17 @@ export default function App() {
         ) : (
           <Suspense fallback={null}>{tab === 'progress' ? <Progress /> : <Log requireLegal={requireLegal} />}</Suspense>
         )}
-      </main>
+        </main>
 
-      {tab === 'workout' && (
-        <div className="px-6 pt-2 pb-1.5">
-          <Button onClick={() => requireLegal(openLive)}>
-            {activeLoggedCount > 0 ? 'Resume workout' : 'Start workout'}
-          </Button>
-        </div>
-      )}
-      <TabBar tab={tab} onChange={setTab} />
+        {tab === 'workout' && (
+          <div className="px-6 pt-2 pb-1.5">
+            <Button onClick={() => requireLegal(openLive)}>
+              {activeLoggedCount > 0 ? 'Resume workout' : 'Start workout'}
+            </Button>
+          </div>
+        )}
+        <TabBar tab={tab} onChange={setTab} />
+      </div>
 
       {settingsMounted && (
         <Suspense fallback={null}>
