@@ -1,10 +1,12 @@
-import { COACH_NAMES, type CoachSex, type CoachStyle } from '../../lib/coach'
+import { COACH_NAMES, type CoachSex, type CoachStyle, type TimeOfDay } from '../../lib/coach'
 
 export interface DailyCoachCopyInput {
   sex: CoachSex
   style: CoachStyle
   firstName: string
-  /** Integer local day counter for deterministic returning-day phrasing variety. */
+  /** Local time-of-day period derived from the user's device timezone. */
+  timeOfDay: TimeOfDay
+  /** Integer local day counter for deterministic phrasing variety. */
   dayNumber: number
   /** Full weekday name, e.g. 'Monday'. */
   dayName: string
@@ -30,30 +32,61 @@ export interface DailyCoachCopy {
   disclosure: string
 }
 
+const TIME_BADGE_LABEL: Record<TimeOfDay, string> = {
+  morning: 'Morning check-in',
+  afternoon: 'Afternoon check-in',
+  evening: 'Evening check-in',
+  night: 'Late-night check-in',
+}
+
+const TIME_SHORT_LABEL: Record<TimeOfDay, string> = {
+  morning: 'Morning',
+  afternoon: 'Afternoon',
+  evening: 'Evening',
+  night: 'Night',
+}
+
+function salutationLine(timeOfDay: TimeOfDay, firstName: string, isRestDay: boolean): string {
+  if (timeOfDay === 'morning') return firstName ? `Good morning, ${firstName}.` : 'Good morning.'
+  if (timeOfDay === 'afternoon') return firstName ? `Good afternoon, ${firstName}.` : 'Good afternoon.'
+  if (timeOfDay === 'evening') return firstName ? `Good evening, ${firstName}.` : 'Good evening.'
+  if (isRestDay) return firstName ? `Rest up tonight, ${firstName}.` : 'Rest up tonight.'
+  return firstName ? `Late session, ${firstName}?` : 'Late session?'
+}
+
 /**
- * Returning-day check-in copy for Theo & Tess (Day 2+ only).
- * Grounded, warm, encouraging; never re-introduces the coach, zero exclamation marks, zero emojis, zero hype.
+ * Time-of-day coach check-in copy for Theo & Tess.
+ * Uses the user's local timezone (morning / afternoon / evening / night), stays grounded and encouraging,
+ * never re-introduces the coach, zero exclamation marks, zero emojis, zero hype.
  */
 export function dailyCoachCopy(input: DailyCoachCopyInput): DailyCoachCopy {
-  const { sex, style, firstName, dayNumber, dayName, routineName, liftCount = 0, totalSets = 0, isEasyWeek = false, nextName, nextDay } = input
+  const {
+    sex,
+    style,
+    firstName,
+    timeOfDay,
+    dayNumber,
+    dayName,
+    routineName,
+    liftCount = 0,
+    totalSets = 0,
+    isEasyWeek = false,
+    nextName,
+    nextDay,
+  } = input
   const speaker = COACH_NAMES[sex]
   const disclosure = `${speaker} is an invented coach with scripted tips.`
-  const variant = ((dayNumber % 3) + 3) % 3
 
   if (!routineName) {
-    const restVariant = ((dayNumber % 2) + 2) % 2
-    const greetingTop =
-      restVariant === 0
-        ? firstName
-          ? `Rest day, ${firstName}.`
-          : 'Rest day.'
-        : firstName
-          ? `Take today easy, ${firstName}.`
-          : 'Take today easy.'
+    const greetingTop = salutationLine(timeOfDay, firstName, true)
     const greetingBottom =
-      restVariant === 0
-        ? 'Good work this week.'
-        : 'Recovery builds strength.'
+      timeOfDay === 'morning'
+        ? 'Rest day today.'
+        : timeOfDay === 'afternoon'
+          ? 'Take today easy.'
+          : timeOfDay === 'evening'
+            ? 'Recovery builds strength.'
+            : 'Good work this week.'
 
     const nextTheo = nextName && nextDay ? ` Next up: ${nextName} on ${nextDay}.` : ''
     const nextTess = nextName && nextDay ? ` ${nextName} is next on ${nextDay}.` : ''
@@ -75,7 +108,7 @@ export function dailyCoachCopy(input: DailyCoachCopyInput): DailyCoachCopy {
     }
 
     return {
-      badge: 'Rest day check-in',
+      badge: `Rest day · ${TIME_SHORT_LABEL[timeOfDay]}`,
       speaker,
       eyebrow: `${dayName} · Recovery day`,
       greetingTop,
@@ -87,18 +120,14 @@ export function dailyCoachCopy(input: DailyCoachCopyInput): DailyCoachCopy {
     }
   }
 
-  let greetingTop: string
-  let greetingBottom: string
-  if (variant === 0) {
-    greetingTop = firstName ? `Ready for ${routineName},` : 'Are you ready for'
-    greetingBottom = firstName ? `${firstName}?` : `${routineName}?`
-  } else if (variant === 1) {
-    greetingTop = firstName ? `Good to see you, ${firstName}.` : 'Good to see you back.'
-    greetingBottom = 'Are you ready for your next workout?'
-  } else {
-    greetingTop = firstName ? `${firstName}, ${routineName} is up.` : `${routineName} is up.`
-    greetingBottom = 'Ready for your next workout?'
-  }
+  const greetingTop = salutationLine(timeOfDay, firstName, false)
+  const variant = ((dayNumber % 2) + 2) % 2
+  const greetingBottom =
+    timeOfDay === 'night'
+      ? `${routineName} is ready.`
+      : variant === 0
+        ? `Ready for ${routineName}?`
+        : 'Ready for your next workout?'
 
   const liftWord = liftCount === 1 ? 'lift' : 'lifts'
   const setWord = totalSets === 1 ? 'set' : 'sets'
@@ -138,7 +167,7 @@ export function dailyCoachCopy(input: DailyCoachCopyInput): DailyCoachCopy {
   }
 
   return {
-    badge: isEasyWeek ? 'Easy week check-in' : "Today's check-in",
+    badge: isEasyWeek ? `Easy week · ${TIME_SHORT_LABEL[timeOfDay]}` : TIME_BADGE_LABEL[timeOfDay],
     speaker,
     eyebrow: isEasyWeek ? `${dayName} · Easy week` : `${dayName} · ${routineName}`,
     greetingTop,
