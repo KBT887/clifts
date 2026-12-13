@@ -9,7 +9,13 @@ import { Button } from './components/Button'
 import type { RequireLegal } from './components/Legal'
 import { TabBar, type Tab } from './components/TabBar'
 import { LEGAL_VERSION, type LegalSlug } from './config/legalVersion'
-import { localGreetingSlot, readLastCoachGreetingSlot, shouldShowDailyCoachCheckin, writeLastCoachGreetingSlot } from './lib/coach'
+import {
+  localGreetingSlot,
+  readLastCoachGreetingSlot,
+  shouldPlayLaunchLogo,
+  shouldShowDailyCoachCheckin,
+  writeLastCoachGreetingSlot,
+} from './lib/coach'
 import { resolveCoachStyle } from './lib/coachStyle'
 import { applyTheme, followSystemTheme } from './lib/theme'
 import { dayIndex } from './lib/week'
@@ -66,7 +72,7 @@ export default function App() {
     return initial ? { [initial]: true } : {}
   })
   const [firstOpen, setFirstOpen] = useState(false)
-  const [dailyCheckin, setDailyCheckin] = useState<{ open: boolean; date: Date } | null>(null)
+  const [dailyCheckin, setDailyCheckin] = useState<{ open: boolean; date: Date; launchIntro: boolean } | null>(null)
   const pending = useRef<(() => void) | null>(null)
   const hashNavigated = useRef(false)
   const mainRef = useRef<HTMLElement>(null)
@@ -126,13 +132,15 @@ export default function App() {
     activeLogged: number,
     hasOverlay: boolean,
     isFirst: boolean,
+    isFreshBoot = false,
   ) => {
     const now = new Date()
     const currentSlot = localGreetingSlot(now)
+    const lastGreetingSlot = readLastCoachGreetingSlot()
     if (
       !shouldShowDailyCoachCheckin({
         currentSlot,
-        lastGreetingSlot: readLastCoachGreetingSlot(),
+        lastGreetingSlot,
         hasPlan,
         showCoach: s.showCoach !== false,
         firstOpen: isFirst,
@@ -143,7 +151,7 @@ export default function App() {
       return
     }
     writeLastCoachGreetingSlot(currentSlot)
-    setDailyCheckin({ open: true, date: now })
+    setDailyCheckin({ open: true, date: now, launchIntro: shouldPlayLaunchLogo(isFreshBoot, lastGreetingSlot) })
   }
 
   useEffect(() => {
@@ -167,7 +175,7 @@ export default function App() {
         return
       }
       const activeLogged = active ? active.draftSets.filter((d) => d.completed).length : 0
-      openDailyCheckinIfDue(s, rs.length > 0, activeLogged, hasDeepLink, false)
+      openDailyCheckinIfDue(s, rs.length > 0, activeLogged, hasDeepLink, false, true)
     })
     const onHash = () => {
       hashNavigated.current = true
@@ -401,6 +409,7 @@ export default function App() {
           <DailyCoachCheckin
             open={dailyCheckin.open}
             date={dailyCheckin.date}
+            launchIntro={dailyCheckin.launchIntro}
             coachChoice={coachChoice}
             coachStyle={resolveCoachStyle(settings)}
             firstName={(settings.firstName ?? '').trim()}

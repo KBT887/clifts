@@ -90,6 +90,11 @@ export function shouldShowDailyCoachCheckin(input: DailyCoachGateInput): boolean
   return input.lastGreetingSlot !== input.currentSlot
 }
 
+/** Play the C' Lifts logo-to-greeting launch blend on a fresh app start (sessionStorage cleared on quit). */
+export function shouldPlayLaunchLogo(isFreshBoot: boolean, lastGreetingSlot: string | null): boolean {
+  return isFreshBoot && lastGreetingSlot === null
+}
+
 export const COACH_CHOICE_OPTIONS: readonly [CoachChoice, string][] = [
   ['female', 'Tess'],
   ['both', 'Both'],

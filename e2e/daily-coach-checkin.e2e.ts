@@ -102,21 +102,39 @@ test('Quit/relaunch greets for local time of day (morning -> afternoon -> evenin
   await expect(page.getByTestId('today-coach')).toBeVisible()
   await expect(page.getByTestId('daily-coach-checkin')).toHaveCount(0)
 
-  // Quitting the app and coming back in (fresh launch clears sessionStorage) -> Theo greets for local Morning!
+  // Quitting the app and coming back in (fresh launch clears sessionStorage) -> starts from C' Lifts logo, blends away into Theo's Morning greeting!
   await page.evaluate(() => sessionStorage.clear())
   await page.reload()
   const checkinDialog = page.getByRole('dialog', { name: 'Daily check-in' })
+  const logoSplash = checkinDialog.getByTestId('launch-logo-splash')
+  await expect(logoSplash).toBeVisible()
+  await expect(logoSplash).toContainText("C' Lifts")
   const checkin = checkinDialog.getByTestId('daily-coach-checkin')
+  await expect(logoSplash).toHaveCount(0, { timeout: 3000 })
+  await expect(checkin).toHaveAttribute('data-launch', 'done')
   await expect(checkin).toBeVisible()
   await expect(checkin).toContainText('Morning check-in')
   await expect(checkin.getByTestId('daily-checkin-heading')).toContainText('Good morning, Kelvin.')
   await checkin.getByRole('button', { name: "See today's workout" }).click()
   await expect(checkin).toBeHidden()
 
-  // Same day Afternoon (14:30) -> new time-of-day window greets "Good afternoon, Kelvin."!
+  // Quitting a SECOND time and opening fresh plays the logo intro again, and tapping the splash blends right into the greeting.
+  await page.evaluate(() => sessionStorage.clear())
+  await page.reload()
+  await expect(logoSplash).toBeVisible()
+  await logoSplash.click()
+  await expect(logoSplash).toHaveCount(0, { timeout: 2000 })
+  await expect(checkin).toHaveAttribute('data-launch', 'done')
+  await expect(checkin.getByTestId('daily-checkin-heading')).toContainText('Good morning, Kelvin.')
+  await checkin.getByRole('button', { name: "See today's workout" }).click()
+  await expect(checkin).toBeHidden()
+
+  // Same day Afternoon (14:30, in-session reload without quitting) -> opens Afternoon greeting directly (no cold-boot logo splash).
   await page.clock.setFixedTime(new Date('2026-12-14T14:30:00'))
   await page.reload()
   await expect(checkin).toBeVisible()
+  await expect(logoSplash).toHaveCount(0)
+  await expect(checkin).toHaveAttribute('data-launch', 'done')
   await expect(checkin).toContainText('Afternoon check-in')
   await expect(checkin.getByTestId('daily-checkin-heading')).toContainText('Good afternoon, Kelvin.')
   await checkin.getByRole('button', { name: "See today's workout" }).click()
