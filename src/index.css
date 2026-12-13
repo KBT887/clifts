@@ -7,6 +7,7 @@
   color-scheme: dark;
   /* Rubber floor */
   --bg-canvas: #1c1d1f;
+  --canvas-bottom: #18191b;
   --canvas-bg: radial-gradient(120% 55% at 50% 0%, rgb(255 255 255 / 0.05) 0%, transparent 55%), linear-gradient(180deg, #1f2124 0%, #18191b 100%);
   --grain-opacity: 0.035;
   --grain-blend: overlay;
@@ -67,6 +68,7 @@
   color-scheme: light;
   /* Concrete */
   --bg-canvas: #e3e4e1;
+  --canvas-bottom: #dcded9;
   --canvas-bg: radial-gradient(120% 55% at 50% 0%, rgb(255 255 255 / 0.45) 0%, transparent 55%), linear-gradient(180deg, #e7e8e5 0%, #dcded9 100%);
   --grain-opacity: 0.025;
   --grain-blend: multiply;
@@ -123,6 +125,9 @@
 }
 
 :root {
+  /* Full visible viewport: tracks collapsing URL bar in browser tabs, switches to 100vh in installed standalone PWAs
+     to fix the iOS WebKit bug where 100dvh stops one status-bar height short on iPhone 16 Pro Max. */
+  --app-h: 100dvh;
   /* Plates, both modes. The only colour in the app. */
   --plate-red: #d7262e;
   --plate-blue: #1f5fbf;
@@ -132,6 +137,15 @@
   /* shortcut: plate/change has no hex in the spec, this mid grey matches the mockup; replace with the Figma value when set. */
   --plate-change: #8e9298;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  :root {
+    --app-h: 100vh;
+  }
+  html,
+  body {
+    height: 100vh;
+  }
 }
 
 @theme inline {
@@ -188,11 +202,12 @@
 
 @layer base {
   html {
-    min-height: 100%;
+    height: 100%;
+    min-height: var(--app-h);
     overscroll-behavior-y: none;
-    background-color: var(--bg-canvas);
+    background-color: var(--canvas-bottom);
     background-image: var(--canvas-bg);
-    background-attachment: fixed;
+    background-repeat: no-repeat;
     color: var(--text-ink);
     font-family: var(--font-sans);
     font-stretch: 100%;
@@ -202,7 +217,9 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    min-height: 100%;
+    height: 100%;
+    min-height: var(--app-h);
+    margin: 0;
     font-size: 15px;
     line-height: 22px;
   }
@@ -221,6 +238,7 @@
   #root {
     position: relative;
     z-index: 1;
+    min-height: var(--app-h);
   }
   input, button, select, textarea {
     font-variant-numeric: inherit;
@@ -416,7 +434,7 @@ dialog.sheet {
   margin: 0 auto;
   width: 100%;
   max-width: 520px;
-  max-height: calc(100dvh - 24px);
+  max-height: calc(var(--app-h) - 24px);
   padding: 0;
   border: 0;
   border-radius: 20px 20px 0 0;
@@ -458,7 +476,8 @@ dialog.sheet:not(.sheet-full) {
 dialog.sheet.sheet-full {
   inset: 0;
   max-height: none;
-  height: 100dvh;
+  height: var(--app-h);
+  min-height: 100%;
   border-radius: 0;
   background-color: var(--bg-canvas);
   background-image: var(--canvas-bg);

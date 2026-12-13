@@ -160,7 +160,7 @@ function ImportContent({ onDone }: { onDone: () => void }) {
   const skippedTotal = skippedRows ? skippedRows.cardio + skippedRows.noReps + skippedRows.restTimer + skippedRows.unreadable : 0
 
   return (
-    <div className="flex min-h-[calc(100dvh-120px)] flex-col">
+    <div className="flex min-h-[calc(var(--app-h)-120px)] flex-col">
       <div className="flex-1 pb-4">
         {step === 'pick' && (
           <>
