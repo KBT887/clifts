@@ -509,3 +509,53 @@ test('Check 12: newly wired Seated cable row and rebuilt Pec deck fly clips play
   await expect.poll(() => frame.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
   await expect.poll(() => frame.locator('video').evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true)
 })
+
+test('Check 13: 4 new Tess clips (curvy Cable glute kickback, Cable crunch, Leg extension, Standing calf raise) play cleanly', async ({ page }) => {
+  test.skip(!HAS_CLIPS, 'no local demo clips')
+  await openApp(page)
+  await page.getByRole('button', { name: 'Body', exact: true }).click()
+  await page.getByRole('button', { name: /^Glutes/ }).click()
+  await page.getByRole('button', { name: 'Show lifts for 1 muscle' }).click()
+  const lib = page.getByRole('dialog', { name: 'Lifts' })
+  await expect(lib).toBeVisible()
+
+  // Clear the muscle filter so all 4 newly wired Tess lifts can be checked in one pass.
+  await lib.getByRole('button', { name: 'Muscles (1)' }).click()
+  await lib.getByRole('button', { name: 'Clear', exact: true }).click()
+
+  const newTessLifts = [
+    { name: 'Cable glute kickback', id: 'cable_glute_kickback', minDuration: 4.0 },
+    { name: 'Cable crunch', id: 'cable_crunch', minDuration: 3.0 },
+    { name: 'Leg extension', id: 'leg_extension', minDuration: 3.0 },
+    { name: 'Standing calf raise', id: 'standing_calf_raise', minDuration: 3.0 },
+  ] as const
+
+  for (const lift of newTessLifts) {
+    await lib.getByPlaceholder('Search lifts').fill(lift.name)
+    await lib.getByRole('button', { name: new RegExp(`^${lift.name}`) }).first().click()
+    const sheet = page.getByRole('dialog', { name: lift.name })
+    await expect(sheet).toBeVisible()
+    const frame = sheet.getByTestId('lift-demo')
+    await expect(frame).toBeVisible()
+    await expect(sheet.getByTestId('demo-disclosure')).toHaveText('Animated demo. Tess is not a real person.')
+    await expect.poll(() => frame.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960)
+    await expect
+      .poll(() =>
+        frame.locator('video').evaluate((v: HTMLVideoElement) => ({
+          playing: !v.paused && v.currentTime > 0,
+          width: v.videoWidth,
+          duration: v.duration,
+          src: v.currentSrc || v.src,
+        })),
+      )
+      .toMatchObject({ playing: true, width: 960 })
+    const meta = await frame.locator('video').evaluate((v: HTMLVideoElement) => ({
+      duration: v.duration,
+      src: v.currentSrc || v.src,
+    }))
+    expect(meta.src).toContain(`/demos/${lift.id}.`)
+    expect(meta.duration).toBeGreaterThanOrEqual(lift.minDuration)
+    await sheet.getByRole('button', { name: 'Close' }).click()
+    await expect(sheet).toBeHidden()
+  }
+})
