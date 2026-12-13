@@ -78,6 +78,7 @@ export const SURVEY_STEPS: readonly SurveyStep[] = [
     phaseIndex: 4,
     phaseTotal: 4,
     question: 'Where do you train?',
+    subtitle: 'Matches your plan to the equipment you actually have.',
     isComplete: (_a, resolvedGymId) => resolvedGymId !== null,
   },
   {

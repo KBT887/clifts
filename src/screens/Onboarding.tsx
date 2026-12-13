@@ -21,7 +21,14 @@ import {
   type Settings,
   type UnitSystem,
 } from '../db'
-import { cleanCoachStyle, coachIntroLine, COACH_NAMES, defaultCoachStyleForExperience } from '../lib/coach'
+import {
+  cleanCoachStyle,
+  COACH_DISCLOSURE,
+  coachIntroLine,
+  COACH_NAMES,
+  coachStyleLabel,
+  defaultCoachStyleForExperience,
+} from '../lib/coach'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { cmToFeetInches, defaultHeightUnit, parseHeightCm } from '../lib/height'
 import { useInstallState } from '../lib/install'
@@ -37,6 +44,7 @@ import { cleanHidden } from './live/hiddenSwaps'
 import { FigureStep } from './onboarding/FigureStep'
 import { GoalStep } from './onboarding/GoalStep'
 import { PlanPreview } from './onboarding/PlanPreview'
+import { InfoIcon, SelectionIndicator } from './onboarding/SelectionChrome'
 import { StatsStep } from './onboarding/StatsStep'
 import {
   DAY_DESCRIPTIONS,
@@ -55,7 +63,6 @@ import {
   parseOptionalWeight,
   replacePlanNotice,
   resolveMatcherGoal,
-  type ChoiceOption,
   type ExperienceId,
   type GoalIntent,
   type GymOption,
@@ -80,41 +87,40 @@ export interface OnboardingProps {
 type View = 'survey' | 'plan'
 type PlanResult = { ok: true; plan: MatchedPlan } | { ok: false }
 
-function choiceButtonClass(selected: boolean) {
-  return `press flex w-full rounded-xl border-[1.5px] px-4 py-3 text-left ${
-    selected ? 'border-ink bg-ink text-on-ink' : 'border-line bg-surface hover-surface'
-  }`
-}
-
-function ChoiceList<T extends string>({
-  labelId,
-  options,
-  value,
-  onSelect,
-}: {
-  labelId: string
-  options: readonly ChoiceOption<T>[]
-  value: T | null
-  onSelect: (id: T) => void
-}) {
+function GymIcon({ id, name }: { id: string; name: string }) {
+  const key = `${id} ${name}`.toLowerCase()
+  if (key.includes('home') || key.includes('garage') || key.includes('basement')) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path
+          d="M4 14.5H15M6.5 14.5V19M12.5 14.5V19M4.5 9.5H12.5M6.5 9.5V14.5M17 7.5V14.5M20 7.5V14.5M17 11H20"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    )
+  }
+  if (key.includes('travel') || key.includes('hotel')) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="4" y="8" width="16" height="11" rx="2.5" stroke="currentColor" strokeWidth="1.9" />
+        <path d="M9 8V6.2A1.2 1.2 0 0 1 10.2 5h3.6A1.2 1.2 0 0 1 15 6.2V8" stroke="currentColor" strokeWidth="1.9" />
+        <path d="M9.5 11.5V15.5M14.5 11.5V15.5M9.5 13.5H14.5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+      </svg>
+    )
+  }
   return (
-    <div role="group" aria-labelledby={labelId} className="step-list mt-5 flex flex-col gap-2.5">
-      {options.map((opt) => {
-        const selected = value === opt.id
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onSelect(opt.id)}
-            className={`${choiceButtonClass(selected)} min-h-[72px] flex-col justify-center gap-1`}
-          >
-            <span className="t-strong">{opt.name}</span>
-            <span className={`t-small ${selected ? 'text-on-ink opacity-80' : 'text-muted'}`}>{opt.description}</span>
-          </button>
-        )
-      })}
-    </div>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M6.5 5V19M17.5 5V19M4 19H20M6.5 8.5H17.5M4.5 12H19.5"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   )
 }
 
@@ -545,7 +551,8 @@ function OnboardingContent({
 
   const nextLabel =
     currentStep.id === 'gym' ? 'Next \u00b7 Personalize' : currentStep.id === 'name' ? 'See my plan' : 'Next'
-  const showSkip = currentStep.id === 'days' || currentStep.phase === 'personalize'
+  const showTopSkip = currentStep.phase === 'personalize'
+  const activeCoachStyle = coachPref.explicitStyle ?? defaultCoachStyleForExperience(answers.experience)
 
   return (
     <>
@@ -564,14 +571,11 @@ function OnboardingContent({
                   {' \u00b7 '}
                   {currentStep.phaseIndex} of {currentStep.phaseTotal}
                 </p>
-                {showSkip && (
+                {showTopSkip && (
                   <button
                     type="button"
                     onClick={handleSkipStep}
-                    aria-label={
-                      currentStep.id === 'days' ? 'Skip: import a Strong or Hevy CSV, or build my own' : undefined
-                    }
-                    className="press glass-pill inline-flex min-h-10 min-w-12 items-center justify-center rounded-full px-3.5 t-small font-semibold text-muted"
+                    className="press glass-pill inline-flex min-h-10 min-w-12 items-center justify-center rounded-full px-3.5 t-small font-semibold text-ink"
                   >
                     Skip
                   </button>
@@ -603,7 +607,27 @@ function OnboardingContent({
                 </div>
               </div>
 
-              <h3 key={`h-${currentStep.id}`} id={questionId} className="step-head mt-5 t-num-l">
+              {currentStep.id === 'name' && coachPref.show && (
+                <CoachVoiceCard
+                  surface="canvas"
+                  className="mt-5"
+                  testId="onboarding-coach-intro"
+                  avatar={
+                    coachPref.choice === 'both' ? (
+                      <CoachDuoAvatar pose="ready" size={48} ringClass="ring-surface" />
+                    ) : (
+                      <CoachAvatar choice={coachPref.choice} pose="ready" size={48} />
+                    )
+                  }
+                  speaker={coachPref.choice === 'both' ? `${COACH_NAMES.male} & ${COACH_NAMES.female}` : COACH_NAMES[coachPref.choice]}
+                  subtitle={coachPref.choice === 'both' ? 'Your coaches' : 'Your coach'}
+                  styleLabel={coachStyleLabel(activeCoachStyle)}
+                  lead={coachIntroLine(coachPref.choice, cleanFirstName(firstName))}
+                  leadTestId="coach-intro-line"
+                />
+              )}
+
+              <h3 key={`h-${currentStep.id}`} id={questionId} className="step-head mt-4 text-[28px] leading-[32px] font-extrabold tracking-[-0.5px]" style={{ fontStretch: '125%' }}>
                 {currentStep.question}
               </h3>
               {currentStep.subtitle && (
@@ -613,41 +637,79 @@ function OnboardingContent({
               )}
 
               {currentStep.id === 'days' && (
-                <div key={`l-${currentStep.id}`} role="group" aria-labelledby={questionId} className="step-list mt-5 flex flex-col gap-2.5">
-                  {DAY_OPTIONS.map((days) => {
-                    const selected = answers.days === days
-                    return (
-                      <button
-                        key={days}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => selectDays(days)}
-                        className={`${choiceButtonClass(selected)} min-h-[68px] items-center gap-3.5`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`grid size-9 shrink-0 place-items-center rounded-[10px] t-num-m font-extrabold ${
-                            selected
-                              ? 'bg-on-ink/15 text-on-ink'
-                              : 'border border-line bg-canvas/80 text-ink'
+                <>
+                  <div key={`l-${currentStep.id}`} role="group" aria-labelledby={questionId} className="step-list mt-4 flex flex-col gap-2">
+                    {DAY_OPTIONS.map((days) => {
+                      const selected = answers.days === days
+                      return (
+                        <button
+                          key={days}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => selectDays(days)}
+                          className={`press onb-card flex min-h-[62px] w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left ${
+                            selected ? 'onb-card-selected' : ''
                           }`}
                         >
-                          {days}
-                        </span>
+                          <span
+                            aria-hidden="true"
+                            className={`grid size-10 shrink-0 place-items-center rounded-full t-num-m font-extrabold ${
+                              selected ? 'onb-badge-selected' : 'onb-badge'
+                            }`}
+                          >
+                            {days}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block t-strong text-ink">{days} days</span>
+                            <span className="mt-0.5 block t-small text-muted">{DAY_DESCRIPTIONS[days]}</span>
+                          </span>
+                          <SelectionIndicator selected={selected} />
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleImport(false)}
+                    className="press hover-dim mt-4 flex min-h-11 w-full items-center justify-center gap-1 t-small text-muted"
+                  >
+                    <span>Coming from Strong or Hevy?</span>
+                    <span className="font-semibold text-ink underline underline-offset-4">Import your log</span>
+                  </button>
+                </>
+              )}
+
+              {currentStep.id === 'experience' && (
+                <div key={`l-${currentStep.id}`} role="group" aria-labelledby={questionId} className="step-list mt-5 flex flex-col gap-2.5">
+                  {EXPERIENCE_OPTIONS.map((opt) => {
+                    const selected = answers.experience === opt.id
+                    const voiceLabel = coachStyleLabel(defaultCoachStyleForExperience(opt.id))
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => selectExperience(opt.id)}
+                        className={`press onb-card flex min-h-[104px] w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left ${
+                          selected ? 'onb-card-selected' : ''
+                        }`}
+                      >
                         <span className="min-w-0 flex-1">
-                          <span className="block t-strong">{days} days</span>
-                          <span className={`block t-small ${selected ? 'text-on-ink opacity-80' : 'text-muted'}`}>
-                            {DAY_DESCRIPTIONS[days]}
+                          <span className="block t-strong text-ink">{opt.name}</span>
+                          <span className="mt-1 block t-small text-muted">{opt.description}</span>
+                          <span
+                            className={`mt-2.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] leading-4 font-semibold ${
+                              selected ? 'onb-voice-pill onb-voice-pill-selected' : 'onb-voice-pill'
+                            }`}
+                          >
+                            Default voice: {voiceLabel}
                           </span>
                         </span>
+                        <SelectionIndicator selected={selected} />
                       </button>
                     )
                   })}
                 </div>
-              )}
-
-              {currentStep.id === 'experience' && (
-                <ChoiceList key={currentStep.id} labelId={questionId} options={EXPERIENCE_OPTIONS} value={answers.experience} onSelect={selectExperience} />
               )}
 
               {currentStep.id === 'goal' && (
@@ -671,17 +733,33 @@ function OnboardingContent({
                           type="button"
                           aria-pressed={selected}
                           onClick={() => selectGym(gym.id)}
-                          className={`${choiceButtonClass(selected)} min-h-[72px] flex-col justify-center gap-1`}
+                          className={`press onb-card flex min-h-[80px] w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left ${
+                            selected ? 'onb-card-selected' : ''
+                          }`}
                         >
-                          <span className="t-strong">{gym.name}</span>
-                          <span className={`t-small ${selected ? 'text-on-ink opacity-80' : 'text-muted'}`}>
-                            {gymSubtitle(gym)}
+                          <span
+                            aria-hidden="true"
+                            className={`grid size-10 shrink-0 place-items-center rounded-[12px] ${
+                              selected ? 'onb-badge-selected' : 'onb-badge'
+                            }`}
+                          >
+                            <GymIcon id={gym.id} name={gym.name} />
                           </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block t-strong text-ink">{gym.name}</span>
+                            <span className="mt-0.5 block t-small text-muted">{gymSubtitle(gym)}</span>
+                          </span>
+                          <SelectionIndicator selected={selected} />
                         </button>
                       )
                     })}
                   </div>
-                  <p className="mt-4 t-small text-muted">Fine-tune your exact equipment anytime under the gym name on Today.</p>
+                  <div className="onb-info mt-3.5 flex items-start gap-2.5 rounded-2xl px-4 py-3.5">
+                    <InfoIcon />
+                    <p className="t-small text-muted">
+                      Fine-tune your exact equipment anytime under the gym name on Today.
+                    </p>
+                  </div>
                 </>
               )}
 
@@ -712,29 +790,13 @@ function OnboardingContent({
               {currentStep.id === 'name' && (
                 <form
                   key="l-name"
-                  className="step-list mt-5 flex flex-col gap-3"
+                  className="step-list mt-1.5 flex flex-col gap-3"
                   onSubmit={(e) => {
                     e.preventDefault()
                     handleNext()
                   }}
                 >
-                  {coachPref.show && (
-                    <CoachVoiceCard
-                      surface="canvas"
-                      testId="onboarding-coach-intro"
-                      avatar={
-                        coachPref.choice === 'both' ? (
-                          <CoachDuoAvatar pose="ready" size={48} ringClass="ring-surface" />
-                        ) : (
-                          <CoachAvatar choice={coachPref.choice} pose="ready" size={48} />
-                        )
-                      }
-                      speaker={coachPref.choice === 'both' ? `${COACH_NAMES.male} & ${COACH_NAMES.female}` : COACH_NAMES[coachPref.choice]}
-                      subtitle={coachPref.choice === 'both' ? 'Your coaches \u00b7 Take turns by day' : 'Your coach'}
-                      lead={coachIntroLine(coachPref.choice, cleanFirstName(firstName))}
-                      leadTestId="coach-intro-line"
-                    />
-                  )}
+                  <p className="t-small text-muted">Optional. Stays on your phone.</p>
                   <input
                     type="text"
                     value={firstName}
@@ -747,9 +809,9 @@ function OnboardingContent({
                     enterKeyHint="done"
                     aria-labelledby={questionId}
                     placeholder="First name"
-                    className="h-14 w-full rounded-xl border-[1.5px] border-line bg-surface px-4 t-body text-ink placeholder:text-muted focus:border-ink focus:outline-none"
+                    className="stat-well mt-1 h-14 w-full rounded-2xl px-4 t-body text-ink placeholder:text-muted/60 focus:outline-none"
                   />
-                  <p className="t-small text-muted">Optional. Stays on this device and is only used to greet you.</p>
+                  <p className="t-small text-muted">{COACH_DISCLOSURE}</p>
                 </form>
               )}
             </>
@@ -763,22 +825,29 @@ function OnboardingContent({
               firstName={cleanFirstName(firstName)}
               goalIntent={goalIntent}
               coachChoice={coachPref.choice}
-              coachStyle={coachPref.explicitStyle ?? defaultCoachStyleForExperience(answers.experience)}
+              coachStyle={activeCoachStyle}
               showCoach={coachPref.show}
             />
           )}
         </div>
 
-        <div className="sticky bottom-0 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] border-t border-line bg-canvas px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]">
+        <div className="onb-dock glass-chrome sticky bottom-0 z-20 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] px-6 pt-3.5 pb-[max(24px,env(safe-area-inset-bottom))]">
           {view === 'survey' ? (
             stepIndex === 0 ? (
-              <div className="flex flex-col gap-1">
-                <Button disabled={!canAdvance} onClick={handleNext}>
-                  Next
+              <div className="flex gap-3">
+                <Button
+                  variant="small"
+                  className="h-14 min-w-[104px] shrink-0"
+                  aria-label="Skip: import a Strong or Hevy CSV, or build my own"
+                  onClick={handleSkipStep}
+                >
+                  Skip
                 </Button>
-                <Button variant="quiet" onClick={() => handleImport(false)}>
-                  Coming from Strong or Hevy? Import your log
-                </Button>
+                <div className="min-w-0 flex-1">
+                  <Button disabled={!canAdvance} onClick={handleNext}>
+                    Next
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="flex gap-3">
@@ -850,9 +919,9 @@ function WelcomeScreen({
         if (e.animationName === 'welcome-dock-in' || e.animationName === 'intro-fade') onSettled()
       }}
     >
-      <div className="flex flex-1 flex-col items-center justify-center px-2 text-center">
-        {/* Inline copy of public/logo.svg with the C ring in currentColor ink so both themes hold contrast. */}
-        <div className="welcome-mark text-ink" aria-hidden="true">
+      <div className="flex flex-1 flex-col items-center justify-center px-1 py-4 text-center">
+        {/* Inline copy of public/logo.svg with the C ring in currentColor ink inside the machined plate medallion. */}
+        <div className="welcome-mark welcome-medallion text-ink" aria-hidden="true">
           <svg viewBox="0 0 100 100">
             <g className="mark-ring">
               <path className="mark-c" pathLength="1" d="M64.78 27.02A30 30 0 1 0 64.78 72.98" fill="none" stroke="currentColor" strokeWidth="16" />
@@ -861,22 +930,37 @@ function WelcomeScreen({
             <path className="mark-l" d="M73.5 54h11v20h8v10H73.5z" fill="#2e8b4f" />
           </svg>
         </div>
-        <div className="welcome-copy">
+        <div className="welcome-copy flex w-full flex-col items-center">
           <h3 className="mt-6 t-display text-ink">C&apos; Lifts</h3>
-          <p className="mt-2.5 max-w-[260px] text-balance t-body text-muted">Offline strength log. No account, no tracking.</p>
+          <p className="mt-2 max-w-[280px] text-balance t-body text-muted">Offline strength log. No account, no tracking.</p>
+          <ul className="satin-card mt-6 w-full divide-y divide-line rounded-2xl border border-line bg-surface px-4 text-left">
+            <li className="py-3.5 t-body">
+              <strong className="font-semibold text-ink">100% offline</strong>{' '}
+              <span className="text-muted">&middot; stays on your phone</span>
+            </li>
+            <li className="py-3.5 t-body">
+              <strong className="font-semibold text-ink">Plate math</strong>{' '}
+              <span className="text-muted">&amp; automatic progression</span>
+            </li>
+            <li className="py-3.5 t-body">
+              <strong className="font-semibold text-ink">Built for basement gyms</strong>
+            </li>
+          </ul>
         </div>
       </div>
 
-      <div className="welcome-dock flex flex-col pt-4">
+      <div className="welcome-dock flex flex-col gap-2.5 pt-3">
         <Button onClick={onStart}>Get started</Button>
-        <div className="mt-2 flex flex-col">
-          <Button variant="quiet" onClick={onImport}>
-            Import from Strong or Hevy
-          </Button>
-          <Button variant="quiet" onClick={onSample}>
-            Try the sample day
-          </Button>
-        </div>
+        <Button variant="secondary" onClick={onImport}>
+          Import from Strong or Hevy
+        </Button>
+        <button
+          type="button"
+          onClick={onSample}
+          className="press hover-dim mx-auto inline-flex min-h-11 items-center justify-center px-4 t-small font-medium text-muted underline underline-offset-4"
+        >
+          Try the sample day
+        </button>
       </div>
     </div>
   )
@@ -885,14 +969,20 @@ function WelcomeScreen({
 function InstallStep({ hasNativePrompt, onContinue }: { hasNativePrompt: boolean; onContinue: () => void }) {
   return (
     <div className="flex min-h-[calc(100dvh-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
-      <div className="flex-1 pt-4 pb-6">
+      <div className="flex-1 pt-2 pb-6">
         <h3 className="step-head t-num-l">Install on your phone</h3>
-        <div className="step-list mt-4">
+        <div className="step-list mt-2">
           <InstallGuide variant="sheet" />
+          <aside className="onb-info mt-3.5 rounded-2xl p-4">
+            <p className="t-strong text-ink">Why install?</p>
+            <p className="mt-1 t-small text-muted">
+              Safari can clear plain browser tabs after 7 idle days. Installed home-screen apps keep your workouts.
+            </p>
+          </aside>
         </div>
       </div>
-      <div className="sticky bottom-0 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] border-t border-line bg-canvas px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]">
-        <Button variant={hasNativePrompt ? 'quiet' : 'secondary'} onClick={onContinue}>
+      <div className="onb-dock glass-chrome sticky bottom-0 z-20 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] px-6 pt-3.5 pb-[max(24px,env(safe-area-inset-bottom))]">
+        <Button variant={hasNativePrompt ? 'secondary' : 'primary'} onClick={onContinue}>
           Continue in browser
         </Button>
       </div>

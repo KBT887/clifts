@@ -48,7 +48,6 @@ export function CoachVoiceCard({
   className = '',
 }: CoachVoiceCardProps) {
   const cardBg = surface === 'sheet' ? 'bg-canvas' : 'bg-surface'
-  const pillBg = surface === 'sheet' ? 'bg-surface' : 'bg-canvas'
 
   return (
     <section
@@ -75,14 +74,14 @@ export function CoachVoiceCard({
                   onClick={onStyleClick}
                   aria-label={styleAriaLabel ?? `Coaching style: ${styleLabel}`}
                   data-testid="coach-style-pill"
-                  className={`press hover-surface inline-flex min-h-9 shrink-0 items-center rounded-full border border-line ${pillBg} px-3 text-[12px] font-semibold whitespace-nowrap text-muted`}
+                  className="press glass-pill inline-flex min-h-9 shrink-0 items-center rounded-full px-3 text-[12px] font-semibold whitespace-nowrap text-ink"
                 >
                   {styleLabel}
                 </button>
               ) : (
                 <span
                   data-testid="coach-style-pill"
-                  className={`inline-flex shrink-0 items-center rounded-full border border-line ${pillBg} px-2.5 py-1 text-[11.5px] font-semibold whitespace-nowrap text-muted`}
+                  className="glass-pill inline-flex shrink-0 items-center rounded-full px-3 py-1 text-[12px] font-semibold whitespace-nowrap text-ink"
                 >
                   {styleLabel}
                 </span>

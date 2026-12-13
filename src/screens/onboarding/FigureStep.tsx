@@ -1,22 +1,23 @@
 import { BodyMap } from '../../components/BodyMap'
 import { FIGURE_PAIR } from '../../data/bodyart'
 import type { BodyFigure } from '../../db'
+import { SelectionIndicator } from './SelectionChrome'
 import { ONBOARDING_FIGURE_OPTIONS } from './steps'
 
 function MaleSymbol({ className, selected }: { className?: string; selected: boolean }) {
   return (
     <svg
-      viewBox="0 0 100 120"
+      viewBox="0 0 24 24"
       aria-hidden="true"
       className={className}
-      style={{ color: 'var(--figure-male-accent)', opacity: selected ? 1 : 0.82 }}
+      style={{ color: 'var(--figure-male-accent)', opacity: selected ? 1 : 0.88 }}
     >
-      <circle cx="44" cy="70" r="24" fill="none" stroke="currentColor" strokeWidth="10" />
+      <circle cx="10" cy="14" r="5.5" fill="none" stroke="currentColor" strokeWidth="2.3" />
       <path
-        d="M61 53 L83 31 M66 31 H83 V48"
+        d="M14 10L19 5M15 5H19V9"
         fill="none"
         stroke="currentColor"
-        strokeWidth="10"
+        strokeWidth="2.3"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -27,17 +28,17 @@ function MaleSymbol({ className, selected }: { className?: string; selected: boo
 function FemaleSymbol({ className, selected }: { className?: string; selected: boolean }) {
   return (
     <svg
-      viewBox="0 0 100 120"
+      viewBox="0 0 24 24"
       aria-hidden="true"
       className={className}
-      style={{ color: 'var(--figure-female-accent)', opacity: selected ? 1 : 0.82 }}
+      style={{ color: 'var(--figure-female-accent)', opacity: selected ? 1 : 0.88 }}
     >
-      <circle cx="50" cy="44" r="24" fill="none" stroke="currentColor" strokeWidth="10" />
+      <circle cx="12" cy="9" r="5.5" fill="none" stroke="currentColor" strokeWidth="2.3" />
       <path
-        d="M50 68 V108 M34 90 H66"
+        d="M12 14.5V21M9 18H15"
         fill="none"
         stroke="currentColor"
-        strokeWidth="10"
+        strokeWidth="2.3"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -46,20 +47,20 @@ function FemaleSymbol({ className, selected }: { className?: string; selected: b
 }
 
 function glowStyle(id: BodyFigure, selected: boolean) {
-  const alpha = selected ? 28 : 20
+  const alpha = selected ? 26 : 18
   if (id === 'male') {
     return {
-      backgroundImage: `radial-gradient(circle at 50% 54%, color-mix(in srgb, var(--figure-male-accent) ${alpha}%, transparent) 0%, transparent 72%)`,
+      backgroundImage: `radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--figure-male-accent) ${alpha}%, transparent) 0%, transparent 68%)`,
     }
   }
   if (id === 'female') {
     return {
-      backgroundImage: `radial-gradient(circle at 50% 54%, color-mix(in srgb, var(--figure-female-accent) ${alpha}%, transparent) 0%, transparent 72%)`,
+      backgroundImage: `radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--figure-female-accent) ${alpha}%, transparent) 0%, transparent 68%)`,
     }
   }
-  const dual = selected ? 24 : 17
+  const dual = selected ? 22 : 15
   return {
-    backgroundImage: `radial-gradient(circle at 30% 54%, color-mix(in srgb, var(--figure-male-accent) ${dual}%, transparent) 0%, transparent 56%), radial-gradient(circle at 70% 54%, color-mix(in srgb, var(--figure-female-accent) ${dual}%, transparent) 0%, transparent 56%)`,
+    backgroundImage: `radial-gradient(circle at 30% 44%, color-mix(in srgb, var(--figure-male-accent) ${dual}%, transparent) 0%, transparent 56%), radial-gradient(circle at 70% 44%, color-mix(in srgb, var(--figure-female-accent) ${dual}%, transparent) 0%, transparent 56%)`,
   }
 }
 
@@ -69,7 +70,7 @@ export interface FigureStepProps {
   onSelect: (figure: BodyFigure) => void
 }
 
-/** Showcase B: High-contrast 3-column muscle map selector with cobalt blue / rose pink backdrop symbols. */
+/** Showcase B: High-contrast 3-column muscle map selector with Competition Emerald selection and cobalt / rose symbols below each figure. */
 export function FigureStep({ questionId, value, onSelect }: FigureStepProps) {
   return (
     <>
@@ -84,66 +85,62 @@ export function FigureStep({ questionId, value, onSelect }: FigureStepProps) {
               aria-pressed={selected}
               onClick={() => onSelect(opt.id)}
               data-figure-option={opt.id}
-              className={`press hover-surface flex min-h-12 min-w-0 flex-col items-center rounded-2xl border-[1.5px] bg-surface p-1.5 pb-3 text-center ${
-                selected ? 'border-ink' : 'border-line'
+              className={`press onb-card flex min-h-12 min-w-0 flex-col items-center rounded-2xl p-1.5 pb-3 text-center ${
+                selected ? 'onb-card-selected' : ''
               }`}
-              style={selected ? { boxShadow: 'inset 0 0 0 1px var(--text-ink)' } : undefined}
             >
               <span
                 aria-hidden="true"
-                className="figure-well relative flex h-[170px] w-full items-center justify-center overflow-hidden rounded-[11px] md:h-[214px]"
+                className="figure-well relative flex h-[196px] w-full flex-col items-center justify-between overflow-hidden rounded-[12px] pt-2.5 pb-2 md:h-[234px]"
               >
                 <span className="pointer-events-none absolute inset-0" style={glowStyle(opt.id, selected)} />
+                {selected && (
+                  <span className="pointer-events-none absolute top-2 right-2 z-30">
+                    <SelectionIndicator selected size="sm" />
+                  </span>
+                )}
                 {opt.id === 'mixed' ? (
-                  <span className="relative flex w-full items-center justify-center gap-0.5 px-0.5 md:gap-1.5">
-                    <span className="relative flex items-center justify-center">
-                      <MaleSymbol
-                        selected={selected}
-                        className="pointer-events-none absolute top-1/2 left-1/2 z-10 h-[56px] w-[48px] -translate-x-1/2 -translate-y-1/2 md:h-[74px] md:w-[64px]"
-                      />
+                  <>
+                    <span className="relative z-20 flex w-full flex-1 items-center justify-center gap-0.5 px-0.5 md:gap-1.5">
                       <BodyMap
                         figure={frontFigure}
                         view="front"
                         highContrast
-                        className="relative z-20 h-[92px] w-[46px] shrink-0 md:h-[132px] md:w-[66px]"
-                      />
-                    </span>
-                    <span className="relative flex items-center justify-center">
-                      <FemaleSymbol
-                        selected={selected}
-                        className="pointer-events-none absolute top-1/2 left-1/2 z-10 h-[56px] w-[48px] -translate-x-1/2 -translate-y-1/2 md:h-[74px] md:w-[64px]"
+                        className="h-[104px] w-[44px] shrink-0 md:h-[136px] md:w-[62px]"
                       />
                       <BodyMap
                         figure={backFigure}
                         view="back"
                         highContrast
-                        className="relative z-20 h-[92px] w-[46px] shrink-0 md:h-[132px] md:w-[66px]"
+                        className="h-[104px] w-[44px] shrink-0 md:h-[136px] md:w-[62px]"
                       />
                     </span>
-                  </span>
+                    <span className="relative z-20 grid h-5 w-full grid-cols-2 place-items-center px-1">
+                      <MaleSymbol selected={selected} className="size-[17px]" />
+                      <FemaleSymbol selected={selected} className="size-[17px]" />
+                    </span>
+                  </>
                 ) : (
-                  <span className="relative flex items-center justify-center">
-                    {opt.id === 'male' ? (
-                      <MaleSymbol
-                        selected={selected}
-                        className="pointer-events-none absolute top-1/2 left-1/2 z-10 h-[96px] w-[82px] -translate-x-1/2 -translate-y-1/2 md:h-[120px] md:w-[102px]"
+                  <>
+                    <span className="relative z-20 flex w-full flex-1 items-center justify-center">
+                      <BodyMap
+                        figure={frontFigure}
+                        view="front"
+                        highContrast
+                        className="h-[144px] w-[72px] shrink-0 md:h-[178px] md:w-[90px]"
                       />
-                    ) : (
-                      <FemaleSymbol
-                        selected={selected}
-                        className="pointer-events-none absolute top-1/2 left-1/2 z-10 h-[96px] w-[82px] -translate-x-1/2 -translate-y-1/2 md:h-[120px] md:w-[102px]"
-                      />
-                    )}
-                    <BodyMap
-                      figure={frontFigure}
-                      view="front"
-                      highContrast
-                      className="relative z-20 h-[146px] w-[73px] shrink-0 md:h-[186px] md:w-[93px]"
-                    />
-                  </span>
+                    </span>
+                    <span className="relative z-20 flex h-5 w-full items-center justify-center">
+                      {opt.id === 'male' ? (
+                        <MaleSymbol selected={selected} className="size-[18px]" />
+                      ) : (
+                        <FemaleSymbol selected={selected} className="size-[18px]" />
+                      )}
+                    </span>
+                  </>
                 )}
               </span>
-              <span className="mt-2.5 flex min-h-[34px] flex-col items-center justify-center px-0.5">
+              <span className="mt-2.5 flex min-h-[36px] flex-col items-center justify-center px-0.5">
                 <span className={`text-[13px] leading-[16px] text-ink ${selected ? 'font-bold' : 'font-semibold'}`}>
                   {opt.label}
                 </span>

@@ -245,8 +245,8 @@ export function Measurements({ requireLegal }: { requireLegal: RequireLegal }) {
 
   return (
     <>
-      <section className="mt-6" aria-labelledby="weight-title">
-        <div className="flex min-h-12 items-center justify-between gap-3">
+      <section className="satin-card mt-6 rounded-2xl border border-line bg-surface p-4" aria-labelledby="weight-title">
+        <div className="flex min-h-10 items-center justify-between gap-3">
           <h2 id="weight-title" className="t-title">
             Body weight
           </h2>
@@ -265,7 +265,7 @@ export function Measurements({ requireLegal }: { requireLegal: RequireLegal }) {
               {shortDate(latest.date)}
               {weightChange && <> · {weightChange}</>}
             </p>
-            <Segmented label="Chart range" hideLabel track="bg-surface" className="mt-4" value={range} options={RANGES} onChange={setRange} />
+            <Segmented label="Chart range" hideLabel track="bg-canvas" className="mt-4" value={range} options={RANGES} onChange={setRange} />
             {shown.length > 0 ? (
               <div className="mt-3">
                 <TrendChart points={shown} unitLabel={unit} label="Body weight" noun={['entry', 'entries']} plain />
@@ -284,55 +284,63 @@ export function Measurements({ requireLegal }: { requireLegal: RequireLegal }) {
         )}
       </section>
 
-      <section className="mt-8" aria-labelledby="measure-title">
+      <section className="satin-card mt-4 rounded-2xl border border-line bg-surface p-4" aria-labelledby="measure-title">
         <h2 id="measure-title" className="t-title">
           Measurements
         </h2>
-        <ul className="mt-2">
-          <li className="border-b border-line">
-            <button
-              type="button"
-              onClick={openHeightSheet}
-              data-testid="body-height-row"
-              className="press hover-dim flex min-h-14 w-full items-center justify-between gap-3 py-2 text-left"
-            >
-              <span className="min-w-0">
-                <span className="block t-strong">Height</span>
-                <span className="block t-small text-muted">Body profile</span>
-              </span>
+        <div className="mt-2 border-b border-line pb-2">
+          <button
+            type="button"
+            onClick={openHeightSheet}
+            data-testid="body-height-row"
+            className="press hover-dim flex min-h-14 w-full items-center justify-between gap-3 py-1.5 text-left"
+          >
+            <span className="min-w-0">
+              <span className="block t-strong text-ink">Height</span>
+              <span className="block t-small text-muted">Body profile</span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5">
               {heightCm !== null ? (
-                <span className="shrink-0 t-num-m" data-testid="body-height-value">
+                <span className="t-num-m text-ink" data-testid="body-height-value">
                   {formatHeight(heightCm, heightUnit)}
                 </span>
               ) : (
-                <span className="shrink-0 t-small text-muted" data-testid="body-height-value">
+                <span className="t-small text-muted" data-testid="body-height-value">
                   Not logged
                 </span>
               )}
-            </button>
-          </li>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="text-muted">
+                <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+          </button>
+        </div>
+        <ul className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           {LENGTHS.map((kind) => {
             const list = groups[kind]
             const last = list.at(-1)
             const change = changeSince(bodySeries(list, unit), unitFor(kind, unit))
             return (
-              <li key={kind} className="border-b border-line">
-                <button type="button" onClick={() => openSheet(kind)} className="press hover-dim flex min-h-14 w-full items-center justify-between gap-3 py-2 text-left">
-                  <span className="min-w-0">
-                    <span className="block t-strong">{BODY_LABELS[kind]}</span>
-                    {last && (
-                      <span className="block t-small text-muted">
-                        {shortDate(last.date)}
-                        {change && <> · {change}</>}
-                      </span>
-                    )}
-                  </span>
+              <li key={kind}>
+                <button
+                  type="button"
+                  onClick={() => openSheet(kind)}
+                  className="press onb-info hover-dim flex min-h-[76px] w-full flex-col justify-between rounded-xl px-3 py-2.5 text-left"
+                >
+                  <span className="block t-small text-muted">{BODY_LABELS[kind]}</span>
                   {last ? (
-                    <span className="shrink-0 t-num-m">
-                      {bodyValueIn(last, unit)} <span className="t-small text-muted">{unitFor(kind, unit)}</span>
+                    <span className="mt-1 block">
+                      <span className="block t-num-m text-ink">
+                        {bodyValueIn(last, unit)} <span className="t-small font-normal text-muted">{unitFor(kind, unit)}</span>
+                      </span>
+                      {(change || last.date) && (
+                        <span className="mt-0.5 block truncate text-[11px] leading-4 text-muted">
+                          {change ?? shortDate(last.date)}
+                        </span>
+                      )}
                     </span>
                   ) : (
-                    <span className="shrink-0 t-small text-muted">Not logged</span>
+                    <span className="mt-1 block t-small text-muted">Not logged</span>
                   )}
                 </button>
               </li>

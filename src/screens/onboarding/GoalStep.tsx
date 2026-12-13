@@ -1,9 +1,10 @@
+import { SelectionIndicator } from './SelectionChrome'
 import { MAIN_GOAL_OPTIONS, MUSCLE_FOCUS_OPTIONS, type GoalIntent, type MuscleFocus } from './steps'
 
 function GoalIcon({ id }: { id: GoalIntent }) {
   if (id === 'muscle') {
     return (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path
           d="M6.5 6.5V17.5M17.5 6.5V17.5M4 9V15M20 9V15M6.5 12H17.5"
           stroke="currentColor"
@@ -15,15 +16,18 @@ function GoalIcon({ id }: { id: GoalIntent }) {
   }
   if (id === 'strength') {
     return (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="2" />
-        <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2" />
-        <path d="M12 3.5V6.5M12 17.5V20.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path
+          d="M3 12H21M6 7.5V16.5M8.8 6V18M15.2 6V18M18 7.5V16.5"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
       </svg>
     )
   }
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path
         d="M5 16.5L10 11.5L13.5 15L19 8.5"
         stroke="currentColor"
@@ -52,8 +56,8 @@ export function GoalStep({ questionId, goalIntent, muscleFocus, onSelectGoal, on
   const showFocus = goalIntent === 'muscle' || goalIntent === 'lean'
 
   return (
-    <div key="l-goal" className="step-list mt-5 flex flex-col gap-3">
-      <div role="group" aria-labelledby={questionId} className="flex flex-col gap-2.5">
+    <div key="l-goal" className="step-list mt-4 flex flex-col gap-2.5">
+      <div role="group" aria-labelledby={questionId} className="flex flex-col gap-2">
         {MAIN_GOAL_OPTIONS.map((opt) => {
           const selected = goalIntent === opt.id
           return (
@@ -63,26 +67,23 @@ export function GoalStep({ questionId, goalIntent, muscleFocus, onSelectGoal, on
               aria-pressed={selected}
               data-goal-intent={opt.id}
               onClick={() => onSelectGoal(opt.id)}
-              className={`press flex min-h-[76px] w-full items-start gap-3 rounded-2xl border-[1.5px] px-4 py-3.5 text-left ${
-                selected ? 'border-ink bg-ink text-on-ink' : 'satin-card border-line bg-surface hover-surface'
+              className={`press onb-card flex min-h-[76px] w-full items-center gap-3.5 rounded-2xl px-4 py-3 text-left ${
+                selected ? 'onb-card-selected' : ''
               }`}
             >
               <span
                 aria-hidden="true"
-                className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-[10px] border ${
-                  selected
-                    ? 'border-on-ink/15 bg-on-ink/10 text-on-ink'
-                    : 'border-line bg-canvas/75 text-ink'
+                className={`grid size-10 shrink-0 place-items-center rounded-[12px] ${
+                  selected ? 'onb-badge-selected' : 'onb-badge'
                 }`}
               >
                 <GoalIcon id={opt.id} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block t-strong">{opt.name}</span>
-                <span className={`mt-0.5 block t-small ${selected ? 'text-on-ink opacity-80' : 'text-muted'}`}>
-                  {opt.description}
-                </span>
+                <span className="block t-strong text-ink">{opt.name}</span>
+                <span className="mt-0.5 block t-small text-muted">{opt.description}</span>
               </span>
+              <SelectionIndicator selected={selected} />
             </button>
           )
         })}
@@ -92,15 +93,19 @@ export function GoalStep({ questionId, goalIntent, muscleFocus, onSelectGoal, on
         <section
           aria-labelledby="onboarding-muscle-focus-title"
           data-testid="onboarding-muscle-focus"
-          className="rounded-2xl border border-line bg-surface/60 px-3.5 py-3"
+          className="satin-card rounded-2xl border border-line bg-surface px-4 py-3.5"
         >
           <div className="mb-2.5 flex items-baseline justify-between gap-2">
-            <h4 id="onboarding-muscle-focus-title" className="t-small font-bold text-ink">
+            <h4 id="onboarding-muscle-focus-title" className="t-strong text-ink">
               Extra muscle focus
             </h4>
             <span className="t-small text-muted">Optional</span>
           </div>
-          <div role="group" aria-labelledby="onboarding-muscle-focus-title" className="grid grid-cols-3 gap-1.5">
+          <div
+            role="group"
+            aria-labelledby="onboarding-muscle-focus-title"
+            className="recessed-well grid grid-cols-3 gap-1 rounded-xl p-1"
+          >
             {MUSCLE_FOCUS_OPTIONS.map((opt) => {
               const active = muscleFocus === opt.id
               return (
@@ -109,10 +114,8 @@ export function GoalStep({ questionId, goalIntent, muscleFocus, onSelectGoal, on
                   type="button"
                   aria-pressed={active}
                   onClick={() => onSelectFocus(opt.id)}
-                  className={`press min-h-11 rounded-[10px] border px-2 t-small font-semibold ${
-                    active
-                      ? 'border-ink bg-ink text-on-ink'
-                      : 'recessed-well border-line text-muted hover-dim'
+                  className={`press min-h-10 rounded-[9px] px-1 text-[12px] leading-4 font-semibold whitespace-nowrap ${
+                    active ? 'onb-seg-active' : 'border border-transparent text-muted hover-dim'
                   }`}
                 >
                   {opt.label}
