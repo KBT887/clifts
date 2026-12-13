@@ -120,8 +120,11 @@ test('RestTimerDock displays 28 px inline coach portrait and attributed line ONL
   expect(Math.round(box!.height)).toBe(28)
 
   await expect(rest.getByTestId('rest-encouragement')).toHaveText(/^(Theo|Tess) · .+/)
-  // Still not a prompt: strictly 3 buttons (-15s, +15s, Skip).
-  await expect(rest.getByRole('button')).toHaveCount(3)
+  // Still not a prompt: coach line has no controls; timer keeps its 3 controls (-15s, +15s, Skip) plus optional stage toggle.
+  await expect(rest.getByTestId('rest-encouragement').getByRole('button')).toHaveCount(0)
+  await expect(rest.getByRole('button', { name: '15 seconds less rest' })).toBeVisible()
+  await expect(rest.getByRole('button', { name: '15 seconds more rest' })).toBeVisible()
+  await expect(rest.getByRole('button', { name: 'Skip' })).toBeVisible()
 
   // Skipping rest removes the inline coach portrait immediately.
   await rest.getByRole('button', { name: 'Skip' }).click()

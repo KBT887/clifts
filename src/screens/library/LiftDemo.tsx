@@ -1,68 +1,281 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LiftDemoSource } from '../../data/demos'
+import { demoDisclosureText, isDataSaverOn, shouldContinueAfterRep, warmLiftDemo } from '../../lib/demoCache'
 import { DemoFrame } from './DemoFrame'
 
-const wantsStill = () =>
-  matchMedia('(prefers-reduced-motion: reduce)').matches ||
-  !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
+const prefersReducedMotion = () =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** Looping demo clip over its poster. One button: tap pauses or plays. A clip that cannot load leaves the poster alone. */
-export default function LiftDemo({ src }: { src: LiftDemoSource }) {
-  const ref = useRef<HTMLVideoElement>(null)
-  const [still, setStill] = useState(wantsStill)
+const wantsStillStart = () => prefersReducedMotion() || isDataSaverOn()
+
+export interface LiftDemoProps {
+  src: LiftDemoSource
+  liftName: string
+  describedById?: string
+  /** Pause and reset when false (e.g., Sheet D open over stage, Sheet D closed, or stage on Load). */
+  active?: boolean
+  /** Warm Cache Storage via whole-file fetch before attaching video src so first play is 1 download. */
+  cacheFirst?: boolean
+  /** Warm even when Data Saver is enabled (true for explicit Sheet D tap). */
+  forceWarm?: boolean
+  /** Called if the clip fails to load so hosts (e.g. LiveSession stage) can fall back cleanly. */
+  onLoadError?: () => void
+  className?: string
+}
+
+function LiftDemoPlayer({
+  src,
+  liftName,
+  describedById,
+  active = true,
+  cacheFirst = true,
+  forceWarm = false,
+  onLoadError,
+  className = '',
+}: LiftDemoProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const repsRef = useRef(0)
+  const inViewRef = useRef(true)
+  const onLoadErrorRef = useRef(onLoadError)
+
+  useEffect(() => {
+    onLoadErrorRef.current = onLoadError
+  }, [onLoadError])
+
+  const [videoSrc, setVideoSrc] = useState<string | null>(() => (cacheFirst ? null : src.video))
+  const [waitingTap, setWaitingTap] = useState<boolean>(wantsStillStart)
+  const [userPaused, setUserPaused] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [ready, setReady] = useState(false)
+  const [stoppedAfterReps, setStoppedAfterReps] = useState(false)
   const [failed, setFailed] = useState(false)
 
-  // A refused autoplay (iOS Low Power Mode) is not a failure: fall back to the play button.
-  // A cached clip can load, or fail, before React commits this lazy tree, and its events are then
-  // missed: so a load error is also read from the element here, and `ready` waits for `playing`, not `canplay`.
-  const play = () => {
-    const v = ref.current
-    v?.play().catch(() => (v.error ? setFailed(true) : setStill(true)))
-  }
-  useEffect(() => {
-    if (!still) play()
-  }, [still])
+  const handleFailure = useCallback(() => {
+    setFailed(true)
+    setPlaying(false)
+    onLoadErrorRef.current?.()
+  }, [])
 
-  if (failed) return <DemoFrame src={src} />
+  const attemptPlay = useCallback(() => {
+    const v = videoRef.current
+    if (!v) return
+    const p = v.play()
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        if (v.error) {
+          handleFailure()
+        } else {
+          // Refused autoplay (e.g., iOS Low Power Mode): normal fallback to still + Play button.
+          setWaitingTap(true)
+          setPlaying(false)
+        }
+      })
+    }
+  }, [handleFailure])
+
+  // Warm Cache Storage via whole-file request before attaching <video src> so first play is 1 download.
+  useEffect(() => {
+    if (!cacheFirst || !active || failed || videoSrc !== null) return
+    let cancelled = false
+    void warmLiftDemo(src, { force: forceWarm }).then((result) => {
+      if (cancelled) return
+      if (result === 'failed') {
+        handleFailure()
+      } else if (result === 'ok' || result === 'unavailable') {
+        setVideoSrc(src.video)
+      }
+      // If 'skipped' (Data Saver without forceWarm), keep videoSrc null until explicit tap.
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [cacheFirst, active, failed, videoSrc, forceWarm, src, handleFailure])
+
+  // Synchronize playback with `active` (pause & reset on inactive; auto-start when active & permitted).
+  useEffect(() => {
+    const v = videoRef.current
+    if (!active) {
+      if (v) {
+        v.pause()
+        try {
+          v.currentTime = 0
+        } catch {
+          // Ignore if metadata is not loaded yet.
+        }
+      }
+      repsRef.current = 0
+      return
+    }
+    if (!videoSrc || failed || waitingTap || stoppedAfterReps || userPaused) return
+    if (!inViewRef.current || document.visibilityState !== 'visible') return
+    attemptPlay()
+    return () => {
+      v?.pause()
+    }
+  }, [active, videoSrc, failed, waitingTap, stoppedAfterReps, userPaused, attemptPlay])
+
+  // Auto-pause on document visibility change (tab hidden / app backgrounded).
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') {
+        videoRef.current?.pause()
+      }
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
+
+  // Auto-pause when scrolled out of view.
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0]
+        if (!entry) return
+        inViewRef.current = entry.isIntersecting
+        if (!entry.isIntersecting) {
+          videoRef.current?.pause()
+        }
+      },
+      { threshold: 0.15 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  const handleEnded = () => {
+    const v = videoRef.current
+    if (!v) return
+    repsRef.current += 1
+    if (shouldContinueAfterRep(repsRef.current)) {
+      v.currentTime = 0
+      attemptPlay()
+    } else {
+      v.pause()
+      v.currentTime = 0
+      setPlaying(false)
+      setReady(false)
+      setStoppedAfterReps(true)
+      setWaitingTap(true)
+    }
+  }
+
+  const handleToggle = () => {
+    const v = videoRef.current
+    if (active && playing && v && !v.paused) {
+      setUserPaused(true)
+      v.pause()
+      return
+    }
+    setUserPaused(false)
+    if (stoppedAfterReps) {
+      repsRef.current = 0
+      setStoppedAfterReps(false)
+      if (v) v.currentTime = 0
+    }
+    setWaitingTap(false)
+    if (!videoSrc) {
+      setVideoSrc(src.video)
+    } else {
+      attemptPlay()
+    }
+  }
+
+  const disclosure = demoDisclosureText(src.coach)
+
+  if (failed) {
+    return (
+      <div className={className}>
+        <DemoFrame src={src} />
+        <p data-testid="demo-disclosure" className="mt-1.5 t-small text-muted">
+          {disclosure}
+        </p>
+      </div>
+    )
+  }
+
+  const effectivePlaying = active && playing
+  const effectiveReady = active && ready
+  const showPlayOverlay = !effectivePlaying && (waitingTap || effectiveReady || userPaused)
+
   return (
-    <div>
+    <div ref={containerRef} className={className}>
       <DemoFrame src={src}>
         <button
           type="button"
-          onClick={() => (ref.current?.paused ? play() : ref.current?.pause())}
-          aria-label={`${playing ? 'Pause' : 'Play'} demo`}
-          // The card is light in both themes, so the focus ring and the glyph use fixed dark ink.
+          onClick={handleToggle}
+          aria-label={effectivePlaying ? `Pause demo of ${liftName}` : `Play demo of ${liftName}`}
+          aria-describedby={describedById}
+          // The frame is light paper in both themes, so the focus ring uses fixed dark ink.
           className="absolute inset-0 size-full rounded-xl focus-visible:outline-[#1a1b1d] focus-visible:-outline-offset-4"
         >
-          <video
-            ref={ref}
-            src={src.video}
-            muted
-            loop
-            playsInline
-            preload={still ? 'none' : 'auto'}
-            disablePictureInPicture
-            disableRemotePlayback
-            controlsList="nodownload noremoteplayback nofullscreen"
-            onPlaying={() => setReady(true)}
-            onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onError={() => setFailed(true)}
-            className={`demo-media absolute inset-0 size-full object-cover transition-opacity duration-200 ease-[var(--ease-out)] ${ready ? 'opacity-100' : 'opacity-0'}`}
-          />
+          {videoSrc && (
+            <video
+              ref={videoRef}
+              src={videoSrc}
+              muted
+              playsInline
+              preload={waitingTap ? 'none' : 'auto'}
+              disablePictureInPicture
+              disableRemotePlayback
+              controlsList="nodownload noremoteplayback nofullscreen"
+              onPlaying={() => {
+                setReady(true)
+                setPlaying(true)
+              }}
+              onPlay={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
+              onEnded={handleEnded}
+              onError={handleFailure}
+              className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${
+                effectiveReady ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          )}
+
+          {/* Centered Play button when paused, stopped after 3 reps, reduced motion, or refused autoplay */}
           <span
             aria-hidden="true"
-            className={`absolute top-1/2 left-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#1a1b1d] text-[#f6f6f4] transition-opacity duration-200 ease-[var(--ease-out)] ${playing || !(ready || still) ? 'opacity-0' : 'opacity-100'}`}
+            data-testid="demo-play-chip"
+            className={`pointer-events-none absolute top-1/2 left-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#1a1b1d] text-[#f6f6f4] shadow-md transition-opacity duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${
+              showPlayOverlay ? 'opacity-100' : 'opacity-0'
+            }`}
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
               <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z" />
             </svg>
           </span>
+
+          {/* Bottom-right 36 px circular Pause chip inside a 48 px hit area while playing */}
+          <span
+            aria-hidden="true"
+            data-testid="demo-pause-chip"
+            className={`pointer-events-none absolute right-1 bottom-1 grid size-12 place-items-center transition-opacity duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${
+              effectivePlaying ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
+            <span className="grid size-9 place-items-center rounded-full bg-[#1a1b1d] text-[#f6f6f4] shadow-md">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                <rect x="3.2" y="2.5" width="3.2" height="11" rx="1" />
+                <rect x="9.6" y="2.5" width="3.2" height="11" rx="1" />
+              </svg>
+            </span>
+          </span>
         </button>
       </DemoFrame>
-      {src.preview && <p className="mt-1.5 t-small text-muted">Watermarked preview. Laptop only, not in the app.</p>}
+      <p data-testid="demo-disclosure" className="mt-1.5 t-small text-muted">
+        {disclosure}
+      </p>
     </div>
   )
+}
+
+/**
+ * Shared 16:9 form demo player for LiveSession stage and LiftDetailsSheet (Sheet D).
+ * Keyed by video URL so changing lifts starts a fresh player state with zero stale refs.
+ */
+export default function LiftDemo(props: LiftDemoProps) {
+  return <LiftDemoPlayer key={props.src.video} {...props} />
 }

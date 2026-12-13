@@ -18,10 +18,25 @@ export interface RestTimerDockProps {
   coachAsset?: CoachAsset | null
   coachName?: string
   showCoach?: boolean
+  /** Current stage mode and toggle handler: shows a 48 px "Watch form" / "Show load" pill on the Next row when set. */
+  stageView?: 'load' | 'form'
+  onToggleStage?: () => void
 }
 
 /** Docked Direction E rest timer sheet above the primary CTA: timestamp-driven, Wake Lock, Web Audio chime. */
-export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line, next, coachAsset, coachName, showCoach = true }: RestTimerDockProps) {
+export function RestTimerDock({
+  endAt,
+  durationSeconds,
+  onAdjust,
+  onSkip,
+  line,
+  next,
+  coachAsset,
+  coachName,
+  showCoach = true,
+  stageView = 'load',
+  onToggleStage,
+}: RestTimerDockProps) {
   const endMs = endAt ? Date.parse(endAt) : null
   const validEnd = endMs !== null && Number.isFinite(endMs)
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -139,10 +154,31 @@ export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line, 
             </button>
           </div>
         </div>
-        {next && (
-          <p data-testid="rest-next" className="mt-2 truncate t-strong tabular-nums">
-            {next}
-          </p>
+        {(next || onToggleStage) && (
+          <div className="mt-2 flex items-center justify-between gap-2">
+            {next ? (
+              <p data-testid="rest-next" className="min-w-0 flex-1 truncate t-strong tabular-nums">
+                {next}
+              </p>
+            ) : (
+              <span className="flex-1" />
+            )}
+            {onToggleStage && (
+              <button
+                type="button"
+                onClick={onToggleStage}
+                data-testid="rest-watch-form"
+                className="press glass-pill inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-full px-3.5 t-small font-semibold whitespace-nowrap"
+              >
+                {stageView === 'load' && (
+                  <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                    <path d="M2.5 1.8v8.4a.6.6 0 0 0 .92.51l6.8-4.2a.6.6 0 0 0 0-1.02l-6.8-4.2a.6.6 0 0 0-.92.51z" />
+                  </svg>
+                )}
+                <span>{stageView === 'load' ? 'Watch form' : 'Show load'}</span>
+              </button>
+            )}
+          </div>
         )}
         {line &&
           (showCoach && coachAsset ? (
