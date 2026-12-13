@@ -94,6 +94,33 @@ describe('backup', () => {
     expect((await getSettings()).progressionRules).toEqual({})
   })
 
+  it('round trips coachStyle through backup and restores older backups without it', async () => {
+    await updateSettings({ coachStyle: 'straight' })
+    expect((await getSettings()).coachStyle).toBe('straight')
+
+    const blob = await exportBackupJson()
+    await Promise.all(db.tables.map((t) => t.clear()))
+    await importBackupJson(blob)
+    expect((await getSettings()).coachStyle).toBe('straight')
+
+    // Legacy backup without coachStyle restores cleanly to undefined
+    const legacy = JSON.parse(await text(blob))
+    legacy.tables.settings = []
+    await importBackupJson(file(legacy))
+    expect((await getSettings()).coachStyle).toBeUndefined()
+  })
+
+  it('sanitizes invalid coachStyle values on write and backup restore', async () => {
+    await updateSettings({ coachStyle: 'encouraging' })
+    await updateSettings({ coachStyle: 'invalid' as never })
+    expect((await getSettings()).coachStyle).toBe('encouraging')
+
+    const dirty = JSON.parse(await text(await exportBackupJson()))
+    dirty.tables.settings = [{ key: 'coachStyle', value: 'hype-mode' }]
+    await importBackupJson(file(dirty))
+    expect((await getSettings()).coachStyle).toBeUndefined()
+  })
+
   it('rejects bad files and leaves data intact', async () => {
     await updateSettings({ theme: 'light' })
     const good = JSON.parse(await text(await exportBackupJson()))

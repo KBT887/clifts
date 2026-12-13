@@ -1,6 +1,10 @@
+import { CoachAvatar } from '../../components/CoachAvatar'
+import { CoachVoiceCard } from '../../components/CoachVoiceCard'
 import { EquipmentIcon } from '../../components/EquipmentIcon'
 import { COACHING_GUIDES } from '../../data/coaching'
 import { formatTargetMuscles } from '../../data/muscles'
+import type { CoachChoice, CoachStyle } from '../../db'
+import { COACH_NAMES, coachAssetFor, coachStyleLabel } from '../../lib/coach'
 import { primaryEquipmentId } from '../../lib/liftEquipment'
 import { TUNING_OPTIONS, type DaysPerWeek, type MatchedPlan, type ScheduleTuning, type TuningKey } from '../../lib/matcher'
 import { DAY_NAMES } from '../../lib/week'
@@ -13,9 +17,22 @@ export interface PlanPreviewProps {
   tuning: ScheduleTuning
   onToggleTuning: (key: TuningKey) => void
   firstName?: string
+  coachChoice?: CoachChoice
+  coachStyle?: CoachStyle
+  showCoach?: boolean
 }
 
-export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning, firstName }: PlanPreviewProps) {
+export function PlanPreview({
+  plan,
+  daysPerWeek,
+  gymName,
+  tuning,
+  onToggleTuning,
+  firstName,
+  coachChoice = 'both',
+  coachStyle = 'explain',
+  showCoach = true,
+}: PlanPreviewProps) {
   if (!plan) {
     return (
       <div className="pt-4">
@@ -29,6 +46,7 @@ export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning
 
   const activeHints = TUNING_OPTIONS.filter((opt) => Boolean(tuning[opt.id]))
   const [firstNote, ...moreNotes] = plan.advice.notes
+  const previewAsset = coachAssetFor(coachChoice, 'ready')
 
   return (
     <div className="pt-2">
@@ -77,25 +95,54 @@ export function PlanPreview({ plan, daysPerWeek, gymName, tuning, onToggleTuning
         )}
       </section>
 
-      <section className="mt-4 rounded-xl border border-line bg-surface px-4 py-3.5" aria-labelledby="onboarding-why-title">
-        <h4 id="onboarding-why-title" className="t-title">
-          Why this plan
-        </h4>
-        <p className="mt-1.5 t-body">{plan.advice.why}</p>
-        {firstNote && <p className="mt-1.5 t-small text-muted">{firstNote}</p>}
-        {moreNotes.length > 0 && (
-          <details className="mt-1 border-t border-line">
-            <summary className="press hover-dim flex min-h-12 cursor-pointer items-center t-strong">More about this plan</summary>
-            <ul className="space-y-1.5 pb-1">
-              {moreNotes.map((note) => (
-                <li key={note} className="t-small text-muted">
-                  {note}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </section>
+      {showCoach ? (
+        <CoachVoiceCard
+          surface="canvas"
+          className="mt-4"
+          testId="plan-why-briefing"
+          ariaLabelledBy="onboarding-why-title"
+          headingId="onboarding-why-title"
+          avatar={<CoachAvatar asset={previewAsset} size={44} />}
+          speaker={COACH_NAMES[previewAsset.sex]}
+          subtitle="Why this plan"
+          styleLabel={coachStyleLabel(coachStyle)}
+          lead={plan.advice.why}
+        >
+          {firstNote && <p className="t-small text-muted">{firstNote}</p>}
+          {moreNotes.length > 0 && (
+            <details className="border-t border-line">
+              <summary className="press hover-dim flex min-h-12 cursor-pointer items-center t-strong">More about this plan</summary>
+              <ul className="space-y-1.5 pb-1">
+                {moreNotes.map((note) => (
+                  <li key={note} className="t-small text-muted">
+                    {note}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </CoachVoiceCard>
+      ) : (
+        <section className="mt-4 rounded-xl border border-line bg-surface px-4 py-3.5" aria-labelledby="onboarding-why-title">
+          <h4 id="onboarding-why-title" className="t-title">
+            Why this plan
+          </h4>
+          <p className="mt-1.5 t-body">{plan.advice.why}</p>
+          {firstNote && <p className="mt-1.5 t-small text-muted">{firstNote}</p>}
+          {moreNotes.length > 0 && (
+            <details className="mt-1 border-t border-line">
+              <summary className="press hover-dim flex min-h-12 cursor-pointer items-center t-strong">More about this plan</summary>
+              <ul className="space-y-1.5 pb-1">
+                {moreNotes.map((note) => (
+                  <li key={note} className="t-small text-muted">
+                    {note}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
+      )}
 
       <details className="mt-3 rounded-xl border border-line bg-surface px-4">
         <summary className="press hover-dim flex min-h-12 cursor-pointer items-center t-title">Coaching for your goals</summary>

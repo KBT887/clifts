@@ -16,6 +16,7 @@ import { Button } from './components/Button'
 import { LegalGate, LegalPage, type RequireLegal } from './components/Legal'
 import { TabBar, type Tab } from './components/TabBar'
 import { LEGAL_VERSION, type LegalSlug } from './config/legal'
+import { resolveCoachStyle } from './lib/coachStyle'
 import { applyTheme, followSystemTheme } from './lib/theme'
 import { dayIndex } from './lib/week'
 import { Today } from './screens/Today'
@@ -249,6 +250,8 @@ export default function App() {
             routine={adhocRoutine ?? currentRoutine}
             unit={settings.unitSystem}
             requireLegal={requireLegal}
+            coachStyle={resolveCoachStyle(settings)}
+            onChangeCoachStyle={(coachStyle) => change({ coachStyle })}
           />
         </Suspense>
       )}

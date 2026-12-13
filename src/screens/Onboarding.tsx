@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { BodyMap } from '../components/BodyMap'
 import { Button } from '../components/Button'
-import { CoachFigure } from '../components/CoachFigure'
+import { CoachAvatar, CoachDuoAvatar } from '../components/CoachAvatar'
+import { CoachVoiceCard } from '../components/CoachVoiceCard'
 import { InstallGuide } from '../components/InstallGuide'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
@@ -17,8 +18,10 @@ import {
   useLive,
   type BodyFigure,
   type CoachChoice,
+  type CoachStyle,
+  type Settings,
 } from '../db'
-import { coachIntroLine, COACH_NAMES } from '../lib/coach'
+import { cleanCoachStyle, coachIntroLine, COACH_NAMES, defaultCoachStyleForExperience } from '../lib/coach'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { useInstallState } from '../lib/install'
 import {
@@ -138,7 +141,7 @@ function OnboardingContent({
   const [gymTouched, setGymTouched] = useState(false)
   const [bodyFigure, setBodyFigure] = useState<BodyFigure | null>(null)
   const figureTouchedRef = useRef(false)
-  const [coachPref, setCoachPref] = useState<{ choice: CoachChoice; show: boolean }>({ choice: 'both', show: true })
+  const [coachPref, setCoachPref] = useState<{ choice: CoachChoice; show: boolean; explicitStyle?: CoachStyle }>({ choice: 'both', show: true })
   const [firstName, setFirstName] = useState('')
   const nameTouchedRef = useRef(false)
   const [skipOpen, setSkipOpen] = useState(false)
@@ -182,7 +185,11 @@ function OnboardingContent({
         if (settings.firstName && !nameTouchedRef.current) {
           setFirstName(settings.firstName)
         }
-        setCoachPref({ choice: settings.coachChoice ?? 'both', show: settings.showCoach !== false })
+        setCoachPref({
+          choice: settings.coachChoice ?? 'both',
+          show: settings.showCoach !== false,
+          explicitStyle: cleanCoachStyle(settings.coachStyle),
+        })
         const savedFigure = parseBodyFigure(settings.bodyFigure)
         // Fresh installs default to 'mixed' in DEFAULT_SETTINGS; only preselect if the user already chose a figure or saved a plan.
         if (savedFigure && !figureTouchedRef.current && (settings.onboardingProfile || savedFigure !== 'mixed')) {
@@ -331,7 +338,10 @@ function OnboardingContent({
         setSaveError(null)
         try {
           await replacePlan(plan.days, profile)
-          if (cleanedName) await updateSettings({ firstName: cleanedName })
+          const prefPatch: Partial<Settings> = {}
+          if (cleanedName) prefPatch.firstName = cleanedName
+          if (!coachPref.explicitStyle) prefPatch.coachStyle = defaultCoachStyleForExperience(answers.experience)
+          if (Object.keys(prefPatch).length > 0) await updateSettings(prefPatch)
           try {
             await setActiveGymProfile(gym.id)
           } catch (err) {
@@ -409,30 +419,23 @@ function OnboardingContent({
               </h3>
 
               {currentStep.id === 'days' && (
-                <>
-                  <div key={`l-${currentStep.id}`} role="group" aria-labelledby={questionId} className="step-list mt-5 flex flex-col gap-2.5">
-                    {DAY_OPTIONS.map((days) => {
-                      const selected = answers.days === days
-                      return (
-                        <button
-                          key={days}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => selectDays(days)}
-                          className={`${choiceButtonClass(selected)} min-h-[60px] items-baseline gap-3`}
-                        >
-                          <span className="t-num-l w-8 shrink-0">{days}</span>
-                          <span className="t-strong">days a week</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                  {coachPref.show && (
-                    <div className="mt-4 flex justify-end">
-                      <CoachFigure choice={coachPref.choice} pose="ready" testId="onboarding-coach" className="h-[72px] w-[54px]" />
-                    </div>
-                  )}
-                </>
+                <div key={`l-${currentStep.id}`} role="group" aria-labelledby={questionId} className="step-list mt-5 flex flex-col gap-2.5">
+                  {DAY_OPTIONS.map((days) => {
+                    const selected = answers.days === days
+                    return (
+                      <button
+                        key={days}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => selectDays(days)}
+                        className={`${choiceButtonClass(selected)} min-h-[60px] items-baseline gap-3`}
+                      >
+                        <span className="t-num-l w-8 shrink-0">{days}</span>
+                        <span className="t-strong">days a week</span>
+                      </button>
+                    )
+                  })}
+                </div>
               )}
 
               {currentStep.id === 'experience' && (
@@ -519,22 +522,21 @@ function OnboardingContent({
                   }}
                 >
                   {coachPref.show && (
-                    <div data-testid="onboarding-coach-intro" className="flex items-center gap-3">
-                      <div className="flex shrink-0 gap-1.5">
-                        {(coachPref.choice === 'both' ? (['male', 'female'] as const) : [coachPref.choice]).map((sex) => (
-                          <CoachFigure
-                            key={sex}
-                            choice={sex}
-                            pose="ready"
-                            ariaLabel={`${COACH_NAMES[sex]}, your coach`}
-                            className="h-[72px] w-[54px]"
-                          />
-                        ))}
-                      </div>
-                      <p data-testid="coach-intro-line" className="t-body text-ink">
-                        {coachIntroLine(coachPref.choice, cleanFirstName(firstName))}
-                      </p>
-                    </div>
+                    <CoachVoiceCard
+                      surface="canvas"
+                      testId="onboarding-coach-intro"
+                      avatar={
+                        coachPref.choice === 'both' ? (
+                          <CoachDuoAvatar pose="ready" size={48} ringClass="ring-surface" />
+                        ) : (
+                          <CoachAvatar choice={coachPref.choice} pose="ready" size={48} />
+                        )
+                      }
+                      speaker={coachPref.choice === 'both' ? `${COACH_NAMES.male} & ${COACH_NAMES.female}` : COACH_NAMES[coachPref.choice]}
+                      subtitle={coachPref.choice === 'both' ? 'Your coaches · Take turns by day' : 'Your coach'}
+                      lead={coachIntroLine(coachPref.choice, cleanFirstName(firstName))}
+                      leadTestId="coach-intro-line"
+                    />
                   )}
                   <input
                     type="text"
@@ -562,6 +564,9 @@ function OnboardingContent({
               tuning={tuning}
               onToggleTuning={toggleTuning}
               firstName={cleanFirstName(firstName)}
+              coachChoice={coachPref.choice}
+              coachStyle={coachPref.explicitStyle ?? defaultCoachStyleForExperience(answers.experience)}
+              showCoach={coachPref.show}
             />
           )}
         </div>

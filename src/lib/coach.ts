@@ -1,6 +1,24 @@
 import type { CoachChoice } from '../db'
 import { dayIndex, weekStart } from './week'
 
+export {
+  COACH_STYLE_OPTIONS,
+  cleanCoachStyle,
+  coachStyleLabel,
+  defaultCoachStyleForExperience,
+  nextCoachStyle,
+  resolveCoachStyle,
+  type CoachStyle,
+} from './coachStyle'
+export {
+  COACH_DISCLOSURE,
+  coachLiftBriefing,
+  coachPreviewLine,
+  coachRestDayBriefing,
+  type CoachBriefingBeat,
+  type CoachLiftBriefing,
+} from './coachVoice'
+
 export type CoachSex = 'male' | 'female'
 export type CoachPose = 'kit' | 'ready' | 'pr' | 'rest' | 'form'
 

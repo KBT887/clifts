@@ -31,6 +31,7 @@ import {
   updateRestTimer,
   updateSettings,
   useLive,
+  type CoachStyle,
   type DraftSet,
   type Exercise,
   type Routine,
@@ -40,8 +41,9 @@ import { listWorkoutDates } from '../db/history'
 import { getLiftNote } from '../db/liftNotes'
 import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY } from '../data/sample'
+import { COACH_NAMES, coachAssetFor, coachStyleLabel, resolveCoachStyle } from '../lib/coach'
 import { cleanFirstName, finishLine, historyFacts, MAX_NAME, restLine } from '../lib/encourage'
-import { newRecord, sessionVolume, streakNote, weeklyStreak, type SetRow } from '../lib/analytics'
+import { epley, newRecord, sessionVolume, streakNote, weeklyStreak, type SetRow } from '../lib/analytics'
 import { nextUp } from '../lib/liveExtras'
 import { supersetLabels } from '../lib/supersets'
 import { formatSeconds, isTimedLift } from '../lib/timed'
@@ -66,6 +68,8 @@ export interface LiveSessionProps {
   routine: Routine | null
   unit: UnitSystem
   requireLegal: RequireLegal
+  coachStyle?: CoachStyle
+  onChangeCoachStyle?: (style: CoachStyle) => void
 }
 
 function formatDuration(startedAt: string): string {
@@ -77,7 +81,7 @@ function formatDuration(startedAt: string): string {
  * Direction E Live Workout Screen: studio-lit LoadedBarbell, vertical set timeline, 1-tap set logging,
  * 0-tap lift auto-advance, instant strict-durability Dexie persistence, and timestamp-driven rest timer.
  */
-export function LiveSession({ open, onClose, routine, unit, requireLegal }: LiveSessionProps) {
+export function LiveSession({ open, onClose, routine, unit, requireLegal, coachStyle, onChangeCoachStyle }: LiveSessionProps) {
   const sessionLoad = useLive(async () => ({ session: await getActiveSession().catch(() => undefined) }), [])
   const gymLoad = useLive(async () => ({ gym: await getActiveGymProfile().catch(() => undefined) }), [])
   const storedLifts = useLive(() => listLifts().catch(() => [] as Exercise[]), [])
@@ -90,12 +94,16 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
           name: cleanFirstName(s.firstName),
           workouts: s.completedWorkoutsCount,
           coachChoice: s.coachChoice ?? ('both' as const),
+          coachStyle: resolveCoachStyle(s),
           showCoach: s.showCoach !== false,
         }),
-        () => ({ name: '', workouts: 0, coachChoice: 'both' as const, showCoach: true }),
+        () => ({ name: '', workouts: 0, coachChoice: 'both' as const, coachStyle: 'explain' as const, showCoach: true }),
       ),
     [],
   )
+  const resolvedCoachChoice = encourageSettings?.coachChoice ?? 'both'
+  const resolvedCoachStyle = coachStyle ?? encourageSettings?.coachStyle ?? 'explain'
+  const resolvedShowCoach = encourageSettings?.showCoach !== false
 
   const activeSession = sessionLoad?.session
   const gym = gymLoad?.gym
@@ -190,9 +198,26 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
   )
   const restEndAt = activeSession?.restTimerEndAt
   const sessionStartedAt = activeSession?.startedAt
+  const restFacts = useMemo(() => {
+    if (!restEndAt || !lastDone || historyLoad?.id !== lastDone.exerciseId) return undefined
+    const lift = liftById.get(lastDone.exerciseId)
+    return lift ? historyFacts(historyLoad.entries, lift, sessionUnit) : undefined
+  }, [restEndAt, lastDone, historyLoad, liftById, sessionUnit])
+  const restIsPr = useMemo(() => {
+    if (!lastDone || lastDone.setType === 'warmup' || lastDone.weight === null || !restFacts || restFacts.bestE1rm === null) return false
+    const lift = liftById.get(lastDone.exerciseId)
+    if (!lift || lift.loadMode !== 'external' || isTimedLift(lift)) return false
+    const e = epley(lastDone.weight, lastDone.reps)
+    return e !== null && Math.round(e * 10) / 10 > restFacts.bestE1rm
+  }, [lastDone, restFacts, liftById])
+  const restCoachAsset = useMemo(
+    () => (restEndAt ? coachAssetFor(resolvedCoachChoice, restIsPr ? 'pr' : 'ready') : null),
+    [restEndAt, resolvedCoachChoice, restIsPr],
+  )
   const restEncouragement = useMemo(() => {
     if (!restEndAt || !sessionStartedAt || !lastDone || historyLoad?.id !== lastDone.exerciseId || !encourageSettings) return null
     const lift = liftById.get(lastDone.exerciseId)
+    const activeSex = restCoachAsset?.sex
     return restLine({
       seed: sessionStartedAt,
       index: allCompletedCount,
@@ -200,14 +225,16 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
       setType: lastDone.setType,
       weight: lastDone.weight,
       reps: lastDone.reps,
-      history: lift ? historyFacts(historyLoad.entries, lift, sessionUnit) : undefined,
+      history: restFacts,
       external: lift?.loadMode === 'external' && !isTimedLift(lift),
       timed: isTimedLift(lift),
       liftSetsLeft: draftSets.filter((s) => s.slotIndex === lastDone.slotIndex && s.setType !== 'warmup' && !s.completed).length,
       doneTotal: allCompletedCount,
       totalSets: draftSets.length,
+      coachSex: resolvedShowCoach ? activeSex : undefined,
+      style: resolvedShowCoach ? resolvedCoachStyle : undefined,
     })
-  }, [restEndAt, sessionStartedAt, lastDone, historyLoad, encourageSettings, liftById, allCompletedCount, draftSets, sessionUnit])
+  }, [restEndAt, sessionStartedAt, lastDone, historyLoad, encourageSettings, liftById, restCoachAsset, restFacts, allCompletedCount, draftSets, resolvedShowCoach, resolvedCoachStyle])
 
   const restNext = useMemo(
     () =>
@@ -285,6 +312,25 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
     const last = [...currentSlotSets].reverse().find((s) => s.weight !== null)
     return last?.weight ?? null
   }, [activeSet, currentSlotSets])
+
+  const finishCoachAsset = useMemo(
+    () => coachAssetFor(resolvedCoachChoice, finishStats && finishStats.records.length > 0 ? 'pr' : 'kit'),
+    [resolvedCoachChoice, finishStats],
+  )
+  const finishText = useMemo(
+    () =>
+      activeSession && encourageSettings
+        ? finishLine({
+            seed: activeSession.startedAt,
+            index: allCompletedCount,
+            name: encourageSettings.name,
+            workoutCount: encourageSettings.workouts + 1,
+            coachSex: resolvedShowCoach ? finishCoachAsset.sex : undefined,
+            style: resolvedShowCoach ? resolvedCoachStyle : undefined,
+          })
+        : null,
+    [activeSession, encourageSettings, allCompletedCount, resolvedShowCoach, finishCoachAsset.sex, resolvedCoachStyle],
+  )
 
   const title = activeSession?.routineSnapshotName ?? routine?.name ?? SAMPLE_TODAY.title
 
@@ -421,21 +467,39 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                           {finishStats.volume.toLocaleString('en-US')} {sessionUnit} lifted
                         </p>
                       )}
-                      {encourageSettings && (
+                      {finishText && !resolvedShowCoach && (
                         <p className="mt-2 t-body" data-testid="finish-encouragement">
-                          {finishLine({ seed: activeSession.startedAt, index: allCompletedCount, name: encourageSettings.name, workoutCount: encourageSettings.workouts + 1 })}
+                          {finishText}
                         </p>
                       )}
                     </div>
-                    {encourageSettings?.showCoach !== false && (
+                    {resolvedShowCoach && (
                       <CoachFigure
-                        choice={encourageSettings?.coachChoice ?? 'both'}
-                        pose={finishStats && finishStats.records.length > 0 ? 'pr' : 'kit'}
+                        asset={finishCoachAsset}
                         testId="finish-coach"
                         className="h-[108px] w-[80px]"
                       />
                     )}
                   </div>
+                  {finishText && resolvedShowCoach && (
+                    <div
+                      data-testid="finish-voice-card"
+                      className="coach-voice-in mt-3 rounded-xl border border-line bg-canvas px-3.5 py-3"
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="t-small font-semibold text-ink">{COACH_NAMES[finishCoachAsset.sex]}</span>
+                        <span className="text-[11px] font-semibold text-muted">
+                          Session takeaway · {coachStyleLabel(resolvedCoachStyle)}
+                        </span>
+                      </div>
+                      <p
+                        data-testid="finish-encouragement"
+                        className="mt-2 border-l-[2.5px] border-ink pl-3 text-[15px] leading-[22px] font-semibold text-ink"
+                      >
+                        {finishText}
+                      </p>
+                    </div>
+                  )}
                   {finishStats && finishStats.records.length > 0 && (
                     <div className="mt-3" data-testid="finish-records">
                       <p className="t-strong">New records</p>
@@ -804,6 +868,9 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
                 onSkip={handleSkipRest}
                 line={restEncouragement}
                 next={restNext}
+                coachAsset={restCoachAsset}
+                coachName={restCoachAsset ? COACH_NAMES[restCoachAsset.sex] : undefined}
+                showCoach={resolvedShowCoach}
               />
               <Button disabled={busy || (allDone && finishHold)} onClick={allDone || !activeSet ? handleFinish : handleLogActiveSet}>
                 {ctaLabel}
@@ -819,8 +886,10 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal }: Live
         onEdit={() => {}}
         requireLegal={requireLegal}
         figure={figure}
-        coachChoice={encourageSettings?.coachChoice}
-        showCoach={encourageSettings?.showCoach}
+        coachChoice={resolvedCoachChoice}
+        coachStyle={resolvedCoachStyle}
+        showCoach={resolvedShowCoach}
+        onChangeCoachStyle={onChangeCoachStyle}
       />
 
       <HistorySheet

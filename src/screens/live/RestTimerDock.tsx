@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { CoachAvatar } from '../../components/CoachAvatar'
+import type { CoachAsset } from '../../lib/coach'
 import { acquireWakeLock, formatRestRemaining, playRestChime, vibrateRestDone, type WakeLockHandle } from '../../lib/restTimer'
 
 export interface RestTimerDockProps {
@@ -12,10 +14,14 @@ export interface RestTimerDockProps {
   line?: string | null
   /** The next pending set, e.g. "Next: Set 3 · 185 lb × 6"; null shows nothing. */
   next?: string | null
+  /** Compact 28 px coach portrait shown ONLY during rest when showCoach is true. */
+  coachAsset?: CoachAsset | null
+  coachName?: string
+  showCoach?: boolean
 }
 
 /** Docked Direction E rest timer sheet above the primary CTA: timestamp-driven, Wake Lock, Web Audio chime. */
-export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line, next }: RestTimerDockProps) {
+export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line, next, coachAsset, coachName, showCoach = true }: RestTimerDockProps) {
   const endMs = endAt ? Date.parse(endAt) : null
   const validEnd = endMs !== null && Number.isFinite(endMs)
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -138,12 +144,33 @@ export function RestTimerDock({ endAt, durationSeconds, onAdjust, onSkip, line, 
             {next}
           </p>
         )}
-        {line && (
-          // Opacity-only fade (reuses bodyart-in), so reduced motion keeps it. Not a prompt: no controls, no focus.
-          <p key={line} aria-live="polite" data-testid="rest-encouragement" className={`${next ? 'mt-1' : 'mt-2'} t-body text-muted animate-[bodyart-in_200ms_var(--ease-out)]`}>
-            {line}
-          </p>
-        )}
+        {line &&
+          (showCoach && coachAsset ? (
+            // Compact 28 px portrait + 2 px hairline rail ONLY while resting. Not a prompt: no controls, no focus.
+            <div className={`${next ? 'mt-2' : 'mt-2.5'} flex items-center gap-2.5`}>
+              <CoachAvatar asset={coachAsset} size={28} testId="rest-coach-avatar" />
+              <p
+                key={line}
+                aria-live="polite"
+                data-testid="rest-encouragement"
+                className="coach-voice-fade min-w-0 flex-1 border-l-2 border-ink/70 pl-2.5 t-small text-muted"
+              >
+                {coachName && <span className="font-semibold text-ink">{coachName}</span>}
+                {coachName ? ' · ' : ''}
+                {line}
+              </p>
+            </div>
+          ) : (
+            // Opacity-only fade (reuses bodyart-in), so reduced motion keeps it. Not a prompt: no controls, no focus.
+            <p
+              key={line}
+              aria-live="polite"
+              data-testid="rest-encouragement"
+              className={`${next ? 'mt-1' : 'mt-2'} t-body text-muted animate-[bodyart-in_200ms_var(--ease-out)]`}
+            >
+              {line}
+            </p>
+          ))}
         </>
       ) : (
         <div className="flex items-center justify-between gap-3">

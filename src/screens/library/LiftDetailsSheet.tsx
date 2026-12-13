@@ -1,7 +1,8 @@
 import { lazy, Suspense, useId, useMemo, useState } from 'react'
 import { BodyMap } from '../../components/BodyMap'
 import { Button } from '../../components/Button'
-import { CoachFigure } from '../../components/CoachFigure'
+import { CoachAvatar } from '../../components/CoachAvatar'
+import { CoachVoiceCard } from '../../components/CoachVoiceCard'
 import type { RequireLegal } from '../../components/Legal'
 import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
@@ -11,8 +12,9 @@ import { FIGURE_PAIR } from '../../data/bodyart'
 import { liftCoachingFor } from '../../data/coaching'
 import { demoFor } from '../../data/demos'
 import type { MuscleId } from '../../data/muscles'
-import { getSettings, updateSettings, useLive, type BodyFigure, type CoachChoice, type Exercise, type ProgressionRule } from '../../db'
+import { getSettings, updateSettings, useLive, type BodyFigure, type CoachChoice, type CoachStyle, type Exercise, type ProgressionRule } from '../../db'
 import { deleteCustomLiftUndoable } from '../../db/undoDelete'
+import { COACH_NAMES, coachAssetFor, coachLiftBriefing, coachStyleLabel, nextCoachStyle, resolveCoachStyle } from '../../lib/coach'
 import { PROGRESSION_RULE_OPTIONS, PROGRESSION_RULES, ruleForLift, withLiftRule } from '../../lib/progressionRules'
 import { DemoFrame } from './DemoFrame'
 import { equipmentName, formatGuidance, muscleName } from './filter'
@@ -29,7 +31,9 @@ export interface LiftDetailsSheetProps {
   figure: BodyFigure | undefined
   /** Optional coach preference; falls back to stored settings when omitted (e.g. LiftLibrary). */
   coachChoice?: CoachChoice
+  coachStyle?: CoachStyle
   showCoach?: boolean
+  onChangeCoachStyle?: (style: CoachStyle) => void
   /** Called with an undo action after deleting a custom lift so the host screen can show UndoToast. */
   onDeleted?: (action: UndoAction) => void
 }
@@ -166,20 +170,44 @@ function CustomLiftActions({
 }
 
 /** Bottom sheet with lift muscles, equipment, default guidance, form cues and custom lift actions. */
-export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure, coachChoice, showCoach, onDeleted }: LiftDetailsSheetProps) {
+export function LiftDetailsSheet({
+  lift,
+  onClose,
+  onEdit,
+  requireLegal,
+  figure,
+  coachChoice,
+  coachStyle,
+  showCoach,
+  onChangeCoachStyle,
+  onDeleted,
+}: LiftDetailsSheetProps) {
   const [frontFigure, backFigure] = figure ? FIGURE_PAIR[figure] : []
   const storedCoach = useLive(
     () =>
-      coachChoice !== undefined && showCoach !== undefined
-        ? Promise.resolve({ coachChoice, showCoach })
+      coachChoice !== undefined && showCoach !== undefined && coachStyle !== undefined
+        ? Promise.resolve({ coachChoice, coachStyle, showCoach })
         : getSettings().then(
-            (s) => ({ coachChoice: s.coachChoice ?? ('both' as const), showCoach: s.showCoach !== false }),
-            () => ({ coachChoice: 'both' as const, showCoach: true }),
+            (s) => ({
+              coachChoice: s.coachChoice ?? ('both' as const),
+              coachStyle: resolveCoachStyle(s),
+              showCoach: s.showCoach !== false,
+            }),
+            () => ({ coachChoice: 'both' as const, coachStyle: 'explain' as const, showCoach: true }),
           ),
-    [coachChoice, showCoach],
+    [coachChoice, coachStyle, showCoach],
   )
   const resolvedChoice = coachChoice ?? storedCoach?.coachChoice ?? 'both'
+  const resolvedStyle = coachStyle ?? storedCoach?.coachStyle ?? 'explain'
   const resolvedShowCoach = showCoach ?? storedCoach?.showCoach ?? true
+  const handleCycleStyle = () => {
+    const next = nextCoachStyle(resolvedStyle)
+    if (onChangeCoachStyle) {
+      onChangeCoachStyle(next)
+    } else {
+      void updateSettings({ coachStyle: next })
+    }
+  }
   const levels = useMemo(() => {
     const m: Partial<Record<MuscleId, number>> = {}
     for (const id of lift?.secondaryMuscles ?? []) m[id] = 0.45
@@ -188,6 +216,11 @@ export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure, 
   }, [lift])
   const demo = lift && !lift.isCustom ? demoFor(lift.id) : undefined
   const coaching = lift ? liftCoachingFor(lift) : undefined
+  const cuesAsset = useMemo(() => coachAssetFor(resolvedChoice, 'form'), [resolvedChoice])
+  const briefing = useMemo(
+    () => (lift && resolvedShowCoach ? coachLiftBriefing(lift, cuesAsset.sex, resolvedStyle) : null),
+    [lift, resolvedShowCoach, cuesAsset.sex, resolvedStyle],
+  )
   return (
     <Sheet open={lift !== null} onClose={onClose} title={lift?.name ?? ''}>
       {lift && (
@@ -248,12 +281,24 @@ export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure, 
             </div>
           </dl>
 
-          {lift.cues && (
-            <div className="flex items-start gap-3.5">
-              {resolvedShowCoach && (
-                <CoachFigure choice={resolvedChoice} pose="form" testId="cues-coach" className="h-[124px] w-[86px]" />
-              )}
-              <div className="flex min-w-0 flex-1 flex-col gap-3">
+          {lift.cues &&
+            (resolvedShowCoach && briefing ? (
+              <CoachVoiceCard
+                surface="sheet"
+                testId="lift-voice-card"
+                avatar={<CoachAvatar asset={cuesAsset} size={44} testId="cues-coach" />}
+                speaker={COACH_NAMES[cuesAsset.sex]}
+                subtitle="Form cues"
+                styleLabel={coachStyleLabel(resolvedStyle)}
+                styleAriaLabel={`Coaching style: ${coachStyleLabel(resolvedStyle)}. Tap to switch`}
+                onStyleClick={handleCycleStyle}
+                lead={briefing.lead}
+                leadKey={`${cuesAsset.sex}-${resolvedStyle}`}
+                leadTestId="lift-voice-lead"
+                beats={briefing.beats}
+              />
+            ) : (
+              <div className="flex flex-col gap-3 rounded-xl border border-line bg-canvas p-3.5" data-testid="lift-plain-cues">
                 <div>
                   <h3 className="t-strong">Setup</h3>
                   <p className="mt-0.5 t-body text-muted">{lift.cues.setup}</p>
@@ -267,8 +312,7 @@ export function LiftDetailsSheet({ lift, onClose, onEdit, requireLegal, figure, 
                   <p className="mt-0.5 t-body text-muted">{lift.cues.mistake}</p>
                 </div>
               </div>
-            </div>
-          )}
+            ))}
 
           <ProgressionRuleBlock key={`rule-${lift.id}`} exerciseId={lift.id} requireLegal={requireLegal} />
 

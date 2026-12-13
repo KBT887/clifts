@@ -1,33 +1,55 @@
 import { useMemo, useState } from 'react'
 import { APPAREL_PARTNER, getCoachKit } from '../data/coachKits'
-import type { CoachChoice } from '../db'
-import { COACH_CHOICE_OPTIONS, coachAssetFor, weekCoachSchedule } from '../lib/coach'
+import type { CoachChoice, CoachStyle } from '../db'
+import {
+  COACH_CHOICE_OPTIONS,
+  COACH_DISCLOSURE,
+  COACH_NAMES,
+  COACH_STYLE_OPTIONS,
+  coachAssetFor,
+  coachPreviewLine,
+  weekCoachSchedule,
+} from '../lib/coach'
 import { CoachFigure } from './CoachFigure'
+import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
 
 export interface CoachSheetProps {
   open: boolean
   onClose: () => void
   coachChoice: CoachChoice
+  coachStyle: CoachStyle
   showCoach: boolean
   onChangeChoice: (choice: CoachChoice) => void
+  onChangeStyle: (style: CoachStyle) => void
   onToggleShow: (show: boolean) => void
 }
 
 /**
- * Coach bottom sheet (Figma Frame 6): Female / Both / Male picker, Show the coach switch,
+ * Coach bottom sheet (Figma Frame 6 / 06c): Tess / Both / Theo picker, Show the coach switch,
+ * Coaching style (Explain why | Encouraging | Straight) with live attributed preview and honest disclosure,
  * Today's kit with Gym Buddies Athleisure link (no tracking tags), and 7-day rotation strip.
  */
-export function CoachSheet({ open, onClose, coachChoice, showCoach, onChangeChoice, onToggleShow }: CoachSheetProps) {
+export function CoachSheet({
+  open,
+  onClose,
+  coachChoice,
+  coachStyle,
+  showCoach,
+  onChangeChoice,
+  onChangeStyle,
+  onToggleShow,
+}: CoachSheetProps) {
   const [today] = useState(() => new Date())
   const current = useMemo(() => coachAssetFor(coachChoice, 'kit', today), [coachChoice, today])
   const kit = useMemo(() => getCoachKit(current.sex, current.kitNumber), [current.sex, current.kitNumber])
   const week = useMemo(() => weekCoachSchedule(coachChoice, today), [coachChoice, today])
   const hasRealArt = current.artUrl !== null
+  const previewText = coachPreviewLine(current.sex, coachStyle)
 
   return (
     <Sheet open={open} onClose={onClose} title="Coach">
-      {/* 3-card Coach picker: Female / Both / Male */}
+      {/* 3-card Coach picker: Tess / Both / Theo */}
       <div role="group" aria-label="Coach figure" className="mt-3 grid grid-cols-3 gap-2.5">
         {COACH_CHOICE_OPTIONS.map(([id, label]) => {
           const selected = coachChoice === id
@@ -79,6 +101,43 @@ export function CoachSheet({ open, onClose, coachChoice, showCoach, onChangeChoi
           />
         </button>
       </div>
+
+      {/* Coaching style + live attributed preview + honest disclosure */}
+      <section className="mt-4 rounded-[14px] border border-line bg-canvas p-3.5" aria-labelledby="coaching-style-heading">
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 id="coaching-style-heading" className="t-strong">
+            Coaching style
+          </h3>
+          <span className="t-small text-muted">Changes delivery only</span>
+        </div>
+
+        <Segmented
+          label="Coaching style"
+          hideLabel
+          value={coachStyle}
+          options={COACH_STYLE_OPTIONS}
+          onChange={onChangeStyle}
+          track="bg-surface"
+          className="mt-2.5 [&_button]:px-1.5 [&_button]:text-[13.5px] [&_button]:leading-tight min-[420px]:[&_button]:text-[15px]"
+        />
+
+        <div className="mt-3.5">
+          <p className="text-[11px] font-bold tracking-[0.08em] text-muted uppercase">
+            Preview · {COACH_NAMES[current.sex]}
+          </p>
+          <p
+            key={`${current.sex}-${coachStyle}`}
+            data-testid="coach-style-preview"
+            className="coach-voice-fade mt-2 border-l-[2.5px] border-ink pl-3 t-body text-ink"
+          >
+            {previewText}
+          </p>
+        </div>
+
+        <p data-testid="coach-disclosure" className="mt-3.5 border-t border-line pt-2.5 t-small text-muted">
+          {COACH_DISCLOSURE}
+        </p>
+      </section>
 
       {/* Today's kit + brand credit + clean external link */}
       <section className="mt-4" aria-labelledby="todays-kit-heading">

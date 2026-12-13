@@ -27,6 +27,7 @@ import { MuscleRow } from '../components/VolumeBar'
 
 import { LIFTS } from '../data/lifts'
 import { SAMPLE_TODAY as T } from '../data/sample'
+import { resolveCoachStyle } from '../lib/coachStyle'
 import { firstWeight, isStarterBeginner, progressionStateKey } from '../lib/progression'
 import { dayIndex, weekStart } from '../lib/week'
 import { FULL_DAY_NAMES, estimateMinutes, formatScheme, nextTrainingDay, safeRead, scheduledDays, todayPrimaryVolume, todayRoutine } from './today/helpers'
@@ -37,6 +38,7 @@ const LiftDetailsSheet = lazy(() => import('./library/LiftDetailsSheet').then((m
 const CoachSheet = lazy(() => import('../components/CoachSheet').then((m) => ({ default: m.CoachSheet })))
 const TodayNote = lazy(() => import('../components/TodayNote').then((m) => ({ default: m.TodayNote })))
 const BuildTodaySheet = lazy(() => import('./today/BuildTodaySheet').then((m) => ({ default: m.BuildTodaySheet })))
+const RestDayBriefing = lazy(() => import('./today/RestDayBriefing').then((m) => ({ default: m.RestDayBriefing })))
 
 const dateLabel = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
@@ -70,6 +72,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
   const since42Iso = new Date(now.getTime() - 42 * 86_400_000).toISOString()
   const unit = settings.unitSystem
   const coachChoice = settings.coachChoice ?? 'both'
+  const coachStyle = resolveCoachStyle(settings)
   const showCoach = settings.showCoach !== false
   const openCoach = () => {
     setCoachMounted(true)
@@ -408,19 +411,18 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
               Swap
             </Button>
           </div>
+          <Suspense fallback={null}>
+            <RestDayBriefing
+              coachChoice={coachChoice}
+              coachStyle={coachStyle}
+              showCoach={showCoach}
+              now={now}
+              next={next}
+              onOpenCoach={openCoach}
+              onOpenPlan={onOpenPlan}
+            />
+          </Suspense>
           {buildTodayTrigger}
-          {showCoach && (
-            <div className="mt-4 flex justify-center">
-              <CoachFigure
-                choice={coachChoice}
-                pose="rest"
-                date={now}
-                onClick={openCoach}
-                testId="rest-day-coach"
-                className="h-[184px] w-[156px]"
-              />
-            </div>
-          )}
         </section>
       )}
 
@@ -444,7 +446,9 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
             requireLegal={requireLegal}
             figure={figure}
             coachChoice={coachChoice}
+            coachStyle={coachStyle}
             showCoach={showCoach}
+            onChangeCoachStyle={(nextStyle) => onChangeSettings({ coachStyle: nextStyle })}
           />
         </Suspense>
       )}
@@ -455,8 +459,10 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
             open={coachOpen}
             onClose={() => setCoachOpen(false)}
             coachChoice={coachChoice}
+            coachStyle={coachStyle}
             showCoach={showCoach}
             onChangeChoice={(nextChoice) => onChangeSettings({ coachChoice: nextChoice })}
+            onChangeStyle={(nextStyle) => onChangeSettings({ coachStyle: nextStyle })}
             onToggleShow={(nextShow) => onChangeSettings({ showCoach: nextShow })}
           />
         </Suspense>

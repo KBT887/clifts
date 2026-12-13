@@ -52,8 +52,9 @@ import { db, PRIMARY_KEYS, TABLE_NAMES, type LoggedSet, type TableName } from '.
 import type { ScheduleTuning } from '../lib/matcher'
 import type { NudgePref } from '../lib/nudgeContract'
 import type { NudgeRecord } from '../lib/nudges'
+import { cleanCoachStyle, type CoachStyle } from '../lib/coachStyle'
 import { cleanProgressionRules, type ProgressionRule } from '../lib/progressionRules'
-export type { ProgressionRule }
+export type { CoachStyle, ProgressionRule }
 
 export type UnitSystem = 'lb' | 'kg'
 export type ThemePref = 'dark' | 'light' | 'system'
@@ -78,6 +79,8 @@ export interface Settings {
   firstName?: string // optional, trimmed, max 30 chars; empty or missing means no name
   coachChoice?: CoachChoice // missing means 'both' (alternates daily)
   showCoach?: boolean // missing means true
+  /** Delivery style for Theo and Tess: explain, encouraging, or straight. Missing derives from onboarding experience. */
+  coachStyle?: CoachStyle
   /** How freely the app may leave a note on Today: balanced (2 a week), quiet (1) or off. */
   nudgePref?: NudgePref // missing means 'balanced'
   /** The short local record of notes shown and what came of them. Drives backing off and the learning. */
@@ -108,6 +111,7 @@ export const DEFAULT_SETTINGS: Settings = {
   firstName: '', // same; '' is how a saved name is cleared
   coachChoice: 'both',
   showCoach: true,
+  coachStyle: undefined, // listed so updateSettings accepts the key
   nudgePref: 'balanced', // listed so updateSettings accepts the key
   nudgeLog: [], // same
   nudgeQuietUntil: null,
@@ -125,17 +129,24 @@ export async function getSettings(): Promise<Settings> {
   const out: Record<string, unknown> = { ...DEFAULT_SETTINGS }
   for (const r of rows) if (SETTING_KEYS.includes(r.key as keyof Settings)) out[r.key] = r.value
   out.progressionRules = cleanProgressionRules(out.progressionRules)
+  out.coachStyle = cleanCoachStyle(out.coachStyle)
   return out as unknown as Settings
 }
 
 /** Merge a partial update into settings and persist it. Returns the new settings. */
 export async function updateSettings(patch: Partial<Settings>): Promise<Settings> {
   const rows = Object.entries(patch)
-    .filter(([k, v]) => v !== undefined && SETTING_KEYS.includes(k as keyof Settings))
-    .map(([key, value]) => ({
-      key,
-      value: key === 'progressionRules' ? cleanProgressionRules(value) : value,
-    }))
+    .filter(([k]) => SETTING_KEYS.includes(k as keyof Settings))
+    .flatMap(([key, raw]) => {
+      if (raw === undefined) return []
+      const value =
+        key === 'progressionRules'
+          ? cleanProgressionRules(raw)
+          : key === 'coachStyle'
+            ? cleanCoachStyle(raw)
+            : raw
+      return value === undefined ? [] : [{ key, value }]
+    })
   await db.settings.bulkPut(rows)
   return getSettings()
 }
