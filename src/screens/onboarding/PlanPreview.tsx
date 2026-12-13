@@ -2,7 +2,7 @@ import { CoachAvatar } from '../../components/CoachAvatar'
 import { CoachVoiceCard } from '../../components/CoachVoiceCard'
 import { EquipmentIcon } from '../../components/EquipmentIcon'
 import { COACHING_GUIDES } from '../../data/coaching'
-import { formatTargetMuscles } from '../../data/muscles'
+import { formatTargetMuscles, muscleName } from '../../data/muscles'
 import type { CoachChoice, CoachStyle } from '../../db'
 import { COACH_NAMES, coachAssetFor, coachStyleLabel } from '../../lib/coach'
 import { primaryEquipmentId } from '../../lib/liftEquipment'
@@ -24,6 +24,12 @@ export interface PlanPreviewProps {
 }
 
 const VISIBLE_TUNING_OPTIONS = TUNING_OPTIONS.filter((opt) => opt.id !== 'beginner')
+
+const SHORT_TUNING_LABELS: Partial<Record<TuningKey, string>> = {
+  shortSessions: '40 min or less',
+  backToBackOrShifting: 'Back-to-back days',
+  busyStretch: 'Busy stretch',
+}
 
 export function PlanPreview({
   plan,
@@ -54,50 +60,11 @@ export function PlanPreview({
 
   return (
     <div className="pt-2">
-      {firstName && <p className="t-body text-muted">{firstName}, here&apos;s your plan.</p>}
-      <h3 className="t-num-l">{plan.templateName}</h3>
-      <p className="mt-1 t-body text-muted">
-        {daysPerWeek} days a week{gymName ? ` \u00b7 ${gymName}` : ''}{' \u00b7 '}
-        {plan.advice.sessionMinutes}
+      <h3 className="t-num-l">{firstName ? `${firstName}, here's your plan.` : plan.templateName}</h3>
+      <p className="mt-1.5 t-small text-muted">
+        {daysPerWeek} days{firstName ? <> &middot; <span>{plan.templateName}</span></> : null}
+        {gymName ? <> &middot; {gymName}</> : null} &middot; {plan.advice.sessionMinutes}
       </p>
-
-      <section className="mt-4" aria-labelledby="onboarding-tune-title">
-        <h4 id="onboarding-tune-title" className="t-small font-semibold text-muted">
-          Tune for your schedule (optional)
-        </h4>
-        <div role="group" aria-labelledby="onboarding-tune-title" className="mt-2 flex flex-wrap gap-2">
-          {VISIBLE_TUNING_OPTIONS.map((opt) => {
-            const active = Boolean(tuning[opt.id])
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={active}
-                aria-describedby={active ? `tune-hint-${opt.id}` : 'onboarding-tune-help'}
-                onClick={() => onToggleTuning(opt.id)}
-                className={`press min-h-12 rounded-full border-[1.5px] px-4 py-2.5 t-small font-semibold ${
-                  active ? 'border-ink bg-ink text-on-ink' : 'border-line bg-surface text-ink hover-surface'
-                }`}
-              >
-                {opt.label}
-              </button>
-            )
-          })}
-        </div>
-        {activeHints.length > 0 ? (
-          <ul className="mt-2 space-y-1">
-            {activeHints.map((opt) => (
-              <li key={opt.id} id={`tune-hint-${opt.id}`} className="t-small text-muted">
-                {opt.hint}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p id="onboarding-tune-help" className="mt-2 t-small text-muted">
-            Tap any option to adjust sets, rest, or split before saving.
-          </p>
-        )}
-      </section>
 
       {showCoach ? (
         <CoachVoiceCard
@@ -132,7 +99,7 @@ export function PlanPreview({
           )}
         </CoachVoiceCard>
       ) : (
-        <section className="mt-4 rounded-xl border border-line bg-surface px-4 py-3.5" aria-labelledby="onboarding-why-title">
+        <section className="satin-card mt-4 rounded-2xl border border-line bg-surface px-4 py-3.5" aria-labelledby="onboarding-why-title">
           <h4 id="onboarding-why-title" className="t-title">
             Why this plan
           </h4>
@@ -153,30 +120,78 @@ export function PlanPreview({
         </section>
       )}
 
-      <details className="mt-3 rounded-xl border border-line bg-surface px-4">
-        <summary className="press hover-dim flex min-h-12 cursor-pointer items-center t-title">Coaching for your goals</summary>
-        <div className="space-y-3 border-t border-line py-3">
-          {COACHING_GUIDES.map((guide) => (
-            <section key={guide.title}>
-              <h4 className="t-strong">{guide.title}</h4>
-              <p className="mt-0.5 t-small text-muted">{guide.body}</p>
-            </section>
-          ))}
+      <section className="mt-4" aria-labelledby="onboarding-tune-title">
+        <h4 id="onboarding-tune-title" className="sr-only">
+          Tune for your schedule (optional)
+        </h4>
+        <div role="group" aria-labelledby="onboarding-tune-title" className="flex flex-wrap gap-1.5">
+          {VISIBLE_TUNING_OPTIONS.map((opt) => {
+            const active = Boolean(tuning[opt.id])
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-label={opt.label}
+                aria-pressed={active}
+                aria-describedby={active ? `tune-hint-${opt.id}` : 'onboarding-tune-help'}
+                onClick={() => onToggleTuning(opt.id)}
+                className={`press min-h-9 rounded-full px-3 py-1.5 text-[12px] leading-4 font-semibold whitespace-nowrap ${
+                  active ? 'onb-chip-selected' : 'glass-pill'
+                }`}
+              >
+                {SHORT_TUNING_LABELS[opt.id] ?? opt.label}
+              </button>
+            )
+          })}
         </div>
-      </details>
+        {activeHints.length > 0 ? (
+          <ul className="mt-2 space-y-1">
+            {activeHints.map((opt) => (
+              <li key={opt.id} id={`tune-hint-${opt.id}`} className="t-small text-muted">
+                {opt.hint}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p id="onboarding-tune-help" className="sr-only">
+            Tap any option to adjust sets, rest, or split before saving.
+          </p>
+        )}
+      </section>
 
-      <div className="mt-5 flex flex-col gap-3">
+      <div className="mt-4 flex flex-col gap-3">
         {plan.days.map((day) => {
           const weekday = DAY_NAMES[day.scheduleDay] ?? ''
           const slots = [...day.slots].sort((a, b) => a.order - b.order)
           const dayHasEquipment = slots.some((slot) => primaryEquipmentId(liftById(slot.exerciseId)) !== null)
+          const dayMuscles: string[] = []
+          for (const slot of slots) {
+            const lift = liftById(slot.exerciseId)
+            if (!lift) continue
+            for (const m of lift.primaryMuscles) {
+              const label = muscleName(m)
+              if (!dayMuscles.includes(label)) dayMuscles.push(label)
+            }
+          }
           return (
-            <section key={`${day.scheduleDay}-${day.name}`} className="rounded-xl border border-line bg-surface px-4 py-3.5">
+            <section key={`${day.scheduleDay}-${day.name}`} className="satin-card rounded-2xl border border-line bg-surface px-4 py-3.5">
               <div className="flex items-baseline justify-between gap-3">
-                <h4 className="t-title">{day.name}</h4>
-                {weekday && <span className="shrink-0 t-small font-semibold text-muted">{weekday}</span>}
+                <h4 className="t-title text-ink">{day.name}</h4>
+                <span className="shrink-0 t-small text-muted">
+                  {slots.length} {slots.length === 1 ? 'lift' : 'lifts'}
+                  {weekday ? ` \u00b7 ${weekday}` : ''}
+                </span>
               </div>
-              <ol className="mt-2.5 divide-y divide-line border-t border-line">
+              {dayMuscles.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5" aria-hidden="true">
+                  {dayMuscles.slice(0, 5).map((m) => (
+                    <span key={m} className="glass-pill rounded-full px-2.5 py-0.5 text-[11.5px] leading-4 font-medium text-muted">
+                      {m}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <ol className="mt-3 divide-y divide-line border-t border-line">
                 {slots.map((slot) => {
                   const lift = liftById(slot.exerciseId)
                   const equipId = primaryEquipmentId(lift)
@@ -194,7 +209,7 @@ export function PlanPreview({
                           </span>
                         )}
                         <span className="min-w-0 flex-1">
-                          <span className="block t-body">{liftName(slot.exerciseId)}</span>
+                          <span className="block t-body text-ink">{liftName(slot.exerciseId)}</span>
                           {muscles?.summary && <span className="block t-small text-muted">{muscles.summary}</span>}
                         </span>
                       </span>
@@ -208,8 +223,20 @@ export function PlanPreview({
         })}
       </div>
 
+      <details className="satin-card mt-4 rounded-2xl border border-line bg-surface px-4">
+        <summary className="press hover-dim flex min-h-12 cursor-pointer items-center t-title">Coaching for your goals</summary>
+        <div className="space-y-3 border-t border-line py-3">
+          {COACHING_GUIDES.map((guide) => (
+            <section key={guide.title}>
+              <h4 className="t-strong">{guide.title}</h4>
+              <p className="mt-0.5 t-small text-muted">{guide.body}</p>
+            </section>
+          ))}
+        </div>
+      </details>
+
       {plan.swaps.length > 0 && (
-        <details className="mt-5 rounded-xl border border-line bg-surface px-4">
+        <details className="satin-card mt-3 rounded-2xl border border-line bg-surface px-4">
           <summary className="press hover-dim flex min-h-12 cursor-pointer items-center t-title">
             {plan.swaps.length} {plan.swaps.length === 1 ? 'lift' : 'lifts'} matched to your gym
           </summary>
