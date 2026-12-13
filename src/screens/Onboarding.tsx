@@ -593,7 +593,7 @@ function OnboardingContent({
     <>
       <div
         ref={topRef}
-        className="flex min-h-[calc(100dvh-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col"
+        className="flex min-h-[calc(var(--app-h)-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col"
       >
         <div className="flex-1 pb-6" data-dir={dir ?? 'next'}>
           {view === 'survey' ? (
@@ -1007,7 +1007,7 @@ function WelcomeScreen({
 }) {
   return (
     <div
-      className="welcome-screen flex min-h-[calc(100dvh-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col"
+      className="welcome-screen flex min-h-[calc(var(--app-h)-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col"
       data-intro={phase}
       onAnimationEnd={(e) => {
         if (e.animationName === 'welcome-dock-in' || e.animationName === 'intro-fade') onSettled()
@@ -1062,7 +1062,7 @@ function WelcomeScreen({
 
 function InstallStep({ hasNativePrompt, onContinue }: { hasNativePrompt: boolean; onContinue: () => void }) {
   return (
-    <div className="flex min-h-[calc(100dvh-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
+    <div className="flex min-h-[calc(var(--app-h)-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
       <div className="flex-1 pt-2 pb-6">
         <h3 className="step-head t-num-l">Install on your phone</h3>
         <div className="step-list mt-2">

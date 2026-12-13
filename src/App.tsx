@@ -295,10 +295,10 @@ export default function App() {
   )
 
   // Hold the canvas blank until stored settings load so Today never flashes ahead of the first-open intro.
-  if (!loaded) return <div className="h-dvh bg-canvas" aria-busy="true" />
+  if (!loaded) return <div className="h-[var(--app-h)] bg-canvas" aria-busy="true" />
 
   return (
-    <div className="relative mx-auto h-dvh max-w-[520px] overflow-hidden">
+    <div className="relative mx-auto h-[var(--app-h)] max-w-[520px] overflow-hidden">
       <Suspense fallback={null}>
         <PullToRefresh scrollRef={mainRef} shellRef={shellRef} disabled={pullRefreshDisabled} />
       </Suspense>

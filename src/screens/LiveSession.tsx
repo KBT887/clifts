@@ -543,7 +543,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
           ) : undefined
         }
       >
-        <div ref={bodyRef} className="flex min-h-[calc(100dvh-56px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
+        <div ref={bodyRef} className="flex min-h-[calc(var(--app-h)-56px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
           <div className="flex-1 pb-6">
             {!activeSession || liftsWithHistory === undefined ? (
               <p className="mt-4 t-body text-muted">Starting workout...</p>

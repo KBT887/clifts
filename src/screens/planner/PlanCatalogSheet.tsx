@@ -193,7 +193,7 @@ export function PlanCatalogSheet({ open, onClose, requireLegal, existingRoutineC
     <Sheet open={open} onClose={handleClose} title="Ready-made plans" full>
       <div
         ref={topRef}
-        className="flex min-h-[calc(100dvh-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col"
+        className="flex min-h-[calc(var(--app-h)-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col"
       >
         {!adapted ? (
           <div className="pb-6">
