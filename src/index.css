@@ -15,6 +15,7 @@
   --emerald-start: #278b4c;
   --emerald-end: #45c672;
   --emerald-dot: #45c672;
+  --easy-ink: #56d682;
   --progress-bg: linear-gradient(90deg, #278b4c 0%, #45c672 100%);
   --progress-ink: #141517;
   --text-ink: #ededea;
@@ -74,6 +75,7 @@
   --emerald-start: #1d6e3b;
   --emerald-end: #217840;
   --emerald-dot: #217840;
+  --easy-ink: #166534;
   --progress-bg: linear-gradient(90deg, #1d6e3b 0%, #217840 100%);
   --progress-ink: #f6f6f4;
   --text-ink: #1a1b1d;
@@ -1157,33 +1159,223 @@ dialog.sheet:has(.welcome-screen[data-intro='run']) .sheet-head {
 }
 
 /* Training block easy-week pill & calm satin banner (Competition Emerald tint, WCAG AA+ in Dark & Light). */
+.easy-ink {
+  color: var(--easy-ink);
+}
 .easy-pill {
-  background-color: rgb(46 139 79 / 0.18);
-  background-image: linear-gradient(180deg, rgb(69 198 114 / 0.22) 0%, rgb(46 139 79 / 0.12) 100%);
-  border: 1px solid rgb(69 198 114 / 0.48);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+  background-color: rgb(46 139 79 / 0.22);
+  background-image: linear-gradient(180deg, rgb(69 198 114 / 0.26) 0%, rgb(39 139 76 / 0.14) 100%);
+  border: 1px solid rgb(69 198 114 / 0.56);
+  box-shadow: inset 0 1px 0 rgb(108 224 149 / 0.22);
   color: #6ce095;
 }
 [data-theme="light"] .easy-pill {
-  background-color: rgb(29 110 59 / 0.11);
-  background-image: linear-gradient(180deg, rgb(29 110 59 / 0.14) 0%, rgb(29 110 59 / 0.08) 100%);
-  border-color: rgb(29 110 59 / 0.36);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.72);
-  color: #16592f;
+  background-color: rgb(29 110 59 / 0.12);
+  background-image: linear-gradient(180deg, rgb(29 110 59 / 0.15) 0%, rgb(29 110 59 / 0.08) 100%);
+  border-color: rgb(29 110 59 / 0.44);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.78);
+  color: #14532d;
 }
 .easy-banner {
-  background-color: #212a24;
+  background-color: #1c251f;
   background-image:
-    linear-gradient(180deg, rgb(46 139 79 / 0.13) 0%, rgb(46 139 79 / 0.06) 100%),
-    linear-gradient(180deg, #2b2e33 0%, #24262a 100%);
-  border: 1px solid rgb(69 198 114 / 0.32);
-  box-shadow: inset 0 1px 0 rgb(69 198 114 / 0.18), 0 4px 12px rgb(0 0 0 / 0.22);
+    linear-gradient(180deg, rgb(46 139 79 / 0.16) 0%, rgb(39 139 76 / 0.07) 100%),
+    linear-gradient(180deg, #272b29 0%, #202321 100%);
+  border: 1px solid rgb(69 198 114 / 0.40);
+  box-shadow: inset 0 1px 0 rgb(108 224 149 / 0.20), 0 6px 16px rgb(0 0 0 / 0.26);
 }
 [data-theme="light"] .easy-banner {
-  background-color: #edf4ef;
+  background-color: #e6f0e9;
   background-image:
-    linear-gradient(180deg, rgb(29 110 59 / 0.08) 0%, rgb(29 110 59 / 0.04) 100%),
-    linear-gradient(180deg, #fafaf8 0%, #f3f3f0 100%);
-  border-color: rgb(29 110 59 / 0.26);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.88), 0 4px 12px rgb(26 27 29 / 0.06);
+    linear-gradient(180deg, rgb(29 110 59 / 0.09) 0%, rgb(29 110 59 / 0.04) 100%),
+    linear-gradient(180deg, #f5faf6 0%, #eaf2ec 100%);
+  border-color: rgb(29 110 59 / 0.32);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.90), 0 4px 12px rgb(26 27 29 / 0.06);
+}
+
+/* Wave 6 Studio Glass machined controls (Figma 75:763): block tiles, week wells, recessed tracks, Reps left trough, Set editor. */
+.block-tile {
+  background-color: #212327;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.055) 0%, rgb(255 255 255 / 0.015) 100%);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15), 0 3px 10px rgb(0 0 0 / 0.25);
+  transition: border-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+[data-theme="light"] .block-tile {
+  background-color: #f4f5f2;
+  background-image: linear-gradient(180deg, #ffffff 0%, #eceee9 100%);
+  border-color: rgb(26 27 29 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 2px 6px rgb(26 27 29 / 0.06);
+}
+.block-week {
+  background-color: #1b1d20;
+  border: 1px solid rgb(255 255 255 / 0.075);
+  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.50), 0 1px 0 rgb(255 255 255 / 0.05);
+}
+[data-theme="light"] .block-week {
+  background-color: #e6e7e3;
+  border-color: rgb(26 27 29 / 0.11);
+  box-shadow: inset 0 1px 2px rgb(26 27 29 / 0.08), 0 1px 0 rgb(255 255 255 / 0.78);
+}
+.block-week-active {
+  background-color: #ecece8;
+  background-image: linear-gradient(180deg, #f8f8f5 0%, #dfdfda 100%);
+  border: 1px solid rgb(255 255 255 / 0.52);
+  color: #141517;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 4px 12px rgb(0 0 0 / 0.34);
+}
+[data-theme="light"] .block-week-active {
+  background-color: #1f2125;
+  background-image: linear-gradient(180deg, #2b2e33 0%, #151618 100%);
+  border-color: rgb(255 255 255 / 0.14);
+  color: #f6f6f4;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 4px 10px rgb(26 27 29 / 0.22);
+}
+.block-week-easy {
+  background-color: #1c2c22;
+  background-image: linear-gradient(180deg, rgb(46 139 79 / 0.30) 0%, rgb(39 139 76 / 0.16) 100%);
+  border: 1.5px solid var(--emerald-end);
+  box-shadow: inset 0 1px 0 rgb(108 224 149 / 0.28), 0 0 14px rgb(69 198 114 / 0.18);
+}
+[data-theme="light"] .block-week-easy {
+  background-color: #dcece1;
+  background-image: linear-gradient(180deg, rgb(29 110 59 / 0.16) 0%, rgb(29 110 59 / 0.09) 100%);
+  border-color: var(--emerald-start);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.72), 0 2px 8px rgb(29 110 59 / 0.10);
+}
+.block-week-easy-planned {
+  background-color: #19221c;
+  border: 1px solid rgb(69 198 114 / 0.34);
+  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
+}
+[data-theme="light"] .block-week-easy-planned {
+  background-color: #e4ece6;
+  border-color: rgb(29 110 59 / 0.38);
+  box-shadow: inset 0 1px 2px rgb(29 110 59 / 0.07), 0 1px 0 rgb(255 255 255 / 0.78);
+}
+
+/* Unified recessed machined track for segmented capsules, block length switchers, and stepper wells. */
+.recessed-track {
+  background-color: #16171a;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.58), 0 1px 0 rgb(255 255 255 / 0.06);
+}
+[data-theme="light"] .recessed-track {
+  background-color: #dcded9;
+  border-color: rgb(26 27 29 / 0.12);
+  box-shadow: inset 0 1.5px 3px rgb(26 27 29 / 0.12), 0 1px 0 rgb(255 255 255 / 0.80);
+}
+.track-pill-active {
+  background-color: #ecece8;
+  background-image: linear-gradient(180deg, #f8f8f5 0%, #dfdfda 100%);
+  color: #141517;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 2px 6px rgb(0 0 0 / 0.35);
+}
+[data-theme="light"] .track-pill-active {
+  background-color: #1f2125;
+  background-image: linear-gradient(180deg, #2b2e33 0%, #151618 100%);
+  color: #f6f6f4;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 3px 8px rgb(26 27 29 / 0.24);
+}
+
+/* Recessed machined "Reps left" segmented trough + Competition Emerald active segment (03a, 07e, 05e, 07n). */
+.effort-trough {
+  background-color: #16171a;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.58), 0 1px 0 rgb(255 255 255 / 0.06);
+}
+[data-theme="light"] .effort-trough {
+  background-color: #dcded9;
+  border-color: rgb(26 27 29 / 0.12);
+  box-shadow: inset 0 1.5px 3px rgb(26 27 29 / 0.12), 0 1px 0 rgb(255 255 255 / 0.80);
+}
+.effort-seg {
+  border: 1.5px solid transparent;
+  color: var(--text-ink);
+  opacity: 0.78;
+  transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out), opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+.effort-seg-active {
+  background-color: rgb(46 139 79 / 0.24);
+  background-image: linear-gradient(180deg, rgb(69 198 114 / 0.28) 0%, rgb(39 139 76 / 0.16) 100%);
+  border-color: var(--emerald-end);
+  color: #f4f6f4;
+  opacity: 1;
+  box-shadow: inset 0 1px 0 rgb(108 224 149 / 0.30), 0 0 10px rgb(69 198 114 / 0.20);
+}
+[data-theme="light"] .effort-seg-active {
+  background-color: rgb(29 110 59 / 0.16);
+  background-image: linear-gradient(180deg, rgb(29 110 59 / 0.20) 0%, rgb(29 110 59 / 0.12) 100%);
+  border-color: var(--emerald-start);
+  color: #104724;
+  opacity: 1;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55);
+}
+
+/* Machined micro-pill for logged set effort ("0 left", "1 left", "2 left", "3+ left"). */
+.effort-badge {
+  background-color: #191b1e;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.45);
+  color: var(--text-ink);
+}
+[data-theme="light"] .effort-badge {
+  background-color: #e4e6e2;
+  border-color: rgb(26 27 29 / 0.14);
+  box-shadow: inset 0 1px 2px rgb(26 27 29 / 0.06);
+  color: var(--text-ink);
+}
+
+/* Elevated inline set editor card, machined stepper caps, and muted-destructive Delete pill (05e, 07n). */
+.set-editor-card {
+  background-color: #212327;
+  background-image: linear-gradient(180deg, #27292e 0%, #1e2024 100%);
+  border: 1px solid rgb(255 255 255 / 0.11);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), 0 8px 22px rgb(0 0 0 / 0.34);
+}
+[data-theme="light"] .set-editor-card {
+  background-color: #f8f8f6;
+  background-image: linear-gradient(180deg, #ffffff 0%, #f3f3ef 100%);
+  border-color: rgb(26 27 29 / 0.11);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.96), 0 6px 18px rgb(26 27 29 / 0.08);
+}
+.stepper-cap {
+  background-color: #2c2f35;
+  background-image: linear-gradient(180deg, #35383f 0%, #26292e 100%);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 2px 5px rgb(0 0 0 / 0.36);
+  color: var(--text-ink);
+}
+[data-theme="light"] .stepper-cap {
+  background-color: #ffffff;
+  background-image: linear-gradient(180deg, #ffffff 0%, #eff0ec 100%);
+  border-color: rgb(26 27 29 / 0.13);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 1.5px 4px rgb(26 27 29 / 0.10);
+  color: var(--text-ink);
+}
+.btn-destructive-muted {
+  background-color: rgb(215 38 46 / 0.12);
+  background-image: linear-gradient(180deg, rgb(239 68 68 / 0.16) 0%, rgb(215 38 46 / 0.08) 100%);
+  border: 1px solid rgb(239 102 102 / 0.42);
+  box-shadow: inset 0 1px 0 rgb(255 170 170 / 0.12);
+  color: #f07c7c;
+}
+[data-theme="light"] .btn-destructive-muted {
+  background-color: rgb(215 38 46 / 0.07);
+  background-image: linear-gradient(180deg, rgb(215 38 46 / 0.09) 0%, rgb(215 38 46 / 0.05) 100%);
+  border-color: rgb(215 38 46 / 0.34);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.72);
+  color: #b91c1c;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .block-tile:hover:not(:disabled) {
+    border-color: rgb(255 255 255 / 0.24);
+  }
+  [data-theme="light"] .block-tile:hover:not(:disabled) {
+    border-color: rgb(26 27 29 / 0.24);
+  }
+  .effort-seg:hover:not(.effort-seg-active) {
+    opacity: 1;
+  }
 }

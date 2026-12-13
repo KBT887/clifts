@@ -422,7 +422,7 @@ export function SetTimeline({
                   {effortText && (
                     <span
                       data-testid="set-effort-chip"
-                      className="ml-2 inline-block rounded-md px-1.5 align-middle t-small font-medium leading-[18px] whitespace-nowrap text-muted shadow-[inset_0_0_0_1px_var(--line-default)]"
+                      className="effort-badge ml-2 inline-flex h-5 items-center rounded-full px-2 align-middle text-[11px] font-semibold leading-none whitespace-nowrap"
                     >
                       {effortText}
                     </span>

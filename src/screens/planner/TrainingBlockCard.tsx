@@ -25,24 +25,26 @@ export function TrainingBlockCard({ trainingBlock, onChange, now }: TrainingBloc
       <section
         aria-labelledby="training-block-heading"
         data-testid="training-block-card"
-        className="satin-card mt-4 rounded-xl border border-line bg-surface p-4"
+        className="satin-card mt-4 rounded-2xl border border-line bg-surface p-4"
       >
-        <h3 id="training-block-heading" className="t-title">
+        <h3 id="training-block-heading" className="t-tab uppercase tracking-[0.08em] text-muted">
           Training block
         </h3>
-        <p className="mt-1 t-small text-muted">
+        <p className="mt-1.5 t-small text-muted">
           Run 4 to 6 week blocks with an automatic easy week to stay fresh.
         </p>
-        <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="mt-3.5 grid grid-cols-3 gap-2">
           {LENGTHS.map((len) => (
             <button
               key={len}
               type="button"
               onClick={() => onChange(createTrainingBlock(len, now ?? new Date()))}
-              className="press glass-pill flex min-h-14 flex-col items-center justify-center rounded-xl px-2 py-2 text-center"
+              className="press block-tile flex min-h-[68px] flex-col items-center justify-center rounded-xl px-2 py-2.5 text-center"
             >
-              <span className="t-strong">{len} weeks</span>
-              <span className="text-[11px] leading-[14px] text-muted">{len - 1} + 1 easy</span>
+              <span className="text-[15px] leading-[20px] font-bold text-ink">{len} weeks</span>
+              <span className="mt-0.5 text-[11px] leading-[14px] text-muted">
+                {len - 1} <span className="easy-ink font-semibold">+ 1 easy</span>
+              </span>
             </button>
           ))}
         </div>
@@ -83,10 +85,10 @@ export function TrainingBlockCard({ trainingBlock, onChange, now }: TrainingBloc
     <section
       aria-labelledby="training-block-heading"
       data-testid="training-block-card"
-      className="satin-card mt-4 rounded-xl border border-line bg-surface p-4"
+      className="satin-card mt-4 rounded-2xl border border-line bg-surface p-4"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="t-tab uppercase tracking-wide text-muted">Training block</p>
+        <p className="t-tab uppercase tracking-[0.08em] text-muted">Training block</p>
         <span
           data-testid="training-block-status"
           className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold leading-none whitespace-nowrap ${
@@ -99,50 +101,46 @@ export function TrainingBlockCard({ trainingBlock, onChange, now }: TrainingBloc
           {status.isEasyWeek ? 'Easy week' : 'Build'}
         </span>
       </div>
-      <h3 id="training-block-heading" className="mt-1 t-title">
+      <h3 id="training-block-heading" className="mt-1.5 t-title text-[18px] leading-[23px]">
         Block {status.cycle} · Week {status.weekNumber} of {status.lengthWeeks}
       </h3>
 
-      {/* Horizontal week-pill strip */}
+      {/* Sculpted recessed week wells */}
       <ol
         aria-label="Block weeks"
-        className="mt-3 grid gap-1.5"
+        className="mt-3.5 grid gap-1.5"
         style={{ gridTemplateColumns: `repeat(${status.lengthWeeks}, minmax(0, 1fr))` }}
       >
         {weeks.map((wk) => {
           const isCurrent = wk === status.weekNumber
           const isLast = wk === status.lengthWeeks
           const isPast = wk < status.weekNumber
-          const isEasySlot = (isCurrent && status.isEasyWeek) || (!isCurrent && isLast)
-          const pillTone = isCurrent
+          const wellClass = isCurrent
             ? status.isEasyWeek
-              ? 'easy-pill'
-              : 'border border-ink bg-ink text-on-ink'
-            : isPast
-              ? 'border border-line bg-surface-2 text-muted'
-              : 'border border-line bg-canvas/70 text-muted'
+              ? 'block-week-easy text-ink'
+              : 'block-week-active'
+            : isLast
+              ? 'block-week-easy-planned text-ink'
+              : 'block-week text-ink'
           return (
             <li
               key={wk}
               aria-current={isCurrent ? 'step' : undefined}
-              className={`flex h-11 flex-col items-center justify-center rounded-lg px-1 text-center ${pillTone}`}
+              className={`flex h-[54px] flex-col items-center justify-center rounded-xl px-1 text-center ${wellClass}`}
             >
-              <span className="text-[12px] font-bold leading-none tabular-nums">W{wk}</span>
-              <span className="mt-1 flex items-center gap-1 text-[10px] font-semibold leading-none">
-                {isLast ? (
+              <span className="text-[13px] font-bold leading-none tabular-nums">W{wk}</span>
+              <span className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold leading-none">
+                {isCurrent && status.isEasyWeek ? (
+                  <span className="easy-ink">Easy</span>
+                ) : isLast && !isCurrent ? (
                   <>
-                    <span
-                      className={`size-1.5 rounded-full ${
-                        isEasySlot ? 'bg-[var(--emerald-dot)]' : 'bg-muted/60'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span className={isCurrent && status.isEasyWeek ? '' : 'opacity-80'}>Easy</span>
+                    <span className="size-1.5 rounded-full bg-[var(--emerald-dot)]" aria-hidden="true" />
+                    <span className="easy-ink">Easy</span>
                   </>
-                ) : isCurrent && status.isEasyWeek ? (
-                  <span>Easy</span>
+                ) : isCurrent ? (
+                  <span className="opacity-80">Now</span>
                 ) : (
-                  <span className="opacity-60">{isPast ? 'Done' : isCurrent ? 'Now' : 'Build'}</span>
+                  <span className="text-muted">{isPast ? 'Done' : 'Build'}</span>
                 )}
               </span>
             </li>
@@ -150,10 +148,14 @@ export function TrainingBlockCard({ trainingBlock, onChange, now }: TrainingBloc
         })}
       </ol>
 
-      {/* Length switcher */}
-      <div className="mt-3 flex items-center justify-between gap-2">
+      {/* Recessed block length capsule track */}
+      <div className="mt-3.5 flex items-center justify-between gap-2">
         <span className="t-small text-muted">Block length</span>
-        <div role="group" aria-label="Block length" className="inline-flex items-center gap-1 rounded-full border border-line bg-canvas/70 p-1">
+        <div
+          role="group"
+          aria-label="Block length"
+          className="recessed-track inline-flex items-center gap-0.5 rounded-full p-1"
+        >
           {LENGTHS.map((len) => {
             const active = len === trainingBlock.lengthWeeks
             return (
@@ -163,7 +165,7 @@ export function TrainingBlockCard({ trainingBlock, onChange, now }: TrainingBloc
                 aria-pressed={active}
                 onClick={() => handleLengthChange(len)}
                 className={`press min-h-9 rounded-full px-3 text-[12px] font-semibold whitespace-nowrap ${
-                  active ? 'bg-ink text-on-ink' : 'text-muted hover-dim'
+                  active ? 'track-pill-active font-bold' : 'text-muted hover-dim'
                 }`}
               >
                 {len} wk
@@ -173,21 +175,19 @@ export function TrainingBlockCard({ trainingBlock, onChange, now }: TrainingBloc
         </div>
       </div>
 
-      {/* Contextual 1-tap easy-week action + quiet End block */}
-      <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3">
+      {/* Hairline divider + balanced smoked-glass pill & quiet End block */}
+      <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-line/70 pt-3.5">
         <button
           type="button"
           onClick={handleEasyAction}
-          className={`press inline-flex min-h-12 items-center justify-center rounded-xl px-3.5 t-small font-semibold whitespace-nowrap ${
-            status.isEasyWeek ? 'glass-pill' : 'easy-pill'
-          }`}
+          className="press glass-pill inline-flex min-h-11 items-center justify-center rounded-xl px-4 t-small font-semibold whitespace-nowrap"
         >
           {actionLabel}
         </button>
         <button
           type="button"
           onClick={() => onChange(null)}
-          className="press hover-dim inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl px-3 t-small font-semibold text-muted"
+          className="press hover-dim inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl px-2.5 t-small font-medium text-muted"
         >
           End block
         </button>

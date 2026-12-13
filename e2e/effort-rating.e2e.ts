@@ -236,6 +236,10 @@ test('0 left at rep ceiling holds weight with plain reason (vs 2 left progressin
   expect(sheetOverflow).toBe(false)
 
   await sheet.getByRole('button', { name: 'Edit set 3' }).click()
+  const editorCard = sheet.getByTestId('set-editor-card')
+  await expect(editorCard).toBeVisible()
+  await expect(editorCard).toContainText('Editing Set 3')
+  await expect(editorCard).toContainText('5 lb steps')
   const editGroup = sheet.getByRole('group', { name: 'Reps left' })
   await expect(editGroup.getByRole('button', { name: '0', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await editGroup.getByRole('button', { name: '2', exact: true }).click()

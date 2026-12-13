@@ -179,7 +179,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
       type="button"
       onClick={onOpenPlan}
       data-testid="today-block-chip"
-      className={`press flex h-9 shrink-0 items-center rounded-full px-3.5 t-strong whitespace-nowrap ${
+      className={`press flex h-9 shrink-0 items-center rounded-full px-3 text-[13px] font-semibold leading-none whitespace-nowrap ${
         isEasyWeek ? 'easy-pill' : 'glass-pill'
       }`}
     >
@@ -361,6 +361,15 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
               {blockChip && <li>{blockChip}</li>}
             </ul>
             {buildTodayTrigger}
+            {isEasyWeek && (
+              <div
+                data-testid="today-easy-week-banner"
+                className="easy-banner flex items-center gap-3 rounded-2xl px-4 py-3 t-small leading-[19px] text-ink"
+              >
+                <span className="size-2 shrink-0 rounded-full bg-[var(--emerald-dot)]" aria-hidden="true" />
+                <p>Easy week — lighter weights (~85%) and one fewer set. Your target weights stay saved.</p>
+              </div>
+            )}
           </section>
 
           {noteCard}
@@ -388,15 +397,6 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
               </h2>
               <span className="t-small text-muted">{orderedSlots.length} planned</span>
             </div>
-            {isEasyWeek && (
-              <div
-                data-testid="today-easy-week-banner"
-                className="easy-banner mt-3 mb-1 flex items-start gap-2.5 rounded-xl px-3.5 py-2.5 t-small text-ink"
-              >
-                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[var(--emerald-dot)]" aria-hidden="true" />
-                <p>Easy week — lighter weights (~85%) and one fewer set. Your target weights stay saved.</p>
-              </div>
-            )}
             <ol>
               {orderedSlots.map((slot) => {
                 const lift = liftById.get(slot.exerciseId)
