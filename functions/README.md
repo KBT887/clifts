@@ -42,3 +42,24 @@ Request: `POST`, `Content-Type: application/json`, `Origin` equal to `SITE_ORIGI
 The forwarded message sits inside a code block with `@` neutralised and `allowed_mentions: { parse: [] }`, so it cannot ping anyone or render a link. No IP, hash or header is forwarded or logged.
 
 Only files that export `onRequest*` become routes, so `api/feedback.test.ts` is not deployed as one. Check this on the first deploy.
+
+---
+
+# Online Mode — Milestone 6a (`/api/m6/*`)
+
+Optional accounts, Founding Members (`#1`–`#10,000`), multi-device workout sync, invite-only mutual friends, and server-calculated consistency rankings (streaks, workouts completed, plan adherence — zero lift weights shared).
+
+- **Schema:** `migrations/0001_m6_init.sql` (SQLite/D1 and PostgreSQL portable).
+- **Repository boundary:** `functions/lib/repo.ts` (`CrewRepository`) + `functions/lib/d1Repo.ts` (`D1CrewRepository`).
+- **Auth:** `functions/lib/auth.ts` (Web Crypto RS256 JWKS verification; rejects `none`/`HS256`, verifies `iss`, `sub`, `exp`, `nbf`, `aud`, `azp`, refreshes on `kid` rotation).
+- **Routes:**
+  - `GET / POST / PATCH / DELETE /api/m6/account`
+  - `GET / POST /api/m6/sync` (HMAC-signed keyset cursors + idempotency receipts)
+  - `POST /api/m6/invites` (7-day expiring Crockford base32 codes; salted SHA-256 hash stored only)
+  - `GET / POST /api/m6/friends` (mutual invite redeem, recipient-only accept, remove, atomic block, unblock requiring fresh consent)
+  - `GET /api/m6/rankings` (consistency metrics computed strictly from `workouts.finished_at` + schedule metadata; never reads `private_json`)
+- **Required staging/prod bindings (do not provision until M6a passes local review):**
+  - `CLIFTS_DB` (D1 database binding with `migrations/0001_m6_init.sql` applied)
+  - `CLERK_ISSUER` (variable: Clerk Frontend API issuer URL)
+  - `CURSOR_SECRET`, `INVITE_PEPPER`, `CLERK_SECRET_KEY` (secrets via `wrangler pages secret put`)
+- **Local tests:** `npx vitest run test/functions` (real Node 24 `node:sqlite` with `PRAGMA foreign_keys = ON` + real Web Crypto RS256 JWKS) and `npx playwright test e2e/m6a-online.e2e.ts`.

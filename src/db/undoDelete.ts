@@ -1,5 +1,6 @@
 import { cleanProgressionRules, ruleForLift, withLiftRule, type ProgressionRule } from '../lib/progressionRules'
 import { db, type Exercise, type LiftNote, type LoggedSet, type Routine, type Session } from './schema'
+import { enqueueWorkoutUpsertInTx } from './syncQueue'
 import { deleteLoggedSet, deleteSession } from './history'
 import { deleteCustomLift } from './lifts'
 import { deleteRoutine } from './routines'
@@ -35,10 +36,18 @@ function make(restore: () => Promise<void>): Undoable {
 
 function makeSessionUndo(sets: LoggedSet[], session: Session | undefined): Undoable {
   return make(async () => {
-    await db.transaction('rw', db.sessions, db.loggedSets, async () => {
+    await db.transaction('rw', [db.sessions, db.loggedSets, db.settings, db.syncOutbox, db.syncState], async () => {
       // A session that still exists (a set delete that left others) is left as it is.
       if (session && !(await db.sessions.get(session.id))) await db.sessions.put(session)
       await db.loggedSets.bulkPut(sets)
+      const targetId = session?.id ?? sets[0]?.sessionId
+      if (targetId) {
+        const restored = await db.sessions.get(targetId)
+        if (restored) {
+          const allSets = await db.loggedSets.where('sessionId').equals(targetId).toArray()
+          await enqueueWorkoutUpsertInTx(restored, allSets)
+        }
+      }
     })
   })
 }
@@ -80,7 +89,7 @@ function makeRoutineUndo(routine: Routine): Undoable {
 
 /** Deletes one set (and its session if that was the last set), keeping what is needed to restore both. */
 export async function deleteLoggedSetUndoable(id: string): Promise<Undoable | null> {
-  const kept = await db.transaction('rw', db.sessions, db.loggedSets, async () => {
+  const kept = await db.transaction('rw', [db.sessions, db.loggedSets, db.settings, db.syncOutbox, db.syncState], async () => {
     const set = await db.loggedSets.get(id)
     if (!set) return null
     const session = await db.sessions.get(set.sessionId)
@@ -92,7 +101,7 @@ export async function deleteLoggedSetUndoable(id: string): Promise<Undoable | nu
 
 /** Deletes a whole workout with all its sets, keeping them to restore. */
 export async function deleteSessionUndoable(id: string): Promise<Undoable | null> {
-  const kept = await db.transaction('rw', db.sessions, db.loggedSets, async () => {
+  const kept = await db.transaction('rw', [db.sessions, db.loggedSets, db.settings, db.syncOutbox, db.syncState], async () => {
     const session = await db.sessions.get(id)
     if (!session) return null
     const sets = await db.loggedSets.where('sessionId').equals(id).toArray()

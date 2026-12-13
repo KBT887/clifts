@@ -58,6 +58,8 @@ export interface Settings {
   heightUnit?: HeightUnit
   /** Optional multi-week training block with a planned easy week; null means Off. */
   trainingBlock?: TrainingBlock | null
+  /** Explicit opt-in for optional Milestone 6a cloud sync and consistency rankings (off by default). */
+  cloudSyncEnabled?: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -86,6 +88,7 @@ export const DEFAULT_SETTINGS: Settings = {
   heightCm: null, // listed so updateSettings accepts the key
   heightUnit: undefined, // listed so updateSettings accepts the key
   trainingBlock: null, // listed so updateSettings accepts the key
+  cloudSyncEnabled: false,
 }
 
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]

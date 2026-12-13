@@ -17,6 +17,17 @@ import { Toggle } from './Toggle'
 const ImportSheet = lazy(() => import('../screens/import/ImportSheet').then((m) => ({ default: m.ImportSheet })))
 const StarSheet = lazy(() => import('./PostWorkout').then((m) => ({ default: m.StarSheet })))
 const NotesPanel = lazy(() => import('./NotesPanel').then((m) => ({ default: m.NotesPanel })))
+const AccountSheet = lazy(() =>
+  import('../online/AccountSheet')
+    .then((m) => ({ default: m.AccountSheet }))
+    .catch(() => ({
+      default: ({ open, onClose }: { open: boolean; onClose: () => void }) => (
+        <Sheet open={open} onClose={onClose} title="Account & sync">
+          <p className="mt-2 t-body text-muted">Connect to the internet to sign in or manage cloud sync. Your local workouts stay saved offline.</p>
+        </Sheet>
+      ),
+    })),
+)
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -47,6 +58,7 @@ export function SettingsSheet({
   settings,
   onChange,
   requireLegal,
+  initialInviteCode = '',
 }: {
   open: boolean
   onClose: () => void
@@ -54,16 +66,21 @@ export function SettingsSheet({
   onChange: (patch: Partial<Settings>) => void
   /** Runs `action` now if the clickwrap is accepted, otherwise after the user accepts it. */
   requireLegal: (action: () => void) => void
+  initialInviteCode?: string
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [installOpen, setInstallOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState<boolean | null>(null) // null until first opened, so PostWorkout stays lazy
   const [csvOpen, setCsvOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
+  const [accountOpen, setAccountOpen] = useState<boolean | null>(null) // null until first opened, so assets/online-* never loads offline
+  const [inviteDismissed, setInviteDismissed] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [confirmText, setConfirmText] = useState('')
   const [storageHealth, setStorageHealth] = useState<StorageHealth | null>(null)
   const photoCount = useLive(countProgressPhotos) ?? 0
+  const autoOpenAccount = open && Boolean(initialInviteCode) && !inviteDismissed
+  const showAccount = accountOpen === true || autoOpenAccount
 
   useEffect(() => {
     if (!open) return
@@ -191,6 +208,17 @@ export function SettingsSheet({
           </div>
         </Section>
 
+        <Section title="Account & sync">
+          <p className="mt-1 t-small text-muted">
+            {settings.cloudSyncEnabled
+              ? 'Cloud sync is enabled. Manage your Founding Member status, sync status, or mutual friends.'
+              : 'Optional multi-device cloud sync, Founding #1–#10,000 membership, and friend consistency rankings. Offline lifting stays free forever.'}
+          </p>
+          <Button variant="secondary" className="mt-3" onClick={() => setAccountOpen(true)}>
+            {settings.cloudSyncEnabled ? 'Manage account & sync' : 'Set up account & sync'}
+          </Button>
+        </Section>
+
         <Section title="Your data">
           <p className="mt-1 t-small text-muted">Everything lives on this device. Keep a backup somewhere safe.</p>
           {photoCount > 0 && (
@@ -315,6 +343,21 @@ export function SettingsSheet({
       {csvOpen !== null && (
         <Suspense fallback={null}>
           <ImportSheet open={csvOpen} onClose={() => setCsvOpen(false)} />
+        </Suspense>
+      )}
+      {(accountOpen !== null || autoOpenAccount) && (
+        <Suspense fallback={null}>
+          <AccountSheet
+            open={showAccount}
+            onClose={() => {
+              setAccountOpen(false)
+              if (initialInviteCode) setInviteDismissed(true)
+            }}
+            settings={settings}
+            onChange={onChange}
+            requireLegal={requireLegal}
+            initialInviteCode={initialInviteCode}
+          />
         </Suspense>
       )}
     </>

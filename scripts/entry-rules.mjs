@@ -22,6 +22,13 @@ export const FORBIDDEN_ENTRY_MODULES = [
   'src/db/photos.ts',
   'src/db/bodyLog.ts',
   'src/db/liftNotes.ts',
+  'src/db/syncQueue.ts',
+  'src/online/auth.ts',
+  'src/online/api.ts',
+  'src/online/sync.ts',
+  'src/online/AccountSheet.tsx',
+  'src/online/FriendsSheet.tsx',
+  'src/online/ConsistencyRankingsCard.tsx',
   'src/data/lifts.ts',
   'src/data/coaching.ts',
   'src/data/morePlans.ts',
@@ -40,6 +47,6 @@ export const FORBIDDEN_ENTRY_MODULES = [
   'src/components/MiniLoad.tsx',
 ]
 
-export const FORBIDDEN_PRECACHE = [/^demos\//, /^coach\/[fm]-kit\d+\.webp$/, /archivo-(latin-ext|vietnamese)-/]
+export const FORBIDDEN_PRECACHE = [/^demos\//, /^coach\/[fm]-kit\d+\.webp$/, /archivo-(latin-ext|vietnamese)-/, /^assets\/online-/]
 
 export const ENTRY_ALLOWLIST = 'scripts/entry-allowlist.json'
