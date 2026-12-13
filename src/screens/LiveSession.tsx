@@ -2,11 +2,13 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'rea
 import { BodyMap } from '../components/BodyMap'
 import { Button } from '../components/Button'
 import { CoachFigure } from '../components/CoachFigure'
+import { CoachKitBanner } from '../components/CoachKitCredit'
 import type { RequireLegal } from '../components/Legal'
 import { LoadedBarbell } from '../components/LoadedBarbell'
 import { Sheet } from '../components/Sheet'
 import { StreakCard } from '../components/StreakCard'
 import { FIGURE_PAIR } from '../data/bodyart'
+import { getCoachKitForAsset } from '../data/coachKits'
 import { formatTargetMuscles, type MuscleId } from '../data/muscles'
 import {
   addDraftSet,
@@ -593,6 +595,14 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                         {finishText}
                       </p>
                     </div>
+                  )}
+                  {resolvedShowCoach && (
+                    <CoachKitBanner
+                      kit={getCoachKitForAsset(finishCoachAsset)}
+                      eyebrow="Today's kit"
+                      testId="finish-kit-link"
+                      className="mt-3"
+                    />
                   )}
                   {finishStats && finishStats.records.length > 0 && (
                     <div className="mt-3" data-testid="finish-records">

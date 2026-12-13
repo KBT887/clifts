@@ -73,6 +73,8 @@ The body shown on the muscle map and the coach chosen never change the advice.
 | Moment | Pose | What they say | State today |
 |---|---|---|---|
 | First run, name step | ready | They introduce themselves by name | Live |
+| First run, post-personalization spotlight | ready | Welcome by name and plan summary | Live |
+| Returning day (Day 2+, once per local day) | kit of the day | Warm returning greeting in today's rotating outfit (never re-introduces) | Live |
 | Plan ready | ready | A greeting by name, then two plan tips | Live; the tips are not yet spoken by the coach |
 | Workout tab, training day | kit of the day | One line about today's session: what it trains and how many lifts | Figure live; line to build |
 | Workout tab, rest day | rest | The next session and one recovery line | Figure live; line to build |
@@ -164,7 +166,10 @@ The advice both coaches draw on. The shipped wording is in the code files listed
 
 | What | File |
 |---|---|
-| Who is on today, poses, the intro line | `src/lib/coach.ts` |
+| Who is on today, poses, the intro line, returning-day gate | `src/lib/coach.ts` |
+| Returning-day spotlight & copy | `src/screens/daily/DailyCoachCheckin.tsx`, `src/screens/daily/dailyCoachCopy.ts` |
+| Post-onboarding welcome spotlight & copy | `src/screens/onboarding/CoachWelcome.tsx`, `src/screens/onboarding/coachWelcomeCopy.ts` |
+| Apparel kit credits (`gymbuddies.online`) | `src/data/coachKits.ts`, `src/components/CoachKitCredit.tsx` |
 | Rest-timer and finish lines | `src/lib/encourage.ts` |
 | Plan tips | `src/data/coachInsights.ts` |
 | Per-lift refinements and goal guides | `src/data/coaching.ts` |
