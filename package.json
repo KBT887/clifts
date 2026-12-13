@@ -1,7 +1,7 @@
 {
   "name": "clifts",
   "private": true,
-  "version": "2.0.10",
+  "version": "2.0.11",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {

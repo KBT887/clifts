@@ -563,7 +563,7 @@ dialog.sheet.sheet-instant::backdrop {
   animation: welcome-copy-in 240ms var(--ease-out) 1460ms both;
 }
 .welcome-screen[data-intro='run'] .welcome-dock {
-  animation: welcome-dock-in 240ms var(--ease-out) 1540ms both;
+  animation: welcome-dock-in 280ms var(--ease-out) 2060ms both;
 }
 @keyframes mark-ring-draw {
   from {
@@ -630,7 +630,7 @@ dialog.sheet:has(.welcome-screen[data-intro='wait']) .sheet-head {
   opacity: 0;
 }
 dialog.sheet:has(.welcome-screen[data-intro='run']) .sheet-head {
-  animation: intro-fade 240ms var(--ease-out) 1540ms both;
+  animation: intro-fade 280ms var(--ease-out) 2060ms both;
 }
 
 /* Fresh cold launch: machined C' L medallion enters, then fades into the coach greeting (transitions live in lazy DailyCoachCheckin). */
