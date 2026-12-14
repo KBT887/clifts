@@ -15,7 +15,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    MARKETING_VERSION: "2.0.15"
+    MARKETING_VERSION: "2.0.16"
     CURRENT_PROJECT_VERSION: "1"
     PRODUCT_BUNDLE_IDENTIFIER: dev.ghostaistudio.clifts
     DEVELOPMENT_TEAM: ${APPLE_DEVELOPMENT_TEAM:-""}
