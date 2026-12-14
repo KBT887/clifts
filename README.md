@@ -1,8 +1,14 @@
 # C' Lifts by KB
 
-A free, offline strength-training log that runs in your browser. No account, no analytics, no ads. Your data stays on your device.
+A free, offline strength-training log built for iPhone, Android phones, iPads, and tablets (installable today as a web app at [clifts.ghostaistudio.dev](https://clifts.ghostaistudio.dev)). No account, no analytics, no ads. Your data stays on your device.
 
 Inspired by GymMane by InlitX.
+
+## Coming soon
+
+- **iOS App Store & Google Play Store:** Native apps for iPhone, iPad, and Android with Lock Screen and Dynamic Island rest timers, Taptic haptics, Face ID / biometric lock, Apple Health and Health Connect workout sync, EXIF-stripped camera progress photos, and opt-in voice set logging.
+- **Optional Online Mode (launching alongside the app stores):** Paid tier adding multi-device cloud sync across your phone and tablet plus **AI coaching with Theo and Tess** grounded in your own workout log — powered by a server-side API so phones never need large model downloads, with zero progress photos sent off-device.
+- **Free offline mode stays free:** Core logging, plate math, progression rules, local backups, and form cues remain free, accountless, and 100% offline.
 
 ## Develop
 
