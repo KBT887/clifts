@@ -89,6 +89,8 @@ test('Onboarding name step: coaches introduce themselves live, and the plan prev
   await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: /^Experienced/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: 'Build fresh for me' }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: /^Build muscle & physique/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: /^Hotel \/ Travel/ }).click()

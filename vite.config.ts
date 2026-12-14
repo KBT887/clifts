@@ -134,7 +134,7 @@ export default defineConfig({
           '**/*.{js,css,html,svg}',
           'assets/archivo-latin-wdth-normal-*.woff2',
           'grain.png',
-          ...(coachArt.length > 0 ? ['coach/*-{ready,rest,pr,form}.webp'] : []),
+          ...(coachArt.length > 0 ? ['coach/*-{ready,rest,form}.webp'] : []),
         ],
         manifestTransforms: [recordPrecache],
         runtimeCaching: [
@@ -149,7 +149,7 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: /\/coach\/[fm]-kit\d+\.webp$/,
+            urlPattern: /\/coach\/([fm]-kit\d+|[fm]-pr)\.webp$/,
             handler: 'CacheFirst',
             options: {
               cacheName: 'coach-art',

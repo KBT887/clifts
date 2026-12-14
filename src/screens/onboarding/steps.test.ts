@@ -22,6 +22,7 @@ import {
   findMatchingGymId,
   formatScheme,
   formatSwap,
+  getSurveySteps,
   gymSubtitle,
   intentFromSavedProfile,
   liftName,
@@ -156,6 +157,43 @@ describe('profile parsing and step completion', () => {
     expect(intentFromSavedProfile('strength')).toEqual({ goalIntent: 'strength', muscleFocus: 'balanced' })
     expect(intentFromSavedProfile('upper')).toEqual({ goalIntent: 'muscle', muscleFocus: 'upper' })
     expect(intentFromSavedProfile('balanced')).toEqual({ goalIntent: 'muscle', muscleFocus: 'balanced' })
+  })
+
+  it('keeps beginners on 4 plan steps and adds currentSplit right after experience for active lifters', () => {
+    expect(getSurveySteps(null).map((s) => s.id)).toEqual(['days', 'experience', 'goal', 'gym', 'figure', 'stats', 'name'])
+    expect(getSurveySteps('new').map((s) => s.id)).toEqual(['days', 'experience', 'goal', 'gym', 'figure', 'stats', 'name'])
+
+    for (const exp of ['some', 'experienced'] as const) {
+      const steps = getSurveySteps(exp)
+      expect(steps.map((s) => s.id)).toEqual(['days', 'experience', 'currentSplit', 'goal', 'gym', 'figure', 'stats', 'name'])
+      expect(steps.map((s) => `${s.phase}:${s.phaseIndex}/${s.phaseTotal}`)).toEqual([
+        'plan:1/5',
+        'plan:2/5',
+        'plan:3/5',
+        'plan:4/5',
+        'plan:5/5',
+        'personalize:1/3',
+        'personalize:2/3',
+        'personalize:3/3',
+      ])
+    }
+
+    const existing = {
+      splitId: 'body_part' as const,
+      scheduleDays: [0, 1, 3, 4],
+      dayFocuses: ['back', 'chest', 'legs', 'shoulders_arms'] as const,
+      experience: 'experienced' as const,
+      allowSpacingReorder: true,
+    }
+    const input = buildMatchInput(4, 'balanced', GYM_PRESETS[0].equipmentIds, {}, undefined, existing)
+    expect(input.existingRoutine).toEqual(existing)
+    const profile = buildOnboardingProfile(4, 'balanced', GYM_PRESETS[0].equipmentIds, {}, 'muscle', existing)
+    expect(profile.existingRoutine).toEqual({
+      splitId: 'body_part',
+      scheduleDays: [0, 1, 3, 4],
+      dayFocuses: ['back', 'chest', 'legs', 'shoulders_arms'],
+      allowSpacingReorder: true,
+    })
   })
 
   it('offers three experience levels with clear tenure copy', () => {

@@ -40,13 +40,23 @@ import {
   DAY_OPTIONS,
   matchRoutine,
   type DaysPerWeek,
+  type ExistingRoutineInput,
   type MatchedPlan,
   type ScheduleTuning,
   type TuningKey,
 } from '../lib/matcher'
+import {
+  defaultFocusesForSplit,
+  defaultSplitForDayCount,
+  defaultWeekdaysForCount,
+  splitPresetById,
+  type DayFocusId,
+  type SplitPresetId,
+} from '../lib/splitFineTune'
 import { cleanHidden } from './live/hiddenSwaps'
 import { CoachWelcome } from './onboarding/CoachWelcome'
 import { coachWelcomeCopy } from './onboarding/coachWelcomeCopy'
+import { CurrentSplitStep } from './onboarding/CurrentSplitStep'
 import { FigureStep } from './onboarding/FigureStep'
 import { GoalStep } from './onboarding/GoalStep'
 import { PlanPreview } from './onboarding/PlanPreview'
@@ -61,6 +71,7 @@ import {
   buildOnboardingProfile,
   convertWeightText,
   findMatchingGymId,
+  getSurveySteps,
   gymSubtitle,
   intentFromSavedProfile,
   parseBodyFigure,
@@ -74,6 +85,7 @@ import {
   type GymOption,
   type MuscleFocus,
   type OnboardingAnswers,
+  type SplitMode,
 } from './onboarding/steps'
 
 const ImportSheet = lazy(() => import('./import/ImportSheet').then((m) => ({ default: m.ImportSheet })))
@@ -166,6 +178,12 @@ function OnboardingContent({
   const [tuning, setTuning] = useState<ScheduleTuning>({})
   const tuningTouchedRef = useRef(false)
   const goalTouchedRef = useRef(false)
+  const [splitMode, setSplitMode] = useState<SplitMode>('keep')
+  const [splitId, setSplitId] = useState<SplitPresetId>('upper_lower')
+  const [scheduleDays, setScheduleDays] = useState<number[]>(() => defaultWeekdaysForCount(4))
+  const [dayFocuses, setDayFocuses] = useState<DayFocusId[]>(() => defaultFocusesForSplit('upper_lower', 4))
+  const [allowSpacingReorder, setAllowSpacingReorder] = useState(true)
+  const splitTouchedRef = useRef(false)
   const [storedEquipment, setStoredEquipment] = useState<readonly string[] | null>(null)
   const [gymTouched, setGymTouched] = useState(false)
   const [bodyFigure, setBodyFigure] = useState<BodyFigure | null>(null)
@@ -257,7 +275,8 @@ function OnboardingContent({
           setBodyFigure(savedFigure)
         }
         if (!settings.onboardingProfile) return
-        const { daysPerWeek, focus, equipment, tuning: savedTuning, goalIntent: savedIntent } = settings.onboardingProfile
+        const { daysPerWeek, focus, equipment, tuning: savedTuning, goalIntent: savedIntent, existingRoutine: savedExisting } =
+          settings.onboardingProfile
         const savedDays = parseDays(daysPerWeek)
         const savedGoal = parseGoal(focus)
         const restored = intentFromSavedProfile(savedGoal, savedIntent)
@@ -266,11 +285,23 @@ function OnboardingContent({
           setGoalIntent(restored.goalIntent)
           setMuscleFocus(restored.muscleFocus)
         }
-        // Only "new" can be told from the saved tuning.
+        if (savedExisting && !splitTouchedRef.current) {
+          setSplitMode('keep')
+          setSplitId(savedExisting.splitId)
+          setScheduleDays([...savedExisting.scheduleDays])
+          setDayFocuses([...savedExisting.dayFocuses])
+          setAllowSpacingReorder(savedExisting.allowSpacingReorder !== false)
+        } else if (savedDays && !splitTouchedRef.current) {
+          const fallbackSplit = defaultSplitForDayCount(savedDays)
+          setSplitId(fallbackSplit)
+          setScheduleDays(defaultWeekdaysForCount(savedDays))
+          setDayFocuses(defaultFocusesForSplit(fallbackSplit, savedDays))
+        }
+        // Only "new" (or a saved existing routine) can be told cleanly from the stored profile.
         setAnswers((prev) => ({
           ...prev,
           days: prev.days ?? savedDays,
-          experience: prev.experience ?? (savedTuning?.beginner ? 'new' : null),
+          experience: prev.experience ?? (savedTuning?.beginner ? 'new' : savedExisting ? 'some' : null),
           goal: prev.goal ?? savedGoal,
         }))
         if (savedTuning && !tuningTouchedRef.current) {
@@ -283,9 +314,12 @@ function OnboardingContent({
     }
   }, [])
 
+  const steps = useMemo(() => getSurveySteps(answers.experience), [answers.experience])
+  const currentStep = steps[Math.min(stepIndex, steps.length - 1)] ?? SURVEY_STEPS[0]
+
   // Lazily prefill the latest logged body weight only when reaching the stats step (keeps bodyLog out of entry JS).
   useEffect(() => {
-    if (SURVEY_STEPS[stepIndex]?.id !== 'stats' || bodyLogPrefilledRef.current) return
+    if (currentStep.id !== 'stats' || bodyLogPrefilledRef.current) return
     bodyLogPrefilledRef.current = true
     let cancelled = false
     void import('../db/bodyLog')
@@ -301,7 +335,7 @@ function OnboardingContent({
     return () => {
       cancelled = true
     }
-  }, [stepIndex, weightUnit])
+  }, [currentStep.id, weightUnit])
 
   // Reset dialog scroll to top when moving between steps or opening the plan.
   useEffect(() => {
@@ -327,15 +361,28 @@ function OnboardingContent({
     [gymOptions, resolvedGymId],
   )
 
+  const existingRoutineInput: ExistingRoutineInput | null = useMemo(() => {
+    if (answers.experience !== 'some' && answers.experience !== 'experienced') return null
+    if (splitMode !== 'keep') return null
+    if (scheduleDays.length < 2 || scheduleDays.length > 6 || dayFocuses.length !== scheduleDays.length) return null
+    return {
+      splitId,
+      scheduleDays,
+      dayFocuses,
+      experience: answers.experience,
+      allowSpacingReorder,
+    }
+  }, [answers.experience, splitMode, scheduleDays, dayFocuses, splitId, allowSpacingReorder])
+
   const planResult: PlanResult | null = useMemo(() => {
     if ((view !== 'plan' && view !== 'welcome') || answers.days === null || answers.goal === null || !selectedGym) return null
     try {
-      const plan = matchRoutine(buildMatchInput(answers.days, answers.goal, selectedGym.equipmentIds, tuning, hiddenIds))
+      const plan = matchRoutine(buildMatchInput(answers.days, answers.goal, selectedGym.equipmentIds, tuning, hiddenIds, existingRoutineInput))
       return { ok: true, plan }
     } catch {
       return { ok: false }
     }
-  }, [view, answers.days, answers.goal, selectedGym, tuning, hiddenIds])
+  }, [view, answers.days, answers.goal, selectedGym, tuning, hiddenIds, existingRoutineInput])
 
   const parsedWeight = useMemo(() => parseOptionalWeight(weightText, weightUnit), [weightText, weightUnit])
   const parsedHeight = useMemo(
@@ -349,18 +396,76 @@ function OnboardingContent({
   const heightError = 'error' in parsedHeight ? parsedHeight.error : null
   const statsValid = weightError === null && heightError === null
 
-  const currentStep = SURVEY_STEPS[stepIndex]
   const canAdvance = currentStep.isComplete(answers, selectedGym?.id ?? null, bodyFigure, statsValid)
   const replaceNotice = replacePlanNotice(existingRoutines?.length ?? 0)
 
-  const planPct = currentStep.phase === 'plan' ? (currentStep.phaseIndex / 4) * 100 : 100
-  const personalizePct = currentStep.phase === 'personalize' ? (currentStep.phaseIndex / 3) * 100 : 0
+  const planTotalSteps = steps.find((s) => s.phase === 'plan')?.phaseTotal ?? 4
+  const planPct = currentStep.phase === 'plan' ? (currentStep.phaseIndex / currentStep.phaseTotal) * 100 : 100
+  const personalizePct = currentStep.phase === 'personalize' ? (currentStep.phaseIndex / currentStep.phaseTotal) * 100 : 0
 
-  const selectDays = (days: DaysPerWeek) => setAnswers((a) => ({ ...a, days }))
+  const syncSplitForDayCount = (days: DaysPerWeek) => {
+    setScheduleDays(defaultWeekdaysForCount(days))
+    setSplitId((prev) => {
+      const next = splitPresetById(prev).validDays.includes(days) ? prev : defaultSplitForDayCount(days)
+      setDayFocuses(defaultFocusesForSplit(next, days))
+      return next
+    })
+  }
+
+  const selectDays = (days: DaysPerWeek) => {
+    setAnswers((a) => ({ ...a, days }))
+    if (!splitTouchedRef.current || scheduleDays.length !== days) {
+      syncSplitForDayCount(days)
+    }
+  }
   const selectExperience = (experience: ExperienceId) => {
     tuningTouchedRef.current = true
     setAnswers((a) => ({ ...a, experience }))
     setTuning((prev) => ({ ...prev, beginner: experience === 'new' }))
+    if ((experience === 'some' || experience === 'experienced') && answers.days && !splitTouchedRef.current) {
+      syncSplitForDayCount(answers.days)
+    }
+  }
+  const handleChangeSplitMode = (mode: SplitMode) => {
+    splitTouchedRef.current = true
+    setSplitMode(mode)
+  }
+  const handleToggleWeekday = (dayIdx: number) => {
+    splitTouchedRef.current = true
+    const has = scheduleDays.includes(dayIdx)
+    if (has && scheduleDays.length <= 2) return
+    if (!has && scheduleDays.length >= 6) return
+    const nextScheduleDays = has
+      ? scheduleDays.filter((d) => d !== dayIdx)
+      : [...scheduleDays, dayIdx].sort((a, b) => a - b)
+    const nextCount = nextScheduleDays.length as DaysPerWeek
+    setAnswers((a) => ({ ...a, days: nextCount }))
+    setScheduleDays(nextScheduleDays)
+
+    if (splitId === 'custom') {
+      const prevMap = new Map<number, DayFocusId>()
+      scheduleDays.forEach((d, idx) => prevMap.set(d, dayFocuses[idx] ?? 'full_body'))
+      const defaults = defaultFocusesForSplit('custom', nextCount)
+      setDayFocuses(nextScheduleDays.map((d, idx) => prevMap.get(d) ?? defaults[idx]))
+      return
+    }
+
+    const nextSplit = splitPresetById(splitId).validDays.includes(nextCount) ? splitId : defaultSplitForDayCount(nextCount)
+    if (nextSplit !== splitId) setSplitId(nextSplit)
+    setDayFocuses(defaultFocusesForSplit(nextSplit, nextCount))
+  }
+  const handleSelectSplit = (nextSplit: SplitPresetId) => {
+    splitTouchedRef.current = true
+    setSplitId(nextSplit)
+    setDayFocuses(defaultFocusesForSplit(nextSplit, scheduleDays.length))
+  }
+  const handleChangeDayFocus = (index: number, focus: DayFocusId) => {
+    splitTouchedRef.current = true
+    setDayFocuses((prev) => prev.map((item, idx) => (idx === index ? focus : item)))
+  }
+  const handleToggleSpacingReorder = () => {
+    splitTouchedRef.current = true
+    setAllowSpacingReorder((prev) => !prev)
   }
   const selectGoalIntent = (intent: GoalIntent) => {
     goalTouchedRef.current = true
@@ -457,7 +562,7 @@ function OnboardingContent({
       setView('plan')
       return
     }
-    if (stepIndex < SURVEY_STEPS.length - 1) {
+    if (stepIndex < steps.length - 1) {
       setDir('next')
       setStepIndex((i) => i + 1)
     }
@@ -473,7 +578,7 @@ function OnboardingContent({
     if (currentStep.id === 'figure' && bodyFigure) {
       void updateSettings({ bodyFigure }).catch(() => {})
     }
-    if (stepIndex < SURVEY_STEPS.length - 1) {
+    if (stepIndex < steps.length - 1) {
       setDir('next')
       setStepIndex((i) => i + 1)
     } else {
@@ -555,7 +660,7 @@ function OnboardingContent({
     if (!planResult?.ok || answers.days === null || answers.goal === null || !selectedGym || saving) return
     const plan = planResult.plan
     const gym = selectedGym
-    const profile = buildOnboardingProfile(answers.days, answers.goal, gym.equipmentIds, tuning, goalIntent)
+    const profile = buildOnboardingProfile(answers.days, answers.goal, gym.equipmentIds, tuning, goalIntent, existingRoutineInput)
     const cleanedName = cleanFirstName(firstName)
     const weightToSave = !('error' in parsedWeight) && !parsedWeight.empty ? parsedWeight.value : null
     const heightToSave = !('error' in parsedHeight) && !parsedHeight.empty ? parsedHeight.cm : null
@@ -653,7 +758,7 @@ function OnboardingContent({
               </div>
 
               <div className="flex w-full gap-1.5" aria-hidden="true" data-testid="onboarding-progress-tracks">
-                <div className="recessed-well h-1.5 flex-[4] overflow-hidden rounded-full">
+                <div className="recessed-well h-1.5 overflow-hidden rounded-full" style={{ flex: planTotalSteps }}>
                   {planPct > 0 && (
                     <span
                       key={dir === 'next' && currentStep.phase === 'plan' ? `bar-plan-${stepIndex}` : 'bar-plan'}
@@ -780,6 +885,22 @@ function OnboardingContent({
                     )
                   })}
                 </div>
+              )}
+
+              {currentStep.id === 'currentSplit' && (
+                <CurrentSplitStep
+                  questionId={questionId}
+                  splitMode={splitMode}
+                  splitId={splitId}
+                  scheduleDays={scheduleDays}
+                  dayFocuses={dayFocuses}
+                  allowSpacingReorder={allowSpacingReorder}
+                  onChangeSplitMode={handleChangeSplitMode}
+                  onToggleWeekday={handleToggleWeekday}
+                  onSelectSplit={handleSelectSplit}
+                  onChangeDayFocus={handleChangeDayFocus}
+                  onToggleSpacingReorder={handleToggleSpacingReorder}
+                />
               )}
 
               {currentStep.id === 'goal' && (
@@ -929,6 +1050,7 @@ function OnboardingContent({
               goalIntent={goalIntent}
               gymName={selectedGym?.name ?? ''}
               templateName={planResult?.ok ? planResult.plan.templateName : null}
+              fineTuned={Boolean(planResult?.ok && planResult.plan.advice.fineTune)}
             />
           ) : (
             <PlanPreview
@@ -942,6 +1064,8 @@ function OnboardingContent({
               coachChoice={coachPref.choice}
               coachStyle={activeCoachStyle}
               showCoach={coachPref.show}
+              allowSpacingReorder={allowSpacingReorder}
+              onToggleSpacingReorder={handleToggleSpacingReorder}
             />
           )}
         </div>
