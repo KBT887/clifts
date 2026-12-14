@@ -154,4 +154,96 @@ test.describe('Rest-day anatomical recovery view & training-day muscle spacing',
     await expect(buildDialog.getByRole('button', { name: 'Build fresh' })).toHaveAttribute('aria-pressed', 'true')
     await expect(buildDialog.getByRole('button', { name: 'Fresh muscles' })).toHaveAttribute('aria-pressed', 'true')
   })
+
+  test('Rest-day Start workout shows animated caution, concrete zero-overlap exercises, cardio options, and supports both keep-rest and override', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+
+    await openApp(page)
+    await seedPlanAndSessions(page, { scheduleToday: 'rest', benchHoursAgo: 6 })
+    await page.reload()
+
+    await expect(page.locator('#session-title')).toHaveText('Rest day')
+    await page.getByRole('button', { name: 'Start workout' }).click()
+
+    const sheet = page.getByTestId('rest-day-caution-sheet')
+    await expect(sheet).toBeVisible()
+    await expect(sheet.getByTestId('rest-caution-emblem')).toBeVisible()
+    await expect(sheet).toContainText('Take a pause before lifting today')
+    await expect(sheet).toContainText('Upper A')
+    await expect(sheet).toContainText('Barbell bench press')
+    await expect(sheet.getByTestId('rest-caution-muscles')).toContainText('Chest')
+    await expect(sheet.getByTestId('rest-caution-light-card')).toContainText('Leg extension')
+    await expect(sheet.getByTestId('rest-caution-cardio-card')).toContainText('Incline treadmill walk')
+    await expect(sheet.getByTestId('rest-caution-cardio-card')).toContainText('Stationary bike spin')
+    const summaryAndCardioText = [
+      await sheet.getByText(/headline|Take a pause/i).innerText().catch(() => ''),
+      await sheet.getByTestId('rest-caution-cardio-card').innerText(),
+      await sheet.getByText(/worked/i).innerText(),
+    ].join(' ')
+    expect(summaryAndCardioText).not.toMatch(/[—–]/)
+
+    // Keep today as rest closes sheet cleanly
+    await sheet.getByTestId('rest-caution-keep-rest').click()
+    await expect(sheet).toBeHidden()
+    await expect(page.locator('#session-title')).toHaveText('Rest day')
+
+    // Reopen and choose Start light session (handles clickwrap once)
+    await page.getByRole('button', { name: 'Start workout' }).click()
+    await expect(sheet).toBeVisible()
+    await sheet.getByTestId('rest-caution-start-light').click()
+
+    const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+    if (await gate.isVisible().catch(() => false)) {
+      await gate
+        .getByRole('checkbox', { name: 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy' })
+        .check()
+      await gate.getByRole('button', { name: 'Accept and continue' }).click()
+    }
+
+    const live = page.getByRole('dialog').first()
+    await expect(live).toBeVisible()
+    await expect(live).toContainText('Light rest day session')
+    await expect(live).toContainText('Leg extension')
+    expect(errors).toEqual([])
+  })
+
+  test('Rest-day Lift anyway opens planned routine, and Build Today flags manual focus overlap', async ({ page }) => {
+    await openApp(page)
+    await seedPlanAndSessions(page, { scheduleToday: 'rest', benchHoursAgo: 6 })
+    await page.reload()
+
+    await page.getByRole('button', { name: 'Short on time or build today' }).click()
+    const buildDialog = page.getByRole('dialog', { name: "Today's workout" })
+    await expect(buildDialog).toBeVisible()
+    await buildDialog.getByRole('button', { name: 'Upper', exact: true }).click()
+    const overlapBanner = buildDialog.getByTestId('build-today-overlap-caution')
+    await expect(overlapBanner).toBeVisible()
+    await expect(overlapBanner).toContainText(/chest/i)
+    await buildDialog.getByTestId('build-today-switch-fresh').click()
+    await expect(overlapBanner).toHaveCount(0)
+    await expect(buildDialog.getByRole('button', { name: 'Fresh muscles' })).toHaveAttribute('aria-pressed', 'true')
+    await buildDialog.getByRole('button', { name: 'Close' }).click()
+    await expect(buildDialog).toBeHidden()
+
+    await page.getByRole('button', { name: 'Start workout' }).click()
+    const sheet = page.getByTestId('rest-day-caution-sheet')
+    await expect(sheet).toBeVisible()
+    await sheet.getByTestId('rest-caution-lift-anyway').click()
+
+    const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+    if (await gate.isVisible().catch(() => false)) {
+      await gate
+        .getByRole('checkbox', { name: 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy' })
+        .check()
+      await gate.getByRole('button', { name: 'Accept and continue' }).click()
+    }
+    const live = page.getByRole('dialog').first()
+    await expect(live).toBeVisible()
+    await expect(live).toContainText('Lower A')
+  })
 })

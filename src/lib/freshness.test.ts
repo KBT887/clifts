@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { EQUIPMENT } from '../data/equipment'
+import { LIFTS } from '../data/lifts'
 import type { Exercise, LoggedSet, Routine } from '../db/schema'
 import {
   RECOVERY_EVIDENCE_SOURCES,
+  buildFocusOverlapCaution,
+  buildRestDayCaution,
   buildRestDayRecovery,
   buildTrainingRecoveryNote,
   consecutiveTrainingDays,
@@ -328,5 +332,170 @@ describe('rest-day recovery briefing, weekly recap & training-day spacing', () =
       isBeginner: true,
     })
     expect(squatOverlap!.text).toMatch(/quads .*need 2 to 3 days/i)
+  })
+})
+
+describe('buildRestDayCaution & buildFocusOverlapCaution', () => {
+  const realUpperRoutine: Routine = {
+    id: 'r_upper_real',
+    name: 'Upper A',
+    isTemplate: false,
+    scheduleDays: [1, 4],
+    slots: [
+      { exerciseId: 'barbell_bench_press', order: 0, targetSets: 4, repMin: 6, repMax: 8, restSeconds: 150 },
+      { exerciseId: 'cable_seated_row', order: 1, targetSets: 3, repMin: 8, repMax: 12, restSeconds: 120 },
+    ],
+  }
+  const realLowerRoutine: Routine = {
+    id: 'r_lower_real',
+    name: 'Lower A',
+    isTemplate: false,
+    scheduleDays: [2, 5],
+    slots: [{ exerciseId: 'barbell_back_squat', order: 0, targetSets: 4, repMin: 6, repMax: 8, restSeconds: 180 }],
+  }
+  const commercialGym = { equipmentIds: EQUIPMENT.map((e) => e.id) }
+  const homeBodyweightGym = { equipmentIds: [] }
+  const liftMap = new Map(LIFTS.map((l) => [l.id, l]))
+
+  it('builds fresh lower/core alternatives and gentle cardio when upper body was trained recently', () => {
+    const recentSets = many('barbell_bench_press', 6, 4)
+    const workouts = [
+      { id: 'w_up', routineSnapshotName: 'Upper A', startedAt: new Date(NOW.getTime() - 6 * H).toISOString(), completedAt: new Date(NOW.getTime() - 6 * H).toISOString() },
+    ]
+    const plan = buildRestDayCaution({
+      fallbackRoutine: realUpperRoutine,
+      recentSets,
+      workouts,
+      lifts: LIFTS,
+      gym: commercialGym,
+      now: NOW,
+      coachSex: 'female',
+      coachStyle: 'encouraging',
+      isBeginner: true,
+    })
+
+    expect(plan.severity).toBe('high')
+    expect(plan.summary).toContain('Upper A')
+    expect(plan.summary).toContain('Barbell bench press')
+    expect(plan.recoveringMuscles).toContain('chest')
+    expect(plan.recoveringLevels.chest).toBe(0.95)
+    expect(plan.lightSession).not.toBeNull()
+    expect(plan.lightSession!.routine.slots.length).toBeGreaterThanOrEqual(3)
+    const pickedIds = plan.lightSession!.routine.slots.map((s) => s.exerciseId)
+    expect(pickedIds).toContain('leg_extension')
+    // Strictly zero overlap with just-worked muscles (chest, shoulders, triceps)
+    const justSet = new Set(freshnessGroups(recentSets, LIFTS, NOW).just)
+    for (const id of pickedIds) {
+      const ex = liftMap.get(id)!
+      expect(ex.primaryMuscles.some((m) => justSet.has(m))).toBe(false)
+      expect(ex.secondaryMuscles.some((m) => justSet.has(m))).toBe(false)
+    }
+    expect(plan.cardioOptions.map((c) => c.title)).toContain('Steady stair climber')
+  })
+
+  it('skips squats/hinges and advises against running after a recent heavy leg day', () => {
+    const recentSets = many('barbell_back_squat', 8, 4)
+    const plan = buildRestDayCaution({
+      fallbackRoutine: realLowerRoutine,
+      recentSets,
+      workouts: [{ id: 'w_low', routineSnapshotName: 'Lower A', startedAt: new Date(NOW.getTime() - 8 * H).toISOString(), completedAt: new Date(NOW.getTime() - 8 * H).toISOString() }],
+      lifts: LIFTS,
+      gym: commercialGym,
+      now: NOW,
+      coachSex: 'male',
+      coachStyle: 'explain',
+    })
+
+    expect(plan.severity).toBe('high')
+    expect(plan.lightSession).not.toBeNull()
+    const pickedIds = plan.lightSession!.routine.slots.map((s) => s.exerciseId)
+    expect(pickedIds).toContain('dumbbell_curl')
+    expect(pickedIds.some((id) => id.includes('squat') || id.includes('deadlift'))).toBe(false)
+    expect(plan.cardioNote).toMatch(/skip running or sprints/i)
+    expect(plan.cardioOptions.map((c) => c.id)).toEqual(['walk', 'bike', 'mobility'])
+  })
+
+  it('handles full-body fatigue and empty bodyweight gyms cleanly', () => {
+    const recentFull = [
+      ...many('barbell_bench_press', 10, 3),
+      ...many('barbell_back_squat', 10, 3),
+      ...many('barbell_bent_over_row', 10, 3),
+    ]
+    const fullPlan = buildRestDayCaution({
+      fallbackRoutine: realUpperRoutine,
+      recentSets: recentFull,
+      workouts: [],
+      lifts: LIFTS,
+      gym: homeBodyweightGym,
+      now: NOW,
+      coachSex: 'female',
+      coachStyle: 'straight',
+    })
+    expect(fullPlan.lightSession).not.toBeNull()
+    for (const s of fullPlan.lightSession!.routine.slots) {
+      expect(liftMap.get(s.exerciseId)!.requiredEquipment).toEqual([])
+    }
+  })
+
+  it('flags Build Today overlap for tired focuses and clears for rested focuses', () => {
+    const recentChest = many('barbell_bench_press', 10, 4)
+    const upperWarn = buildFocusOverlapCaution({ focus: 'upper', recentSets: recentChest, lifts: LIFTS, now: NOW })
+    const lowerClean = buildFocusOverlapCaution({ focus: 'lower', recentSets: recentChest, lifts: LIFTS, now: NOW })
+    expect(upperWarn).not.toBeNull()
+    expect(upperWarn!.muscles).toContain('chest')
+    expect(lowerClean).toBeNull()
+  })
+
+  it('passes zero-dash, zero-jargon, and zero-AI-tell invariants across all rest caution combinations', () => {
+    const BANNED_RE =
+      /!|[\u{1F300}-\u{1FAFF}]|\b(rpe|rir|calories?|kcal|weight\s*loss|burn\s*fat|injur\w*|pain\w*|physio\w*|doctor\w*|medical|medication|rehab|cure|heal|men|women|male|female|huberman|nippard|israetel|body\s*fat|shredded)\b/iu
+    const JARGON_RE =
+      /\b(myofibrillar|postprandial|leucine|cortisol|hypertrophy|mTOR|p70S6K|neuromuscular|glycogen|anabolic|catabolic|cytokine|vasoconstriction|plasma\s+volume|micro-?tear|damage|inflammation|remodeling|bar\s+speed)\b/i
+    const NO_DASHES_RE = /[—–-]/
+    const AI_TELL_RE = /\b(actually|crucial|pivotal|delve|enhance|showcase|underscore|quietly|additionally)\b/i
+
+    const cases = [
+      { sets: many('barbell_bench_press', 6, 4), routine: realUpperRoutine, gym: commercialGym },
+      { sets: many('barbell_back_squat', 10, 4), routine: realLowerRoutine, gym: commercialGym },
+      { sets: [...many('barbell_bench_press', 30, 3), ...many('barbell_back_squat', 30, 3)], routine: realUpperRoutine, gym: homeBodyweightGym },
+      { sets: [], routine: realUpperRoutine, gym: commercialGym },
+    ]
+    for (const coachSex of ['male', 'female'] as const) {
+      for (const coachStyle of ['straight', 'encouraging', 'explain'] as const) {
+        for (const isBeginner of [true, false] as const) {
+          for (const c of cases) {
+            const p = buildRestDayCaution({
+              fallbackRoutine: c.routine,
+              recentSets: c.sets,
+              workouts: [],
+              lifts: LIFTS,
+              gym: c.gym,
+              now: NOW,
+              coachSex,
+              coachStyle,
+              isBeginner,
+            })
+            const warn = buildFocusOverlapCaution({ focus: 'upper', recentSets: c.sets, lifts: LIFTS, now: NOW })
+            const copy = [
+              p.headline,
+              p.summary,
+              p.riskNote,
+              p.lightSession?.targetLabel ?? '',
+              p.lightSession?.reason ?? '',
+              p.lightSession?.summary ?? '',
+              ...(p.lightSession?.routine.slots.map((s) => liftMap.get(s.exerciseId)?.name ?? '') ?? []),
+              ...p.cardioOptions.map((o) => `${o.title} ${o.duration} ${o.detail}`),
+              p.cardioNote,
+              p.anywayNote,
+              warn?.text ?? '',
+            ].join(' ')
+            expect(copy).not.toMatch(BANNED_RE)
+            expect(copy).not.toMatch(JARGON_RE)
+            expect(copy).not.toMatch(NO_DASHES_RE)
+            expect(copy).not.toMatch(AI_TELL_RE)
+          }
+        }
+      }
+    }
   })
 })

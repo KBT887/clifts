@@ -85,7 +85,10 @@ export default function App() {
   const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
   const activeSession = useLive(() => safeRead<ActiveSession | undefined>(() => getActiveSession(), undefined), [])
   const activeLoggedCount = activeSession ? activeSession.draftSets.filter((s) => s.completed).length : 0
-  const currentRoutine = routines && routines.length > 0 ? (todayRoutine(routines, dayIndex()) ?? routines[0]) : null
+  const scheduledToday = routines && routines.length > 0 ? todayRoutine(routines, dayIndex()) : null
+  const currentRoutine = scheduledToday ?? (routines && routines.length > 0 ? routines[0] : null)
+  const isRestDayGuard = Boolean(routines && routines.length > 0 && scheduledToday === null && activeLoggedCount === 0 && settings.completedWorkoutsCount > 0)
+  const [restCautionTick, setRestCautionTick] = useState(0)
 
   const autoResume = liveMode === 'auto' && activeLoggedCount > 0
   const liveOpen = liveMode === 'open' || autoResume
@@ -347,6 +350,8 @@ export default function App() {
             onOpenBuild={() => openPanel('build')}
             onStartAdhocWorkout={startAdhocWorkout}
             onResumeWorkout={openLive}
+            restCautionTick={restCautionTick}
+            onStartPlannedAnyway={() => requireLegal(openLive)}
           />
         ) : tab === 'body' ? (
           <Suspense fallback={null}>
@@ -359,7 +364,7 @@ export default function App() {
 
         {tab === 'workout' && (
           <div className="dock-centered px-6 pt-2 pb-1.5">
-            <Button onClick={() => requireLegal(openLive)}>
+            <Button onClick={() => (isRestDayGuard ? setRestCautionTick((t) => t + 1) : requireLegal(openLive))}>
               {activeLoggedCount > 0 ? 'Resume workout' : 'Start workout'}
             </Button>
           </div>
