@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Exercise, LoggedSet, Routine } from '../db/schema'
 import {
+  RECOVERY_EVIDENCE_SOURCES,
   buildRestDayRecovery,
   buildTrainingRecoveryNote,
+  consecutiveTrainingDays,
   freshnessGroups,
   muscleFreshness,
   weekRecoveryMap,
@@ -12,15 +14,20 @@ import {
 const NOW = new Date('2026-12-10T12:00:00.000Z')
 const H = 3_600_000
 
-const lift = (id: string, primaryMuscles: string[], secondaryMuscles: string[] = []) =>
-  ({ id, primaryMuscles, secondaryMuscles }) as unknown as Exercise
-const bench = lift('bench', ['chest'], ['triceps', 'shoulders'])
-const squat = lift('squat', ['quads'], ['glutes'])
+const lift = (
+  id: string,
+  primaryMuscles: string[],
+  secondaryMuscles: string[] = [],
+  name = id,
+  progressionCategory?: Exercise['progressionCategory'],
+) => ({ id, name, primaryMuscles, secondaryMuscles, progressionCategory }) as unknown as Exercise
+const bench = lift('bench', ['chest'], ['triceps', 'shoulders'], 'Barbell bench press', 'upper_compound')
+const squat = lift('squat', ['quads'], ['glutes'], 'Barbell back squat', 'lower_compound')
 const lifts = [bench, squat]
 
 let n = 0
-const set = (exerciseId: string, hoursAgo: number, setType: LoggedSet['setType'] = 'working') =>
-  ({ id: `s${n++}`, exerciseId, setType, completedAt: new Date(NOW.getTime() - hoursAgo * H).toISOString() }) as LoggedSet
+const set = (exerciseId: string, hoursAgo: number, setType: LoggedSet['setType'] = 'working', repsLeft?: number | null) =>
+  ({ id: `s${n++}`, exerciseId, setType, repsLeft, completedAt: new Date(NOW.getTime() - hoursAgo * H).toISOString() }) as LoggedSet
 const many = (exerciseId: string, hoursAgo: number, count: number) => Array.from({ length: count }, () => set(exerciseId, hoursAgo))
 const status = (sets: LoggedSet[], muscle = 'chest', now = NOW) => muscleFreshness(sets, lifts, now).find((m) => m.muscle === muscle)!
 
@@ -91,6 +98,25 @@ describe('muscleFreshness', () => {
   it('treats a set stamped after now (clock set back) as just worked', () => {
     expect(status([set('bench', -2)]).status).toBe('just')
   })
+
+  it('extends recovery window to 72 hours after failure sets (Moran-Navarro et al., 2017)', () => {
+    const failed = status([set('bench', 50, 'failure')], 'chest')
+    expect(failed.recoveryHours).toBe(72)
+    expect(failed.hadFailure).toBe(true)
+    expect(failed.status).toBe('recovering')
+
+    const zeroLeft = status([set('bench', 52, 'working', 0)], 'chest')
+    expect(zeroLeft.recoveryHours).toBe(72)
+    expect(zeroLeft.status).toBe('recovering')
+  })
+
+  it('extends recovery window to 72 hours after >= 4 heavy lower-body compound sets (Korak et al., 2015)', () => {
+    const heavyQuads = status(many('squat', 50, 4), 'quads')
+    expect(heavyQuads.recoveryHours).toBe(72)
+    expect(heavyQuads.hadLowerCompound).toBe(true)
+    expect(heavyQuads.status).toBe('recovering')
+    expect(status(many('squat', 72, 4), 'quads').status).toBe('fresh')
+  })
 })
 
 describe('freshnessGroups', () => {
@@ -139,19 +165,115 @@ describe('rest-day recovery briefing, weekly recap & training-day spacing', () =
       lifts,
       coachSex: 'female',
       coachStyle: 'explain',
+      bodyWeightKg: 82,
+      unitSystem: 'lb',
+      isBeginner: false,
     })
     expect(brief.lead).toContain('chest')
     expect(brief.lead).not.toContain('!')
-    expect(brief.beats.map((b) => b.label)).toEqual(['Sleep', 'Protein', 'Next up'])
+    expect(brief.beats.map((b) => b.label)).toEqual(['Sleep', 'Food & protein', 'Rest-day habits', 'Next workout'])
     expect(brief.beats[0].text).toMatch(/sleep/i)
     expect(brief.beats[0].text).toContain('chest')
-    expect(brief.beats[1].text).toMatch(/protein/i)
-    expect(brief.beats[1].text).not.toMatch(/calorie|kcal|RPE|RIR/i)
-    expect(brief.beats[2].text).toContain('Lower A')
-    expect(brief.beats[2].text).toContain('quads')
+    expect(brief.beats[1].text).toContain('130 to 180 g')
+    expect(brief.beats[1].text).toContain('35 g')
+    expect(brief.beats[2].text).toMatch(/walk|warm shower/i)
+    expect(brief.beats[3].text).toContain('Lower A')
+    expect(brief.beats[3].text).toContain('quads')
+    expect(brief.sources.length).toBeGreaterThanOrEqual(5)
   })
 
-  it('explains why today skips recently worked chest for recovery on a Lower day', () => {
+  it('gives beginners practical food cues without counting while intermediates get unit-matched protein targets', () => {
+    const benchSets = many('bench', 20, 4).map((s) => ({ ...s, sessionId: 'sess_mon' }))
+    const map = weekRecoveryMap(benchSets, benchSets, lifts, NOW)
+
+    const beginnerBrief = buildRestDayRecovery({
+      map,
+      next: { routine: lowerRoutine, dayName: 'Friday' },
+      lifts,
+      coachSex: 'female',
+      coachStyle: 'explain',
+      bodyWeightKg: null,
+      unitSystem: 'lb',
+      isBeginner: true,
+    })
+    expect(beginnerBrief.beats[1].text).toMatch(/palm-sized/i)
+    expect(beginnerBrief.beats[1].text).toMatch(/chicken, fish, eggs/i)
+    expect(beginnerBrief.beats[2].text).toMatch(/walk|stretching/i)
+
+    const interBrief = buildRestDayRecovery({
+      map,
+      next: { routine: lowerRoutine, dayName: 'Friday' },
+      lifts,
+      coachSex: 'male',
+      coachStyle: 'explain',
+      bodyWeightKg: null,
+      unitSystem: 'lb',
+      isBeginner: false,
+    })
+    expect(interBrief.beats[1].text).toContain('0.7 to 1.0 g per lb')
+    expect(interBrief.beats[1].text).toMatch(/25 to 40 g/i)
+  })
+
+  it('enforces plain-English clarity (zero textbook jargon and zero banned words) across all coach combinations', () => {
+    const BANNED_RE =
+      /!|[\u{1F300}-\u{1FAFF}]|\b(rpe|rir|calories?|kcal|weight\s*loss|burn\s*fat|injur\w*|pain\w*|physio\w*|doctor\w*|medical|medication|rehab|cure|heal|men|women|male|female|huberman|nippard|israetel|body\s*fat|shredded)\b/iu
+    const JARGON_RE =
+      /\b(myofibrillar|postprandial|leucine|cortisol|hypertrophy|mTOR|p70S6K|neuromuscular|glycogen|anabolic|catabolic|cytokine|vasoconstriction|plasma\s+volume|micro-?tear|damage|inflammation|remodeling|bar\s+speed)\b/i
+
+    const squatFailSets = [
+      ...many('squat', 16, 4),
+      set('bench', 20, 'failure'),
+    ].map((s) => ({ ...s, sessionId: 'sess_hard' }))
+    const map = weekRecoveryMap(squatFailSets, squatFailSets, lifts, NOW)
+    expect(map.maxRecoveryHours).toBe(72)
+    expect(map.hadFailureSets).toBe(true)
+    expect(map.hadLowerCompound).toBe(true)
+
+    const standardSets = many('bench', 26, 4).map((s) => ({ ...s, sessionId: 'sess_bench' }))
+    const stdMap = weekRecoveryMap(standardSets, standardSets, lifts, NOW)
+
+    const workouts = [
+      { id: 'w1', routineSnapshotName: 'Upper', startedAt: new Date(NOW.getTime() - 24 * H).toISOString(), completedAt: new Date(NOW.getTime() - 24 * H).toISOString() },
+      { id: 'w2', routineSnapshotName: 'Lower', startedAt: new Date(NOW.getTime() - 48 * H).toISOString(), completedAt: new Date(NOW.getTime() - 48 * H).toISOString() },
+      { id: 'w3', routineSnapshotName: 'Push', startedAt: new Date(NOW.getTime() - 72 * H).toISOString(), completedAt: new Date(NOW.getTime() - 72 * H).toISOString() },
+    ]
+    expect(consecutiveTrainingDays(workouts, NOW)).toBe(3)
+
+    for (const coachSex of ['male', 'female'] as const) {
+      for (const coachStyle of ['straight', 'encouraging', 'explain'] as const) {
+        for (const isBeginner of [true, false] as const) {
+          for (const m of [map, stdMap]) {
+            for (const bw of [null, 82]) {
+              const b = buildRestDayRecovery({
+                map: m,
+                next: { routine: upperRoutine, dayName: 'Saturday' },
+                lifts,
+                coachSex,
+                coachStyle,
+                bodyWeightKg: bw,
+                unitSystem: 'kg',
+                isBeginner,
+                consecutiveDays: m === map ? 3 : 1,
+              })
+              const n1 = buildTrainingRecoveryNote({ todayRoutine: lowerRoutine, recentSets: standardSets, lifts, now: NOW, coachSex, coachStyle, isBeginner })
+              const n2 = buildTrainingRecoveryNote({ todayRoutine: upperRoutine, recentSets: many('bench', 12, 4), lifts, now: NOW, coachSex, coachStyle, isBeginner })
+              const allText = [
+                b.lead,
+                ...b.beats.map((x) => `${x.label} ${x.text}`),
+                ...RECOVERY_EVIDENCE_SOURCES.map((s) => `${s.topic} ${s.summary}`),
+                n1?.text ?? '',
+                n2?.text ?? '',
+              ].join(' ')
+              expect(allText).not.toMatch(BANNED_RE)
+              expect(allText).not.toMatch(JARGON_RE)
+            }
+          }
+        }
+      }
+    }
+  })
+
+  it('explains why today skips recently worked chest for recovery on a Lower day with actual lift name and secondary carryover', () => {
     const recentBench = many('bench', 26, 4)
     const note = buildTrainingRecoveryNote({
       todayRoutine: lowerRoutine,
@@ -160,13 +282,16 @@ describe('rest-day recovery briefing, weekly recap & training-day spacing', () =
       now: NOW,
       coachSex: 'female',
       coachStyle: 'explain',
+      isBeginner: true,
     })
     expect(note).not.toBeNull()
     expect(note!.kind).toBe('protected')
     expect(note!.suggestFreshBuild).toBe(false)
+    expect(note!.text).toContain('Barbell bench press')
+    expect(note!.text).toContain('shoulders and triceps')
+    expect(note!.text).toContain('about 2 days')
     expect(note!.text).toContain('chest')
     expect(note!.text).toContain('quads')
-    expect(note!.text).toMatch(/recovery|recover/i)
     expect(note!.text).not.toContain('!')
   })
 
@@ -179,11 +304,24 @@ describe('rest-day recovery briefing, weekly recap & training-day spacing', () =
       now: NOW,
       coachSex: 'male',
       coachStyle: 'straight',
+      isBeginner: false,
     })
     expect(note).not.toBeNull()
     expect(note!.kind).toBe('overlap')
     expect(note!.suggestFreshBuild).toBe(true)
-    expect(note!.text).toMatch(/chest/i)
-    expect(note!.text).toMatch(/fresh/i)
+    expect(note!.text).toContain('Barbell bench press')
+    expect(note!.text).toMatch(/chest .*needs about 2 days/i)
+    expect(note!.text).toContain('fresh quads and hamstrings')
+
+    const squatOverlap = buildTrainingRecoveryNote({
+      todayRoutine: lowerRoutine,
+      recentSets: many('squat', 20, 4),
+      lifts,
+      now: NOW,
+      coachSex: 'female',
+      coachStyle: 'explain',
+      isBeginner: true,
+    })
+    expect(squatOverlap!.text).toMatch(/quads .*need 2 to 3 days/i)
   })
 })

@@ -1,12 +1,14 @@
 import { useMemo } from 'react'
 import { FIGURE_PAIR } from '../../data/bodyart'
 import { muscleName } from '../../data/muscles'
-import type { BodyFigure, CoachChoice, CoachStyle, Exercise, LoggedSet, Routine } from '../../db'
+import { useLive, type BodyFigure, type CoachChoice, type CoachStyle, type Exercise, type LoggedSet, type Routine, type Settings } from '../../db'
+import { db } from '../../db/schema'
 import type { WorkoutTimeRow } from '../../db/sessionReads'
 import { COACH_NAMES, coachAssetFor, coachStyleLabel } from '../../lib/coach'
 import {
   buildRestDayRecovery,
   buildTrainingRecoveryNote,
+  consecutiveTrainingDays,
   weekRecoveryMap,
   weekSessionSummaries,
   type Freshness,
@@ -22,6 +24,7 @@ export interface RestDayBriefingProps {
   coachStyle: CoachStyle
   showCoach: boolean
   figure: BodyFigure | undefined
+  settings: Pick<Settings, 'unitSystem' | 'firstName' | 'onboardingProfile' | 'completedWorkoutsCount'>
   lifts: readonly Exercise[]
   weekSets: readonly LoggedSet[]
   recentSets: readonly LoggedSet[]
@@ -39,15 +42,16 @@ const STATUS_LABEL: Record<Freshness, string> = {
 }
 
 /**
- * Rich Recovery Rest Day view on Today (lazy-loaded so training-day entry stays lean):
- * - Left pane (tablet) / top (phone): Theo/Tess Sleep, Protein & Next-Up recovery briefing
- * - Right pane (tablet) / below (phone): Front + back anatomical figure shaded by this week's worked muscles + week's completed workouts
+ * Evidence-backed Rest Day recovery view on Today (lazy-loaded so training-day entry stays lean):
+ * - Left pane (tablet) / top (phone): Front + back anatomical figure shaded by this week's worked muscles + week's completed workouts
+ * - Right pane (tablet) / below (phone): Personalized Theo/Tess 4-beat sports-science protocol (Sleep, Protein, Active Recovery, Next Session) + collapsible peer-reviewed Research basis
  */
 export function RestDayBriefing({
   coachChoice,
   coachStyle,
   showCoach,
   figure,
+  settings,
   lifts,
   weekSets,
   recentSets,
@@ -61,11 +65,26 @@ export function RestDayBriefing({
   const [frontFigure, backFigure] = FIGURE_PAIR[figure ?? 'mixed']
   const weekIso = useMemo(() => weekStart(now).toISOString(), [now])
 
+  // Read optional logged bodyweight inside this lazy chunk (zero entry JS impact) for Morton (2018) protein benchmarks.
+  const latestWeightKg = useLive<number | null>(
+    () =>
+      db.bodyLog
+        .where('[kind+date]')
+        .between(['weight', ''], ['weight', '\uffff'])
+        .last()
+        .then((e) => e?.value ?? null)
+        .catch(() => null),
+    [],
+  )
+
   const map = useMemo(() => weekRecoveryMap(weekSets, recentSets, lifts, now), [weekSets, recentSets, lifts, now])
   const sessions = useMemo(
     () => weekSessionSummaries(workouts, weekSets, lifts, weekIso),
     [workouts, weekSets, lifts, weekIso],
   )
+  const streakDays = useMemo(() => consecutiveTrainingDays(workouts, now), [workouts, now])
+  const isBeginner = Boolean(settings.onboardingProfile?.tuning?.beginner) || settings.completedWorkoutsCount < 12
+
   const brief = useMemo(
     () =>
       buildRestDayRecovery({
@@ -74,8 +93,14 @@ export function RestDayBriefing({
         lifts,
         coachSex: restAsset.sex,
         coachStyle,
+        bodyWeightKg: latestWeightKg ?? null,
+        unitSystem: settings.unitSystem,
+        goalIntent: settings.onboardingProfile?.goalIntent,
+        isBeginner,
+        consecutiveDays: streakDays,
+        firstName: settings.firstName,
       }),
-    [map, next, lifts, restAsset.sex, coachStyle],
+    [map, next, lifts, restAsset.sex, coachStyle, latestWeightKg, settings.unitSystem, settings.onboardingProfile, isBeginner, streakDays, settings.firstName],
   )
 
   const bodyCard = (
@@ -170,6 +195,30 @@ export function RestDayBriefing({
     </section>
   )
 
+  const evidenceDrawer = (
+    <details
+      data-testid="rest-day-research-sources"
+      className="border-t border-line pt-3"
+    >
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 t-small font-semibold text-muted hover-dim">
+        <span>Research basis · {brief.sources.length} sports-science pillars</span>
+        <span className="t-tab text-muted">Sources</span>
+      </summary>
+      <ul className="mt-2 flex flex-col gap-2.5 pb-1">
+        {brief.sources.map((src) => (
+          <li key={src.topic} className="rounded-xl border border-line bg-surface px-3 py-2">
+            <p className="t-tab font-bold text-ink uppercase">{src.topic}</p>
+            <p className="mt-0.5 t-small text-muted">{src.summary}</p>
+            <p className="mt-1 t-tab text-muted">{src.reference}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 t-tab text-muted">
+        General strength-training guidance computed locally from your log. Not clinical advice.
+      </p>
+    </details>
+  )
+
   const briefingCard = showCoach ? (
     <CoachVoiceCard
       surface="canvas"
@@ -184,12 +233,12 @@ export function RestDayBriefing({
         />
       }
       speaker={COACH_NAMES[restAsset.sex]}
-      subtitle="Recovery briefing"
+      subtitle="Recovery protocol"
       styleLabel={coachStyleLabel(coachStyle)}
       styleAriaLabel={`Coaching style: ${coachStyleLabel(coachStyle)}. Open Coach`}
       onStyleClick={onOpenCoach}
       lead={brief.lead}
-      leadKey={`${restAsset.sex}-${coachStyle}-${map.totalWeekSets}`}
+      leadKey={`${restAsset.sex}-${coachStyle}-${map.totalWeekSets}-${latestWeightKg ?? 'none'}`}
       beats={brief.beats}
     >
       {next && (
@@ -209,6 +258,7 @@ export function RestDayBriefing({
           </button>
         </div>
       )}
+      {evidenceDrawer}
     </CoachVoiceCard>
   ) : (
     <section data-testid="rest-day-briefing" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
@@ -218,6 +268,7 @@ export function RestDayBriefing({
           <p className="mt-0.5 t-body text-ink">{b.text}</p>
         </div>
       ))}
+      {evidenceDrawer}
     </section>
   )
 
@@ -240,13 +291,15 @@ export interface TrainingRecoveryNoteProps {
   coachChoice: CoachChoice
   coachStyle: CoachStyle
   showCoach: boolean
+  isBeginner?: boolean
   onOpenCoach: () => void
   onOpenFreshBuild: () => void
 }
 
 /**
- * Calm training-day recovery-spacing callout: explains why today's split avoids recently worked muscles,
- * or warns when today overlaps still-recovering muscles with a 1-tap jump to Build Fresh.
+ * Plain-English, evidence-backed training-day recovery-spacing callout: cites recent lifts, set counts,
+ * and 1.5–3 day recovery windows to explain why today's split protects recovering muscles,
+ * or flags overlap with a 1-tap jump to Build Fresh.
  */
 export function TrainingRecoveryNote({
   todayRoutine,
@@ -256,6 +309,7 @@ export function TrainingRecoveryNote({
   coachChoice,
   coachStyle,
   showCoach,
+  isBeginner = false,
   onOpenCoach,
   onOpenFreshBuild,
 }: TrainingRecoveryNoteProps) {
@@ -269,8 +323,9 @@ export function TrainingRecoveryNote({
         now,
         coachSex: asset.sex,
         coachStyle,
+        isBeginner,
       }),
-    [todayRoutine, recentSets, lifts, now, asset.sex, coachStyle],
+    [todayRoutine, recentSets, lifts, now, asset.sex, coachStyle, isBeginner],
   )
 
   if (!note) return null

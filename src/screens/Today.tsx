@@ -354,6 +354,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
                     coachChoice={coachChoice}
                     coachStyle={coachStyle}
                     showCoach={showCoach}
+                    isBeginner={Boolean(settings.onboardingProfile?.tuning?.beginner) || settings.completedWorkoutsCount < 12}
                     onOpenCoach={openCoach}
                     onOpenFreshBuild={() => openBuildToday('fresh')}
                   />
@@ -429,6 +430,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
               coachStyle={coachStyle}
               showCoach={showCoach}
               figure={figure}
+              settings={settings}
               lifts={lifts}
               weekSets={loggedSets ?? []}
               recentSets={recentSets ?? []}

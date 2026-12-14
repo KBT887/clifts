@@ -19,7 +19,16 @@ async function seedPlanAndSessions(
     const lowerDays = scheduleToday === 'lower' ? [todayIdx] : [(todayIdx + 1) % 7]
 
     const benchAt = new Date(now.getTime() - benchHoursAgo * 3_600_000).toISOString()
-    const tx = idb.transaction(['routines', 'sessions', 'loggedSets', 'settings'], 'readwrite')
+    const tx = idb.transaction(['routines', 'sessions', 'loggedSets', 'settings', 'bodyLog'], 'readwrite')
+    tx.objectStore('bodyLog').put({
+      id: 'bw_1',
+      kind: 'weight',
+      date: now.toISOString().slice(0, 10),
+      value: 82,
+      typedValue: 181,
+      typedUnit: 'lb',
+      createdAt: benchAt,
+    })
     tx.objectStore('routines').clear()
     tx.objectStore('routines').put({
       id: 'r_upper',
@@ -97,10 +106,17 @@ test.describe('Rest-day anatomical recovery view & training-day muscle spacing',
     const briefing = page.getByTestId('rest-day-briefing')
     await expect(briefing).toBeVisible()
     await expect(briefing).toContainText(/Sleep/i)
-    await expect(briefing).toContainText(/Protein/i)
-    await expect(briefing).toContainText(/Next up/i)
+    await expect(briefing).toContainText(/Food & protein/i)
+    await expect(briefing).toContainText(/130 to 180 g/i)
+    await expect(briefing).toContainText(/Rest-day habits/i)
+    await expect(briefing).toContainText(/Next workout/i)
     await expect(briefing).toContainText(/chest/i)
     await expect(briefing).toContainText(/Lower A/i)
+
+    const sources = page.getByTestId('rest-day-research-sources')
+    await sources.locator('summary').click()
+    await expect(sources).toContainText(/Morton et al\. \(2018\)/)
+    await expect(sources).toContainText(/Knowles et al\. \(2018\)/)
   })
 
   test('Training day explains why recently worked chest is skipped for recovery on Lower A', async ({ page }) => {
@@ -112,9 +128,10 @@ test.describe('Rest-day anatomical recovery view & training-day muscle spacing',
     const note = page.getByTestId('training-recovery-note')
     await expect(note).toBeVisible()
     await expect(note).toHaveAttribute('data-recovery-kind', 'protected')
+    await expect(note).toContainText(/Barbell bench press/)
     await expect(note).toContainText(/chest/i)
     await expect(note).toContainText(/quads/i)
-    await expect(note).toContainText(/recover/i)
+    await expect(note).toContainText(/rebuild|recover/i)
   })
 
   test('Training day flags recovery overlap on Upper A and opens Build Fresh in 1 tap', async ({ page }) => {
