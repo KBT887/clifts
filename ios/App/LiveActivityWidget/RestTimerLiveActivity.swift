@@ -33,15 +33,15 @@ struct RestTimerLiveActivityWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(context.attributes.exerciseName)
+                    HStack(spacing: 5) {
+                        Image(systemName: "timer")
                             .font(.caption.weight(.bold))
-                            .foregroundStyle(Color.cliftsInk)
-                            .lineLimit(1)
-                        Text(context.state.nextSetLabel)
-                            .font(.caption2)
+                            .foregroundStyle(Color.cliftsEmerald)
+                            .cliftsAccentable()
+                        Text("REST")
+                            .font(.caption2.weight(.bold))
+                            .tracking(0.6)
                             .foregroundStyle(Color.cliftsMuted)
-                            .lineLimit(1)
                     }
                     .padding(.leading, 4)
                 }
@@ -63,7 +63,17 @@ struct RestTimerLiveActivityWidget: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(context.attributes.exerciseName)
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(Color.cliftsInk)
+                                .lineLimit(1)
+                            Text(context.state.nextSetLabel)
+                                .font(.caption)
+                                .foregroundStyle(Color.cliftsMuted)
+                                .lineLimit(1)
+                        }
                         if !context.state.isComplete {
                             ProgressView(timerInterval: context.state.startDate...context.state.endDate, countsDown: true) {
                                 EmptyView()

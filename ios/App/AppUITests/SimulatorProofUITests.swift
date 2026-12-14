@@ -22,8 +22,8 @@ final class SimulatorProofUITests: XCTestCase {
         app.launchArguments = ["-CLIFTS_SIM_PREVIEW_REST"]
         app.launch()
 
-        // 1. Real WKWebView render on iPhone Pro (after initial welcome animation settles).
-        sleep(4)
+        // 1. Real WKWebView render on iPhone Pro (after splash + initial welcome animation settle).
+        sleep(7)
         snap("01-iphone-pro-wkwebview-launch")
 
         // 2. Press Home so Apple SpringBoard displays our REAL Compact Dynamic Island pill.

@@ -176,7 +176,7 @@ jobs:
 
           # Background app to capture real Compact Dynamic Island pill on iPhone Pro
           xcrun simctl launch "$PRO_ID" com.apple.Preferences || true
-          sleep 3
+          sleep 4
           xcrun simctl io "$PRO_ID" screenshot build/sim-shots/simctl-02-pro-island.png || true
           echo "Simulator devices: Pro=${{ steps.sims.outputs.pro_name }}, ProMax=${{ steps.sims.outputs.promax_name }}, Runtime=${{ steps.sims.outputs.runtime }}" > build/sim-shots/devices.txt
           ls -la build/sim-shots
@@ -219,10 +219,12 @@ jobs:
             xcrun simctl status_bar "$PROMAX_ID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
             xcrun simctl install "$PROMAX_ID" "$APP_PATH"
             xcrun simctl launch "$PROMAX_ID" dev.ghostaistudio.clifts -CLIFTS_SIM_PREVIEW_REST || true
-            sleep 5
-            xcrun simctl io "$PROMAX_ID" screenshot build/sim-shots/simctl-03-promax-app.png || true
+            sleep 2
+            xcrun simctl io "$PROMAX_ID" screenshot build/sim-shots/simctl-03-promax-splash.png || true
+            sleep 7
+            xcrun simctl io "$PROMAX_ID" screenshot build/sim-shots/simctl-03b-promax-app.png || true
             xcrun simctl launch "$PROMAX_ID" com.apple.Preferences || true
-            sleep 3
+            sleep 4
             xcrun simctl io "$PROMAX_ID" screenshot build/sim-shots/simctl-04-promax-island.png || true
             xcrun simctl shutdown "$PROMAX_ID" || true
           fi
