@@ -15,7 +15,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    MARKETING_VERSION: "2.0.17"
+    MARKETING_VERSION: "2.0.18"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ${APPLE_DEVELOPMENT_TEAM:-""}
 
@@ -50,6 +50,12 @@ targets:
       - target: LiveActivityWidget
         embed: true
       - sdk: ActivityKit.framework
+        weak: true
+      - sdk: HealthKit.framework
+        weak: true
+      - sdk: Speech.framework
+        weak: true
+      - sdk: AVFoundation.framework
         weak: true
     settings:
       base:

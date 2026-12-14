@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useId, useRef, useState, type ChangeEvent } 
 import { useLive } from '../../db'
 import { shortDate } from '../../db/bodyLog'
 import { listPhotos, longPhotoDate, reconcilePhotoMeta, type PhotoMeta } from '../../db/photos'
-import { formatMb, readStorageHealth, type StorageHealth } from '../../lib/storageHealth'
+import { formatMb, isNativeApp, readStorageHealth, type StorageHealth } from '../../lib/storageHealth'
 import { Button } from '../../components/Button'
 import type { RequireLegal } from '../../components/Legal'
 
@@ -10,6 +10,9 @@ import type { RequireLegal } from '../../components/Legal'
 const AddPhotoSheet = lazy(() => import('./PhotoSheets').then((m) => ({ default: m.AddPhotoSheet })))
 const PhotoViewer = lazy(() => import('./PhotoSheets').then((m) => ({ default: m.PhotoViewer })))
 const CompareSheet = lazy(() => import('./PhotoSheets').then((m) => ({ default: m.CompareSheet })))
+const NativeCameraButtons = __NATIVE_SHELL__
+  ? lazy(() => import('./NativeCameraButtons').then((m) => ({ default: m.NativeCameraButtons })))
+  : null
 
 const LABEL_BASE =
   'press inline-flex cursor-pointer items-center justify-center has-[:focus-visible]:outline-[2.5px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink has-[:focus-visible]:outline-solid'
@@ -62,12 +65,15 @@ export function Photos({ requireLegal }: { requireLegal: RequireLegal }) {
   const [compareOpen, setCompareOpen] = useState(false)
   if (!photos) return null
 
+  const openPhotoFile = (file: File) => {
+    setAdding((a) => ({ file, n: (a?.n ?? 0) + 1 }))
+    setAddOpen(true)
+  }
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = '' // so the same file can be picked again
     if (!file) return
-    setAdding((a) => ({ file, n: (a?.n ?? 0) + 1 }))
-    setAddOpen(true)
+    openPhotoFile(file)
   }
   const onTile = (p: PhotoMeta) => {
     if (!picking) {
@@ -83,12 +89,17 @@ export function Photos({ requireLegal }: { requireLegal: RequireLegal }) {
     setPicked([])
   }
   const pair = photos.filter((p) => picked.includes(p.id)).reverse() // older on the left
-  const addLabel = (
-    <label className={`${LABEL_BASE} ${photos.length ? LABEL_SMALL : LABEL_PRIMARY}`}>
-      <input type="file" accept="image/*" className="sr-only" onChange={onFile} data-testid="photo-file" />
-      Add photo
-    </label>
-  )
+  const addLabel =
+    NativeCameraButtons && isNativeApp() ? (
+      <Suspense fallback={null}>
+        <NativeCameraButtons compact={photos.length > 0} onCaptured={openPhotoFile} />
+      </Suspense>
+    ) : (
+      <label className={`${LABEL_BASE} ${photos.length ? LABEL_SMALL : LABEL_PRIMARY}`}>
+        <input type="file" accept="image/*" className="sr-only" onChange={onFile} data-testid="photo-file" />
+        Add photo
+      </label>
+    )
 
   return (
     <section className="mt-8" aria-labelledby={`${ids}-title`}>

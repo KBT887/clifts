@@ -37,6 +37,9 @@ import { AppLockSettingsCard, PhotoLockGuard } from './UpdateBanner'
 const ImportSheet = lazy(() => import('../screens/import/ImportSheet').then((m) => ({ default: m.ImportSheet })))
 const StarSheet = lazy(() => import('./PostWorkout').then((m) => ({ default: m.StarSheet })))
 const NotesPanel = lazy(() => import('./NotesPanel').then((m) => ({ default: m.NotesPanel })))
+const NativeHealthMultimodalSettings = __NATIVE_SHELL__
+  ? lazy(() => import('./native/NativeHealthMultimodalSettings').then((m) => ({ default: m.NativeHealthMultimodalSettings })))
+  : null
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -263,6 +266,12 @@ export function SettingsSheet({
         <Section title="Privacy lock">
           <AppLockSettingsCard onLocked={onClose} />
         </Section>
+
+        {NativeHealthMultimodalSettings && isNativeApp() && (
+          <Suspense fallback={null}>
+            <NativeHealthMultimodalSettings open={open} />
+          </Suspense>
+        )}
 
         <Section title="Your data">
           <PhotoLockGuard open={open}>

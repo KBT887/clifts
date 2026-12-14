@@ -306,7 +306,13 @@ export async function wipeAllData(): Promise<void> {
     },
     async () => {
       if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) {
-        const { clearNativeVault } = await import('../lib/native/vault')
+        const [{ clearNativeVault }, { clearHealthSyncPref }, { clearVoiceLoggingPref }] = await Promise.all([
+          import('../lib/native/vault'),
+          import('../lib/native/health'),
+          import('../lib/native/voice'),
+        ])
+        clearHealthSyncPref()
+        clearVoiceLoggingPref()
         await clearNativeVault()
       }
     },

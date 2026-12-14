@@ -977,6 +977,9 @@ export async function finishActiveSession(notes = '', nowIso?: string): Promise<
       void import('../lib/native/restNotifications').then((m) => m.cancelNativeRestTimer(false)).catch(() => {})
       if (result.loggedCount > 0) {
         void import('../lib/native/vault').then((m) => m.scheduleVaultMirror('workout-finished', 400)).catch(() => {})
+        void import('../lib/native/health')
+          .then((m) => m.syncCompletedWorkoutToHealth(result.session, result.loggedCount))
+          .catch(() => {})
       }
     }
     return result

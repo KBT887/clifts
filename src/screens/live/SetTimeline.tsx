@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { listExerciseHistory, useLive, type DraftSet, type Exercise, type GymProfile, type SessionSlot, type SetType, type UnitSystem } from '../../db'
 import { formatWeightShort, lastTimeLabels } from './lastTime'
 import { nextPopTrack, startPopTrack } from './justLogged'
@@ -17,6 +17,10 @@ import {
 } from '../../lib/setSwipe'
 import { formatHoldClock, formatSeconds, formatSetScore, formatTargetRange, isTimedLift } from '../../lib/timed'
 import { listPriorSets } from './priorSets'
+
+const NativeVoiceSetControl = __NATIVE_SHELL__
+  ? lazy(() => import('./NativeVoiceSetControl').then((m) => ({ default: m.NativeVoiceSetControl })))
+  : null
 
 const TYPE_CYCLE: readonly SetType[] = ['working', 'failure', 'drop', 'warmup']
 const TYPE_NAME: Record<SetType, string> = {
@@ -49,6 +53,7 @@ export interface SetTimelineProps {
   weightError: string | null
   onUpdateSet: (setId: string, patch: Partial<Pick<DraftSet, 'weight' | 'reps' | 'setType'>>) => void
   onCompleteSet?: (setId: string) => void
+  onVoiceConfirmSet?: (setId: string, patch: { weight: number; reps: number; setType?: SetType }) => void
   onAddSet: () => void
 }
 
@@ -232,6 +237,7 @@ export function SetTimeline({
   weightError,
   onUpdateSet,
   onCompleteSet,
+  onVoiceConfirmSet,
   onAddSet,
 }: SetTimelineProps) {
   const [editingField, setEditingField] = useState<'reps' | 'weight' | null>(null)
@@ -374,6 +380,18 @@ export function SetTimeline({
                   </span>
                 </div>
                 {lastLabels.has(set.id) && <p className="t-small text-muted">{lastLabels.get(set.id)}</p>}
+
+                {NativeVoiceSetControl && set.id === activeSetId && !set.completed && onVoiceConfirmSet && (
+                  <Suspense fallback={null}>
+                    <NativeVoiceSetControl
+                      set={set}
+                      exercise={exercise}
+                      unit={unit}
+                      busy={busy}
+                      onConfirm={(patch) => onVoiceConfirmSet(set.id, patch)}
+                    />
+                  </Suspense>
+                )}
 
                 <div className="mt-1.5">
                 <SwipeableSetRow
