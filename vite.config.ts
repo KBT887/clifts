@@ -38,6 +38,7 @@ function liftCatalogVersion(rootDir: string): string {
 
 const coachArt = listCoachArt(root)
 const catalogVersion = liftCatalogVersion(root)
+const isNativeBuild = process.env.CLIFTS_NATIVE === '1'
 
 // Encodes approved Tone C form clips into git-ignored public/demos/ and injects build-time manifests.
 const liftDemos: Plugin = {
@@ -51,6 +52,7 @@ const liftDemos: Plugin = {
         __LIFT_DEMOS__: JSON.stringify(manifest),
         __COACH_ART__: JSON.stringify(coachArt),
         __LIFT_CATALOG_VERSION__: JSON.stringify(catalogVersion),
+        __NATIVE_SHELL__: JSON.stringify(isNativeBuild),
       },
     }
   },
@@ -104,6 +106,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      disable: isNativeBuild,
       strategies: 'generateSW',
       registerType: 'prompt',
       // Writes registerSW.js and links it from index.html; no inline script, so the CSP holds.

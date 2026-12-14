@@ -1,5 +1,7 @@
 // Timestamp-driven rest timer audio chime, haptic buzz, and Screen Wake Lock helpers.
 
+import { hapticNotification } from './haptics'
+
 let audioCtx: AudioContext | null = null
 
 /** Unlock / create Web Audio context inside a user tap gesture so later timer expiry never hits autoplay blocks. */
@@ -44,13 +46,9 @@ export function playRestChime(): void {
   }
 }
 
-/** Foreground haptic pattern on Android/supporting devices. */
+/** Tactile rest-done feedback (real iOS Taptic Engine / Android native haptics, with web vibrate fallback). */
 export function vibrateRestDone(): void {
-  try {
-    navigator.vibrate?.([200, 100, 200])
-  } catch {
-    // Unsupported browser.
-  }
+  hapticNotification('success')
 }
 
 export interface WakeLockHandle {

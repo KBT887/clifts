@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { isNativeApp } from '../lib/native/bridge'
 import { createSwUpdateMonitor, shouldShowUpdateBanner, type SwUpdateController } from '../lib/swUpdate'
 import { AppLockGate, AppLockPrivacyGuard } from './AppLockGate'
 import { PullToRefresh as BasePullToRefresh } from './PullToRefresh'
@@ -39,6 +40,7 @@ export function UpdateBanner({ suppressed = false }: UpdateBannerProps) {
   const controllerRef = useRef<SwUpdateController | null>(null)
 
   useEffect(() => {
+    if (isNativeApp()) return
     const controller = createSwUpdateMonitor({
       onUpdateReady: (ready) => setUpdateReady(ready),
     })
@@ -49,7 +51,7 @@ export function UpdateBanner({ suppressed = false }: UpdateBannerProps) {
     }
   }, [])
 
-  if (!shouldShowUpdateBanner({ updateReady, suppressed, dismissed })) return null
+  if (isNativeApp() || !shouldShowUpdateBanner({ updateReady, suppressed, dismissed })) return null
 
   const handleRefresh = () => {
     if (applying) return

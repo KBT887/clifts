@@ -1,3 +1,4 @@
+import { initNativeShell } from '../lib/native/bridge'
 import { LIFT_CATALOG_STAMP_KEY } from './backup'
 import { ensureGymProfiles } from './gym'
 import { seedBuiltInLifts } from './lifts'
@@ -34,7 +35,9 @@ async function seedCatalogIfNeeded(): Promise<void> {
  */
 export function bootSeed(): Promise<void> {
   if (!inFlight) {
-    inFlight = Promise.all([seedCatalogIfNeeded(), ensureGymProfiles()])
+    inFlight = initNativeShell()
+      .catch(() => {})
+      .then(() => Promise.all([seedCatalogIfNeeded(), ensureGymProfiles()]))
       .then(() => undefined)
       .catch((err) => {
         inFlight = null

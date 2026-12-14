@@ -1,10 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { listExerciseHistory, useLive, type DraftSet, type Exercise, type GymProfile, type SessionSlot, type SetType, type UnitSystem } from '../../db'
 import { formatWeightShort, lastTimeLabels } from './lastTime'
 import { nextPopTrack, startPopTrack } from './justLogged'
 import { MAX_LOGGABLE_WEIGHT, stepWeight, weightStepHint } from '../../lib/progression'
 import { formatRepsLeft } from '../../lib/effort'
+import { hapticSelection } from '../../lib/haptics'
 import { RECORD_LABEL, setRecords, type RecordKind } from '../../lib/setRecords'
+import {
+  SET_SWIPE_DEADZONE_PX,
+  SET_SWIPE_THRESHOLD_PX,
+  canStartSetSwipe,
+  classifySetSwipe,
+  dampSetSwipe,
+  setSwipeProgress,
+  shouldCommitSetSwipe,
+} from '../../lib/setSwipe'
 import { formatHoldClock, formatSeconds, formatSetScore, formatTargetRange, isTimedLift } from '../../lib/timed'
 import { listPriorSets } from './priorSets'
 
@@ -38,7 +48,176 @@ export interface SetTimelineProps {
   busy: boolean
   weightError: string | null
   onUpdateSet: (setId: string, patch: Partial<Pick<DraftSet, 'weight' | 'reps' | 'setType'>>) => void
+  onCompleteSet?: (setId: string) => void
   onAddSet: () => void
+}
+
+interface SwipeRowProps {
+  enabled: boolean
+  label: string
+  testId: string
+  onComplete: () => void
+  children: ReactNode
+}
+
+function SwipeableSetRow({ enabled, label, testId, onComplete, children }: SwipeRowProps) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
+  const trackRef = useRef<HTMLDivElement>(null)
+  const labelRef = useRef<HTMLSpanElement>(null)
+  const cbRef = useRef({ enabled, onComplete, label })
+  useEffect(() => {
+    cbRef.current = { enabled, onComplete, label }
+  }, [enabled, onComplete, label])
+
+  useEffect(() => {
+    const host = hostRef.current
+    const card = cardRef.current
+    const track = trackRef.current
+    if (!host || !card || !track) return
+
+    let pid = -1
+    let engaged = false
+    let startX = 0
+    let startY = 0
+    let lastX = 0
+    let lastTime = 0
+    let velocityX = 0
+    let distance = 0
+    let armed = false
+    let suppressClickUntil = 0
+    let settleTimer = 0
+
+    const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    const reset = (animate: boolean) => {
+      window.clearTimeout(settleTimer)
+      const anim = animate && !reduced()
+      card.style.transition = anim ? 'transform 180ms cubic-bezier(0.23, 1, 0.32, 1)' : 'none'
+      card.style.transform = 'translate3d(0, 0, 0)'
+      track.style.transition = anim ? 'opacity 160ms ease-out' : 'none'
+      track.style.opacity = '0'
+      track.removeAttribute('data-armed')
+      if (labelRef.current) labelRef.current.textContent = ''
+      settleTimer = window.setTimeout(() => {
+        card.style.transition = ''
+        card.style.transform = ''
+        track.style.transition = ''
+      }, anim ? 190 : 0)
+    }
+
+    const onDown = (e: PointerEvent) => {
+      if (!cbRef.current.enabled || pid !== -1 || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]')) return
+      const dialog = host.closest('dialog')
+      const sheetLeft = dialog ? dialog.getBoundingClientRect().left : 0
+      if (!canStartSetSwipe({ clientX: e.clientX, sheetLeft, disabled: false, hasWeight: true })) return
+      if (e.pointerType === 'mouse' && !(e.target instanceof Element && e.target.closest('button, a'))) e.preventDefault()
+      pid = e.pointerId
+      engaged = false
+      startX = lastX = e.clientX
+      startY = e.clientY
+      lastTime = performance.now()
+      velocityX = distance = 0
+      armed = false
+    }
+
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerId !== pid) return
+      const dx = e.clientX - startX
+      if (!engaged) {
+        const decision = classifySetSwipe(dx, e.clientY - startY)
+        if (decision === 'pending') return
+        if (decision === 'cancel') {
+          pid = -1
+          return
+        }
+        engaged = true
+        window.clearTimeout(settleTimer)
+        try {
+          host.setPointerCapture(e.pointerId)
+        } catch {
+          // Synthetic pointer events may not support capture.
+        }
+      }
+
+      const now = performance.now()
+      velocityX = velocityX * 0.4 + ((e.clientX - lastX) / Math.max(1, now - lastTime)) * 0.6
+      lastX = e.clientX
+      lastTime = now
+
+      const shifted = dampSetSwipe(Math.max(0, dx - SET_SWIPE_DEADZONE_PX))
+      distance = shifted
+      const nextArmed = shifted >= SET_SWIPE_THRESHOLD_PX
+      if (nextArmed && !armed) hapticSelection()
+      armed = nextArmed
+
+      if (!reduced()) {
+        card.style.transition = 'none'
+        card.style.transform = `translate3d(${shifted.toFixed(1)}px, 0, 0)`
+      }
+      track.style.transition = 'none'
+      track.style.opacity = Math.min(1, setSwipeProgress(shifted) * 1.15).toFixed(3)
+      if (nextArmed) track.setAttribute('data-armed', 'true')
+      else track.removeAttribute('data-armed')
+      if (labelRef.current) labelRef.current.textContent = nextArmed ? 'Done' : cbRef.current.label
+    }
+
+    const finish = (e: PointerEvent, cancelled: boolean) => {
+      if (e.pointerId !== pid) return
+      const wasEngaged = engaged
+      pid = -1
+      engaged = false
+      if (!wasEngaged) return
+      suppressClickUntil = performance.now() + 320
+      const commit = !cancelled && shouldCommitSetSwipe({ distance, velocityX })
+      reset(true)
+      if (commit) cbRef.current.onComplete()
+    }
+
+    const onUp = (e: PointerEvent) => finish(e, false)
+    const onCancel = (e: PointerEvent) => finish(e, true)
+    const onClickCapture = (e: MouseEvent) => {
+      if (performance.now() < suppressClickUntil) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+
+    host.addEventListener('click', onClickCapture, { capture: true })
+    host.addEventListener('pointerdown', onDown)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    return () => {
+      window.clearTimeout(settleTimer)
+      host.removeEventListener('click', onClickCapture, { capture: true })
+      host.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+    }
+  }, [])
+
+  return (
+    <div ref={hostRef} data-testid={testId} className="relative overflow-hidden rounded-xl" style={{ touchAction: 'pan-y' }}>
+      <div
+        ref={trackRef}
+        aria-hidden="true"
+        data-testid={`${testId}-track`}
+        className="pointer-events-none absolute inset-0 flex items-center gap-2 rounded-xl px-3.5"
+        style={{ background: 'var(--progress-bg)', color: 'var(--progress-ink)', opacity: 0 }}
+      >
+        <svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2.5 7.5L5.5 10.5L11.5 3.5" />
+        </svg>
+        <span ref={labelRef} className="t-small font-semibold" />
+      </div>
+      <div ref={cardRef} className="relative" style={{ willChange: 'transform' }}>
+        {children}
+      </div>
+    </div>
+  )
 }
 
 /** Connected Direction E vertical set timeline (W / 1 -> 2 -> 3 -> + Add set) with 48x48 steppers and direct numeric entry. */
@@ -52,6 +231,7 @@ export function SetTimeline({
   busy,
   weightError,
   onUpdateSet,
+  onCompleteSet,
   onAddSet,
 }: SetTimelineProps) {
   const [editingField, setEditingField] = useState<'reps' | 'weight' | null>(null)
@@ -195,7 +375,14 @@ export function SetTimeline({
                 </div>
                 {lastLabels.has(set.id) && <p className="t-small text-muted">{lastLabels.get(set.id)}</p>}
 
-                <div className="mt-1.5 rounded-xl border border-line bg-surface px-3 py-1">
+                <div className="mt-1.5">
+                <SwipeableSetRow
+                  enabled={Boolean(onCompleteSet && !busy && !set.completed && set.weight !== null && editingField === null)}
+                  label="Log"
+                  testId="active-set-swipe-row"
+                  onComplete={() => onCompleteSet?.(set.id)}
+                >
+                <div className="rounded-xl border border-line bg-surface px-3 py-1">
                   {/* Reps or Seconds stepper */}
                   <div className="grid min-h-[60px] grid-cols-[1fr_48px_82px_48px] items-center gap-1">
                     <span className="t-strong">{timed ? 'Seconds' : 'Reps'}</span>
@@ -378,6 +565,8 @@ export function SetTimeline({
                     </div>
                   )}
                 </div>
+                </SwipeableSetRow>
+                </div>
 
                 {weightError && set.id === activeSetId && (
                   <p role="alert" className="mt-2 rounded-xl border border-line-strong bg-surface-2 px-3 py-2 t-small">
@@ -458,22 +647,29 @@ export function SetTimeline({
             >
               {badge}
             </span>
-            <div className="flex min-h-7 items-center justify-between gap-2 text-muted">
-              <span>
-                <span className={isWarm ? 't-small' : 't-body'}>{rowTitle}</span>
-                {lastLabels.has(set.id) && <span className="block t-small">{lastLabels.get(set.id)}</span>}
-              </span>
-              <span className="t-small font-semibold tabular-nums">
-                {formatWeightShort(set.weight, unit, exercise)} ×{' '}
-                {timed
-                  ? isWarm
-                    ? formatSeconds(set.reps)
-                    : formatTargetRange(slot.repMin, effectiveMax, true)
-                  : isWarm
-                    ? set.reps
-                    : `${slot.repMin}–${effectiveMax}`}
-              </span>
-            </div>
+            <SwipeableSetRow
+              enabled={Boolean(onCompleteSet && !busy && set.weight !== null)}
+              label="Log"
+              testId="upcoming-set-swipe-row"
+              onComplete={() => onCompleteSet?.(set.id)}
+            >
+              <div className="flex min-h-7 items-center justify-between gap-2 rounded-xl bg-canvas px-1 text-muted">
+                <span>
+                  <span className={isWarm ? 't-small' : 't-body'}>{rowTitle}</span>
+                  {lastLabels.has(set.id) && <span className="block t-small">{lastLabels.get(set.id)}</span>}
+                </span>
+                <span className="t-small font-semibold tabular-nums">
+                  {formatWeightShort(set.weight, unit, exercise)} ×{' '}
+                  {timed
+                    ? isWarm
+                      ? formatSeconds(set.reps)
+                      : formatTargetRange(slot.repMin, effectiveMax, true)
+                    : isWarm
+                      ? set.reps
+                      : `${slot.repMin}–${effectiveMax}`}
+                </span>
+              </div>
+            </SwipeableSetRow>
           </li>
         )
       })}

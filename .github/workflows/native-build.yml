@@ -1,0 +1,89 @@
+name: Native Shell Build (iOS & Android)
+
+# Strictly manual dispatch so routine web PWA commits never burn macOS runner minutes.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Target platform to compile
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - android
+          - ios
+
+permissions:
+  contents: read
+
+jobs:
+  web-guardrails:
+    name: Web PWA Guardrails & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:native
+
+  android-debug:
+    name: Android Debug APK
+    needs: web-guardrails
+    if: inputs.platform == 'all' || inputs.platform == 'android'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build:native
+      - run: npx cap sync android
+      - name: Assemble Android debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clifts-android-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+
+  ios-simulator:
+    name: iOS Simulator Build (Unsigned)
+    needs: web-guardrails
+    if: inputs.platform == 'all' || inputs.platform == 'ios'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:native
+      - run: npx cap sync ios
+      - name: Apply Trapeze plist configuration
+        run: npx --yes @trapezedev/configure run native/trapeze.yaml --ios-project ios/App -y
+      - name: Build iOS Simulator target
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
