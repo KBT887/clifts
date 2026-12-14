@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { exportBackupJson } from '../db/backup'
+import { exportBackupZip } from '../db/backup'
+import { triggerFileDownload } from '../lib/backupSync'
 import { promptInstall, useInstallState } from '../lib/install'
 import { detectPlatform, isIosPlatform, type InstallPlatform } from '../lib/platform'
 import { Button } from './Button'
@@ -46,15 +47,6 @@ function Steps({ items }: { items: ReactNode[] }) {
   )
 }
 
-function downloadBackup(blob: Blob) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `clifts-backup-${new Date().toISOString().slice(0, 10)}.json`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 /**
  * How to put C' Lifts on the Home Screen, for the browser in hand.
  * `card` is the dismissible Today card (hidden once installed); `sheet` is the Settings view.
@@ -94,10 +86,10 @@ export function InstallGuide({
     if (lastBackupAt) return null
     const saveBackup = async () => {
       try {
-        downloadBackup(await exportBackupJson())
-        const iso = new Date().toISOString()
+        const { blob, exportedAt } = await exportBackupZip({ includePhotos: true })
+        triggerFileDownload(blob)
         setBackupMessage('Backup saved.')
-        onBackupSaved?.(iso)
+        onBackupSaved?.(exportedAt)
       } catch (e) {
         setBackupMessage(e instanceof Error ? e.message : 'Backup could not be saved.')
       }

@@ -2,7 +2,23 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'rea
 import { GITHUB_URL, hasLink } from '../config/links'
 import { BODY_FIGURE_OPTIONS } from '../data/bodyart'
 import { APPAREL_PARTNER } from '../data/coachKits'
-import { countProgressPhotos, exportBackupJson, exportCsv, importBackupJson, useLive, wipeAllData, type Settings } from '../db'
+import { countProgressPhotos, exportCsv, importBackupFile, useLive, wipeAllData, type BackupMeta, type Settings } from '../db'
+import {
+  buildBackupFile,
+  deliverBackupFile,
+  getLinkedSyncFile,
+  inspectLinkedSyncFile,
+  linkSyncFile,
+  readBackupSyncPref,
+  supportsFileSystemSync,
+  syncNowToLinkedFile,
+  triggerFileDownload,
+  unlinkSyncFile,
+  writeBackupSyncPref,
+  type BackupSyncPref,
+  type LinkedSyncFileInfo,
+  type SyncReminder,
+} from '../lib/backupSync'
 import { COACH_CHOICE_OPTIONS } from '../lib/coach'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { canStore, formatMb, readStorageHealth, type StorageHealth } from '../lib/storageHealth'
@@ -29,19 +45,21 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function download(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 // The licence block of the notice file, so the app shows the same text the repo ships.
 const BODY_ART_LICENSE = notices.split('```')[1].trim()
 
 const today = () => new Date().toISOString().slice(0, 10)
+const shortSyncDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+const MUTED = 'mt-1 t-small text-muted'
+const ABOUT_P = 'mt-2 t-body text-muted'
+const ROW = 'mt-2 flex min-h-12 items-center justify-between gap-3'
+const SEC = 'secondary' as const
+const REMINDER_OPTIONS: readonly [SyncReminder, string][] = [
+  ['after_workout', 'Every'],
+  ['every_4', '4th'],
+  ['weekly', 'Weekly'],
+  ['off', 'Off'],
+]
 
 export function SettingsSheet({
   open,
@@ -65,12 +83,24 @@ export function SettingsSheet({
   const [deleting, setDeleting] = useState(false)
   const [confirmText, setConfirmText] = useState('')
   const [storageHealth, setStorageHealth] = useState<StorageHealth | null>(null)
+  const [syncPref, setSyncPref] = useState<BackupSyncPref>(() => readBackupSyncPref())
+  const [linkedFile, setLinkedFile] = useState<LinkedSyncFileInfo | null>(null)
+  const [syncBusy, setSyncBusy] = useState(false)
+  const [syncStatus, setSyncStatus] = useState<string | null>(null)
+  const [pendingPull, setPendingPull] = useState<{ file: File; meta: BackupMeta; fileName: string } | null>(null)
+  const fsSyncSupported = supportsFileSystemSync()
   const photoCount = useLive(countProgressPhotos) ?? 0
 
   useEffect(() => {
     if (!open) return
-    void readStorageHealth().then(setStorageHealth).catch(() => {})
-  }, [open])
+    void readStorageHealth().then((h) => {
+      setStorageHealth(h)
+      setSyncPref(readBackupSyncPref())
+    }).catch(() => {})
+    if (fsSyncSupported) void getLinkedSyncFile().then(setLinkedFile).catch(() => {})
+  }, [open, fsSyncSupported])
+
+  const patchSyncPref = (patch: Partial<BackupSyncPref>) => setSyncPref(writeBackupSyncPref(patch))
 
   async function run(task: () => Promise<void>) {
     setMessage(null)
@@ -81,16 +111,17 @@ export function SettingsSheet({
     }
   }
 
-  const exportJson = () =>
+  const exportBackup = () =>
     run(async () => {
-      download(await exportBackupJson(), `clifts-backup-${today()}.json`)
-      onChange({ lastBackupAt: new Date().toISOString() })
-      setMessage('Backup saved.')
+      const { file, photoCount: n, exportedAt } = await buildBackupFile(syncPref.includePhotos)
+      if ((await deliverBackupFile(file)) === 'cancelled') return
+      onChange({ lastBackupAt: exportedAt })
+      setMessage(syncPref.includePhotos ? `ZIP backup saved${n ? ` (${n} ${n === 1 ? 'photo' : 'photos'})` : ''}.` : 'JSON backup saved.')
     })
 
   const exportSets = () =>
     run(async () => {
-      download(await exportCsv(), `clifts-sets-${today()}.csv`)
+      triggerFileDownload(await exportCsv(), `clifts-sets-${today()}.csv`)
       setMessage('CSV saved.')
     })
 
@@ -98,16 +129,49 @@ export function SettingsSheet({
     if (!file) return
     void run(async () => {
       try {
-        if (!(await canStore(file.size * 3))) {
+        if (!(await canStore(file.size * 2))) {
           throw new Error('This phone is too low on storage space to restore that backup. Free up space and try again.')
         }
-        await importBackupJson(file)
+        await importBackupFile(file)
       } finally {
         if (fileRef.current) fileRef.current.value = ''
       }
       location.reload()
     })
   }
+
+  const runSyncWrite = (fn: () => ReturnType<typeof linkSyncFile>) => {
+    setSyncBusy(true)
+    setSyncStatus(null)
+    void fn()
+      .then(async (res) => {
+        setSyncPref(readBackupSyncPref())
+        setLinkedFile(await getLinkedSyncFile())
+        if (res.ok) {
+          onChange({ lastBackupAt: res.exportedAt })
+          setSyncStatus(`Synced to ${res.fileName}${res.photoCount ? ` (${res.photoCount} ${res.photoCount === 1 ? 'photo' : 'photos'})` : ''}.`)
+        } else if (!res.cancelled) setSyncStatus(res.message)
+      })
+      .finally(() => setSyncBusy(false))
+  }
+
+  const onInspectPull = () =>
+    requireLegal(() => {
+      setSyncBusy(true)
+      setSyncStatus(null)
+      void inspectLinkedSyncFile()
+        .then(setPendingPull)
+        .catch((e) => setSyncStatus(e instanceof Error ? e.message : 'Could not read linked file.'))
+        .finally(() => setSyncBusy(false))
+    })
+
+  const onUnlink = () =>
+    void unlinkSyncFile().then(() => {
+      setLinkedFile(null)
+      setPendingPull(null)
+      setSyncPref(readBackupSyncPref())
+      setSyncStatus('Folder unlinked.')
+    })
 
   const wipe = () =>
     run(async () => {
@@ -195,22 +259,29 @@ export function SettingsSheet({
         </Section>
 
         <Section title="Your data">
-          <p className="mt-1 t-small text-muted">Everything lives on this device. Keep a backup somewhere safe.</p>
-          {photoCount > 0 && (
-            <p className="mt-1 t-small text-muted">Progress photos are not in the backup file. Open each one on the Body tab and use Save to phone to keep a copy.</p>
-          )}
-          <div className="mt-3 flex flex-col gap-2">
-            <Button variant="secondary" onClick={() => void exportJson()}>
-              Export backup
+          <p className={MUTED}>Everything stays on this device. ZIP backups include your log and compressed progress photos.</p>
+          <div className={ROW}>
+            <span id="settings-backup-photos-label" className="t-strong">
+              Include progress photos{photoCount > 0 ? ` (${photoCount})` : ''}
+            </span>
+            <Toggle
+              id="settings-backup-photos-label"
+              checked={syncPref.includePhotos}
+              onChange={() => patchSyncPref({ includePhotos: !syncPref.includePhotos })}
+            />
+          </div>
+          <div className="mt-2 flex flex-col gap-2">
+            <Button variant={SEC} onClick={() => void exportBackup()}>
+              {syncPref.includePhotos ? 'Export backup (ZIP)' : 'Export backup (JSON)'}
             </Button>
-            <Button variant="secondary" onClick={() => requireLegal(() => fileRef.current?.click())}>
+            <Button variant={SEC} onClick={() => requireLegal(() => fileRef.current?.click())}>
               Import backup
             </Button>
-            <input ref={fileRef} type="file" accept="application/json,.json" hidden data-testid="import-file" onChange={(e) => onFile(e.target.files?.[0])} />
-            <Button variant="secondary" onClick={() => requireLegal(() => setCsvOpen(true))}>
+            <input ref={fileRef} type="file" accept=".zip,application/zip,.json,application/json" hidden data-testid="import-file" onChange={(e) => onFile(e.target.files?.[0])} />
+            <Button variant={SEC} onClick={() => requireLegal(() => setCsvOpen(true))}>
               Import Strong or Hevy CSV
             </Button>
-            <Button variant="secondary" onClick={() => void exportSets()}>
+            <Button variant={SEC} onClick={() => void exportSets()}>
               Export CSV
             </Button>
           </div>
@@ -220,8 +291,65 @@ export function SettingsSheet({
             </p>
           )}
 
+          <div className="satin-card mt-4 rounded-2xl border border-line bg-surface p-3.5" data-testid="backup-sync-card">
+            <div className="flex items-baseline justify-between gap-2">
+              <h4 className="t-strong">iCloud / Drive sync</h4>
+              <span className="t-small text-muted">{linkedFile ? (syncPref.autoSync ? 'Auto' : 'Linked') : fsSyncSupported ? 'Optional' : 'Share'}</span>
+            </div>
+            {fsSyncSupported ? (
+              linkedFile ? (
+                <>
+                  <p className={MUTED}>
+                    <strong className="text-ink">{linkedFile.fileName}</strong>
+                    {syncPref.lastSyncAt && ` · ${shortSyncDate(syncPref.lastSyncAt)}`}
+                    {linkedFile.permission !== 'granted' && ' · Tap Sync now'}
+                  </p>
+                  <div className={ROW}>
+                    <span id="settings-auto-sync-label" className="t-small font-semibold">Sync after workout</span>
+                    <Toggle id="settings-auto-sync-label" checked={syncPref.autoSync} onChange={() => patchSyncPref({ autoSync: !syncPref.autoSync })} />
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <Button variant={SEC} disabled={syncBusy} onClick={() => runSyncWrite(() => syncNowToLinkedFile({ includePhotos: syncPref.includePhotos, requestPermission: true }))}>
+                      Sync now
+                    </Button>
+                    <Button variant={SEC} disabled={syncBusy} onClick={onInspectPull}>
+                      Restore file
+                    </Button>
+                  </div>
+                  {pendingPull && (
+                    <div className="mt-3 rounded-xl border border-line-strong bg-canvas p-3">
+                      <p className="t-small">
+                        Restore {pendingPull.fileName}? {pendingPull.meta.sessionsCount} workouts{pendingPull.meta.photoCount ? `, ${pendingPull.meta.photoCount} photos` : ''}
+                        {pendingPull.meta.exportedAt ? ` · ${shortSyncDate(pendingPull.meta.exportedAt)}` : ''}.
+                      </p>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        <Button variant={SEC} onClick={() => onFile(pendingPull.file)}>Restore</Button>
+                        <Button variant="quiet" onClick={() => setPendingPull(null)}>Cancel</Button>
+                      </div>
+                    </div>
+                  )}
+                  <button type="button" onClick={onUnlink} className="press hover-dim mt-2 min-h-12 t-small text-muted underline">Unlink folder</button>
+                </>
+              ) : (
+                <>
+                  <p className={MUTED}>Link a file in iCloud Drive, Google Drive, or OneDrive to auto-sync after workouts.</p>
+                  <Button variant={SEC} className="mt-3" disabled={syncBusy} onClick={() => runSyncWrite(() => linkSyncFile({ includePhotos: syncPref.includePhotos }))}>
+                    Link iCloud / Drive folder
+                  </Button>
+                </>
+              )
+            ) : (
+              <>
+                <p className={MUTED}>Save a ZIP straight to iCloud Drive, Files, or Google Drive.</p>
+                <Segmented label="Backup reminder" value={syncPref.reminder} options={REMINDER_OPTIONS} onChange={(reminder) => patchSyncPref({ reminder })} className="mt-3" />
+                <Button variant={SEC} className="mt-3" onClick={() => void exportBackup()}>Save to iCloud / Drive</Button>
+              </>
+            )}
+            {syncStatus && <p role="status" className="mt-2 t-small text-muted">{syncStatus}</p>}
+          </div>
+
           {!deleting ? (
-            <Button variant="secondary" className="mt-4" onClick={() => setDeleting(true)}>
+            <Button variant={SEC} className="mt-4" onClick={() => setDeleting(true)}>
               Delete all data
             </Button>
           ) : (
@@ -259,7 +387,7 @@ export function SettingsSheet({
         <Section title="Feedback">
           <p className="mt-1 t-small text-muted">Hope you're enjoying C' Lifts. Share an idea, report a bug, or star the repo on GitHub.</p>
           <div className="mt-3 flex flex-col gap-2">
-            <Button variant="secondary" onClick={() => setFeedbackOpen(true)}>
+            <Button variant={SEC} onClick={() => setFeedbackOpen(true)}>
               Send feedback
             </Button>
             {hasLink(GITHUB_URL) && (
@@ -276,7 +404,7 @@ export function SettingsSheet({
         </Section>
 
         <Section title="Install on your phone">
-          <Button variant="secondary" className="mt-3" onClick={() => setInstallOpen(true)}>
+          <Button variant={SEC} className="mt-3" onClick={() => setInstallOpen(true)}>
             Show install steps
           </Button>
         </Section>
@@ -289,7 +417,7 @@ export function SettingsSheet({
 
         <Section title="About">
           <p className="mt-1 t-body text-muted">C' Lifts by KB. Free, open source, offline, no account.</p>
-          <p className="mt-2 t-body text-muted">
+          <p className={ABOUT_P}>
             Licensed under the GNU Affero General Public License, version 3 (AGPL-3.0). You may study, share and change the source under that licence; there is no warranty.
           </p>
           {hasLink(GITHUB_URL) && (
@@ -297,9 +425,9 @@ export function SettingsSheet({
               Source code
             </a>
           )}
-          <p className="mt-2 t-body text-muted">Inspired by GymMane by InlitX.</p>
+          <p className={ABOUT_P}>Inspired by GymMane by InlitX.</p>
           {settings.showCoach !== false && (
-            <p className="mt-2 t-body text-muted">
+            <p className={ABOUT_P}>
               Coach kits: {APPAREL_PARTNER.brand} (
               <a
                 href={APPAREL_PARTNER.url}
@@ -313,8 +441,8 @@ export function SettingsSheet({
               ).
             </p>
           )}
-          <p className="mt-2 t-body text-muted">Typeface: Archivo by Omnibus-Type, licensed under the SIL Open Font License 1.1.</p>
-          <p className="mt-2 t-body text-muted">Body illustrations: react-native-body-highlighter by ELABBASSI Hicham, licensed under the MIT License.</p>
+          <p className={ABOUT_P}>Typeface: Archivo by Omnibus-Type, licensed under the SIL Open Font License 1.1.</p>
+          <p className={ABOUT_P}>Body illustrations: react-native-body-highlighter by ELABBASSI Hicham, licensed under the MIT License.</p>
           <details className="mt-2">
             <summary className="press hover-dim flex min-h-12 cursor-pointer items-center t-strong">MIT License text</summary>
             <pre className="mt-1 whitespace-pre-wrap font-sans t-small text-muted">{BODY_ART_LICENSE}</pre>

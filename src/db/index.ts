@@ -73,5 +73,17 @@ export {
   type TrainingBlock,
   type UnitSystem,
 } from './settings'
-export { exportBackupJson, importBackupJson, exportCsv, wipeAllData } from './backup'
+export {
+  exportBackupJson,
+  exportBackupZip,
+  importBackupJson,
+  importBackupZip,
+  importBackupFile,
+  peekBackupMeta,
+  exportCsv,
+  wipeAllData,
+  type BackupImportResult,
+  type BackupMeta,
+  type BackupZipResult,
+} from './backup'
 export { countProgressPhotos, listLoggedSetsBetween, listLoggedSetsSince } from './setReads'
