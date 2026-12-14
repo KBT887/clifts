@@ -150,9 +150,9 @@ public class RestTimerLivePlugin: CAPPlugin, CAPBridgedPlugin {
                 let content = ActivityContent(state: state, staleDate: now.addingTimeInterval(150))
                 do {
                     let act = try Activity<RestTimerAttributes>.request(attributes: attrs, content: content, pushType: nil)
-                    print("CLIFTS_SIM_LIVE_ACTIVITY_STARTED id=\(act.id)")
+                    NSLog("CLIFTS_SIM_LIVE_ACTIVITY_STARTED id=%@", act.id)
                 } catch {
-                    print("CLIFTS_SIM_LIVE_ACTIVITY_ERROR \(error.localizedDescription)")
+                    NSLog("CLIFTS_SIM_LIVE_ACTIVITY_ERROR %@", error.localizedDescription)
                 }
             }
         }
