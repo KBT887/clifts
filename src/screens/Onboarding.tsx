@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import './onboarding/welcomeTagline.css'
 import { Button } from '../components/Button'
 import { CoachAvatar, CoachDuoAvatar } from '../components/CoachAvatar'
@@ -140,7 +140,13 @@ function OnboardingContent({
   onBuildOwn,
   onSaved,
   onImport,
-}: Pick<OnboardingProps, 'requireLegal' | 'onBuildOwn' | 'onSaved'> & { onImport: (leaves: boolean) => void }) {
+  onBackFromStart,
+  onBackChange,
+}: Pick<OnboardingProps, 'requireLegal' | 'onBuildOwn' | 'onSaved'> & {
+  onImport: (leaves: boolean) => void
+  onBackFromStart?: () => void
+  onBackChange?: (back: (() => void) | undefined) => void
+}) {
   const topRef = useRef<HTMLDivElement>(null)
   const questionId = useId()
 
@@ -499,6 +505,33 @@ function OnboardingContent({
     setSaveError(null)
     setView('survey')
   }
+
+  const backRef = useRef({
+    handleBack,
+    handleBackFromWelcome,
+    handleBackFromPlan,
+    onBackFromStart,
+  })
+  useEffect(() => {
+    backRef.current = { handleBack, handleBackFromWelcome, handleBackFromPlan, onBackFromStart }
+  })
+
+  useEffect(() => {
+    if (!onBackChange) return
+    if (view === 'welcome') {
+      onBackChange(() => backRef.current.handleBackFromWelcome())
+    } else if (view === 'plan') {
+      onBackChange(() => backRef.current.handleBackFromPlan())
+    } else if (stepIndex > 0) {
+      onBackChange(() => backRef.current.handleBack())
+    } else if (onBackFromStart) {
+      onBackChange(() => backRef.current.onBackFromStart?.())
+    } else {
+      onBackChange(undefined)
+    }
+  }, [view, stepIndex, onBackFromStart, onBackChange])
+
+  useEffect(() => () => onBackChange?.(undefined), [onBackChange])
 
   const handleChangeAnswers = () => {
     setDir('back')
@@ -1101,6 +1134,10 @@ export function Onboarding({ open, intro = false, onClose, requireLegal, onBuild
   const [running, setRunning] = useState(false)
   const [importOpen, setImportOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
   const [importLeaves, setImportLeaves] = useState(true) // Welcome & Skip: Done leaves the builder. Step-1 offer: Done returns to it.
+  const [builderBack, setBuilderBack] = useState<(() => void) | undefined>(undefined)
+  const registerBuilderBack = useCallback((fn: (() => void) | undefined) => {
+    setBuilderBack(() => fn)
+  }, [])
 
   const activeStage: 'welcome' | 'install' | 'builder' = open && intro ? stage : 'builder'
   const showWelcome = activeStage === 'welcome'
@@ -1150,8 +1187,24 @@ export function Onboarding({ open, intro = false, onClose, requireLegal, onBuild
     requireLegal(() => setImportOpen(true))
   }
 
+  const handleBackFromBuilderStart = useMemo(
+    () => (intro ? () => setStage(installed ? 'welcome' : 'install') : undefined),
+    [intro, installed],
+  )
+
+  const sheetOnBack = showInstall ? () => setStage('welcome') : activeStage === 'builder' ? builderBack : undefined
+
   return (
-    <Sheet open={open} onClose={onClose} title="Build my plan" full instant={intro} hideTitle={showWelcome || showInstall}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      onBack={sheetOnBack}
+      swipeBack={!playing}
+      title="Build my plan"
+      full
+      instant={intro}
+      hideTitle={showWelcome || showInstall}
+    >
       <div ref={hostRef}>
         {open &&
           (showWelcome ? (
@@ -1168,7 +1221,14 @@ export function Onboarding({ open, intro = false, onClose, requireLegal, onBuild
           ) : showInstall ? (
             <InstallStep hasNativePrompt={promptEvent !== null} onContinue={() => setStage('builder')} />
           ) : (
-            <OnboardingContent requireLegal={requireLegal} onBuildOwn={onBuildOwn} onSaved={onSaved} onImport={openImport} />
+            <OnboardingContent
+              requireLegal={requireLegal}
+              onBuildOwn={onBuildOwn}
+              onSaved={onSaved}
+              onImport={openImport}
+              onBackFromStart={handleBackFromBuilderStart}
+              onBackChange={registerBuilderBack}
+            />
           ))}
       </div>
       {importOpen !== null && (

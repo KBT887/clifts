@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button } from '../../components/Button'
 import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
@@ -86,7 +86,13 @@ function MapRow({ name, sets, choice, lifts, onChoose }: { name: string; sets: n
   )
 }
 
-function ImportContent({ onDone }: { onDone: () => void }) {
+function ImportContent({
+  onDone,
+  onBackChange,
+}: {
+  onDone: () => void
+  onBackChange?: (back: (() => void) | undefined) => void
+}) {
   const fileRef = useRef<HTMLInputElement>(null)
   const lifts = useLive(() => listLifts(), [])
   const [step, setStep] = useState<Step>('pick')
@@ -97,6 +103,15 @@ function ImportContent({ onDone }: { onDone: () => void }) {
   const [halve, setHalve] = useState<'each' | 'pair'>('each')
   const [choices, setChoices] = useState<Record<string, LiftChoice>>({})
   const [result, setResult] = useState<ImportResult | null>(null)
+
+  useEffect(() => {
+    if (!onBackChange) return
+    if (step === 'map') onBackChange(() => setStep('preview'))
+    else if (step === 'preview') onBackChange(() => setStep('pick'))
+    else onBackChange(undefined)
+  }, [step, onBackChange])
+
+  useEffect(() => () => onBackChange?.(undefined), [onBackChange])
 
   useEffect(() => {
     void getSettings().then((s) => setUnit(s.unitSystem))
@@ -285,9 +300,13 @@ function ImportContent({ onDone }: { onDone: () => void }) {
 
 /** Strong / Hevy CSV import. Callers open it only after the legal clickwrap (`requireLegal`). */
 export function ImportSheet({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone?: () => void }) {
+  const [stepBack, setStepBack] = useState<(() => void) | undefined>(undefined)
+  const registerStepBack = useCallback((fn: (() => void) | undefined) => {
+    setStepBack(() => fn)
+  }, [])
   return (
-    <Sheet open={open} onClose={onClose} title="Import from Strong or Hevy" full>
-      {open && <ImportContent onDone={onDone ?? onClose} />}
+    <Sheet open={open} onClose={onClose} onBack={stepBack} title="Import from Strong or Hevy" full>
+      {open && <ImportContent onDone={onDone ?? onClose} onBackChange={registerStepBack} />}
     </Sheet>
   )
 }
