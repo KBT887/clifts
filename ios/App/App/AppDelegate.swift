@@ -3,6 +3,9 @@ import Capacitor
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        #if DEBUG
+        RestTimerLivePlugin.startSimulatorPreviewIfRequested()
+        #endif
         return true
     }
 

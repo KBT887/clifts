@@ -973,8 +973,11 @@ export async function finishActiveSession(notes = '', nowIso?: string): Promise<
       return { session, loggedCount: loggedSets.length, updatedStates }
     },
   ).then((result) => {
-    if (result.loggedCount > 0 && typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) {
-      void import('../lib/native/vault').then((m) => m.scheduleVaultMirror('workout-finished', 400)).catch(() => {})
+    if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) {
+      void import('../lib/native/restNotifications').then((m) => m.cancelNativeRestTimer(false)).catch(() => {})
+      if (result.loggedCount > 0) {
+        void import('../lib/native/vault').then((m) => m.scheduleVaultMirror('workout-finished', 400)).catch(() => {})
+      }
     }
     return result
   })
