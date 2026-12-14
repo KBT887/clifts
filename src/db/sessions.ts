@@ -450,6 +450,11 @@ export async function logDraftSet(setId: string, nowMs: number = Date.now()): Pr
     }
     await db.activeSession.put(next)
     return next
+  }).then((next) => {
+    if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) {
+      void import('../lib/native/vault').then((m) => m.scheduleVaultMirror('set-logged', 3000)).catch(() => {})
+    }
+    return next
   })
 }
 
@@ -967,7 +972,12 @@ export async function finishActiveSession(notes = '', nowIso?: string): Promise<
       await db.activeSession.delete('current')
       return { session, loggedCount: loggedSets.length, updatedStates }
     },
-  )
+  ).then((result) => {
+    if (result.loggedCount > 0 && typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) {
+      void import('../lib/native/vault').then((m) => m.scheduleVaultMirror('workout-finished', 400)).catch(() => {})
+    }
+    return result
+  })
 }
 
 export type { SetType }

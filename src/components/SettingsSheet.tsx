@@ -21,6 +21,7 @@ import {
 } from '../lib/backupSync'
 import { COACH_CHOICE_OPTIONS } from '../lib/coach'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
+import { isNativeApp } from '../lib/native/bridge'
 import { canStore, formatMb, readStorageHealth, type StorageHealth } from '../lib/storageHealth'
 import { THEME_KEY } from '../lib/theme'
 import notices from '../../THIRD_PARTY_NOTICES.md?raw'
@@ -424,11 +425,13 @@ export function SettingsSheet({
           </div>
         </Section>
 
-        <Section title="Install on your phone">
-          <Button variant={SEC} className="mt-3" onClick={() => setInstallOpen(true)}>
-            Show install steps
-          </Button>
-        </Section>
+        {!isNativeApp() && (
+          <Section title="Install on your phone">
+            <Button variant={SEC} className="mt-3" onClick={() => setInstallOpen(true)}>
+              Show install steps
+            </Button>
+          </Section>
+        )}
 
         <Section title="Legal">
           <div className="mt-3">

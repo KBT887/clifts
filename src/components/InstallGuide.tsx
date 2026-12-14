@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { exportBackupZip } from '../db/backup'
 import { triggerFileDownload } from '../lib/backupSync'
 import { promptInstall, useInstallState } from '../lib/install'
+import { isNativeApp } from '../lib/native/bridge'
 import { detectPlatform, isIosPlatform, type InstallPlatform } from '../lib/platform'
 import { Button } from './Button'
 
@@ -70,6 +71,7 @@ export function InstallGuide({
 }) {
   const { installed, promptEvent } = useInstallState()
   const [backupMessage, setBackupMessage] = useState<string | null>(null)
+  if (isNativeApp()) return null
   if (installed) return variant === 'card' ? null : <p className="mt-3 t-body text-muted">C' Lifts is already installed on this device.</p>
 
   const platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints)

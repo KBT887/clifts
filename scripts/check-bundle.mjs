@@ -40,7 +40,7 @@ export function checkBundle({
     failures.push(`CSS ${cssKb.toFixed(2)} kB gzip > ${budgets.entryCssGzipKb} kB`)
   }
 
-  const forbiddenHits = graph.modules.filter((m) => forbiddenModules.includes(m))
+  const forbiddenHits = graph.modules.filter((m) => forbiddenModules.includes(m) || /^nm:(@capacitor|@capgo)\//.test(m))
   if (forbiddenHits.length > 0) {
     failures.push(`forbidden modules in entry: ${forbiddenHits.join(', ')} (find importer with: npm test -- entry-graph)`)
   }
