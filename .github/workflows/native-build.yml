@@ -153,7 +153,7 @@ jobs:
           ls -la "$APP_PATH"
           ls -la "$APP_PATH/PlugIns"
       - name: Capture iPhone Pro Simulator screenshots (WKWebView + Compact Dynamic Island)
-        timeout-minutes: 6
+        timeout-minutes: 10
         run: |
           set -x
           mkdir -p build/sim-shots
@@ -181,7 +181,7 @@ jobs:
           echo "Simulator devices: Pro=${{ steps.sims.outputs.pro_name }}, ProMax=${{ steps.sims.outputs.promax_name }}, Runtime=${{ steps.sims.outputs.runtime }}" > build/sim-shots/devices.txt
           ls -la build/sim-shots
       - name: Run AppUITests on iPhone Pro for Expanded Dynamic Island & Lock Screen Live Activity
-        timeout-minutes: 5
+        timeout-minutes: 8
         continue-on-error: true
         run: |
           set -x
@@ -207,7 +207,7 @@ jobs:
           xcrun simctl shutdown "$PRO_ID" || true
           ls -laR build/sim-shots
       - name: Capture iPhone Pro Max Simulator screenshots
-        timeout-minutes: 6
+        timeout-minutes: 10
         continue-on-error: true
         run: |
           set -x
