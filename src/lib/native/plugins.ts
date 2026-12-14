@@ -5,6 +5,12 @@
 import { applyAppVisible, recordAppHidden, setAppLockAdapter } from '../appLock'
 import { setHapticsDriver } from '../haptics'
 import { createNativeBiometricAdapter, type NativeBiometricLike } from './biometric'
+import {
+  createCapacitorRestTimerDriver,
+  handleNativeRestUrlOrAction,
+  setRestTimerDriver,
+  type NativeRestTimerDriver,
+} from './restNotifications'
 
 export interface NativePluginBundle {
   platform: 'ios' | 'android'
@@ -23,11 +29,12 @@ export interface NativePluginBundle {
   }
   app?: {
     addListener: (
-      event: 'appStateChange' | 'backButton',
-      cb: (payload: { isActive?: boolean; canGoBack?: boolean }) => void,
+      event: 'appStateChange' | 'backButton' | 'appUrlOpen',
+      cb: (payload: { isActive?: boolean; canGoBack?: boolean; url?: string }) => void,
     ) => Promise<{ remove: () => Promise<void> }>
     minimizeApp?: () => Promise<void>
   }
+  restTimer?: NativeRestTimerDriver
   onBackground?: () => void
   onRecoverVault?: () => Promise<void>
 }
@@ -105,6 +112,15 @@ export async function bootstrapNativePlugins(bundle: NativePluginBundle): Promis
     })
     cleanups.push(() => void stateHandle.remove().catch(() => {}))
 
+    try {
+      const urlHandle = await appPlugin.addListener('appUrlOpen', ({ url }) => {
+        if (url) handleNativeRestUrlOrAction(null, url, 'deep-link')
+      })
+      cleanups.push(() => void urlHandle.remove().catch(() => {}))
+    } catch {
+      // Optional listener when host app double omits appUrlOpen.
+    }
+
     if (bundle.platform === 'android') {
       const backHandle = await appPlugin.addListener('backButton', () => {
         if (dismissTopmostDialog()) return
@@ -116,6 +132,13 @@ export async function bootstrapNativePlugins(bundle: NativePluginBundle): Promis
       })
       cleanups.push(() => void backHandle.remove().catch(() => {}))
     }
+  }
+
+  if (bundle.restTimer) {
+    await setRestTimerDriver(bundle.restTimer)
+    cleanups.push(() => {
+      void setRestTimerDriver(null)
+    })
   }
 
   if (bundle.onRecoverVault) {
@@ -142,7 +165,10 @@ export async function loadAndBootstrapCapacitor(platform: 'ios' | 'android'): Pr
     import('./vault'),
   ])
 
-  const fsDriver = await vaultMod.createCapacitorVaultDriver()
+  const [fsDriver, restDriver] = await Promise.all([
+    vaultMod.createCapacitorVaultDriver(),
+    createCapacitorRestTimerDriver(platform),
+  ])
   vaultMod.setVaultDriver(fsDriver)
 
   await bootstrapNativePlugins({
@@ -162,6 +188,7 @@ export async function loadAndBootstrapCapacitor(platform: 'ios' | 'android'): Pr
       addListener: (event, cb) => App.addListener(event as never, cb as never),
       minimizeApp: () => App.minimizeApp(),
     },
+    restTimer: restDriver,
     onBackground: () => {
       void vaultMod.mirrorVaultNow('background').catch(() => {})
     },

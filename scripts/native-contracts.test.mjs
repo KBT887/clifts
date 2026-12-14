@@ -1,0 +1,70 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const ROOT = resolve(process.cwd())
+
+describe('PR #4 native iOS Live Activity, Android chronometer & store-policy contracts', () => {
+  it('declares iOS NSSupportsLiveActivities, clifts:// URL scheme, and zero-battery Text(timerInterval:)', () => {
+    const infoPlist = readFileSync(resolve(ROOT, 'ios/App/App/Info.plist'), 'utf8')
+    expect(infoPlist).toContain('<key>NSSupportsLiveActivities</key>')
+    expect(infoPlist).toContain('<string>clifts</string>')
+
+    const attrsSwift = readFileSync(resolve(ROOT, 'ios/App/Shared/RestTimerAttributes.swift'), 'utf8')
+    expect(attrsSwift).toContain('struct RestTimerAttributes: ActivityAttributes')
+
+    const pluginSwift = readFileSync(resolve(ROOT, 'ios/App/App/RestTimerLivePlugin.swift'), 'utf8')
+    expect(pluginSwift).toContain('jsName = "RestTimerLive"')
+    expect(pluginSwift).toContain('Activity<RestTimerAttributes>.request')
+
+    const viewSwift = readFileSync(resolve(ROOT, 'ios/App/App/CapacitorView.swift'), 'utf8')
+    expect(viewSwift).toContain('registerPluginInstance(RestTimerLivePlugin())')
+
+    const widgetSwift = readFileSync(resolve(ROOT, 'ios/App/LiveActivityWidget/RestTimerLiveActivity.swift'), 'utf8')
+    expect(widgetSwift).toContain('ActivityConfiguration(for: RestTimerAttributes.self)')
+    expect(widgetSwift).toContain('Text(timerInterval:')
+    expect(widgetSwift).toContain('clifts://rest/add15')
+    expect(widgetSwift).toContain('clifts://rest/skip')
+
+    const xcodegen = readFileSync(resolve(ROOT, 'ios/App/project.yml'), 'utf8')
+    expect(xcodegen).toContain('LiveActivityWidget:')
+    expect(xcodegen).toContain('type: app-extension')
+    expect(xcodegen).toContain('ActivityKit.framework')
+    expect(xcodegen).toContain('WidgetKit.framework')
+    expect(xcodegen).toContain('buildPhase: resources')
+    expect(xcodegen).toContain('path: App/public')
+    expect(xcodegen).toContain('path: App/capacitor.config.json')
+  })
+
+  it('configures Android ongoing chronometer cleanly without Google Play restricted USE_EXACT_ALARM', () => {
+    const manifest = readFileSync(resolve(ROOT, 'android/app/src/main/AndroidManifest.xml'), 'utf8')
+    expect(manifest).toContain('android.permission.POST_NOTIFICATIONS')
+    expect(manifest).not.toContain('USE_EXACT_ALARM')
+    expect(manifest).toContain('RestTimerActionReceiver')
+    expect(manifest).toContain('android:exported="false"')
+    expect(manifest).toContain('android:scheme="clifts"')
+
+    const pluginJava = readFileSync(
+      resolve(ROOT, 'android/app/src/main/java/dev/ghostaistudio/clifts/RestTimerPlugin.java'),
+      'utf8',
+    )
+    expect(pluginJava).toContain('@CapacitorPlugin(name = "RestTimerLive")')
+    expect(pluginJava).toContain('.setUsesChronometer(true)')
+    expect(pluginJava).toContain('setChronometerCountDown(true)')
+    expect(pluginJava).toContain('.setOngoing(true)')
+
+    const receiverJava = readFileSync(
+      resolve(ROOT, 'android/app/src/main/java/dev/ghostaistudio/clifts/RestTimerActionReceiver.java'),
+      'utf8',
+    )
+    expect(receiverJava).toContain('RestTimerPlugin.ACTION_ADD_15')
+    expect(receiverJava).toContain('RestTimerPlugin.ACTION_SKIP')
+
+    const mainActivity = readFileSync(
+      resolve(ROOT, 'android/app/src/main/java/dev/ghostaistudio/clifts/MainActivity.java'),
+      'utf8',
+    )
+    expect(mainActivity).toContain('registerPlugin(RestTimerPlugin.class)')
+    expect(existsSync(resolve(ROOT, 'android/app/src/main/res/drawable/ic_stat_clifts_timer.xml'))).toBe(true)
+  })
+})

@@ -14,6 +14,7 @@ platforms:
             - CFBundleDisplayName: C' Lifts
             - ITSAppUsesNonExemptEncryption: false
             - NSFaceIDUsageDescription: Unlock C' Lifts and your private Body and Progress Photos on this device.
+            - NSSupportsLiveActivities: true
             - UIStatusBarStyle: UIStatusBarStyleLightContent
             - UIViewControllerBasedStatusBarAppearance: true
             - LSRequiresIPhoneOS: true
@@ -29,3 +30,4 @@ platforms:
         inject: |
           <uses-permission android:name="android.permission.USE_BIOMETRIC" />
           <uses-permission android:name="android.permission.VIBRATE" />
+          <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

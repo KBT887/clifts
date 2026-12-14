@@ -10,6 +10,19 @@
 	<false/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlock C&apos; Lifts and your private Body and Progress Photos on this device.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>dev.ghostaistudio.clifts</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>clifts</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIStatusBarStyle</key>
 	<string>UIStatusBarStyleLightContent</string>
 	<key>CFBundleExecutable</key>
