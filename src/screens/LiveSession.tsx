@@ -467,6 +467,50 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     void runMutation(() => updateRestTimer(null, 0))
   }
 
+  // Native shell only (__NATIVE_SHELL__ === true; eliminated to 0 B in Web PWA builds):
+  // sync OS-scheduled rest alert + iOS Live Activity / Android ongoing chronometer and receive +15s / Skip actions.
+  const nativeRestActionRef = useRef({ adjust: handleAdjustRest, skip: handleSkipRest })
+  useEffect(() => {
+    nativeRestActionRef.current = { adjust: handleAdjustRest, skip: handleSkipRest }
+  })
+
+  const restDurationSec = activeSession?.restDurationSeconds ?? 0
+  const currentExerciseName = currentExercise?.name ?? title
+  useEffect(() => {
+    if (typeof __NATIVE_SHELL__ === 'undefined' || !__NATIVE_SHELL__) return
+    void import('../lib/native/restNotifications')
+      .then((m) =>
+        m.syncNativeRestTimer({
+          endAt: restEndAt ?? null,
+          durationSeconds: restDurationSec,
+          exerciseName: currentExerciseName,
+          sessionName: title,
+          nextLabel: restNext,
+        }),
+      )
+      .catch(() => {})
+  }, [restEndAt, restDurationSec, currentExerciseName, title, restNext])
+
+  const hasActiveSession = Boolean(activeSession)
+  useEffect(() => {
+    if (typeof __NATIVE_SHELL__ === 'undefined' || !__NATIVE_SHELL__ || !hasActiveSession) return
+    let active = true
+    let unsub: (() => void) | null = null
+    void import('../lib/native/restNotifications')
+      .then((m) => {
+        if (!active) return
+        unsub = m.subscribeNativeRestActions(({ action }) => {
+          if (action === 'add15') nativeRestActionRef.current.adjust(15)
+          else if (action === 'skip') nativeRestActionRef.current.skip()
+        })
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+      unsub?.()
+    }
+  }, [hasActiveSession])
+
   const handleStartManualRest = () => {
     if (!currentSlot || currentSlot.restSeconds <= 0) return
     primeRestAudio()

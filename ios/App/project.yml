@@ -1,0 +1,108 @@
+# Canonical XcodeGen spec for deterministic zero-Mac iOS builds (App + LiveActivityWidget + AppUITests).
+# Lives directly in ios/App/ so every folder reference (App/public) uses clean local paths with zero "../" prefixing.
+# macOS CI runs:
+#   npx cap sync ios
+#   xcodegen generate --spec ios/App/project.yml
+
+name: App
+options:
+  bundleIdPrefix: dev.ghostaistudio
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "16.2"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "2.0.17"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ${APPLE_DEVELOPMENT_TEAM:-""}
+
+packages:
+  CapApp-SPM:
+    path: CapApp-SPM
+
+targets:
+  App:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: App
+        excludes:
+          - public
+          - App.entitlements
+          - Info.plist
+          - capacitor.config.json
+          - config.xml
+      - path: App/public
+        type: folder
+        buildPhase: resources
+      - path: App/capacitor.config.json
+        buildPhase: resources
+      - path: App/config.xml
+        buildPhase: resources
+      - path: Shared
+    dependencies:
+      - package: CapApp-SPM
+        product: CapApp-SPM
+      - target: LiveActivityWidget
+        embed: true
+      - sdk: ActivityKit.framework
+        weak: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ghostaistudio.clifts
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/App.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+  LiveActivityWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.2"
+    sources:
+      - path: LiveActivityWidget
+        excludes:
+          - Info.plist
+          - LiveActivityWidget.entitlements
+      - path: Shared
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: ActivityKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ghostaistudio.clifts.LiveActivityWidget
+        INFOPLIST_FILE: LiveActivityWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: LiveActivityWidget/LiveActivityWidget.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+  AppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: AppUITests
+    dependencies:
+      - target: App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ghostaistudio.clifts.AppUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: App
+
+schemes:
+  App:
+    build:
+      targets:
+        App: all
+        LiveActivityWidget: all
+        AppUITests: [test]
+    test:
+      targets:
+        - AppUITests

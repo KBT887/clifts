@@ -83,6 +83,9 @@ export function RestTimerDock({
           playRestChime()
         }
         vibrateRestDone()
+        if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) {
+          void import('../../lib/native/restNotifications').then((m) => m.cancelNativeRestTimer(true)).catch(() => {})
+        }
       }
     }
 
