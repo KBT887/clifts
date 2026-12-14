@@ -136,6 +136,7 @@ export default defineConfig({
           'grain.png',
           ...(coachArt.length > 0 ? ['coach/*-{ready,rest,pr,form}.webp'] : []),
         ],
+        globIgnores: ['assets/ai-*.js'],
         manifestTransforms: [recordPrecache],
         runtimeCaching: [
           {
@@ -166,6 +167,15 @@ export default defineConfig({
               expiration: { maxEntries: 6, purgeOnQuotaError: true },
             },
           },
+          {
+            urlPattern: /\/assets\/ai-.*\.js$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'ai-coach-runtime',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 12, maxAgeSeconds: 365 * 86_400, purgeOnQuotaError: true },
+            },
+          },
         ],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
@@ -173,5 +183,30 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        chunkFileNames(chunkInfo) {
+          const ids = chunkInfo.moduleIds ?? []
+          if (
+            chunkInfo.name === 'AskCoachSheet' ||
+            ids.some((id) => /[\\/]@mlc-ai[\\/]/.test(id))
+          ) {
+            return 'assets/ai-[name]-[hash].js'
+          }
+          return 'assets/[name]-[hash].js'
+        },
+      },
+    },
+  },
+  worker: {
+    format: 'es',
+    rollupOptions: {
+      output: {
+        entryFileNames: 'assets/ai-worker-[hash].js',
+        chunkFileNames: 'assets/ai-worker-[name]-[hash].js',
+      },
+    },
+  },
   preview: { headers: pagesHeaders },
 })

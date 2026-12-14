@@ -41,3 +41,7 @@ The animated coach form demo clips and stills shown in C' Lifts by KB are origin
 ## YouTube coaching research
 
 Public videos informed some original coaching paraphrases. Those videos, captions, thumbnails and channel identities remain their respective owners' material and are not redistributed under the app's AGPL licence. C' Lifts does not embed YouTube media or make automatic YouTube requests.
+
+## @mlc-ai/web-llm and opt-in open-weight models
+
+Optional on-device browser inference uses `@mlc-ai/web-llm` (Apache License 2.0, Copyright MLC AI) to run user-selected open-weight models (`SmolLM2-360M-Instruct`, `Qwen3-0.6B`, `Qwen3-1.7B`, each licensed under Apache License 2.0) strictly locally on the user's device. Model weights are never bundled in C' Lifts; they are fetched from Hugging Face and GitHub only if the user explicitly opts in to download a local model.

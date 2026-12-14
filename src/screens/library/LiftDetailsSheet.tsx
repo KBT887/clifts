@@ -34,6 +34,8 @@ export interface LiftDetailsSheetProps {
   coachStyle?: CoachStyle
   showCoach?: boolean
   onChangeCoachStyle?: (style: CoachStyle) => void
+  /** Called when the user asks Theo or Tess about this lift (opens on-device AskCoachSheet). */
+  onAskCoach?: (exerciseId: string) => void
   /** Called with an undo action after deleting a custom lift so the host screen can show UndoToast. */
   onDeleted?: (action: UndoAction) => void
 }
@@ -180,6 +182,7 @@ export function LiftDetailsSheet({
   coachStyle,
   showCoach,
   onChangeCoachStyle,
+  onAskCoach,
   onDeleted,
 }: LiftDetailsSheetProps) {
   const [frontFigure, backFigure] = figure ? FIGURE_PAIR[figure] : []
@@ -294,6 +297,16 @@ export function LiftDetailsSheet({
           )}
 
           <p className="t-small text-muted">Stop immediately if you feel sharp joint or spine pain.</p>
+
+          {resolvedShowCoach && onAskCoach && (
+            <Button
+              variant="secondary"
+              data-testid="lift-details-ask-coach"
+              onClick={() => onAskCoach(lift.id)}
+            >
+              Ask {COACH_NAMES[cuesAsset.sex]} about this lift
+            </Button>
+          )}
 
           <ProgressionRuleBlock key={`rule-${lift.id}`} exerciseId={lift.id} requireLegal={requireLegal} />
 

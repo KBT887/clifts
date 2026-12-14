@@ -139,7 +139,8 @@ The advice both coaches draw on. The shipped wording is in the code files listed
 - No advice that changes with gender, and no "men" or "women" generalisations.
 - No effort jargon (RPE, RIR). Say "weights you could lift 3 or 4 more times".
 - No exclamation marks, no emojis, no hype, no slang.
-- No claim to be a real person, a certified trainer or a live AI. If the app describes them, it says "Theo and Tess are invented coaches with scripted tips."
+- No claim to be a real person or a certified trainer. Default in-app tips say "Theo and Tess are invented coaches with scripted tips." Inside the opt-in on-device "Ask Theo / Tess" sheet, every reply labels whether it came from local log analysis or an on-device model (Chrome Built-in AI, Apple On-Device AI, or a user-downloaded Apache-2.0 model) and states "Theo and Tess are invented coaches, not certified trainers or doctors. Everything runs on this device and never sends your workout log to a server."
+- On-device Ask Theo / Tess never interrupts an active set (available from Today, Coach sheet, and Lift details only), passes every model reply through deterministic safety and persona sanitization, and never mutates routines or workouts silently (all swaps, short sessions, and easy-week actions require an explicit 1-tap confirmation).
 - No names of real creators, athletes or brands.
 - Never contradict the plan. The plan sets sets, reps and load; the coach explains and encourages.
 

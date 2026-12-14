@@ -10,6 +10,7 @@ import {
   coachPreviewLine,
   weekCoachSchedule,
 } from '../lib/coach'
+import { Button } from './Button'
 import { CoachFigure } from './CoachFigure'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
@@ -23,6 +24,7 @@ export interface CoachSheetProps {
   onChangeChoice: (choice: CoachChoice) => void
   onChangeStyle: (style: CoachStyle) => void
   onToggleShow: (show: boolean) => void
+  onOpenAskCoach?: () => void
 }
 
 /**
@@ -39,6 +41,7 @@ export function CoachSheet({
   onChangeChoice,
   onChangeStyle,
   onToggleShow,
+  onOpenAskCoach,
 }: CoachSheetProps) {
   const [today] = useState(() => new Date())
   const current = useMemo(() => coachAssetFor(coachChoice, 'kit', today), [coachChoice, today])
@@ -138,6 +141,18 @@ export function CoachSheet({
           {COACH_DISCLOSURE}
         </p>
       </section>
+
+      {onOpenAskCoach && showCoach && (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line bg-canvas p-3.5">
+          <div className="min-w-0">
+            <p className="t-strong">Ask {COACH_NAMES[current.sex]} (offline)</p>
+            <p className="t-small text-muted">On-device coaching built on your log.</p>
+          </div>
+          <Button variant="small" className="shrink-0" data-testid="coach-sheet-ask-btn" onClick={onOpenAskCoach}>
+            Ask
+          </Button>
+        </div>
+      )}
 
       {/* Today's kit + tappable product rows + visible gymbuddies.online credit (hidden when coach is off) */}
       {showCoach && (

@@ -49,8 +49,17 @@ export const FORBIDDEN_ENTRY_MODULES = [
   'src/lib/native/camera.ts',
   'src/lib/native/voice.ts',
   'src/lib/voiceSetParser.ts',
+  'src/lib/aiCoach/types.ts',
+  'src/lib/aiCoach/capabilities.ts',
+  'src/lib/aiCoach/context.ts',
+  'src/lib/aiCoach/guardrails.ts',
+  'src/lib/aiCoach/proposals.ts',
+  'src/lib/aiCoach/localFallback.ts',
+  'src/lib/aiCoach/chromePrompt.ts',
+  'src/lib/aiCoach/webllmClient.ts',
+  'src/lib/aiCoach/engine.ts',
 ]
 
-export const FORBIDDEN_PRECACHE = [/^demos\//, /^coach\/[fm]-kit\d+\.webp$/, /archivo-(latin-ext|vietnamese)-/]
+export const FORBIDDEN_PRECACHE = [/^demos\//, /^coach\/[fm]-kit\d+\.webp$/, /archivo-(latin-ext|vietnamese)-/, /^assets\/ai-/]
 
 export const ENTRY_ALLOWLIST = 'scripts/entry-allowlist.json'

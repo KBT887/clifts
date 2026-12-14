@@ -16,6 +16,7 @@ import { MuscleRow } from '../components/VolumeBar'
 
 import { SAMPLE_EXERCISES } from '../data/sampleExercises'
 import { SAMPLE_TODAY as T } from '../data/sample'
+import { COACH_NAMES, pickCoachForDate } from '../lib/coach'
 import { resolveCoachStyle } from '../lib/coachStyle'
 import '../lib/install'
 import { firstWeight, isStarterBeginner, progressionStateKey } from '../lib/progressionCore'
@@ -31,6 +32,7 @@ const InstallGuide = lazy(() => import('../components/InstallGuide').then((m) =>
 
 const LiftDetailsSheet = lazy(() => import('./library/LiftDetailsSheet').then((m) => ({ default: m.LiftDetailsSheet })))
 const CoachSheet = lazy(() => import('../components/CoachSheet').then((m) => ({ default: m.CoachSheet })))
+const AskCoachSheet = lazy(() => import('../components/AskCoachSheet').then((m) => ({ default: m.AskCoachSheet })))
 const TodayKitCredit = lazy(() => import('../components/CoachKitCredit').then((m) => ({ default: m.TodayKitCredit })))
 const TodayNote = lazy(() => import('../components/TodayNote').then((m) => ({ default: m.TodayNote })))
 const BuildTodaySheet = lazy(() => import('./today/BuildTodaySheet').then((m) => ({ default: m.BuildTodaySheet })))
@@ -70,6 +72,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
   const [detailsMounted, setDetailsMounted] = useState(false)
   const [coachOpen, setCoachOpen] = useState(false)
   const [coachMounted, setCoachMounted] = useState(false)
+  const [askState, setAskState] = useState<{ open: boolean; liftId: string | null } | null>(null)
   const [buildTodayOpen, setBuildTodayOpen] = useState(false)
   const [buildTodayMounted, setBuildTodayMounted] = useState(false)
   const date = dateLabel.format(now)
@@ -81,10 +84,12 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
   const coachChoice = settings.coachChoice ?? 'both'
   const coachStyle = resolveCoachStyle(settings)
   const showCoach = settings.showCoach !== false
+  const activeCoachName = COACH_NAMES[pickCoachForDate(coachChoice, now)]
   const openCoach = () => {
     setCoachMounted(true)
     setCoachOpen(true)
   }
+  const openAskCoach = (liftId: string | null = null) => setAskState({ open: true, liftId })
   const openBuildToday = () => {
     setBuildTodayMounted(true)
     setBuildTodayOpen(true)
@@ -304,9 +309,14 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
                       : T.subtitle}
                   </p>
                   {showCoach && (
-                    <Button variant="small" className="mt-2.5" onClick={onOpenPlan}>
-                      Swap
-                    </Button>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <Button variant="small" onClick={onOpenPlan}>
+                        Swap
+                      </Button>
+                      <Button variant="small" data-testid="today-ask-coach" onClick={() => openAskCoach(null)}>
+                        Ask {activeCoachName}
+                      </Button>
+                    </div>
                   )}
                 </div>
                 {heroRight}
@@ -444,6 +454,10 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
             coachStyle={coachStyle}
             showCoach={showCoach}
             onChangeCoachStyle={(nextStyle) => onChangeSettings({ coachStyle: nextStyle })}
+            onAskCoach={(liftId) => {
+              setDetailsLift(null)
+              openAskCoach(liftId)
+            }}
           />
         </Suspense>
       )}
@@ -459,6 +473,26 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
             onChangeChoice={(nextChoice) => onChangeSettings({ coachChoice: nextChoice })}
             onChangeStyle={(nextStyle) => onChangeSettings({ coachStyle: nextStyle })}
             onToggleShow={(nextShow) => onChangeSettings({ showCoach: nextShow })}
+            onOpenAskCoach={() => {
+              setCoachOpen(false)
+              openAskCoach(null)
+            }}
+          />
+        </Suspense>
+      )}
+
+      {askState && (
+        <Suspense fallback={null}>
+          <AskCoachSheet
+            open={askState.open}
+            onClose={() => setAskState((s) => (s ? { ...s, open: false } : null))}
+            coachChoice={coachChoice}
+            coachStyle={coachStyle}
+            requireLegal={requireLegal}
+            focusedLiftId={askState.liftId}
+            onStartAdhocWorkout={onStartAdhocWorkout}
+            onOpenLiftDetails={(lift) => openDetails(lift)}
+            onSettingsChanged={() => onChangeSettings({})}
           />
         </Suspense>
       )}

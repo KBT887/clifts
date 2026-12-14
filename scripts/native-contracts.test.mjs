@@ -248,3 +248,33 @@ describe('PR #6 adaptive i18n, Dynamic Type, privacy manifests & store-packaging
     expect(legal).toContain('Competition Act')
   })
 })
+
+describe('Track D on-device AI Theo & Tess contracts', () => {
+  it('registers first-party iOS 26 FoundationModels plugin safely and isolates AI runtime from PWA precache', () => {
+    const swift = readFileSync(resolve(ROOT, 'ios/App/App/CoachModelPlugin.swift'), 'utf8')
+    expect(swift).toContain('#if canImport(FoundationModels)')
+    expect(swift).toContain('#available(iOS 26.0, *)')
+    expect(swift).toContain('SystemLanguageModel.default')
+    expect(swift).toContain('LanguageModelSession')
+
+    const bridge = readFileSync(resolve(ROOT, 'ios/App/App/CapacitorView.swift'), 'utf8')
+    expect(bridge).toContain('registerPluginInstance(CoachModelPlugin())')
+
+    const projectYml = readFileSync(resolve(ROOT, 'ios/App/project.yml'), 'utf8')
+    expect(projectYml).toContain('sdk: FoundationModels.framework')
+
+    const headers = readFileSync(resolve(ROOT, 'public/_headers'), 'utf8')
+    expect(headers).toContain("script-src 'self' 'wasm-unsafe-eval'")
+    expect(headers).not.toContain("'unsafe-eval'")
+    expect(headers).toContain("worker-src 'self'")
+    expect(headers).toContain('https://huggingface.co')
+    expect(headers).toContain('https://*.hf.co')
+    expect(headers).toContain('https://raw.githubusercontent.com')
+    expect(headers).toContain('camera=()')
+    expect(headers).toContain('microphone=()')
+
+    const rules = readFileSync(resolve(ROOT, 'scripts/entry-rules.mjs'), 'utf8')
+    expect(rules).toContain('src/lib/aiCoach/engine.ts')
+    expect(rules).toContain('/^assets\\/ai-/')
+  })
+})

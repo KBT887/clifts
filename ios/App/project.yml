@@ -15,7 +15,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    MARKETING_VERSION: "2.0.19"
+    MARKETING_VERSION: "2.0.20"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ${APPLE_DEVELOPMENT_TEAM:-""}
 
@@ -59,6 +59,8 @@ targets:
       - sdk: Speech.framework
         weak: true
       - sdk: AVFoundation.framework
+        weak: true
+      - sdk: FoundationModels.framework
         weak: true
     settings:
       base:

@@ -13,6 +13,7 @@ public final class CliftsBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(RestTimerLivePlugin())
         bridge?.registerPluginInstance(HealthSyncPlugin())
         bridge?.registerPluginInstance(VoiceSetPlugin())
+        bridge?.registerPluginInstance(CoachModelPlugin())
 
         // Seed initial Dynamic Type root font-size on document load so rem tokens scale natively.
         let initialScript = WKUserScript(

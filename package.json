@@ -1,7 +1,7 @@
 {
   "name": "clifts",
   "private": true,
-  "version": "2.0.19",
+  "version": "2.0.20",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
@@ -31,6 +31,7 @@
     "@capacitor/status-bar": "^9.0.2",
     "@capgo/capacitor-native-biometric": "^9.0.1",
     "@fontsource-variable/archivo": "^5.3.1",
+    "@mlc-ai/web-llm": "0.2.89",
     "dexie": "^4.4.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

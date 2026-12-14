@@ -290,10 +290,15 @@ export async function wipeAllData(): Promise<void> {
     () =>
       typeof indexedDB === 'undefined'
         ? undefined
-        : new Promise<void>((r) => {
-            const req = indexedDB.deleteDatabase(SYNC_HANDLE_DB_NAME)
-            req.onsuccess = req.onerror = req.onblocked = () => r()
-          }),
+        : Promise.all(
+            [SYNC_HANDLE_DB_NAME, 'webllm/model', 'webllm/wasm', 'webllm/config'].map(
+              (name) =>
+                new Promise<void>((r) => {
+                  const req = indexedDB.deleteDatabase(name)
+                  req.onsuccess = req.onerror = req.onblocked = () => r()
+                }),
+            ),
+          ),
     () => globalThis.localStorage?.clear(),
     () => globalThis.sessionStorage?.clear(),
     async () => {
