@@ -106,10 +106,8 @@ export async function reconcilePhotoMeta(): Promise<{ added: number; removed: nu
   })
 }
 
-const longDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-
-/** "5 December 2026", for names and alt text. */
-export function longPhotoDate(date: string): string {
+/** Locale-formatted long date (e.g. "December 5, 2026" or "5 December 2026"), for names and alt text. */
+export function longPhotoDate(date: string, locale?: string): string {
   const [y, m, d] = date.split('-').map(Number)
-  return longDate.format(new Date(y, m - 1, d))
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(y, m - 1, d))
 }

@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS, getSettings, requestPersistence, updateSettings, type
 import { useLive } from './db/useLive'
 import { Button } from './components/Button'
 import type { RequireLegal } from './components/Legal'
-import { TabBar, type Tab } from './components/TabBar'
+import { TAB_LABELS, TabBar, type Tab } from './components/TabBar'
 import { LEGAL_VERSION, type LegalSlug } from './config/legalVersion'
 import {
   localGreetingSlot,
@@ -50,17 +50,12 @@ const isAppLockOn = () => {
   }
 }
 
-const legalFromHash = (): LegalSlug | null => {
-  const m = location.hash.match(/^#\/(terms|privacy|medical)$/)
-  return m ? (m[1] as LegalSlug) : null
-}
+const matchHash = <T extends string>(rx: RegExp): T | null => (location.hash.match(rx)?.[1] as T | undefined) ?? null
+const legalFromHash = () => matchHash<LegalSlug>(/^#\/(terms|privacy|medical)$/)
 
 // Deep links to the Milestone 2 screens: #/gym, #/plan, #/build, #/lifts, #/routine (a new routine).
 type Panel = 'gym' | 'plan' | 'build' | 'lifts' | 'routine'
-const panelFromHash = (): Panel | null => {
-  const m = location.hash.match(/^#\/(gym|plan|build|lifts|routine)$/)
-  return m ? (m[1] as Panel) : null
-}
+const panelFromHash = () => matchHash<Panel>(/^#\/(gym|plan|build|lifts|routine)$/)
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
@@ -130,9 +125,11 @@ export default function App() {
     void updateSettings({ firstBuilderDoneAt: new Date().toISOString() }).then(setSettings)
   }
 
+  const mountPanel = (next: Panel) => setMountedPanels((prev) => (prev[next] ? prev : { ...prev, [next]: true }))
+
   const openPanel = (next: Panel) => {
     if (next !== 'build') endFirstOpen()
-    setMountedPanels((prev) => (prev[next] ? prev : { ...prev, [next]: true }))
+    mountPanel(next)
     setPanel(next)
   }
 
@@ -180,7 +177,7 @@ export default function App() {
         rs.length === 0 && !s.firstBuilderDoneAt && !s.onboardingProfile && !s.legalAcceptedAt && s.completedWorkoutsCount === 0
       if (fresh && !hasDeepLink) {
         setFirstOpen(true)
-        setMountedPanels((prev) => ({ ...prev, build: true }))
+        mountPanel('build')
         setPanel('build')
         return
       }
@@ -193,7 +190,7 @@ export default function App() {
       const next = panelFromHash()
       if (next) {
         setDailyCheckin((d) => (d ? { ...d, open: false } : null))
-        setMountedPanels((prev) => (prev[next] ? prev : { ...prev, [next]: true }))
+        mountPanel(next)
         setPanel(next)
       }
     }
@@ -242,6 +239,11 @@ export default function App() {
     return followSystemTheme(settings.theme)
   }, [loaded, settings.theme])
 
+  // Keep document title synced to active tab for screen readers and desktop/tablet tab switchers (WCAG 2.4.2).
+  useEffect(() => {
+    document.title = `${TAB_LABELS[tab]} · C' Lifts`
+  }, [tab])
+
   // Fetch Settings and Legal chunks right after first paint, then mount closed so taps open without delay.
   useEffect(() => {
     if (!loaded) return
@@ -263,16 +265,13 @@ export default function App() {
         void requestPersistence()
       }
     }
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void) => number
-      cancelIdleCallback?: (id: number) => void
-    }
-    if (typeof w.requestIdleCallback === 'function') {
+    const w = window as typeof window & { requestIdleCallback?: (cb: () => void) => number; cancelIdleCallback?: (id: number) => void }
+    if (w.requestIdleCallback) {
       const id = w.requestIdleCallback(run)
       return () => w.cancelIdleCallback?.(id)
     }
-    const id = window.setTimeout(run, 1500)
-    return () => window.clearTimeout(id)
+    const id = setTimeout(run, 1500)
+    return () => clearTimeout(id)
   }, [loaded, coachChoice])
 
   const change = (patch: Partial<Settings>) => {
@@ -323,12 +322,15 @@ export default function App() {
   }
 
   return (
-    <div className="relative mx-auto h-[var(--app-h)] max-w-[520px] overflow-hidden">
+    <div className="app-shell relative mx-auto h-[var(--app-h)] overflow-hidden">
+      <a href="#main-content" className="skip-link">
+        Skip to content
+      </a>
       <Suspense fallback={null}>
         <PullToRefresh scrollRef={mainRef} shellRef={shellRef} disabled={hasOverlay} tab={tab} onAppLockChange={setAppLocked} />
       </Suspense>
       <div ref={shellRef} className="ptr-shell flex h-full flex-col">
-        <main ref={mainRef} className="flex-1 overflow-y-auto overscroll-contain pt-[env(safe-area-inset-top)]">
+        <main id="main-content" tabIndex={-1} ref={mainRef} className="flex-1 overflow-y-auto overscroll-contain pt-[env(safe-area-inset-top)]">
         {tab === 'workout' ? (
           <Today
             settings={settings}
@@ -356,7 +358,7 @@ export default function App() {
         </main>
 
         {tab === 'workout' && (
-          <div className="px-6 pt-2 pb-1.5">
+          <div className="dock-centered px-6 pt-2 pb-1.5">
             <Button onClick={() => requireLegal(openLive)}>
               {activeLoggedCount > 0 ? 'Resume workout' : 'Start workout'}
             </Button>

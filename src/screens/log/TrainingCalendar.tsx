@@ -3,12 +3,12 @@ import { useLive } from '../../db'
 import { dayInfoByDate, monthGrid } from './calendar'
 import { monthSessions, oldestMonth } from './calendarData'
 
-const monthName = new Intl.DateTimeFormat('en-US', { month: 'long' })
-const title = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' })
+const monthName = new Intl.DateTimeFormat(undefined, { month: 'long' })
+const title = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
 // 5 Jan 2026 is a Monday: seven consecutive days give the weekday names in Monday-first order.
 const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2026, 0, 5 + i)).map((d) => ({
-  initial: new Intl.DateTimeFormat('en-US', { weekday: 'narrow' }).format(d),
-  full: new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(d),
+  initial: new Intl.DateTimeFormat(undefined, { weekday: 'narrow' }).format(d),
+  full: new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(d),
 }))
 
 export interface PickedDay {

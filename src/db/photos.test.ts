@@ -44,8 +44,12 @@ describe('photo store', () => {
     expect(photoStorageMessage({ name: 'AbortError', inner: { name: 'QuotaExceededError' } })).toMatch(/no room left/)
     expect(photoStorageMessage(new Error('x'))).toMatch(/could not be saved/)
   })
-  it('names dates in full', () => {
-    expect(longPhotoDate('2026-12-05')).toBe('5 December 2026')
+  it('names dates in full using user locale by default and explicit locales when passed', () => {
+    const defaultLong = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(2026, 11, 5))
+    expect(longPhotoDate('2026-12-05')).toBe(defaultLong)
+    expect(longPhotoDate('2026-12-05', 'en-GB')).toBe('5 December 2026')
+    expect(longPhotoDate('2026-12-05', 'en-US')).toBe('December 5, 2026')
+    expect(longPhotoDate('2026-12-05', 'fr-CA')).toMatch(/5 décembre 2026/i)
   })
 })
 

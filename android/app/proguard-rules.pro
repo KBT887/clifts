@@ -1,21 +1,21 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# R8 / ProGuard keep rules for C' Lifts Capacitor 9 release builds (.aab / .apk).
+# Preserves Capacitor bridge reflection, first-party native plugins, and Health Connect metadata.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Keep Capacitor bridge and all registered plugin classes + @PluginMethod targets
+-keep class com.getcapacitor.** { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
+-keepclassmembers class * {
+    @com.getcapacitor.PluginMethod <methods>;
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep all first-party C' Lifts Android plugins, activities, and broadcast receivers
+-keep class dev.ghostaistudio.clifts.** { *; }
+
+# Keep Kotlin reflection/coroutine metadata and Health Connect client records
+-keep class kotlin.Metadata { *; }
+-keep class androidx.health.connect.client.** { *; }
+-dontwarn kotlinx.coroutines.debug.**

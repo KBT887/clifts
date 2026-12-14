@@ -152,10 +152,11 @@ describe('yearFacts', () => {
     expect(empty).toMatchObject({ workouts: 0, daysTrained: 0, workingSets: 0, totalWeight: 0, longestWeeks: 0, topLifts: [], biggestGain: null, busiestMonth: null })
     expect(yearSentences(empty, 'kg')).toEqual(['You did 0 workouts on 0 days, with 0 working sets.'])
   })
-  it('writes plain sentences', () => {
+  it('writes plain sentences and formats totals per locale', () => {
     const lines = yearSentences(f, 'kg')
     expect(lines[0]).toBe('You did 6 workouts on 5 days, with 5 working sets.')
-    expect(lines).toContain('You lifted 2,500 kg in total.')
+    expect(lines).toContain(`You lifted ${(2500).toLocaleString()} kg in total.`)
     expect(lines.at(-1)).toBe('Your busiest month was January, with 5 workouts.')
+    expect(yearSentences(f, 'kg', 'de-DE')).toContain(`You lifted ${(2500).toLocaleString('de-DE')} kg in total.`)
   })
 })
