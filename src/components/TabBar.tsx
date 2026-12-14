@@ -40,7 +40,7 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void
   const [settled, setSettled] = useState<Tab | null>(null)
   if (settled !== null && settled !== tab) setSettled(null)
   return (
-    <div className="px-4 pt-1.5 pb-[max(12px,env(safe-area-inset-bottom))]">
+    <div className="dock-centered px-4 pt-1.5 pb-[max(12px,env(safe-area-inset-bottom))]">
       <nav aria-label="Main" className="glass-chrome rounded-full border p-1">
         <ul className="grid grid-cols-4 gap-0.5">
           {(Object.keys(TAB_LABELS) as Tab[]).map((t) => {

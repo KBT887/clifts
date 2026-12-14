@@ -87,12 +87,16 @@ describe('change since', () => {
   const a = entry({ id: 'a', date: '2026-12-01', value: 80, typedValue: 80 })
   const b = entry({ id: 'b', date: '2026-12-10', value: 80.4, typedValue: 80.4 })
   const kg = (...es: BodyEntry[]) => bodySeries(es, 'kg')
-  it('reads as plain text in the current unit', () => {
-    expect(changeSince(kg(a, b), 'kg', 2026)).toBe('+0.4 kg since 1 Dec')
-    expect(changeSince(kg(b, { ...a, date: '2026-12-11', value: 79.5, typedValue: 79.5 }), 'kg', 2026)).toBe('-0.9 kg since 10 Dec')
-    expect(changeSince(kg(a, { ...b, value: 80, typedValue: 80 }), 'kg', 2026)).toBe('No change since 1 Dec')
-    expect(changeSince(bodySeries([a, b], 'lb'), 'lb', 2026)).toBe('+0.9 lb since 1 Dec')
-    expect(changeSince(kg(a, b), 'kg', 2027)).toBe('+0.4 kg since 1 Dec 2026')
+  it('reads as plain text in the current unit across locales', () => {
+    expect(changeSince(kg(a, b), 'kg', 2026, 'en-GB')).toBe('+0.4 kg since 1 Dec')
+    expect(changeSince(kg(b, { ...a, date: '2026-12-11', value: 79.5, typedValue: 79.5 }), 'kg', 2026, 'en-GB')).toBe('-0.9 kg since 10 Dec')
+    expect(changeSince(kg(a, { ...b, value: 80, typedValue: 80 }), 'kg', 2026, 'en-GB')).toBe('No change since 1 Dec')
+    expect(changeSince(bodySeries([a, b], 'lb'), 'lb', 2026, 'en-GB')).toBe('+0.9 lb since 1 Dec')
+    expect(changeSince(kg(a, b), 'kg', 2027, 'en-GB')).toBe('+0.4 kg since 1 Dec 2026')
+    expect(changeSince(kg(a, b), 'kg', 2026, 'en-US')).toBe('+0.4 kg since Dec 1')
+    expect(changeSince(kg(a, b), 'kg', 2027, 'en-US')).toBe('+0.4 kg since Dec 1, 2026')
+    const defaultShort = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }).format(new Date(2026, 11, 1))
+    expect(changeSince(kg(a, b), 'kg', 2026)).toBe(`+0.4 kg since ${defaultShort}`)
   })
   it('is empty with fewer than two entries', () => {
     expect(changeSince(kg(a), 'kg', 2026)).toBeNull()

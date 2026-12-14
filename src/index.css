@@ -168,36 +168,36 @@
   --font-sans: "Archivo Variable", system-ui, sans-serif;
 }
 
-/* Type scale from Figma. Width 125 for headings and numbers, 100 for body. */
+/* Type scale from Figma in rem (100% identical at default 16px root; scales cleanly with 200% zoom & Dynamic Type). */
 @utility t-display {
-  font-size: 40px; line-height: 44px; font-weight: 800; letter-spacing: -0.5px; font-stretch: 125%;
+  font-size: 2.5rem; line-height: 2.75rem; font-weight: 800; letter-spacing: -0.5px; font-stretch: 125%;
 }
 @utility t-title {
-  font-size: 17px; line-height: 22px; font-weight: 800; font-stretch: 125%;
+  font-size: 1.0625rem; line-height: 1.375rem; font-weight: 800; font-stretch: 125%;
 }
 @utility t-num-xl {
-  font-size: 56px; line-height: 56px; font-weight: 800; letter-spacing: -1px; font-stretch: 125%;
+  font-size: 3.5rem; line-height: 3.5rem; font-weight: 800; letter-spacing: -1px; font-stretch: 125%;
 }
 @utility t-num-l {
-  font-size: 32px; line-height: 36px; font-weight: 800; letter-spacing: -0.5px; font-stretch: 125%;
+  font-size: 2rem; line-height: 2.25rem; font-weight: 800; letter-spacing: -0.5px; font-stretch: 125%;
 }
 @utility t-num-m {
-  font-size: 17px; line-height: 22px; font-weight: 700; font-stretch: 100%;
+  font-size: 1.0625rem; line-height: 1.375rem; font-weight: 700; font-stretch: 100%;
 }
 @utility t-body {
-  font-size: 15px; line-height: 22px; font-weight: 400; font-stretch: 100%;
+  font-size: 0.9375rem; line-height: 1.375rem; font-weight: 400; font-stretch: 100%;
 }
 @utility t-strong {
-  font-size: 15px; line-height: 22px; font-weight: 600; font-stretch: 100%;
+  font-size: 0.9375rem; line-height: 1.375rem; font-weight: 600; font-stretch: 100%;
 }
 @utility t-small {
-  font-size: 13px; line-height: 18px; font-weight: 400; font-stretch: 100%;
+  font-size: 0.8125rem; line-height: 1.125rem; font-weight: 400; font-stretch: 100%;
 }
 @utility t-tab {
-  font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.2px; font-stretch: 100%;
+  font-size: 0.6875rem; line-height: 0.875rem; font-weight: 600; letter-spacing: 0.2px; font-stretch: 100%;
 }
 @utility t-button {
-  font-size: 17px; line-height: 22px; font-weight: 700; font-stretch: 100%;
+  font-size: 1.0625rem; line-height: 1.375rem; font-weight: 700; font-stretch: 100%;
 }
 
 @layer base {
@@ -220,8 +220,8 @@
     height: 100%;
     min-height: var(--app-h);
     margin: 0;
-    font-size: 15px;
-    line-height: 22px;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
   }
   body::before {
     content: "";
@@ -354,6 +354,10 @@
 }
 .stat-well:focus-within {
   border-color: var(--stat-well-focus);
+}
+.stat-well:has(:focus-visible) {
+  outline: 2.5px solid var(--text-ink);
+  outline-offset: 2px;
 }
 
 /* Recessed studio well for Showcase B Muscle Map cards. */
@@ -1301,13 +1305,15 @@ dialog.sheet:has(.launch-splash[data-phase='fade']) .sheet-head {
   box-shadow: inset 0 1px 2px rgb(29 110 59 / 0.07), 0 1px 0 rgb(255 255 255 / 0.78);
 }
 
-/* Unified recessed machined track for segmented capsules, block length switchers, and stepper wells. */
-.recessed-track {
+/* Unified recessed machined track & Reps left trough. */
+.recessed-track,
+.effort-trough {
   background-color: #16171a;
   border: 1px solid rgb(255 255 255 / 0.08);
   box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.58), 0 1px 0 rgb(255 255 255 / 0.06);
 }
-[data-theme="light"] .recessed-track {
+[data-theme="light"] .recessed-track,
+[data-theme="light"] .effort-trough {
   background-color: #dcded9;
   border-color: rgb(26 27 29 / 0.12);
   box-shadow: inset 0 1.5px 3px rgb(26 27 29 / 0.12), 0 1px 0 rgb(255 255 255 / 0.80);
@@ -1325,17 +1331,7 @@ dialog.sheet:has(.launch-splash[data-phase='fade']) .sheet-head {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 3px 8px rgb(26 27 29 / 0.24);
 }
 
-/* Recessed machined "Reps left" segmented trough + Competition Emerald active segment (03a, 07e, 05e, 07n). */
-.effort-trough {
-  background-color: #16171a;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.58), 0 1px 0 rgb(255 255 255 / 0.06);
-}
-[data-theme="light"] .effort-trough {
-  background-color: #dcded9;
-  border-color: rgb(26 27 29 / 0.12);
-  box-shadow: inset 0 1.5px 3px rgb(26 27 29 / 0.12), 0 1px 0 rgb(255 255 255 / 0.80);
-}
+/* Competition Emerald active segment inside Reps left trough. */
 .effort-seg {
   border: 1.5px solid transparent;
   color: var(--text-ink);
@@ -1427,115 +1423,6 @@ dialog.sheet:has(.launch-splash[data-phase='fade']) .sheet-head {
   }
 }
 
-/* Post-personalization Coach Welcome (Direction 2: Editorial Briefing Spotlight). */
-.coach-spotlight-hero {
-  background-color: #202327;
-  background-image: radial-gradient(circle at 50% 34%, #464b54 0%, #23262b 62%, #181a1d 100%);
-  border: 1px solid rgb(255 255 255 / 0.10);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 10px 26px rgb(0 0 0 / 0.34);
-}
-[data-theme="light"] .coach-spotlight-hero {
-  background-color: #e3e5e1;
-  background-image: radial-gradient(circle at 50% 34%, #ffffff 0%, #e5e7e3 58%, #d6d9d4 100%);
-  border-color: rgb(26 27 29 / 0.10);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 10px 22px rgb(26 27 29 / 0.08);
-}
-.coach-spotlight-fade {
-  background: linear-gradient(180deg, transparent 0%, var(--bg-canvas) 100%);
-}
-.coach-spotlight-fade-soft {
-  background: linear-gradient(180deg, transparent 0%, rgb(24 25 27 / 0.52) 100%);
-}
-[data-theme="light"] .coach-spotlight-fade-soft {
-  background: linear-gradient(180deg, transparent 0%, rgb(214 217 212 / 0.56) 100%);
-}
-.coach-stage-floor {
-  background: radial-gradient(ellipse at center, rgb(0 0 0 / 0.44) 0%, transparent 72%);
-}
-[data-theme="light"] .coach-stage-floor {
-  background: radial-gradient(ellipse at center, rgb(26 27 29 / 0.18) 0%, transparent 72%);
-}
-.coach-spotlight-card {
-  transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1);
-}
-.coach-spotlight-fade-layer {
-  transition: opacity 240ms var(--ease-out);
-}
-[data-dragging="true"] .coach-spotlight-card {
-  transition: none;
-  will-change: transform;
-}
-[data-dragging="true"] .coach-spotlight-fade-layer {
-  transition: none;
-}
-.coach-drag-zone {
-  touch-action: none;
-  cursor: grab;
-}
-.coach-drag-zone:active {
-  cursor: grabbing;
-}
-.coach-drag-pill {
-  background-color: rgb(255 255 255 / 0.28);
-  transition: background-color 160ms var(--ease-out), transform 160ms var(--ease-out);
-}
-[data-theme="light"] .coach-drag-pill {
-  background-color: rgb(26 27 29 / 0.24);
-}
-.coach-drag-zone:active .coach-drag-pill {
-  background-color: rgb(255 255 255 / 0.50);
-  transform: scaleX(1.12);
-}
-[data-theme="light"] .coach-drag-zone:active .coach-drag-pill {
-  background-color: rgb(26 27 29 / 0.42);
-}
-.coach-fit-chevron {
-  transition: transform 220ms var(--ease-out);
-}
-.coach-spotlight-tag {
-  background-color: rgb(26 28 32 / 0.78);
-  border: 1px solid rgb(255 255 255 / 0.16);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  color: #ededea;
-}
-[data-theme="light"] .coach-spotlight-tag {
-  background-color: rgb(246 246 244 / 0.84);
-  border-color: rgb(26 27 29 / 0.12);
-  color: #1a1b1d;
-}
-.coach-welcome-hero-in {
-  animation: coach-welcome-hero-in 240ms var(--ease-out) backwards;
-}
-.coach-welcome-card-in {
-  animation: coach-welcome-card-in 240ms var(--ease-out) 60ms backwards;
-}
-@keyframes coach-welcome-hero-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.98);
-  }
-}
-@keyframes coach-welcome-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .coach-welcome-hero-in,
-  .coach-welcome-card-in {
-    animation: coach-voice-fade 150ms linear 0ms backwards;
-  }
-  .coach-spotlight-card,
-  .coach-fit-chevron {
-    transition: none;
-  }
-  .coach-spotlight-fade-layer {
-    transition: opacity 140ms linear;
-  }
-}
-
 /* Pull-to-refresh: Studio Glass machined capsule + Competition Emerald tension ring. */
 .ptr-shell {
   transition: transform 280ms cubic-bezier(0.22, 1.15, 0.36, 1);
@@ -1606,4 +1493,64 @@ dialog.sheet:has(.launch-splash[data-phase='fade']) .sheet-head {
 @keyframes ptr-calm-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.68; }
+}
+
+/* Skip link (WCAG 2.4.1): hidden until keyboard focus. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0.75rem;
+  z-index: 60;
+  padding: 0.625rem 1rem;
+  border-radius: 9999px;
+  background: var(--text-ink);
+  color: var(--text-on-ink);
+  font-weight: 700;
+}
+.skip-link:focus {
+  left: 1rem;
+}
+
+/* Adaptive tablet & landscape 2-pane layout (>= 960px); mobile (< 960px) stays identical at 520px. */
+.app-shell,
+.sheet-wide-body {
+  max-width: 520px;
+}
+.dock-centered {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 520px;
+}
+@media (min-width: 960px) {
+  .app-shell,
+  .sheet-wide-body {
+    max-width: 960px;
+  }
+  dialog.sheet.sheet-full.sheet-wide {
+    max-width: none;
+  }
+  .pane-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+  }
+  .pane-2 > * {
+    margin-top: 0;
+  }
+  .pane-sticky {
+    position: sticky;
+    top: 1rem;
+  }
+}
+
+/* High Contrast / Forced Colors (WCAG 1.4.11): preserve control boundaries when OS overrides backgrounds. */
+@media (forced-colors: active) {
+  .btn-primary,
+  .glass-pill,
+  .tab-pill-active,
+  .onb-card-selected,
+  .effort-seg-active {
+    border: 2px solid ButtonText;
+  }
 }

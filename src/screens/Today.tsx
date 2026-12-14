@@ -37,7 +37,7 @@ const BuildTodaySheet = lazy(() => import('./today/BuildTodaySheet').then((m) =>
 const RestDayBriefing = lazy(() => import('./today/RestDayBriefing').then((m) => ({ default: m.RestDayBriefing })))
 const UpdateBanner = lazy(() => import('../components/UpdateBanner').then((m) => ({ default: m.UpdateBanner })))
 
-const dateLabel = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 
 /** Figma "01 Today": real gym, plan and weekly sets when a plan is saved; sample preview on a first visit. */
 export interface TodayProps {
@@ -61,13 +61,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return
       const fresh = new Date()
-      setNow((prev) =>
-        prev.getFullYear() === fresh.getFullYear() &&
-        prev.getMonth() === fresh.getMonth() &&
-        prev.getDate() === fresh.getDate()
-          ? prev
-          : fresh,
-      )
+      setNow((prev) => (prev.toDateString() === fresh.toDateString() ? prev : fresh))
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
@@ -122,8 +116,9 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
   const blockStatus = hasPlan ? getBlockStatus(settings.trainingBlock, now) : null
   const isEasyWeek = Boolean(blockStatus?.isEasyWeek)
   const orderedSlots = currentRoutine ? [...currentRoutine.slots].sort((a, b) => a.order - b.order) : []
-  const displaySlots = isEasyWeek ? orderedSlots.map((slot) => ({ ...slot, targetSets: easyWeekSets(slot.targetSets) })) : orderedSlots
-  const minutes = currentRoutine ? estimateMinutes(displaySlots) : 0
+  const minutes = currentRoutine
+    ? estimateMinutes(isEasyWeek ? orderedSlots.map((s) => ({ ...s, targetSets: easyWeekSets(s.targetSets) })) : orderedSlots)
+    : 0
   const primaryVolume = currentRoutine ? todayPrimaryVolume(routines!, currentRoutine, lifts, loggedSets ?? [], now) : []
   const next = hasPlan && !currentRoutine ? nextTrainingDay(routines!, todayIdx) : null
   const noteProps = {
@@ -163,22 +158,17 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
     </Suspense>
   ) : null
 
-  const plannedForSheet: Routine | null = hasPlan
-    ? currentRoutine
-    : {
-        id: 'sample_today',
-        name: T.title,
-        isTemplate: false,
-        scheduleDays: [],
-        slots: T.lifts.map((l, order) => ({
-          exerciseId: l.exerciseId,
-          order,
-          targetSets: l.targetSets,
-          repMin: l.repMin,
-          repMax: l.repMax,
-          restSeconds: l.restSeconds,
-        })),
-      }
+  const plannedForSheet: Routine | null = !buildTodayMounted
+    ? null
+    : hasPlan
+      ? currentRoutine
+      : {
+          id: 'sample_today',
+          name: T.title,
+          isTemplate: false,
+          scheduleDays: [],
+          slots: T.lifts.map((l, order) => ({ ...l, order })),
+        }
 
   const buildTodayTrigger = (
     <button
@@ -208,9 +198,59 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
     </button>
   ) : null
 
+  const heroRight = showCoach ? (
+    <CoachFigure choice={coachChoice} pose="kit" date={now} onClick={openCoach} testId="today-coach" className="h-[112px] w-[84px]" />
+  ) : (
+    <Button variant="small" className="shrink-0" onClick={onOpenPlan}>
+      Swap
+    </Button>
+  )
+
+  const openDetails = (lift: Exercise) => {
+    setDetailsMounted(true)
+    setDetailsLift(lift)
+  }
+
+  const volumeRows = !hasPlan
+    ? T.volume.map((v) => ({ key: v.muscle, muscle: v.muscle, done: v.done, target: v.target }))
+    : primaryVolume.map((v) => ({ key: v.muscleId, muscle: v.muscle, done: v.done, target: v.target }))
+
+  const plannedRows = !hasPlan
+    ? T.lifts.map((l) => {
+        const lift = liftById.get(l.exerciseId)
+        const prog = progByKey.get(progressionStateKey(l.exerciseId, l.repMin, l.repMax))
+        return { key: l.name, name: l.name, scheme: l.scheme, lift, prog, starter: prog ? undefined : firstStart(lift, l), easyWeight: undefined as number | undefined }
+      })
+    : orderedSlots.map((slot) => {
+        const lift = liftById.get(slot.exerciseId)
+        const prog = progByKey.get(progressionStateKey(slot.exerciseId, slot.repMin, slot.repMax))
+        const starter = prog ? undefined : firstStart(lift, slot)
+        const shownSlot = isEasyWeek
+          ? {
+              ...slot,
+              targetSets: easyWeekSets(slot.targetSets),
+              ...(isTimedLift(lift) ? { repMin: easyWeekHoldSeconds(slot.repMin), repMax: easyWeekHoldSeconds(slot.repMax) } : {}),
+            }
+          : slot
+        let easyWeight: number | undefined
+        if (isEasyWeek && lift) {
+          const base = prog
+            ? displayWeightIn({ weightKg: prog.currentTargetWeightKg, displayWeight: prog.currentTargetDisplayWeight, loggedUnit: prog.currentUnit }, unit)
+            : lift.loadMode === 'bodyweight_plus_extra'
+              ? 0
+              : starter?.weight
+          if (base !== undefined) {
+            easyWeight = gym ? easyWeekWeight(base, lift.loadMode, gym, unit, lift.equipment, lift.progressionCategory) : base
+          }
+        }
+        return { key: `${slot.order}-${slot.exerciseId}`, name: lift?.name ?? slot.exerciseId, scheme: formatScheme(shownSlot), lift, prog, starter, easyWeight }
+      })
+
+  const showTrainingDay = !hasPlan || Boolean(currentRoutine)
+
   return (
     <div className="px-6 pt-3 pb-8">
-      <header className="flex h-[22px] items-center justify-between gap-2">
+      <header className="flex min-h-6 items-center justify-between gap-2">
         <button type="button" className="hover-dim -ml-2 flex min-h-12 min-w-0 items-center gap-1 px-2 t-strong" onClick={onOpenGym}>
           <span className="truncate">{gymName}</span>
           <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -249,231 +289,107 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
         </div>
       )}
 
-      {!hasPlan ? (
-        <>
-          <section className="mt-6 flex flex-col gap-3" aria-labelledby="session-title">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <h1 id="session-title" className="t-display">
-                  {T.title}
-                </h1>
-                <p className="mt-0.5 t-body text-muted">{T.subtitle}</p>
-                {showCoach && (
-                  <Button variant="small" className="mt-2.5" onClick={onOpenPlan}>
-                    Swap
-                  </Button>
+      {showTrainingDay ? (
+        <div className="pane-2 mt-6">
+          <div className="min-w-0">
+            <section className="flex flex-col gap-3" aria-labelledby="session-title">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <h1 id="session-title" className="t-display">
+                    {currentRoutine ? currentRoutine.name : T.title}
+                  </h1>
+                  <p className="mt-0.5 t-body text-muted">
+                    {currentRoutine
+                      ? `${FULL_DAY_NAMES[todayIdx]}, ${orderedSlots.length} ${orderedSlots.length === 1 ? 'lift' : 'lifts'}`
+                      : T.subtitle}
+                  </p>
+                  {showCoach && (
+                    <Button variant="small" className="mt-2.5" onClick={onOpenPlan}>
+                      Swap
+                    </Button>
+                  )}
+                </div>
+                {heroRight}
+              </div>
+              <ul className="flex flex-wrap items-center gap-2" aria-label="Session facts">
+                {currentRoutine ? (
+                  <>
+                    <Chip>{`${minutes} min`}</Chip>
+                    <Chip>{`${orderedSlots.length} ${orderedSlots.length === 1 ? 'lift' : 'lifts'}`}</Chip>
+                    {blockChip && <li>{blockChip}</li>}
+                  </>
+                ) : (
+                  T.facts.map((f) => <Chip key={f}>{f}</Chip>)
                 )}
-              </div>
-              {showCoach ? (
-                <CoachFigure
-                  choice={coachChoice}
-                  pose="kit"
-                  date={now}
-                  onClick={openCoach}
-                  testId="today-coach"
-                  className="h-[112px] w-[84px]"
-                />
-              ) : (
-                <Button variant="small" className="shrink-0" onClick={onOpenPlan}>
-                  Swap
-                </Button>
-              )}
-            </div>
-            <ul className="flex gap-2" aria-label="Session facts">
-              {T.facts.map((f) => (
-                <Chip key={f}>{f}</Chip>
-              ))}
-            </ul>
-            {kitCredit}
-            {buildTodayTrigger}
-            <p className="t-small text-muted">Sample day. Build your own plan in under a minute.</p>
-            <Button variant="secondary" onClick={onOpenBuild}>
-              Build my plan
-            </Button>
-          </section>
-
-          {noteCard}
-
-          <section className="mt-6" aria-labelledby="volume-title">
-            <div className="flex h-[26px] items-baseline justify-between">
-              <h2 id="volume-title" className="t-title">
-                Working sets this week
-              </h2>
-              <span className="t-small text-muted">Sets / target</span>
-            </div>
-            <ul>
-              {T.volume.map((v) => (
-                <MuscleRow key={v.muscle} {...v} />
-              ))}
-            </ul>
-          </section>
-
-          <section className="mt-6" aria-labelledby="lifts-title">
-            <div className="flex items-baseline justify-between">
-              <h2 id="lifts-title" className="t-title">
-                Lifts
-              </h2>
-              <span className="t-small text-muted">{T.lifts.length} planned</span>
-            </div>
-            <ol>
-              {T.lifts.map((l) => {
-                const lift = liftById.get(l.exerciseId)
-                const prog = progByKey.get(progressionStateKey(l.exerciseId, l.repMin, l.repMax))
-                return (
-                  <PlannedLiftRow
-                    key={l.name}
-                    name={l.name}
-                    scheme={l.scheme}
-                    equipment={lift?.equipment ?? 'bodyweight'}
-                    loadMode={lift?.loadMode ?? 'external'}
-                    primaryMuscles={lift?.primaryMuscles}
-                    secondaryMuscles={lift?.secondaryMuscles}
-                    figure={figure}
-                    unit={unit}
-                    gym={gym}
-                    progression={prog}
-                    starter={prog ? undefined : firstStart(lift, l)}
-                    onSelect={
-                      lift
-                        ? () => {
-                            setDetailsMounted(true)
-                            setDetailsLift(lift)
-                          }
-                        : undefined
-                    }
-                  />
-                )
-              })}
-            </ol>
-          </section>
-        </>
-      ) : currentRoutine ? (
-        <>
-          <section className="mt-6 flex flex-col gap-3" aria-labelledby="session-title">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <h1 id="session-title" className="t-display">
-                  {currentRoutine.name}
-                </h1>
-                <p className="mt-0.5 t-body text-muted">
-                  {FULL_DAY_NAMES[todayIdx]}, {orderedSlots.length} {orderedSlots.length === 1 ? 'lift' : 'lifts'}
-                </p>
-                {showCoach && (
-                  <Button variant="small" className="mt-2.5" onClick={onOpenPlan}>
-                    Swap
-                  </Button>
-                )}
-              </div>
-              {showCoach ? (
-                <CoachFigure
-                  choice={coachChoice}
-                  pose="kit"
-                  date={now}
-                  onClick={openCoach}
-                  testId="today-coach"
-                  className="h-[112px] w-[84px]"
-                />
-              ) : (
-                <Button variant="small" className="shrink-0" onClick={onOpenPlan}>
-                  Swap
-                </Button>
-              )}
-            </div>
-            <ul className="flex flex-wrap items-center gap-2" aria-label="Session facts">
-              <Chip>{`${minutes} min`}</Chip>
-              <Chip>{`${orderedSlots.length} ${orderedSlots.length === 1 ? 'lift' : 'lifts'}`}</Chip>
-              {blockChip && <li>{blockChip}</li>}
-            </ul>
-            {kitCredit}
-            {buildTodayTrigger}
-            {isEasyWeek && (
-              <div
-                data-testid="today-easy-week-banner"
-                className="easy-banner flex items-center gap-3 rounded-2xl px-4 py-3 t-small leading-[19px] text-ink"
-              >
-                <span className="size-2 shrink-0 rounded-full bg-[var(--emerald-dot)]" aria-hidden="true" />
-                <p>Easy week — lighter weights (~85%) and one fewer set. Your target weights stay saved.</p>
-              </div>
-            )}
-          </section>
-
-          {noteCard}
-
-          {primaryVolume.length > 0 && (
-            <section className="mt-6" aria-labelledby="volume-title">
-              <div className="flex h-[26px] items-baseline justify-between">
-                <h2 id="volume-title" className="t-title">
-                  Working sets this week
-                </h2>
-                <span className="t-small text-muted">Sets / target</span>
-              </div>
-              <ul>
-                {primaryVolume.map((v) => (
-                  <MuscleRow key={v.muscleId} muscle={v.muscle} done={v.done} target={v.target} />
-                ))}
               </ul>
+              {kitCredit}
+              {buildTodayTrigger}
+              {!hasPlan ? (
+                <>
+                  <p className="t-small text-muted">Sample day. Build your own plan in under a minute.</p>
+                  <Button variant="secondary" onClick={onOpenBuild}>
+                    Build my plan
+                  </Button>
+                </>
+              ) : isEasyWeek ? (
+                <div
+                  data-testid="today-easy-week-banner"
+                  className="easy-banner flex items-center gap-3 rounded-2xl px-4 py-3 t-small leading-[19px] text-ink"
+                >
+                  <span className="size-2 shrink-0 rounded-full bg-[var(--emerald-dot)]" aria-hidden="true" />
+                  <p>Easy week — lighter weights (~85%) and one fewer set. Your target weights stay saved.</p>
+                </div>
+              ) : null}
             </section>
-          )}
 
-          <section className="mt-6" aria-labelledby="lifts-title">
+            {noteCard}
+
+            {volumeRows.length > 0 && (
+              <section className="mt-6" aria-labelledby="volume-title">
+                <div className="flex min-h-7 items-baseline justify-between gap-2">
+                  <h2 id="volume-title" className="t-title">
+                    Working sets this week
+                  </h2>
+                  <span className="t-small text-muted">Sets / target</span>
+                </div>
+                <ul>
+                  {volumeRows.map((v) => (
+                    <MuscleRow key={v.key} muscle={v.muscle} done={v.done} target={v.target} />
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+
+          <section className="mt-6 min-w-0" aria-labelledby="lifts-title">
             <div className="flex items-baseline justify-between">
               <h2 id="lifts-title" className="t-title">
                 Lifts
               </h2>
-              <span className="t-small text-muted">{orderedSlots.length} planned</span>
+              <span className="t-small text-muted">{plannedRows.length} planned</span>
             </div>
             <ol>
-              {orderedSlots.map((slot) => {
-                const lift = liftById.get(slot.exerciseId)
-                const prog = progByKey.get(progressionStateKey(slot.exerciseId, slot.repMin, slot.repMax))
-                const starter = prog ? undefined : firstStart(lift, slot)
-                const shownSlot = isEasyWeek
-                  ? {
-                      ...slot,
-                      targetSets: easyWeekSets(slot.targetSets),
-                      ...(isTimedLift(lift) ? { repMin: easyWeekHoldSeconds(slot.repMin), repMax: easyWeekHoldSeconds(slot.repMax) } : {}),
-                    }
-                  : slot
-                let easyWeight: number | undefined
-                if (isEasyWeek && lift) {
-                  const base = prog
-                    ? displayWeightIn({ weightKg: prog.currentTargetWeightKg, displayWeight: prog.currentTargetDisplayWeight, loggedUnit: prog.currentUnit }, unit)
-                    : lift.loadMode === 'bodyweight_plus_extra'
-                      ? 0
-                      : starter?.weight
-                  if (base !== undefined) {
-                    easyWeight = gym ? easyWeekWeight(base, lift.loadMode, gym, unit, lift.equipment, lift.progressionCategory) : base
-                  }
-                }
-                return (
-                  <PlannedLiftRow
-                    key={`${slot.order}-${slot.exerciseId}`}
-                    name={lift?.name ?? slot.exerciseId}
-                    scheme={formatScheme(shownSlot)}
-                    equipment={lift?.equipment ?? 'bodyweight'}
-                    loadMode={lift?.loadMode ?? 'external'}
-                    primaryMuscles={lift?.primaryMuscles}
-                    secondaryMuscles={lift?.secondaryMuscles}
-                    figure={figure}
-                    unit={unit}
-                    gym={gym}
-                    progression={prog}
-                    starter={starter}
-                    easyWeight={easyWeight}
-                    onSelect={
-                      lift
-                        ? () => {
-                            setDetailsMounted(true)
-                            setDetailsLift(lift)
-                          }
-                        : undefined
-                    }
-                  />
-                )
-              })}
+              {plannedRows.map((r) => (
+                <PlannedLiftRow
+                  key={r.key}
+                  name={r.name}
+                  scheme={r.scheme}
+                  equipment={r.lift?.equipment ?? 'bodyweight'}
+                  loadMode={r.lift?.loadMode ?? 'external'}
+                  primaryMuscles={r.lift?.primaryMuscles}
+                  secondaryMuscles={r.lift?.secondaryMuscles}
+                  figure={figure}
+                  unit={unit}
+                  gym={gym}
+                  progression={r.prog}
+                  starter={r.starter}
+                  easyWeight={r.easyWeight}
+                  onSelect={r.lift ? () => openDetails(r.lift!) : undefined}
+                />
+              ))}
             </ol>
           </section>
-        </>
+        </div>
       ) : (
         <section className="mt-6 flex flex-col gap-3" aria-labelledby="session-title">
           <div className="flex items-center gap-3">

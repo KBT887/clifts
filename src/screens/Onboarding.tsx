@@ -879,7 +879,7 @@ function OnboardingContent({
                     enterKeyHint="done"
                     aria-labelledby={questionId}
                     placeholder="First name"
-                    className="stat-well mt-1 h-14 w-full rounded-2xl px-4 t-body text-ink placeholder:text-muted/60 focus:outline-none"
+                    className="stat-well mt-1 h-14 w-full rounded-2xl px-4 t-body text-ink placeholder:text-muted/60"
                   />
                   {coachPref.show && (
                     <div className="mt-2">

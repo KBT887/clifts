@@ -4,7 +4,7 @@ import { formatRepsLeft } from '../../lib/effort'
 import { formatSeconds } from '../../lib/timed'
 import { displayWeightIn } from '../../lib/units'
 
-const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+const dateFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
 export interface HistorySheetProps {
   open: boolean
