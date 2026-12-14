@@ -1,10 +1,8 @@
-# XcodeGen spec for deterministic zero-Mac iOS builds (App + LiveActivityWidget + AppUITests).
+# Canonical XcodeGen spec for deterministic zero-Mac iOS builds (App + LiveActivityWidget + AppUITests).
+# Lives directly in ios/App/ so every folder reference (App/public) uses clean local paths with zero "../" prefixing.
 # macOS CI runs:
 #   npx cap sync ios
-#   xcodegen generate --spec native/ios-project.yml --project ios/App
-# so App (with public/, capacitor.config.json, config.xml in Copy Bundle Resources),
-# Shared ActivityKit attributes, CapApp-SPM, LiveActivityWidget, and AppUITests
-# compile cleanly without ever opening Xcode locally on a Mac.
+#   xcodegen generate --spec ios/App/project.yml
 
 name: App
 options:
@@ -23,7 +21,7 @@ settings:
 
 packages:
   CapApp-SPM:
-    path: ../ios/App/CapApp-SPM
+    path: CapApp-SPM
 
 targets:
   App:
@@ -31,21 +29,21 @@ targets:
     platform: iOS
     deploymentTarget: "16.0"
     sources:
-      - path: ../ios/App/App
+      - path: App
         excludes:
           - public
           - App.entitlements
           - Info.plist
           - capacitor.config.json
           - config.xml
-      - path: ../ios/App/App/public
+      - path: App/public
         type: folder
         buildPhase: resources
-      - path: ../ios/App/App/capacitor.config.json
+      - path: App/capacitor.config.json
         buildPhase: resources
-      - path: ../ios/App/App/config.xml
+      - path: App/config.xml
         buildPhase: resources
-      - path: ../ios/App/Shared
+      - path: Shared
     dependencies:
       - package: CapApp-SPM
         product: CapApp-SPM
@@ -66,11 +64,11 @@ targets:
     platform: iOS
     deploymentTarget: "16.2"
     sources:
-      - path: ../ios/App/LiveActivityWidget
+      - path: LiveActivityWidget
         excludes:
           - Info.plist
           - LiveActivityWidget.entitlements
-      - path: ../ios/App/Shared
+      - path: Shared
     dependencies:
       - sdk: WidgetKit.framework
       - sdk: ActivityKit.framework
@@ -89,7 +87,7 @@ targets:
     platform: iOS
     deploymentTarget: "16.0"
     sources:
-      - path: ../ios/App/AppUITests
+      - path: AppUITests
     dependencies:
       - target: App
     settings:

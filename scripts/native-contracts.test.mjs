@@ -26,14 +26,14 @@ describe('PR #4 native iOS Live Activity, Android chronometer & store-policy con
     expect(widgetSwift).toContain('clifts://rest/add15')
     expect(widgetSwift).toContain('clifts://rest/skip')
 
-    const xcodegen = readFileSync(resolve(ROOT, 'native/ios-project.yml'), 'utf8')
+    const xcodegen = readFileSync(resolve(ROOT, 'ios/App/project.yml'), 'utf8')
     expect(xcodegen).toContain('LiveActivityWidget:')
     expect(xcodegen).toContain('type: app-extension')
     expect(xcodegen).toContain('ActivityKit.framework')
     expect(xcodegen).toContain('WidgetKit.framework')
     expect(xcodegen).toContain('buildPhase: resources')
-    expect(xcodegen).toContain('path: ../ios/App/App/public')
-    expect(xcodegen).toContain('path: ../ios/App/App/capacitor.config.json')
+    expect(xcodegen).toContain('path: App/public')
+    expect(xcodegen).toContain('path: App/capacitor.config.json')
   })
 
   it('configures Android ongoing chronometer cleanly without Google Play restricted USE_EXACT_ALARM', () => {

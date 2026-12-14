@@ -23,7 +23,7 @@ C' Lifts ships from a single codebase to Web PWA (`npm run build`), iOS (`ios/`)
 
 - **Bundle ID:** `dev.ghostaistudio.clifts` (neutral reverse-DNS matching `clifts.ghostaistudio.dev`; App Group `group.dev.ghostaistudio.clifts`; URL scheme `clifts://`).
 - **Android local/cloud sync:** `npm run cap:android` compiles `dist/` and syncs `android/` cleanly on Windows (all 7 plugins + first-party `RestTimerPlugin` registered in `MainActivity.java`).
-- **iOS cloud CI (no Mac required):** Capacitor 9 uses Swift Package Manager (`ios/App/CapApp-SPM/Package.swift`). macOS cloud CI (**Codemagic** `codemagic.yaml`, 500 free M2 min/mo, or **GitHub Actions** `.github/workflows/native-build.yml` on `macos-15`) runs `npm run build:native && npx cap sync ios`, regenerates `ios/App/App.xcodeproj` with both `App` and `LiveActivityWidget` targets via `xcodegen generate --spec native/ios-project.yml --project ios/App`, applies `native/trapeze.yaml`, and builds deterministically.
+- **iOS cloud CI (no Mac required):** Capacitor 9 uses Swift Package Manager (`ios/App/CapApp-SPM/Package.swift`). macOS cloud CI (**Codemagic** `codemagic.yaml`, 500 free M2 min/mo, or **GitHub Actions** `.github/workflows/native-build.yml` on `macos-15`) runs `npm run build:native && npx cap sync ios`, regenerates `ios/App/App.xcodeproj` with both `App` and `LiveActivityWidget` targets via `xcodegen generate --spec ios/App/project.yml --project ios/App`, applies `native/trapeze.yaml`, and builds deterministically.
 - **Store cost gates (owner approval required before any spend or submission):**
   - Apple Developer Program: US$99/year (required for TestFlight & App Store).
   - Google Play Console: US$25 one-time (+ 14-day / 12-tester closed test for personal accounts).

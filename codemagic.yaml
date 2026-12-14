@@ -26,7 +26,7 @@ workflows:
       - name: Generate Xcode project with LiveActivityWidget via XcodeGen
         script: |
           command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
-          xcodegen generate --spec native/ios-project.yml --project ios/App
+          xcodegen generate --spec ios/App/project.yml --project ios/App
       - name: Compile iOS Simulator binary (unsigned verification)
         script: |
           xcodebuild \
@@ -79,7 +79,7 @@ workflows:
           npx cap sync ios
           npx --yes @trapezedev/configure run native/trapeze.yaml --ios-project ios/App -y
           command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
-          xcodegen generate --spec native/ios-project.yml --project ios/App
+          xcodegen generate --spec ios/App/project.yml --project ios/App
       - name: Apply Xcode signing profiles
         script: xcode-project use-profiles
       - name: Build signed IPA

@@ -81,7 +81,7 @@ jobs:
       - name: Generate App + LiveActivityWidget + AppUITests via XcodeGen
         run: |
           command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
-          xcodegen generate --spec native/ios-project.yml --project ios/App
+          xcodegen generate --spec ios/App/project.yml --project ios/App
       - name: Discover newest iPhone Pro & Pro Max Simulators
         id: sims
         run: |
