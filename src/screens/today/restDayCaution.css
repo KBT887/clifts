@@ -1,0 +1,84 @@
+:root,
+[data-theme="dark"] {
+  --caution-ink: #fbbf24;
+  --caution-ring: rgb(245 158 11 / 0.36);
+  --caution-tint: rgb(245 158 11 / 0.11);
+  --caution-border: rgb(245 158 11 / 0.34);
+  --caution-badge-bg: rgb(245 158 11 / 0.16);
+}
+
+[data-theme="light"] {
+  --caution-ink: #92400e;
+  --caution-ring: rgb(217 119 6 / 0.28);
+  --caution-tint: rgb(254 243 199 / 0.72);
+  --caution-border: rgb(217 119 6 / 0.35);
+  --caution-badge-bg: rgb(254 243 199 / 0.95);
+}
+
+.caution-card {
+  background: var(--caution-tint);
+  border: 1px solid var(--caution-border);
+}
+
+.rest-caution-badge {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--caution-badge-bg);
+  border: 1px solid var(--caution-border);
+  color: var(--caution-ink);
+  animation: rest-caution-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rest-caution-halo {
+  position: absolute;
+  inset: -4px;
+  border-radius: 18px;
+  border: 1.5px solid var(--caution-ring);
+  pointer-events: none;
+  animation: rest-caution-halo 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.rest-caution-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--caution-ink);
+}
+
+@keyframes rest-caution-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes rest-caution-halo {
+  0%,
+  100% {
+    opacity: 0.62;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.16;
+    transform: scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rest-caution-badge,
+  .rest-caution-halo {
+    animation: none;
+  }
+  .rest-caution-halo {
+    opacity: 0.45;
+    transform: none;
+  }
+}

@@ -37,6 +37,9 @@ const BuildTodaySheet = lazy(() => import('./today/BuildTodaySheet').then((m) =>
 const loadRestBriefing = () => import('./today/RestDayBriefing')
 const RestDayBriefing = lazy(() => loadRestBriefing().then((m) => ({ default: m.RestDayBriefing })))
 const TrainingRecoveryNote = lazy(() => loadRestBriefing().then((m) => ({ default: m.TrainingRecoveryNote })))
+const RestDayCautionSheet = lazy(() =>
+  import('./today/RestDayCautionSheet').then((m) => ({ default: m.RestDayCautionSheet })),
+)
 const UpdateBanner = lazy(() => import('../components/UpdateBanner').then((m) => ({ default: m.UpdateBanner })))
 
 const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
@@ -54,9 +57,11 @@ export interface TodayProps {
   onOpenBuild: () => void
   onStartAdhocWorkout: (routine: Routine) => void
   onResumeWorkout?: () => void
+  restCautionTick?: number
+  onStartPlannedAnyway?: () => void
 }
 
-export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onStartAdhocWorkout, onResumeWorkout }: TodayProps) {
+export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onStartAdhocWorkout, onResumeWorkout, restCautionTick = 0, onStartPlannedAnyway }: TodayProps) {
   const [now, setNow] = useState(() => new Date())
   // Refresh local date if the installed PWA stays open across midnight.
   useEffect(() => {
@@ -75,6 +80,14 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
   const [buildTodayOpen, setBuildTodayOpen] = useState(false)
   const [buildTodayMounted, setBuildTodayMounted] = useState(false)
   const [buildTodayMode, setBuildTodayMode] = useState<'trim' | 'fresh'>('trim')
+  const [restCautionOpen, setRestCautionOpen] = useState(false)
+  const [restCautionMounted, setRestCautionMounted] = useState(false)
+  const [handledCautionTick, setHandledCautionTick] = useState(0)
+  if (restCautionTick > 0 && restCautionTick !== handledCautionTick) {
+    setHandledCautionTick(restCautionTick)
+    setRestCautionMounted(true)
+    setRestCautionOpen(true)
+  }
   const date = dateLabel.format(now)
   const todayIdx = dayIndex(now)
   const sinceIso = weekStart(now).toISOString()
@@ -502,6 +515,35 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
             hasActiveWorkout={activeLoggedCount > 0}
             initialMode={buildTodayMode}
             onStartWorkout={onStartAdhocWorkout}
+          />
+        </Suspense>
+      )}
+
+      {restCautionMounted && (
+        <Suspense fallback={null}>
+          <RestDayCautionSheet
+            open={restCautionOpen}
+            onClose={() => setRestCautionOpen(false)}
+            coachChoice={coachChoice}
+            coachStyle={coachStyle}
+            showCoach={showCoach}
+            isBeginner={Boolean(settings.onboardingProfile?.tuning?.beginner) || settings.completedWorkoutsCount < 12}
+            figure={figure}
+            fallbackRoutine={routines?.[0] ?? next?.routine ?? null}
+            gym={gym}
+            lifts={lifts}
+            recentSets={recentSets ?? []}
+            workouts={workouts ?? []}
+            now={now}
+            onStartLightSession={onStartAdhocWorkout}
+            onCustomizeFresh={() => {
+              setRestCautionOpen(false)
+              openBuildToday('fresh')
+            }}
+            onStartAnyway={() => {
+              setRestCautionOpen(false)
+              onStartPlannedAnyway?.()
+            }}
           />
         </Suspense>
       )}

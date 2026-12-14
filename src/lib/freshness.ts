@@ -1,6 +1,9 @@
+import { availableEquipment, canDo, EQUIPMENT } from '../data/equipment'
+import { LIFTS } from '../data/lifts'
 import { MUSCLES, muscleName, type MuscleId } from '../data/muscles'
-import type { Exercise, LoggedSet, Routine } from '../db/schema'
+import type { Exercise, GymProfile, LoggedSet, Routine, RoutineSlot } from '../db/schema'
 import type { WorkoutTimeRow } from '../db/sessionReads'
+import { estimateMinutes } from '../screens/today/helpers'
 import type { Unit } from './units'
 import type { CoachSex } from './coach'
 import type { CoachStyle } from './coachStyle'
@@ -692,5 +695,455 @@ export function buildTrainingRecoveryNote(input: {
     workedMuscles: topSkipped,
     focusMuscles: todayPrimary,
     suggestFreshBuild: false,
+  }
+}
+
+export interface RestDayCardioOption {
+  id: string
+  title: string
+  duration: string
+  detail: string
+}
+
+export interface RestDayAlternativeSession {
+  routine: Routine
+  summary: string
+  minutes: number
+  reason: string
+  targetLabel: string
+}
+
+export interface RestDayCautionPlan {
+  severity: 'high' | 'moderate' | 'gentle'
+  headline: string
+  summary: string
+  riskNote: string
+  recentSessionName: string | null
+  recentLiftName: string | null
+  recoveringMuscles: MuscleId[]
+  recoveringLevels: Partial<Record<MuscleId, number>>
+  lightSession: RestDayAlternativeSession | null
+  cardioOptions: RestDayCardioOption[]
+  cardioNote: string
+  fallbackRoutineName: string
+  anywayNote: string
+}
+
+const UPPER_GROUP = new Set<MuscleId>(['chest', 'shoulders', 'lats', 'upper_back', 'biceps', 'triceps'])
+const LOWER_GROUP = new Set<MuscleId>(['quads', 'hamstrings', 'glutes', 'lower_back', 'adductors', 'calves'])
+const LEGS_FOR_CARDIO = new Set<MuscleId>(['quads', 'hamstrings', 'glutes', 'lower_back'])
+
+const CANDIDATES_LOWER_FRESH = [
+  'leg_extension',
+  'seated_leg_curl',
+  'standing_calf_raise',
+  'dumbbell_calf_raise',
+  'bodyweight_calf_raise',
+  'cable_crunch',
+  'crunch',
+  'lying_leg_raise',
+  'glute_bridge',
+] as const
+
+const CANDIDATES_UPPER_FRESH = [
+  'dumbbell_curl',
+  'cable_curl',
+  'cable_triceps_pushdown',
+  'dumbbell_overhead_triceps_extension',
+  'dumbbell_lateral_raise',
+  'cable_lateral_raise',
+  'cable_face_pull',
+  'cable_crunch',
+  'forearm_plank',
+  'crunch',
+] as const
+
+const CANDIDATES_LOW_STRAIN = [
+  'cable_crunch',
+  'crunch',
+  'lying_leg_raise',
+  'standing_calf_raise',
+  'dumbbell_calf_raise',
+  'bodyweight_calf_raise',
+  'dumbbell_wrist_curl',
+  'forearm_plank',
+  'dumbbell_farmers_carry',
+] as const
+
+const CANDIDATES_GENTLE_TUNEUP = [
+  'dumbbell_goblet_squat',
+  'leg_extension',
+  'cable_seated_row',
+  'dumbbell_curl',
+  'dumbbell_lateral_raise',
+  'cable_crunch',
+  'forearm_plank',
+  'bodyweight_calf_raise',
+] as const
+
+const cleanProseName = (value: string): string => value.replace(/[—–-]+/g, ' ').replace(/\s+/g, ' ').trim()
+
+function buildLightRestRoutine(input: {
+  candidateIds: readonly string[]
+  lifts: readonly Exercise[]
+  equip: ReadonlySet<string>
+  hiddenIds?: ReadonlySet<string>
+  justSet: ReadonlySet<MuscleId>
+  recoveringSet: ReadonlySet<MuscleId>
+  targetLabel: string
+  reason: string
+}): RestDayAlternativeSession | null {
+  const { candidateIds, lifts, equip, hiddenIds, justSet, recoveringSet, targetLabel, reason } = input
+  const byId = new Map(lifts.map((l) => [l.id, l]))
+
+  const touchesAny = (lift: Exercise, set: ReadonlySet<MuscleId>): boolean =>
+    lift.primaryMuscles.some((m) => set.has(m)) || lift.secondaryMuscles.some((m) => set.has(m))
+
+  const orderedPool: Exercise[] = []
+  const seen = new Set<string>()
+  for (const id of candidateIds) {
+    const l = byId.get(id)
+    if (!l || seen.has(l.id) || hiddenIds?.has(l.id) || !canDo(l, equip)) continue
+    orderedPool.push(l)
+    seen.add(l.id)
+  }
+  for (const l of lifts) {
+    if (seen.has(l.id) || hiddenIds?.has(l.id) || !canDo(l, equip)) continue
+    if (l.progressionCategory === 'isolation') {
+      orderedPool.push(l)
+      seen.add(l.id)
+    }
+  }
+
+  // Strictly skip lifts touching just-worked muscles (primary or secondary), preferring non-recovering first.
+  const freshOnly = orderedPool.filter((l) => !touchesAny(l, justSet) && !touchesAny(l, recoveringSet))
+  const noJustWorked = orderedPool.filter((l) => !touchesAny(l, justSet))
+  const fallbacks = orderedPool.filter((l) => !l.primaryMuscles.some((m) => justSet.has(m)) && l.progressionCategory === 'isolation')
+  const safePool = freshOnly.length >= 3 ? freshOnly : noJustWorked.length >= 3 ? noJustWorked : fallbacks
+  if (safePool.length === 0) return null
+
+  const picked: Exercise[] = []
+  const usedPrimaries = new Set<MuscleId>()
+  for (const lift of safePool) {
+    const p = lift.primaryMuscles[0]
+    if (!p || !usedPrimaries.has(p)) {
+      picked.push(lift)
+      if (p) usedPrimaries.add(p)
+    }
+    if (picked.length === 4) break
+  }
+  for (const lift of safePool) {
+    if (picked.length >= 3) break
+    if (!picked.some((x) => x.id === lift.id)) picked.push(lift)
+  }
+
+  const slots: RoutineSlot[] = picked.map((lift, order) => ({
+    exerciseId: lift.id,
+    order,
+    targetSets: 2,
+    repMin: lift.defaultRepRange.min,
+    repMax: lift.defaultRepRange.max,
+    restSeconds: Math.min(lift.defaultRestSeconds, 75),
+  }))
+
+  const minutes = estimateMinutes(slots)
+  const word = slots.length === 1 ? 'exercise' : 'exercises'
+  return {
+    routine: {
+      id: 'adhoc_today',
+      name: 'Light rest day session',
+      isTemplate: false,
+      scheduleDays: [],
+      slots,
+    },
+    minutes,
+    summary: `${slots.length} ${word} · about ${minutes} min · zero overlap with tired muscles`,
+    reason,
+    targetLabel,
+  }
+}
+
+/**
+ * Evidence-backed caution and concrete gym alternatives when a user taps Start workout on a scheduled rest day.
+ * Cites recent sessions/lifts, lights up only recovering muscles, builds a zero-overlap light session filtered to
+ * active equipment, and tailors cardio choices to avoid high-impact leg interference (Schumann et al., 2022).
+ */
+export function buildRestDayCaution(input: {
+  fallbackRoutine: Routine | null
+  recentSets: readonly LoggedSet[]
+  workouts: readonly WorkoutTimeRow[]
+  lifts?: readonly Exercise[]
+  gym: Pick<GymProfile, 'equipmentIds'> | undefined
+  hiddenIds?: ReadonlySet<string>
+  now: Date
+  coachSex: CoachSex
+  coachStyle: CoachStyle
+  isBeginner?: boolean
+}): RestDayCautionPlan {
+  const {
+    fallbackRoutine,
+    recentSets,
+    workouts,
+    gym,
+    hiddenIds,
+    now,
+    coachSex,
+    coachStyle,
+    isBeginner = false,
+  } = input
+  const lifts = input.lifts && input.lifts.length > 0 ? input.lifts : LIFTS
+  const byId = new Map(lifts.map((l) => [l.id, l]))
+  const equip = availableEquipment(gym ? gym.equipmentIds : EQUIPMENT.map((e) => e.id))
+
+  const freshness = muscleFreshness(recentSets, lifts, now)
+  const infoByMuscle = new Map(freshness.map((f) => [f.muscle, f]))
+  const justWorked = freshness.filter((f) => f.status === 'just').map((f) => f.muscle)
+  const recoveringOnly = freshness.filter((f) => f.status === 'recovering').map((f) => f.muscle)
+  const recoveringMuscles = [...justWorked, ...recoveringOnly]
+
+  const justSet = new Set<MuscleId>(justWorked)
+  const recoveringSet = new Set<MuscleId>(recoveringOnly)
+  const recoveringLevels: Partial<Record<MuscleId, number>> = {}
+  for (const m of justWorked) recoveringLevels[m] = 0.95
+  for (const m of recoveringOnly) recoveringLevels[m] = 0.6
+
+  const nowMs = now.getTime()
+  let latestSetAt = 0
+  const liftCounts = new Map<string, number>()
+  let hadFailure = false
+  let hadLowerCompound = false
+  let recentSetsCount = 0
+
+  for (const s of recentSets) {
+    if (s.setType === 'warmup') continue
+    const at = new Date(s.completedAt).getTime()
+    const lift = byId.get(s.exerciseId)
+    if (!lift || !(nowMs - at < FRESHNESS_WINDOW_HOURS * HOUR_MS) || nowMs - at < 0) continue
+    recentSetsCount += 1
+    latestSetAt = Math.max(latestSetAt, at)
+    if (isFailureSet(s)) hadFailure = true
+    if (lift.progressionCategory === 'lower_compound') hadLowerCompound = true
+    liftCounts.set(lift.name, (liftCounts.get(lift.name) ?? 0) + 1)
+  }
+
+  let recentLiftName: string | null = null
+  let topCount = 0
+  for (const [name, count] of liftCounts.entries()) {
+    if (count > topCount) {
+      topCount = count
+      recentLiftName = name
+    }
+  }
+
+  const recentWorkout = workouts
+    .filter((w) => {
+      const at = new Date(w.completedAt).getTime()
+      return !Number.isNaN(at) && nowMs - at >= 0 && nowMs - at < FRESHNESS_WINDOW_HOURS * HOUR_MS
+    })
+    .sort((a, b) => (a.completedAt < b.completedAt ? 1 : -1))[0]
+
+  const recentSessionName = recentWorkout?.routineSnapshotName ? recentWorkout.routineSnapshotName : null
+  const fallbackRoutineName = fallbackRoutine?.name ?? 'your next session'
+  const fallbackPrimaries = fallbackRoutine
+    ? [...new Set(fallbackRoutine.slots.flatMap((s) => byId.get(s.exerciseId)?.primaryMuscles ?? []))]
+    : []
+  const overlapsJust = fallbackPrimaries.some((m) => justSet.has(m))
+  const overlapsRecovering = fallbackPrimaries.some((m) => recoveringSet.has(m))
+
+  const severity: RestDayCautionPlan['severity'] =
+    overlapsJust || justWorked.length > 0 ? 'high' : overlapsRecovering || recoveringOnly.length > 0 ? 'moderate' : 'gentle'
+
+  const headline =
+    severity === 'high'
+      ? 'Take a pause before lifting today'
+      : severity === 'moderate'
+        ? 'Your muscles are still recovering'
+        : 'Today is set as a rest day'
+
+  const when = latestSetAt > 0 ? recencyPhrase(new Date(latestSetAt), now) : 'recently'
+  const musclePhrase = recoveringMuscles.length > 0 ? lowerNames(recoveringMuscles, 3) : 'worked muscles'
+  const plural = isPluralMuscles(recoveringMuscles.slice(0, 3))
+  const cleanSession = recentSessionName ? cleanProseName(recentSessionName) : null
+  const cleanLift = recentLiftName ? cleanProseName(recentLiftName) : null
+  const cleanFallback = cleanProseName(fallbackRoutineName)
+
+  let summary: string
+  if (recoveringMuscles.length > 0) {
+    const liftBit = cleanLift ? `, including ${cleanLift}` : recentSetsCount > 0 ? ` (${recentSetsCount} working sets)` : ''
+    const sessionBit = cleanSession ? ` during ${cleanSession}` : ''
+    summary =
+      coachStyle === 'straight'
+        ? `You trained ${musclePhrase}${sessionBit} ${when}${liftBit}. ${plural ? 'Those muscles are' : 'That muscle is'} still rebuilding.`
+        : `You worked ${musclePhrase}${sessionBit} ${when}${liftBit}. Rest today lets ${plural ? 'those muscles' : 'that muscle'} finish rebuilding stronger.`
+  } else {
+    summary = 'Your schedule sets today as recovery so tendons and energy stay sharp for your next lifting day.'
+  }
+
+  let riskNote: string
+  if (severity === 'high') {
+    const hasLongWindow = hadFailure || hadLowerCompound || [...infoByMuscle.values()].some((f) => f.status !== 'fresh' && f.recoveryHours === 72)
+    if (hasLongWindow) {
+      riskNote =
+        isBeginner || coachStyle === 'explain'
+          ? 'Hitting the same tired muscles again within 24 hours drops your rep power and crowds tendon recovery, which takes 2 to 3 days to bounce back.'
+          : 'Lifting recovering muscles too soon lowers barbell force and crowds tendon recovery across a 2 to 3 day window.'
+    } else {
+      riskNote =
+        coachSex === 'male'
+          ? 'Training the same muscles back to back cuts rep quality and gives joints less time to reset.'
+          : 'Working tired muscles again so soon lowers strength output and squeezes tendon recovery before tomorrow.'
+    }
+  } else if (severity === 'moderate') {
+    riskNote = 'Those muscles are partway through recovery, so heavy sets targeting them today often feel slower and drop reps.'
+  } else {
+    riskNote = 'Light gym work on non overlapping muscles or steady cardio keeps blood flowing without cutting into tomorrow.'
+  }
+
+  const upperTired = recoveringMuscles.some((m) => UPPER_GROUP.has(m))
+  const lowerTired = recoveringMuscles.some((m) => LOWER_GROUP.has(m))
+  const legsImpacted = recoveringMuscles.some((m) => LEGS_FOR_CARDIO.has(m))
+
+  let lightSession: RestDayAlternativeSession | null
+  if (upperTired && !lowerTired) {
+    lightSession = buildLightRestRoutine({
+      candidateIds: CANDIDATES_LOWER_FRESH,
+      lifts,
+      equip,
+      hiddenIds,
+      justSet,
+      recoveringSet,
+      targetLabel: 'Fresh legs, calves, and core',
+      reason: 'Keeps chest, shoulders, back, and arms completely untouched while legs and core stay active.',
+    })
+  } else if (lowerTired && !upperTired) {
+    lightSession = buildLightRestRoutine({
+      candidateIds: CANDIDATES_UPPER_FRESH,
+      lifts,
+      equip,
+      hiddenIds,
+      justSet,
+      recoveringSet,
+      targetLabel: 'Light arms, shoulders, and core',
+      reason: 'Skips squats, hinges, and heavy spine loading so tired lower muscles recharge cleanly.',
+    })
+  } else if (upperTired && lowerTired) {
+    lightSession = buildLightRestRoutine({
+      candidateIds: CANDIDATES_LOW_STRAIN,
+      lifts,
+      equip,
+      hiddenIds,
+      justSet,
+      recoveringSet,
+      targetLabel: 'Low strain core, calves, and grip',
+      reason: 'Focuses strictly on calves, core, and grip work so your main tired movers stay rested.',
+    })
+  } else {
+    lightSession = buildLightRestRoutine({
+      candidateIds: CANDIDATES_GENTLE_TUNEUP,
+      lifts,
+      equip,
+      hiddenIds,
+      justSet,
+      recoveringSet,
+      targetLabel: 'Light full body tune up',
+      reason: 'Short two set tune up at easy effort so you leave energized for your next session.',
+    })
+  }
+
+  const cardioOptions: RestDayCardioOption[] = legsImpacted
+    ? [
+        {
+          id: 'walk',
+          title: 'Incline treadmill walk',
+          duration: '20 to 30 min',
+          detail: 'Easy conversational pace loosens stiff hips with zero pounding.',
+        },
+        {
+          id: 'bike',
+          title: 'Stationary bike spin',
+          duration: '20 to 30 min',
+          detail: 'Light resistance cycling boosts leg blood flow without joint impact.',
+        },
+        {
+          id: 'mobility',
+          title: 'Light mobility flow',
+          duration: '10 to 15 min',
+          detail: 'Gentle hip, knee, and spine motion to reduce stiffness before bed.',
+        },
+      ]
+    : [
+        {
+          id: 'walk',
+          title: 'Incline treadmill walk',
+          duration: '20 to 30 min',
+          detail: 'Steady walk raises heart rate while upper muscles stay relaxed.',
+        },
+        {
+          id: 'bike',
+          title: 'Stationary bike spin',
+          duration: '20 to 30 min',
+          detail: 'Comfortable steady cardio that supports fitness cleanly between lift days.',
+        },
+        {
+          id: 'stairs',
+          title: 'Steady stair climber',
+          duration: '15 to 20 min',
+          detail: 'Even lower body cardio while your legs are fresh and upper body rests.',
+        },
+      ]
+
+  const cardioNote = legsImpacted
+    ? 'Because your legs worked recently, choose walking or cycling and skip running or sprints today.'
+    : 'Steady cardio on a separate rest day protects muscle size and strength while boosting recovery.'
+
+  return {
+    severity,
+    headline,
+    summary,
+    riskNote,
+    recentSessionName,
+    recentLiftName,
+    recoveringMuscles,
+    recoveringLevels,
+    lightSession,
+    cardioOptions,
+    cardioNote,
+    fallbackRoutineName,
+    anywayNote: `Moved your gym day? Start ${cleanFallback} anyway.`,
+  }
+}
+
+const FOCUS_PRIMARY_CHECK: Record<'full' | 'upper' | 'lower' | 'push' | 'pull', readonly MuscleId[]> = {
+  full: ['quads', 'chest', 'lats', 'hamstrings', 'shoulders', 'upper_back', 'glutes'],
+  upper: ['chest', 'lats', 'shoulders', 'upper_back', 'triceps', 'biceps'],
+  lower: ['quads', 'hamstrings', 'glutes', 'calves', 'lower_back'],
+  push: ['chest', 'shoulders', 'triceps'],
+  pull: ['lats', 'upper_back', 'biceps', 'forearms', 'lower_back'],
+}
+
+/**
+ * Flags when a manually selected focus in Build Today overlaps muscles still inside their 48 to 72 h recovery window.
+ */
+export function buildFocusOverlapCaution(input: {
+  focus: 'full' | 'upper' | 'lower' | 'push' | 'pull'
+  recentSets: readonly LoggedSet[]
+  lifts?: readonly Exercise[]
+  now: Date
+}): { muscles: MuscleId[]; text: string } | null {
+  const { focus, recentSets, now } = input
+  if (recentSets.length === 0) return null
+  const lifts = input.lifts && input.lifts.length > 0 ? input.lifts : LIFTS
+  const targets = new Set(FOCUS_PRIMARY_CHECK[focus])
+  const overlapping = muscleFreshness(recentSets, lifts, now)
+    .filter((f) => (f.status === 'just' || f.status === 'recovering') && targets.has(f.muscle))
+    .map((f) => f.muscle)
+
+  if (overlapping.length === 0) return null
+  const slice = overlapping.slice(0, 3)
+  const names = lowerNames(slice, 3)
+  const plural = isPluralMuscles(slice)
+  return {
+    muscles: overlapping,
+    text: `Caution: ${names} ${plural ? 'are' : 'is'} still rebuilding from recent sets. Switch to Fresh muscles to avoid overlap.`,
   }
 }
