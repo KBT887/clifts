@@ -5,8 +5,14 @@ import type { MuscleId } from '../data/muscles'
 import { TEMPLATES, type TemplateSlot, type WeeklyTemplate } from '../data/templates'
 import type { Exercise, PlanDay, RoutineSlot } from '../db/schema'
 import { hasActiveTuning, normalizeTuning, type ScheduleTuning } from './tuning'
+import {
+  buildFineTunedRoutine,
+  type ExistingRoutineInput,
+  type FineTuneSummary,
+} from './splitFineTune'
 
 export { hasActiveTuning, normalizeTuning, type ScheduleTuning }
+export type { ExistingRoutineInput, FineTuneSummary }
 
 export const GOALS = [
   { id: 'balanced', name: 'Balanced strength and size' },
@@ -43,6 +49,8 @@ export interface MatchInput {
   tuning?: ScheduleTuning
   /** Optional lift ids the user hid; skipped whenever a non-hidden doable alternative exists. */
   hiddenIds?: ReadonlySet<string>
+  /** Optional existing gym routine to keep and fine-tune while honoring the user's exact weekdays. */
+  existingRoutine?: ExistingRoutineInput
 }
 
 /** A lift the template wanted that this gym cannot do. `gotId` is null when the slot was dropped. */
@@ -57,6 +65,7 @@ export interface PlanAdvice {
   why: string
   sessionMinutes: string
   notes: readonly string[]
+  fineTune?: FineTuneSummary
 }
 
 export interface MatchedPlan {
@@ -458,6 +467,16 @@ function hasLift(slots: readonly RoutineSlot[], id: string): boolean {
 
 /** Pure and deterministic: the same input always gives the same plan, and no slot needs equipment the gym lacks. */
 export function matchRoutine(input: MatchInput): MatchedPlan {
+  if (input.existingRoutine) {
+    return buildFineTunedRoutine({
+      days: input.days,
+      goal: input.goal,
+      equipment: input.equipment,
+      tuning: input.tuning,
+      hiddenIds: input.hiddenIds,
+      existingRoutine: input.existingRoutine,
+    })
+  }
   const tuning = input.tuning
   const tuned = hasActiveTuning(tuning)
   const resolved =
