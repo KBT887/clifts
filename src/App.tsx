@@ -41,6 +41,15 @@ const PostWorkout = lazy(() => import('./components/PostWorkout'))
 const DailyCoachCheckin = lazy(() => import('./screens/daily/DailyCoachCheckin').then((m) => ({ default: m.DailyCoachCheckin })))
 const PullToRefresh = lazy(() => import('./components/UpdateBanner').then((m) => ({ default: m.PullToRefresh })))
 
+const BLANK = <div className="h-[var(--app-h)] bg-canvas" aria-busy="true" />
+const isAppLockOn = () => {
+  try {
+    return (localStorage.getItem('clifts.appLock') || '').includes('"scope":"app"')
+  } catch {
+    return false
+  }
+}
+
 const legalFromHash = (): LegalSlug | null => {
   const m = location.hash.match(/^#\/(terms|privacy|medical)$/)
   return m ? (m[1] as LegalSlug) : null
@@ -73,6 +82,7 @@ export default function App() {
   })
   const [firstOpen, setFirstOpen] = useState(false)
   const [dailyCheckin, setDailyCheckin] = useState<{ open: boolean; date: Date; launchIntro: boolean } | null>(null)
+  const [appLocked, setAppLocked] = useState(isAppLockOn)
   const pending = useRef<(() => void) | null>(null)
   const hashNavigated = useRef(false)
   const mainRef = useRef<HTMLElement>(null)
@@ -175,7 +185,7 @@ export default function App() {
         return
       }
       const activeLogged = active ? active.draftSets.filter((d) => d.completed).length : 0
-      openDailyCheckinIfDue(s, rs.length > 0, activeLogged, hasDeepLink, false, true)
+      openDailyCheckinIfDue(s, rs.length > 0, activeLogged, hasDeepLink || isAppLockOn(), false, true)
     })
     const onHash = () => {
       hashNavigated.current = true
@@ -194,6 +204,10 @@ export default function App() {
     }
   }, [])
 
+  const hasOverlay = Boolean(
+    appLocked || liveOpen || panel || legal !== null || settingsOpen || gateOpen || afterFinish || dailyCheckin?.open,
+  )
+
   // Greet again when an open PWA is resumed in a new local time-of-day window (e.g. morning -> evening or next day).
   useEffect(() => {
     if (!loaded) return
@@ -203,13 +217,13 @@ export default function App() {
         settings,
         (routines?.length ?? 0) > 0,
         activeLoggedCount,
-        Boolean(panel || legal || liveOpen || settingsOpen || gateOpen || afterFinish || dailyCheckin?.open || tab !== 'workout'),
+        hasOverlay || tab !== 'workout',
         firstOpen,
       )
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [loaded, settings, routines, firstOpen, activeLoggedCount, panel, legal, liveOpen, settingsOpen, gateOpen, afterFinish, dailyCheckin?.open, tab])
+  }, [loaded, settings, routines, firstOpen, activeLoggedCount, hasOverlay, tab])
 
   const closeDailyCheckin = () => {
     if (dailyCheckin) writeLastCoachGreetingSlot(localGreetingSlot(dailyCheckin.date))
@@ -297,17 +311,21 @@ export default function App() {
     setLegal(null)
   }
 
-  const pullRefreshDisabled = Boolean(
-    liveOpen || panel || legal !== null || settingsOpen || gateOpen || afterFinish || dailyCheckin?.open,
-  )
-
   // Hold the canvas blank until stored settings load so Today never flashes ahead of the first-open intro.
-  if (!loaded) return <div className="h-[var(--app-h)] bg-canvas" aria-busy="true" />
+  if (!loaded) return BLANK
+
+  if (appLocked) {
+    return (
+      <Suspense fallback={BLANK}>
+        <PullToRefresh locked scrollRef={mainRef} shellRef={shellRef} disabled onAppLockChange={setAppLocked} />
+      </Suspense>
+    )
+  }
 
   return (
     <div className="relative mx-auto h-[var(--app-h)] max-w-[520px] overflow-hidden">
       <Suspense fallback={null}>
-        <PullToRefresh scrollRef={mainRef} shellRef={shellRef} disabled={pullRefreshDisabled} />
+        <PullToRefresh scrollRef={mainRef} shellRef={shellRef} disabled={hasOverlay} tab={tab} onAppLockChange={setAppLocked} />
       </Suspense>
       <div ref={shellRef} className="ptr-shell flex h-full flex-col">
         <main ref={mainRef} className="flex-1 overflow-y-auto overscroll-contain pt-[env(safe-area-inset-top)]">

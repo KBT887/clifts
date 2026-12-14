@@ -31,6 +31,7 @@ import { LegalLinks } from './Legal'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
 import { Toggle } from './Toggle'
+import { AppLockSettingsCard, PhotoLockGuard } from './UpdateBanner'
 
 const ImportSheet = lazy(() => import('../screens/import/ImportSheet').then((m) => ({ default: m.ImportSheet })))
 const StarSheet = lazy(() => import('./PostWorkout').then((m) => ({ default: m.StarSheet })))
@@ -111,8 +112,8 @@ export function SettingsSheet({
     }
   }
 
-  const exportBackup = () =>
-    run(async () => {
+  const doExportBackup = () =>
+    void run(async () => {
       const { file, photoCount: n, exportedAt } = await buildBackupFile(syncPref.includePhotos)
       if ((await deliverBackupFile(file)) === 'cancelled') return
       onChange({ lastBackupAt: exportedAt })
@@ -140,7 +141,7 @@ export function SettingsSheet({
     })
   }
 
-  const runSyncWrite = (fn: () => ReturnType<typeof linkSyncFile>) => {
+  const doSyncWrite = (fn: () => ReturnType<typeof linkSyncFile>) => {
     setSyncBusy(true)
     setSyncStatus(null)
     void fn()
@@ -258,95 +259,115 @@ export function SettingsSheet({
           </div>
         </Section>
 
-        <Section title="Your data">
-          <p className={MUTED}>Everything stays on this device. ZIP backups include your log and compressed progress photos.</p>
-          <div className={ROW}>
-            <span id="settings-backup-photos-label" className="t-strong">
-              Include progress photos{photoCount > 0 ? ` (${photoCount})` : ''}
-            </span>
-            <Toggle
-              id="settings-backup-photos-label"
-              checked={syncPref.includePhotos}
-              onChange={() => patchSyncPref({ includePhotos: !syncPref.includePhotos })}
-            />
-          </div>
-          <div className="mt-2 flex flex-col gap-2">
-            <Button variant={SEC} onClick={() => void exportBackup()}>
-              {syncPref.includePhotos ? 'Export backup (ZIP)' : 'Export backup (JSON)'}
-            </Button>
-            <Button variant={SEC} onClick={() => requireLegal(() => fileRef.current?.click())}>
-              Import backup
-            </Button>
-            <input ref={fileRef} type="file" accept=".zip,application/zip,.json,application/json" hidden data-testid="import-file" onChange={(e) => onFile(e.target.files?.[0])} />
-            <Button variant={SEC} onClick={() => requireLegal(() => setCsvOpen(true))}>
-              Import Strong or Hevy CSV
-            </Button>
-            <Button variant={SEC} onClick={() => void exportSets()}>
-              Export CSV
-            </Button>
-          </div>
-          {message && (
-            <p role="status" className="mt-3 t-body">
-              {message}
-            </p>
-          )}
+        <Section title="Privacy lock">
+          <AppLockSettingsCard onLocked={onClose} />
+        </Section>
 
-          <div className="satin-card mt-4 rounded-2xl border border-line bg-surface p-3.5" data-testid="backup-sync-card">
-            <div className="flex items-baseline justify-between gap-2">
-              <h4 className="t-strong">iCloud / Drive sync</h4>
-              <span className="t-small text-muted">{linkedFile ? (syncPref.autoSync ? 'Auto' : 'Linked') : fsSyncSupported ? 'Optional' : 'Share'}</span>
-            </div>
-            {fsSyncSupported ? (
-              linkedFile ? (
-                <>
-                  <p className={MUTED}>
-                    <strong className="text-ink">{linkedFile.fileName}</strong>
-                    {syncPref.lastSyncAt && ` · ${shortSyncDate(syncPref.lastSyncAt)}`}
-                    {linkedFile.permission !== 'granted' && ' · Tap Sync now'}
-                  </p>
-                  <div className={ROW}>
-                    <span id="settings-auto-sync-label" className="t-small font-semibold">Sync after workout</span>
-                    <Toggle id="settings-auto-sync-label" checked={syncPref.autoSync} onChange={() => patchSyncPref({ autoSync: !syncPref.autoSync })} />
-                  </div>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <Button variant={SEC} disabled={syncBusy} onClick={() => runSyncWrite(() => syncNowToLinkedFile({ includePhotos: syncPref.includePhotos, requestPermission: true }))}>
-                      Sync now
-                    </Button>
-                    <Button variant={SEC} disabled={syncBusy} onClick={onInspectPull}>
-                      Restore file
-                    </Button>
-                  </div>
-                  {pendingPull && (
-                    <div className="mt-3 rounded-xl border border-line-strong bg-canvas p-3">
-                      <p className="t-small">
-                        Restore {pendingPull.fileName}? {pendingPull.meta.sessionsCount} workouts{pendingPull.meta.photoCount ? `, ${pendingPull.meta.photoCount} photos` : ''}
-                        {pendingPull.meta.exportedAt ? ` · ${shortSyncDate(pendingPull.meta.exportedAt)}` : ''}.
-                      </p>
-                      <div className="mt-2 grid grid-cols-2 gap-2">
-                        <Button variant={SEC} onClick={() => onFile(pendingPull.file)}>Restore</Button>
-                        <Button variant="quiet" onClick={() => setPendingPull(null)}>Cancel</Button>
-                      </div>
-                    </div>
-                  )}
-                  <button type="button" onClick={onUnlink} className="press hover-dim mt-2 min-h-12 t-small text-muted underline">Unlink folder</button>
-                </>
-              ) : (
-                <>
-                  <p className={MUTED}>Link a file in iCloud Drive, Google Drive, or OneDrive to auto-sync after workouts.</p>
-                  <Button variant={SEC} className="mt-3" disabled={syncBusy} onClick={() => runSyncWrite(() => linkSyncFile({ includePhotos: syncPref.includePhotos }))}>
-                    Link iCloud / Drive folder
-                  </Button>
-                </>
-              )
-            ) : (
+        <Section title="Your data">
+          <PhotoLockGuard open={open}>
+            {(guardPhotos, photoLockPrompt) => (
               <>
-                <p className={MUTED}>Save a ZIP straight to iCloud Drive, Files, or Google Drive.</p>
-                <Segmented label="Backup reminder" value={syncPref.reminder} options={REMINDER_OPTIONS} onChange={(reminder) => patchSyncPref({ reminder })} className="mt-3" />
-                <Button variant={SEC} className="mt-3" onClick={() => void exportBackup()}>Save to iCloud / Drive</Button>
+                <p className={MUTED}>Everything stays on this device. ZIP backups include your log and compressed progress photos.</p>
+                {photoLockPrompt}
+                <div className={ROW}>
+                  <span id="settings-backup-photos-label" className="t-strong">
+                    Include progress photos{photoCount > 0 ? ` (${photoCount})` : ''}
+                  </span>
+                  <Toggle
+                    id="settings-backup-photos-label"
+                    checked={syncPref.includePhotos}
+                    onChange={() => patchSyncPref({ includePhotos: !syncPref.includePhotos })}
+                  />
+                </div>
+                <div className="mt-2 flex flex-col gap-2">
+                  <Button variant={SEC} onClick={() => guardPhotos(syncPref.includePhotos, doExportBackup)}>
+                    {syncPref.includePhotos ? 'Export backup (ZIP)' : 'Export backup (JSON)'}
+                  </Button>
+                  <Button variant={SEC} onClick={() => requireLegal(() => fileRef.current?.click())}>
+                    Import backup
+                  </Button>
+                  <input ref={fileRef} type="file" accept=".zip,application/zip,.json,application/json" hidden data-testid="import-file" onChange={(e) => onFile(e.target.files?.[0])} />
+                  <Button variant={SEC} onClick={() => requireLegal(() => setCsvOpen(true))}>
+                    Import Strong or Hevy CSV
+                  </Button>
+                  <Button variant={SEC} onClick={() => void exportSets()}>
+                    Export CSV
+                  </Button>
+                </div>
+                {message && (
+                  <p role="status" className="mt-3 t-body">
+                    {message}
+                  </p>
+                )}
+
+                <div className="satin-card mt-4 rounded-2xl border border-line bg-surface p-3.5" data-testid="backup-sync-card">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h4 className="t-strong">iCloud / Drive sync</h4>
+                    <span className="t-small text-muted">{linkedFile ? (syncPref.autoSync ? 'Auto' : 'Linked') : fsSyncSupported ? 'Optional' : 'Share'}</span>
+                  </div>
+                  {fsSyncSupported ? (
+                    linkedFile ? (
+                      <>
+                        <p className={MUTED}>
+                          <strong className="text-ink">{linkedFile.fileName}</strong>
+                          {syncPref.lastSyncAt && ` · ${shortSyncDate(syncPref.lastSyncAt)}`}
+                          {linkedFile.permission !== 'granted' && ' · Tap Sync now'}
+                        </p>
+                        <div className={ROW}>
+                          <span id="settings-auto-sync-label" className="t-small font-semibold">Sync after workout</span>
+                          <Toggle id="settings-auto-sync-label" checked={syncPref.autoSync} onChange={() => patchSyncPref({ autoSync: !syncPref.autoSync })} />
+                        </div>
+                        <div className="mt-2 grid grid-cols-2 gap-2">
+                          <Button
+                            variant={SEC}
+                            disabled={syncBusy}
+                            onClick={() => guardPhotos(syncPref.includePhotos, () => doSyncWrite(() => syncNowToLinkedFile({ includePhotos: syncPref.includePhotos, requestPermission: true })))}
+                          >
+                            Sync now
+                          </Button>
+                          <Button variant={SEC} disabled={syncBusy} onClick={onInspectPull}>
+                            Restore file
+                          </Button>
+                        </div>
+                        {pendingPull && (
+                          <div className="mt-3 rounded-xl border border-line-strong bg-canvas p-3">
+                            <p className="t-small">
+                              Restore {pendingPull.fileName}? {pendingPull.meta.sessionsCount} workouts{pendingPull.meta.photoCount ? `, ${pendingPull.meta.photoCount} photos` : ''}
+                              {pendingPull.meta.exportedAt ? ` · ${shortSyncDate(pendingPull.meta.exportedAt)}` : ''}.
+                            </p>
+                            <div className="mt-2 grid grid-cols-2 gap-2">
+                              <Button variant={SEC} onClick={() => onFile(pendingPull.file)}>Restore</Button>
+                              <Button variant="quiet" onClick={() => setPendingPull(null)}>Cancel</Button>
+                            </div>
+                          </div>
+                        )}
+                        <button type="button" onClick={onUnlink} className="press hover-dim mt-2 min-h-12 t-small text-muted underline">Unlink folder</button>
+                      </>
+                    ) : (
+                      <>
+                        <p className={MUTED}>Link a file in iCloud Drive, Google Drive, or OneDrive to auto-sync after workouts.</p>
+                        <Button
+                          variant={SEC}
+                          className="mt-3"
+                          disabled={syncBusy}
+                          onClick={() => guardPhotos(syncPref.includePhotos, () => doSyncWrite(() => linkSyncFile({ includePhotos: syncPref.includePhotos })))}
+                        >
+                          Link iCloud / Drive folder
+                        </Button>
+                      </>
+                    )
+                  ) : (
+                    <>
+                      <p className={MUTED}>Save a ZIP straight to iCloud Drive, Files, or Google Drive.</p>
+                      <Segmented label="Backup reminder" value={syncPref.reminder} options={REMINDER_OPTIONS} onChange={(reminder) => patchSyncPref({ reminder })} className="mt-3" />
+                      <Button variant={SEC} className="mt-3" onClick={() => guardPhotos(syncPref.includePhotos, doExportBackup)}>Save to iCloud / Drive</Button>
+                    </>
+                  )}
+                  {syncStatus && <p role="status" className="mt-2 t-small text-muted">{syncStatus}</p>}
+                </div>
               </>
             )}
-            {syncStatus && <p role="status" className="mt-2 t-small text-muted">{syncStatus}</p>}
-          </div>
+          </PhotoLockGuard>
 
           {!deleting ? (
             <Button variant={SEC} className="mt-4" onClick={() => setDeleting(true)}>
