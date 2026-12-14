@@ -78,6 +78,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         body: [
           'Your settings, gym profiles, routines, logged sets, body weight, height, measurements and progress photos are stored in your browser on this device (IndexedDB). Nothing in it is sent to a server.',
           'Progress photos stay on this device unless you choose to include them in a full ZIP backup or synced folder you save yourself.',
+          "If you turn on App Lock, biometric checks run on-device through your operating system. C' Lifts stores only a local passkey ID or salted passcode hash on this device and never reads or transmits biometric data.",
           'Your first name is optional. If you add one, it stays on this device and is used only to greet you.',
           "The app keeps a short local record of the notes it showed you and what you did next, so it can stay quiet when you ignore them. It is never sent anywhere, and no location, Wi-Fi or device identifier is read.", 
           "The app files are cached on your device so C' Lifts works offline.",
