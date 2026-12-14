@@ -92,3 +92,106 @@ export async function runDailyStorageCheck(nowMs: number = Date.now()): Promise<
 export function formatMb(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / (1024 * 1024)))} MB`
 }
+
+// --- Native shell detection & haptics (co-located in existing lazy storageHealth chunk: 0 extra precache entries, 0 kB entry JS) ---
+
+export type NativePlatform = 'ios' | 'android' | 'web'
+export type HapticImpactStyle = 'light' | 'medium' | 'heavy'
+export type HapticNotificationType = 'success' | 'warning' | 'error'
+
+export interface HapticsDriver {
+  selection: () => void | Promise<void>
+  impact: (style: HapticImpactStyle) => void | Promise<void>
+  notification: (type: HapticNotificationType) => void | Promise<void>
+}
+
+interface HostWithCapacitor {
+  Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string }
+}
+
+let testPlatformOverride: NativePlatform | null = null
+let shellInitPromise: Promise<void> | null = null
+
+export function setNativePlatformForTests(platform: NativePlatform | null): void {
+  testPlatformOverride = platform
+  shellInitPromise = null
+}
+
+/** True when running inside the Capacitor iOS or Android native shell. */
+export function isNativeApp(host: unknown = typeof globalThis !== 'undefined' ? globalThis : undefined): boolean {
+  if (testPlatformOverride !== null) return testPlatformOverride !== 'web'
+  const cap = (host as HostWithCapacitor | undefined)?.Capacitor
+  try {
+    return cap?.isNativePlatform?.() === true
+  } catch {
+    return false
+  }
+}
+
+/** Returns 'ios', 'android', or 'web'. */
+export function getNativePlatform(host: unknown = typeof globalThis !== 'undefined' ? globalThis : undefined): NativePlatform {
+  if (testPlatformOverride !== null) return testPlatformOverride
+  if (!isNativeApp(host)) return 'web'
+  const raw = (host as HostWithCapacitor | undefined)?.Capacitor?.getPlatform?.()
+  return raw === 'ios' || raw === 'android' ? raw : 'web'
+}
+
+/** Idempotent native runtime initializer called lazily from src/db/boot.ts. */
+export function initNativeShell(): Promise<void> {
+  if (!isNativeApp()) return Promise.resolve()
+  if (shellInitPromise) return shellInitPromise
+  const platform = getNativePlatform()
+  if (platform === 'web') return Promise.resolve()
+  shellInitPromise = (async () => {
+    if (typeof document !== 'undefined') document.documentElement.dataset.native = platform
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('appinstalled'))
+    if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) {
+      const { loadAndBootstrapCapacitor } = await import('./native/plugins')
+      await loadAndBootstrapCapacitor(platform)
+    }
+  })().catch(() => {
+    shellInitPromise = null
+  })
+  return shellInitPromise
+}
+
+const IMPACT_MS: Record<HapticImpactStyle, number> = { light: 10, medium: 16, heavy: 24 }
+const NOTIFY_MS: Record<HapticNotificationType, number[]> = {
+  success: [200, 100, 200],
+  warning: [120, 80, 120],
+  error: [60, 40, 60, 40, 60],
+}
+
+function webVibrate(pattern: number | number[]): void {
+  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return
+  try {
+    navigator.vibrate(pattern)
+  } catch {
+    // Unsupported or blocked by browser gesture policy.
+  }
+}
+
+const webHapticsDriver: HapticsDriver = {
+  selection: () => webVibrate(10),
+  impact: (style) => webVibrate(IMPACT_MS[style]),
+  notification: (type) => webVibrate(NOTIFY_MS[type]),
+}
+
+let customHaptics: HapticsDriver | null = null
+export const setHapticsDriver = (driver: HapticsDriver | null): void => {
+  customHaptics = driver
+}
+export const getHapticsDriver = (): HapticsDriver => customHaptics ?? webHapticsDriver
+
+function fireHaptic(fn: () => void | Promise<void>): void {
+  try {
+    const out = fn()
+    if (out && typeof (out as Promise<void>).catch === 'function') void (out as Promise<void>).catch(() => {})
+  } catch {
+    // Never interrupt gestures or workouts on haptic errors.
+  }
+}
+
+export const hapticSelection = (): void => fireHaptic(() => getHapticsDriver().selection())
+export const hapticImpact = (style: HapticImpactStyle = 'medium'): void => fireHaptic(() => getHapticsDriver().impact(style))
+export const hapticNotification = (type: HapticNotificationType = 'success'): void => fireHaptic(() => getHapticsDriver().notification(type))

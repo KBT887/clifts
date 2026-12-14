@@ -55,6 +55,7 @@ import { supersetLabels } from '../lib/supersets'
 import { formatSeconds, isTimedLift } from '../lib/timed'
 import { makeStoredWeight } from '../lib/units'
 import { dayIndex } from '../lib/week'
+import { hapticImpact, hapticNotification } from '../lib/haptics'
 import { primeRestAudio } from '../lib/restTimer'
 import { DemoFrame } from './library/DemoFrame'
 import { LiftDetailsSheet } from './library/LiftDetailsSheet'
@@ -426,19 +427,27 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     void runMutation(() => setDraftSetEffort(setId, repsLeft))
   }
 
-  const handleLogActiveSet = () => {
-    if (!activeSet || busy) return
+  const handleLogSetById = (setId: string) => {
+    if (busy) return
+    const target = draftSets.find((s) => s.id === setId)
+    if (!target || target.completed) return
     primeRestAudio()
-    if (activeSet.weight === null) {
+    if (target.weight === null) {
       setWeightError('Enter a working weight above before logging.')
       return
     }
     setWeightError(null)
+    hapticImpact('medium')
     if (allCompletedCount === draftSets.length - 1) {
       setFinishHold(true)
       setTimeout(() => setFinishHold(false), 800)
     }
-    void runMutation(() => logDraftSet(activeSet.id))
+    void runMutation(() => logDraftSet(target.id))
+  }
+
+  const handleLogActiveSet = () => {
+    if (!activeSet) return
+    handleLogSetById(activeSet.id)
   }
 
   const handleAdjustRest = (deltaSeconds: number) => {
@@ -474,6 +483,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     if (busy) return
     void runMutation(async () => {
       await finishActiveSession(notes)
+      hapticNotification('success')
       setNotes('')
       setConfirmDiscard(false)
       setManageOpen(false)
@@ -951,6 +961,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                   busy={busy}
                   weightError={weightError}
                   onUpdateSet={handleUpdateSet}
+                  onCompleteSet={handleLogSetById}
                   onAddSet={() => void runMutation(() => addDraftSet(currentSlot.slotIndex))}
                 />
 

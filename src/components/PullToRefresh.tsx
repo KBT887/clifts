@@ -9,6 +9,7 @@ import {
   pullProgress,
   type PullRefreshPhase,
 } from '../lib/pullToRefresh'
+import { hapticSelection } from '../lib/haptics'
 import { refreshAppWithSwCheck } from '../lib/swUpdate'
 
 export interface PullToRefreshProps {
@@ -202,13 +203,7 @@ export function PullToRefresh({ scrollRef, shellRef, disabled = false }: PullToR
         const nextPhase: PullRefreshPhase = nextArmed ? 'armed' : 'pulling'
         phaseRef.current = nextPhase
         setPhase(nextPhase)
-        if (nextArmed && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-          try {
-            navigator.vibrate(10)
-          } catch {
-            // Ignore blocked vibration.
-          }
-        }
+        if (nextArmed) hapticSelection()
       }
 
       applyVisuals(damped, g.armed ? 'armed' : 'pulling')

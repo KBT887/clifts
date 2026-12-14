@@ -11,43 +11,62 @@ import {
   edgeProgress,
   shouldCommitEdgeSwipe,
 } from '../lib/edgeSwipe'
+import { hapticSelection } from '../lib/haptics'
+import {
+  SHEET_DRAG_DEADZONE_PX,
+  canStartSheetDrag,
+  classifySheetDrag,
+  sheetDismissThreshold,
+  sheetDragOffset,
+  shouldCommitSheetDismiss,
+} from '../lib/sheetDrag'
 
 // Tracks open modal sheets in top-layer stacking order so only the topmost sheet responds to a left-edge swipe.
 const openSheetStack: HTMLDialogElement[] = []
 
 const BLOCKED_EDGE_TARGETS = 'input[type="range"], [data-no-edge-swipe]'
+const BLOCKED_VDRAG_TARGETS = 'input, textarea, select, [contenteditable="true"], [data-no-sheet-drag]'
+const GRAB_HANDLE_SELECTOR = '[data-testid="sheet-grab-handle"], .sheet-head'
 
-interface ActiveSwipe {
-  active: boolean
-  engaged: boolean
+interface SheetGesture {
+  edge: boolean
+  vdrag: boolean
+  engaged: 'none' | 'edge' | 'vdrag'
   kind: 'touch' | 'mouse'
   touchId: number
+  fromHandle: boolean
   startX: number
   startY: number
   lastX: number
+  lastY: number
   lastTime: number
-  velocityX: number
+  velocity: number
   distance: number
   armed: boolean
   stepMode: boolean
-  threshold: number
+  edgeThreshold: number
+  vdragThreshold: number
   indicatorY: number
 }
 
-const IDLE_SWIPE: ActiveSwipe = {
-  active: false,
-  engaged: false,
+const IDLE_GESTURE: SheetGesture = {
+  edge: false,
+  vdrag: false,
+  engaged: 'none',
   kind: 'touch',
   touchId: -1,
+  fromHandle: false,
   startX: 0,
   startY: 0,
   lastX: 0,
+  lastY: 0,
   lastTime: 0,
-  velocityX: 0,
+  velocity: 0,
   distance: 0,
   armed: false,
   stepMode: false,
-  threshold: 100,
+  edgeThreshold: 100,
+  vdragThreshold: 112,
   indicatorY: 420,
 }
 
@@ -89,6 +108,7 @@ export function Sheet({
   const ref = useRef<HTMLDialogElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const pillRef = useRef<HTMLDivElement>(null)
+  const grabBarRef = useRef<HTMLSpanElement>(null)
   const titleId = useId()
 
   const callbacksRef = useRef({ onClose, onBack, swipeBack, full })
@@ -133,7 +153,7 @@ export function Sheet({
     const dialog = ref.current
     if (!dialog) return
 
-    let swipe: ActiveSwipe = { ...IDLE_SWIPE }
+    let g: SheetGesture = { ...IDLE_GESTURE }
     let settleTimer = 0
     let committing = false
 
@@ -172,180 +192,196 @@ export function Sheet({
       else pill.removeAttribute('data-armed')
     }
 
-    const resetVisuals = () => {
-      clearTimer()
-      dialog.style.transition = ''
-      dialog.style.transform = ''
-      dialog.style.opacity = ''
-      if (bodyRef.current) {
-        bodyRef.current.style.transition = ''
-        bodyRef.current.style.transform = ''
-      }
-      hidePill(false)
+    const updateGrabBar = (armed: boolean, active: boolean) => {
+      const bar = grabBarRef.current
+      if (!bar) return
+      bar.style.transform = active ? (armed ? 'scaleX(1.25)' : 'scaleX(1.08)') : ''
+      bar.style.background = active ? (armed ? 'var(--emerald-dot)' : 'var(--text-ink)') : ''
+      if (active && armed) bar.setAttribute('data-armed', 'true')
+      else bar.removeAttribute('data-armed')
     }
 
-    const isBlockedTarget = (target: EventTarget | null) =>
-      target instanceof Element && Boolean(target.closest(BLOCKED_EDGE_TARGETS))
+    const resetVisuals = () => {
+      clearTimer()
+      dialog.style.transition = dialog.style.transform = dialog.style.opacity = ''
+      if (bodyRef.current) bodyRef.current.style.transition = bodyRef.current.style.transform = ''
+      hidePill(false)
+      updateGrabBar(false, false)
+    }
+
+    const commitClose = (targetTransform: string) => {
+      committing = true
+      if (isReducedMotion()) {
+        resetVisuals()
+        committing = false
+        callbacksRef.current.onClose()
+        return
+      }
+      dialog.style.transition = 'transform 185ms cubic-bezier(0.23, 1, 0.32, 1), opacity 165ms ease-out'
+      dialog.style.transform = targetTransform
+      dialog.style.opacity = '0'
+      settleTimer = window.setTimeout(() => {
+        committing = false
+        callbacksRef.current.onClose()
+      }, 180)
+    }
 
     const tryStart = (clientX: number, clientY: number, target: EventTarget | null, kind: 'touch' | 'mouse', touchId: number): boolean => {
-      if (committing || swipe.active) return false
-      if (isBlockedTarget(target)) return false
+      if (committing || g.edge || g.vdrag) return false
       const { swipeBack: enabled, onBack: backFn, full: isFull } = callbacksRef.current
       const isTopmost = openSheetStack[openSheetStack.length - 1] === dialog
       const rect = dialog.getBoundingClientRect()
-      if (
-        !canStartEdgeSwipe({
-          clientX,
-          sheetLeft: rect.left,
-          full: isFull,
-          disabled: !enabled,
-          isTopmost,
-        })
-      ) {
-        return false
-      }
+      const el = target instanceof Element ? target : null
+
+      const edge =
+        !el?.closest(BLOCKED_EDGE_TARGETS) &&
+        canStartEdgeSwipe({ clientX, sheetLeft: rect.left, full: isFull, disabled: !enabled, isTopmost })
+      const fromHandle = Boolean(el?.closest(GRAB_HANDLE_SELECTOR))
+      const vdrag =
+        (kind === 'touch' || fromHandle) &&
+        !el?.closest(BLOCKED_VDRAG_TARGETS) &&
+        !(fromHandle && el?.closest('button, a')) &&
+        canStartSheetDrag({ full: isFull, isTopmost, fromHandle, scrollTop: dialog.scrollTop })
+      if (!edge && !vdrag) return false
+
       const stepMode = Boolean(backFn)
-      swipe = {
-        active: true,
-        engaged: false,
+      g = {
+        edge,
+        vdrag,
+        engaged: 'none',
         kind,
         touchId,
+        fromHandle,
         startX: clientX,
         startY: clientY,
         lastX: clientX,
+        lastY: clientY,
         lastTime: performance.now(),
-        velocityX: 0,
+        velocity: 0,
         distance: 0,
         armed: false,
         stepMode,
-        threshold: stepMode ? EDGE_STEP_ARM_PX : edgeDismissThreshold(rect.width),
+        edgeThreshold: stepMode ? EDGE_STEP_ARM_PX : edgeDismissThreshold(rect.width),
+        vdragThreshold: sheetDismissThreshold(rect.height),
         indicatorY: clampIndicatorY(clientY - rect.top, rect.height || window.innerHeight),
       }
       return true
     }
 
     const stepMove = (clientX: number, clientY: number, preventNative?: () => void) => {
-      if (!swipe.active || committing) return
-      const dx = clientX - swipe.startX
-      const dy = clientY - swipe.startY
+      if ((!g.edge && !g.vdrag) || committing) return
+      const dx = clientX - g.startX
+      const dy = clientY - g.startY
 
-      if (!swipe.engaged) {
-        const decision = classifyEdgeGesture(dx, dy)
-        if (decision === 'pending') return
-        if (decision === 'cancel') {
-          swipe = { ...IDLE_SWIPE }
-          return
+      if (g.engaged === 'none') {
+        if (g.edge) {
+          const d = classifyEdgeGesture(dx, dy)
+          if (d === 'engage') {
+            clearTimer()
+            g.vdrag = false
+            g.engaged = 'edge'
+          } else if (d === 'cancel') {
+            g.edge = false
+          }
         }
-        clearTimer()
-        swipe.engaged = true
+        if (g.engaged === 'none' && g.vdrag) {
+          if (!g.fromHandle && dialog.scrollTop > 1) {
+            g.vdrag = false
+          } else {
+            const d = classifySheetDrag(dx, dy, g.fromHandle)
+            if (d === 'engage') {
+              clearTimer()
+              g.edge = false
+              g.engaged = 'vdrag'
+            } else if (d === 'cancel') {
+              g.vdrag = false
+            }
+          }
+        }
+        if (g.engaged === 'none') return
       }
 
       preventNative?.()
-
       const now = performance.now()
-      const dt = Math.max(1, now - swipe.lastTime)
-      const instV = (clientX - swipe.lastX) / dt
-      swipe.velocityX = swipe.velocityX * 0.4 + instV * 0.6
-      swipe.lastX = clientX
-      swipe.lastTime = now
-
-      const travel = Math.max(0, dx - EDGE_DEADZONE_PX)
+      const dt = Math.max(1, now - g.lastTime)
       const reduced = isReducedMotion()
 
-      if (swipe.stepMode) {
-        const damped = dampEdgePull(travel, EDGE_STEP_MAX_PULL)
-        swipe.distance = damped
-        const progress = edgeProgress(damped, swipe.threshold)
-        const nextArmed = damped >= swipe.threshold
-        if (nextArmed && !swipe.armed && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-          try {
-            navigator.vibrate(10)
-          } catch {
-            // Ignore blocked vibration.
+      if (g.engaged === 'edge') {
+        g.velocity = g.velocity * 0.4 + ((clientX - g.lastX) / dt) * 0.6
+        g.lastX = clientX
+        g.lastTime = now
+        const travel = Math.max(0, dx - EDGE_DEADZONE_PX)
+        const dist = g.stepMode ? dampEdgePull(travel, EDGE_STEP_MAX_PULL) : travel
+        g.distance = dist
+        const nextArmed = dist >= g.edgeThreshold
+        if (nextArmed && !g.armed) hapticSelection()
+        g.armed = nextArmed
+        if (!reduced) {
+          const targetEl = g.stepMode ? bodyRef.current : dialog
+          if (targetEl) {
+            targetEl.style.transition = 'none'
+            targetEl.style.transform = `translate3d(${(g.stepMode ? Math.min(22, dist * 0.24) : dist).toFixed(1)}px, 0, 0)`
           }
         }
-        swipe.armed = nextArmed
-        if (!reduced && bodyRef.current) {
-          bodyRef.current.style.transition = 'none'
-          bodyRef.current.style.transform = `translate3d(${Math.min(22, damped * 0.24).toFixed(1)}px, 0, 0)`
-        }
-        updatePill(progress, nextArmed, swipe.indicatorY, damped)
+        updatePill(edgeProgress(dist, g.edgeThreshold), nextArmed, g.indicatorY, dist)
       } else {
-        swipe.distance = travel
-        const progress = edgeProgress(travel, swipe.threshold)
-        const nextArmed = travel >= swipe.threshold
-        if (nextArmed && !swipe.armed && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-          try {
-            navigator.vibrate(10)
-          } catch {
-            // Ignore blocked vibration.
-          }
-        }
-        swipe.armed = nextArmed
+        g.velocity = g.velocity * 0.4 + ((clientY - g.lastY) / dt) * 0.6
+        g.lastY = clientY
+        g.lastTime = now
+        const rawDy = dy >= 0 ? Math.max(0, dy - SHEET_DRAG_DEADZONE_PX) : Math.min(0, dy + SHEET_DRAG_DEADZONE_PX)
+        const offset = sheetDragOffset(rawDy)
+        g.distance = Math.max(0, offset)
+        const nextArmed = g.distance >= g.vdragThreshold
+        if (nextArmed && !g.armed) hapticSelection()
+        g.armed = nextArmed
+        updateGrabBar(nextArmed, true)
         if (!reduced) {
           dialog.style.transition = 'none'
-          dialog.style.transform = `translate3d(${travel.toFixed(1)}px, 0, 0)`
+          dialog.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`
         }
-        updatePill(progress, nextArmed, swipe.indicatorY, travel)
       }
     }
 
-    const finishSwipe = (cancelled: boolean) => {
-      if (!swipe.active) return
-      const done = swipe
-      swipe = { ...IDLE_SWIPE }
-      if (!done.engaged) return
-
-      const commit =
-        !cancelled &&
-        shouldCommitEdgeSwipe({
-          distance: done.distance,
-          velocityX: done.velocityX,
-          threshold: done.threshold,
-        })
+    const finishGesture = (cancelled: boolean) => {
+      if (!g.edge && !g.vdrag) return
+      const done = g
+      g = { ...IDLE_GESTURE }
+      if (done.engaged === 'none') return
       const reduced = isReducedMotion()
 
-      if (commit) {
-        if (done.stepMode) {
-          hidePill(true)
-          if (bodyRef.current) {
-            bodyRef.current.style.transition = reduced ? 'none' : 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)'
-            bodyRef.current.style.transform = 'translate3d(0, 0, 0)'
-            settleTimer = window.setTimeout(() => {
-              if (bodyRef.current) {
-                bodyRef.current.style.transition = ''
-                bodyRef.current.style.transform = ''
-              }
-            }, 170)
-          }
-          callbacksRef.current.onBack?.()
-          return
-        }
-
-        committing = true
+      if (done.engaged === 'edge') {
         hidePill(true)
-        if (reduced) {
-          resetVisuals()
-          committing = false
-          callbacksRef.current.onClose()
+        const commit = !cancelled && shouldCommitEdgeSwipe({ distance: done.distance, velocityX: done.velocity, threshold: done.edgeThreshold })
+        if (commit) {
+          if (done.stepMode) {
+            if (bodyRef.current) {
+              bodyRef.current.style.transition = reduced ? 'none' : 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)'
+              bodyRef.current.style.transform = 'translate3d(0, 0, 0)'
+              settleTimer = window.setTimeout(() => {
+                if (bodyRef.current) bodyRef.current.style.transition = bodyRef.current.style.transform = ''
+              }, 170)
+            }
+            callbacksRef.current.onBack?.()
+            return
+          }
+          commitClose('translate3d(100%, 0, 0)')
           return
         }
-        dialog.style.transition = 'transform 185ms cubic-bezier(0.22, 1, 0.36, 1), opacity 165ms ease-out'
-        dialog.style.transform = 'translate3d(100%, 0, 0)'
-        dialog.style.opacity = '0'
-        settleTimer = window.setTimeout(() => {
-          committing = false
-          callbacksRef.current.onClose()
-        }, 180)
+        const snapEl = done.stepMode ? bodyRef.current : dialog
+        if (snapEl && !reduced) {
+          snapEl.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)'
+          snapEl.style.transform = 'translate3d(0, 0, 0)'
+        }
+        settleTimer = window.setTimeout(resetVisuals, reduced ? 0 : 210)
       } else {
-        hidePill(true)
-        if (done.stepMode) {
-          if (bodyRef.current) {
-            bodyRef.current.style.transition = reduced ? 'none' : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)'
-            bodyRef.current.style.transform = 'translate3d(0, 0, 0)'
-          }
-        } else if (!reduced) {
-          dialog.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)'
+        updateGrabBar(false, false)
+        const commit = !cancelled && shouldCommitSheetDismiss({ distance: done.distance, velocityY: done.velocity, threshold: done.vdragThreshold })
+        if (commit) {
+          commitClose('translate3d(0, 100%, 0)')
+          return
+        }
+        if (!reduced) {
+          dialog.style.transition = 'transform 200ms cubic-bezier(0.23, 1, 0.32, 1)'
           dialog.style.transform = 'translate3d(0, 0, 0)'
         }
         settleTimer = window.setTimeout(resetVisuals, reduced ? 0 : 210)
@@ -359,45 +395,36 @@ export function Sheet({
     }
 
     const onTouchMove = (e: TouchEvent) => {
-      if (!swipe.active || swipe.kind !== 'touch') return
-      const t = Array.from(e.touches).find((item) => item.identifier === swipe.touchId)
-      if (!t) return
-      stepMove(t.clientX, t.clientY, () => {
-        if (e.cancelable) e.preventDefault()
-      })
+      if ((!g.edge && !g.vdrag) || g.kind !== 'touch') return
+      const t = Array.from(e.touches).find((item) => item.identifier === g.touchId)
+      if (t) stepMove(t.clientX, t.clientY, () => { if (e.cancelable) e.preventDefault() })
     }
 
     const onTouchEnd = (e: TouchEvent) => {
-      if (!swipe.active || swipe.kind !== 'touch') return
-      if (Array.from(e.changedTouches).some((item) => item.identifier === swipe.touchId)) {
-        finishSwipe(false)
-      }
+      if ((!g.edge && !g.vdrag) || g.kind !== 'touch') return
+      if (Array.from(e.changedTouches).some((item) => item.identifier === g.touchId)) finishGesture(false)
     }
 
     const onTouchCancel = () => {
-      if (swipe.active && swipe.kind === 'touch') finishSwipe(true)
+      if ((g.edge || g.vdrag) && g.kind === 'touch') finishGesture(true)
     }
 
     const onMouseDown = (e: MouseEvent) => {
       if (e.button !== 0) return
       if (tryStart(e.clientX, e.clientY, e.target, 'mouse', -1)) {
-        // Prevent browser text-selection / HTML5 dragstart from swallowing mousemove inside the edge strip.
         const interactive = e.target instanceof Element && Boolean(e.target.closest('input, textarea, select, [contenteditable="true"]'))
         if (!interactive) e.preventDefault()
       }
     }
 
     const onMouseMove = (e: MouseEvent) => {
-      if (!swipe.active || swipe.kind !== 'mouse') return
-      if ((e.buttons & 1) === 0) {
-        finishSwipe(false)
-        return
-      }
+      if ((!g.edge && !g.vdrag) || g.kind !== 'mouse') return
+      if ((e.buttons & 1) === 0) return finishGesture(false)
       stepMove(e.clientX, e.clientY, () => e.preventDefault())
     }
 
     const onMouseUp = () => {
-      if (swipe.active && swipe.kind === 'mouse') finishSwipe(false)
+      if ((g.edge || g.vdrag) && g.kind === 'mouse') finishGesture(false)
     }
 
     dialog.addEventListener('touchstart', onTouchStart, { passive: true })
@@ -459,7 +486,20 @@ export function Sheet({
         ref={bodyRef}
         className={`px-6 pb-[max(24px,env(safe-area-inset-bottom))] ${full ? 'mx-auto max-w-[520px] pt-[max(8px,env(safe-area-inset-top))]' : 'pt-2'}`}
       >
-        {!full && <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-line-strong" aria-hidden="true" />}
+        {!full && (
+          <div
+            data-testid="sheet-grab-handle"
+            aria-hidden="true"
+            className="mx-auto flex items-center justify-center"
+            style={{ width: 96, height: 20, marginBottom: 4, touchAction: 'none', cursor: 'grab' }}
+          >
+            <span
+              ref={grabBarRef}
+              className="h-1 w-9 rounded-full bg-line-strong"
+              style={{ transition: 'transform 160ms var(--ease-out), background-color 160ms var(--ease-out)' }}
+            />
+          </div>
+        )}
         <div className="sheet-head flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-baseline gap-2.5">
             <h2 id={titleId} className={hideTitle ? 'sr-only' : 't-title'}>

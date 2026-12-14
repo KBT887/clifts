@@ -1,0 +1,31 @@
+# Declarative native project configuration applied deterministically in cloud CI via:
+#   npx @trapezedev/configure run native/trapeze.yaml --ios-project ios/App --android-project android -y
+# Eliminates manual Xcode / Android Studio edits when developing on Windows without a Mac.
+
+platforms:
+  ios:
+    targets:
+      App:
+        bundleId: dev.ghostaistudio.clifts
+        displayName: C' Lifts
+        plist:
+          replace: false
+          entries:
+            - CFBundleDisplayName: C' Lifts
+            - ITSAppUsesNonExemptEncryption: false
+            - NSFaceIDUsageDescription: Unlock C' Lifts and your private Body and Progress Photos on this device.
+            - UIStatusBarStyle: UIStatusBarStyleLightContent
+            - UIViewControllerBasedStatusBarAppearance: true
+            - LSRequiresIPhoneOS: true
+  android:
+    packageName: dev.ghostaistudio.clifts
+    manifest:
+      - file: AndroidManifest.xml
+        target: manifest/application
+        attrs:
+          android:allowBackup: "false"
+      - file: AndroidManifest.xml
+        target: manifest
+        inject: |
+          <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+          <uses-permission android:name="android.permission.VIBRATE" />

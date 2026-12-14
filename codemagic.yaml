@@ -1,0 +1,90 @@
+# Codemagic zero-Mac cloud CI workflows for C' Lifts (Capacitor 9, iOS SPM + Android Gradle).
+# Free tier provides 500 macOS M2 minutes/month ($0). Release workflows are strictly manual-only
+# and require explicit owner approval + store account credentials before running.
+
+workflows:
+  ios-simulator-ci:
+    name: iOS Simulator Compile Check ($0 unsigned)
+    max_build_duration: 25
+    instance_type: mac_mini_m2
+    environment:
+      node: 24
+      xcode: latest
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Run web tests and lint
+        script: |
+          npm run lint
+          npm test
+      - name: Build native web bundle (no SW, local dist/)
+        script: npm run build:native
+      - name: Sync Capacitor iOS (SPM)
+        script: npx cap sync ios
+      - name: Apply deterministic Trapeze plist config
+        script: npx --yes @trapezedev/configure run native/trapeze.yaml --ios-project ios/App -y
+      - name: Compile iOS Simulator binary (unsigned verification)
+        script: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+  android-debug-apk:
+    name: Android Debug APK ($0 sideloadable)
+    max_build_duration: 20
+    instance_type: linux_x2
+    environment:
+      node: 24
+      java: 21
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Build native web bundle
+        script: npm run build:native
+      - name: Sync Capacitor Android
+        script: npx cap sync android
+      - name: Assemble debug APK
+        script: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+    artifacts:
+      - android/app/build/outputs/apk/debug/*.apk
+
+  ios-testflight-manual:
+    name: iOS TestFlight Archive (Manual trigger only - requires Apple Developer account)
+    max_build_duration: 35
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: clifts_asc_key
+    environment:
+      node: 24
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: dev.ghostaistudio.clifts
+    scripts:
+      - name: Install dependencies and build native assets
+        script: |
+          npm ci
+          npm run build:native
+          npx cap sync ios
+          npx --yes @trapezedev/configure run native/trapeze.yaml --ios-project ios/App -y
+      - name: Apply Xcode signing profiles
+        script: xcode-project use-profiles
+      - name: Build signed IPA
+        script: |
+          xcode-project build-ipa \
+            --project ios/App/App.xcodeproj \
+            --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false

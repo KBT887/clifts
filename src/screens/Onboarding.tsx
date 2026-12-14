@@ -35,6 +35,7 @@ import {
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { cmToFeetInches, defaultHeightUnit, parseHeightCm } from '../lib/height'
 import { useInstallState } from '../lib/install'
+import { isNativeApp } from '../lib/native/bridge'
 import {
   DAY_OPTIONS,
   matchRoutine,
@@ -1128,7 +1129,8 @@ function InstallStep({ hasNativePrompt, onContinue }: { hasNativePrompt: boolean
 /** 7-step two-phase plan builder: Your plan (4) + Personalize (3). Previewing is free; saving goes through the legal gate. */
 export function Onboarding({ open, intro = false, onClose, requireLegal, onBuildOwn, onSaved }: OnboardingProps) {
   const hostRef = useRef<HTMLDivElement>(null)
-  const { installed, promptEvent } = useInstallState()
+  const { installed: pwaInstalled, promptEvent } = useInstallState()
+  const installed = pwaInstalled || isNativeApp()
   const [stage, setStage] = useState<'welcome' | 'install' | 'builder'>('welcome')
   const [settled, setSettled] = useState(false)
   const [running, setRunning] = useState(false)
