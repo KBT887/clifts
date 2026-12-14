@@ -16,7 +16,7 @@ const LEARNED: Record<NudgeTopic, string> = {
   milestone: 'round numbers get you moving',
 }
 
-const shortDate = (iso: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(iso))
+const shortDate = (iso: string) => new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(iso))
 
 /**
  * Notes: the only place the app talks first. This panel shows the same signals the decision uses,

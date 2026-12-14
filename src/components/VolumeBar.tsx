@@ -12,7 +12,7 @@ export function VolumeBar({ done, target }: { done: number; target: number }) {
 
 export function MuscleRow({ muscle, done, target }: { muscle: string; done: number; target: number }) {
   return (
-    <li className="flex h-[52px] items-center gap-3 border-b border-line">
+    <li className="flex min-h-14 items-center gap-3 border-b border-line py-2">
       <span className="min-w-0 flex-1 t-strong">{muscle}</span>
       <VolumeBar done={done} target={target} />
       <span className="w-11 text-right t-num-m" aria-label={`${formatSets(done)} of ${formatSets(target)} sets`}>

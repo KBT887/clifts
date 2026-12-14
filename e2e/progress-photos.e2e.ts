@@ -81,7 +81,18 @@ test('Progress photos: added without EXIF, opened, compared, deleted and kept on
   await gate.getByRole('button', { name: 'Accept and continue' }).click()
   await expect(addSheet).toBeHidden()
 
-  const firstTile = section.getByRole('button', { name: 'Photo from 1 November 2026' })
+  const fmtDates = await page.evaluate(() => {
+    const long = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+    const short = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
+    return {
+      nov1Long: long.format(new Date(2026, 10, 1)),
+      dec5Long: long.format(new Date(2026, 11, 5)),
+      nov1Short: short.format(new Date(2026, 10, 1)),
+      dec5Short: short.format(new Date(2026, 11, 5)),
+    }
+  })
+
+  const firstTile = section.getByRole('button', { name: `Photo from ${fmtDates.nov1Long}` })
   await expect(firstTile).toBeVisible()
   await expect.poll(() => firstTile.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0)
 
@@ -105,14 +116,14 @@ test('Progress photos: added without EXIF, opened, compared, deleted and kept on
   await expect(addSheet).toBeHidden()
 
   // Newest first; the small image is not enlarged.
-  await expect(section.getByRole('button', { name: /^Photo from/ })).toHaveText(['5 Dec', '1 Nov'])
+  await expect(section.getByRole('button', { name: /^Photo from/ })).toHaveText([fmtDates.dec5Short, fmtDates.nov1Short])
   const all = await storedPhotos(page)
   expect(all.find((p) => p.date === '2026-12-05')).toMatchObject({ width: 900, height: 700, exif: false })
 
   // Open one large.
   await firstTile.click()
-  const viewer = page.getByRole('dialog', { name: '1 November 2026' })
-  const big = viewer.getByRole('img', { name: 'Progress photo from 1 November 2026' })
+  const viewer = page.getByRole('dialog', { name: fmtDates.nov1Long })
+  const big = viewer.getByRole('img', { name: `Progress photo from ${fmtDates.nov1Long}` })
   await expect.poll(() => big.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1200)
   await expect(viewer.getByRole('button', { name: 'Save to phone' })).toBeEnabled()
   await viewer.getByRole('button', { name: 'Close' }).click()
@@ -124,11 +135,11 @@ test('Progress photos: added without EXIF, opened, compared, deleted and kept on
   await firstTile.click()
   await expect(firstTile).toHaveAttribute('aria-pressed', 'true')
   await expect(section.getByRole('status')).toHaveText('Pick two photos to compare. 1 of 2 picked.')
-  await section.getByRole('button', { name: 'Photo from 5 December 2026' }).click()
+  await section.getByRole('button', { name: `Photo from ${fmtDates.dec5Long}` }).click()
   await expect(section.getByRole('status')).toHaveText('2 of 2 picked.')
   await section.getByRole('button', { name: 'Show side by side' }).click()
   const compare = page.getByRole('dialog', { name: 'Compare' })
-  await expect(compare.locator('figcaption')).toHaveText(['1 November 2026', '5 December 2026'])
+  await expect(compare.locator('figcaption')).toHaveText([fmtDates.nov1Long, fmtDates.dec5Long])
   const heights = compare.getByRole('img')
   await expect.poll(() => heights.evaluateAll((imgs) => imgs.filter((i) => (i as HTMLImageElement).naturalWidth > 0).length)).toBe(2)
   const [h1, h2] = await heights.evaluateAll((imgs) => imgs.map((i) => i.getBoundingClientRect().height))
@@ -137,8 +148,8 @@ test('Progress photos: added without EXIF, opened, compared, deleted and kept on
   await section.getByRole('button', { name: 'Cancel' }).click()
 
   // Delete the newer one (asks once).
-  await section.getByRole('button', { name: 'Photo from 5 December 2026' }).click()
-  const viewer2 = page.getByRole('dialog', { name: '5 December 2026' })
+  await section.getByRole('button', { name: `Photo from ${fmtDates.dec5Long}` }).click()
+  const viewer2 = page.getByRole('dialog', { name: fmtDates.dec5Long })
   await viewer2.getByRole('button', { name: 'Delete' }).click()
   await expect(viewer2.getByText('Delete this photo?')).toBeVisible()
   await viewer2.getByRole('button', { name: 'Delete' }).click()
@@ -153,6 +164,6 @@ test('Progress photos: added without EXIF, opened, compared, deleted and kept on
   await settings.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Body', exact: true }).click()
   await page.getByRole('tab', { name: 'Measurements' }).click()
-  await expect(page.getByRole('region', { name: 'Photos' }).getByRole('button', { name: /^Photo from/ })).toHaveText(['1 Nov'])
+  await expect(page.getByRole('region', { name: 'Photos' }).getByRole('button', { name: /^Photo from/ })).toHaveText([fmtDates.nov1Short])
   expect((await storedPhotos(page)).map((p) => p.date)).toEqual(['2026-11-01'])
 })

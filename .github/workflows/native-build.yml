@@ -51,11 +51,11 @@ jobs:
       - run: npm ci
       - run: npm run build:native
       - run: npx cap sync android
-      - name: Assemble Android debug APK
+      - name: Assemble Android debug APK and R8 release sanity check
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug assembleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: clifts-android-debug-apk
@@ -142,13 +142,15 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             DEVELOPMENT_TEAM="" \
             build-for-testing
-      - name: Verify App.app bundle includes public/, capacitor.config.json, and LiveActivityWidget.appex
+      - name: Verify App.app bundle includes public/, capacitor.config.json, PrivacyInfo.xcprivacy, and LiveActivityWidget.appex
         run: |
           APP_PATH="build/ios-sim/Build/Products/Debug-iphonesimulator/App.app"
           test -f "$APP_PATH/public/index.html"
           test -f "$APP_PATH/capacitor.config.json"
           test -f "$APP_PATH/config.xml"
+          test -f "$APP_PATH/PrivacyInfo.xcprivacy"
           test -d "$APP_PATH/PlugIns/LiveActivityWidget.appex"
+          test -f "$APP_PATH/PlugIns/LiveActivityWidget.appex/PrivacyInfo.xcprivacy"
           echo "Verified App.app bundle integrity OK:"
           ls -la "$APP_PATH"
           ls -la "$APP_PATH/PlugIns"

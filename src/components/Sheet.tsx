@@ -89,6 +89,7 @@ export function Sheet({
   titleAside,
   children,
   full = false,
+  wide = false,
   instant = false,
   hideTitle = false,
 }: {
@@ -102,6 +103,8 @@ export function Sheet({
   titleAside?: ReactNode
   children: ReactNode
   full?: boolean
+  /** Expands full-screen sheets (e.g., LiveSession) to 960px 2-pane width on tablet/landscape viewports. */
+  wide?: boolean
   instant?: boolean
   hideTitle?: boolean
 }) {
@@ -452,7 +455,7 @@ export function Sheet({
       ref={ref}
       aria-labelledby={titleId}
       tabIndex={-1}
-      className={`sheet outline-none ${full ? 'sheet-full' : ''} ${instant ? 'sheet-instant' : ''}`}
+      className={`sheet outline-none ${full ? 'sheet-full' : ''} ${full && wide ? 'sheet-wide' : ''} ${instant ? 'sheet-instant' : ''}`}
       // Escape closes natively; ignore the close event our own effect causes, or onClose runs twice.
       // React bubbles a nested sheet's close event up here, so only our own dialog's close counts.
       onClose={(e) => {
@@ -484,7 +487,7 @@ export function Sheet({
       </div>
       <div
         ref={bodyRef}
-        className={`px-6 pb-[max(24px,env(safe-area-inset-bottom))] ${full ? 'mx-auto max-w-[520px] pt-[max(8px,env(safe-area-inset-top))]' : 'pt-2'}`}
+        className={`px-6 pb-[max(24px,env(safe-area-inset-bottom))] ${full ? `mx-auto ${wide ? 'sheet-wide-body' : 'max-w-[520px]'} pt-[max(8px,env(safe-area-inset-top))]` : 'pt-2'}`}
       >
         {!full && (
           <div

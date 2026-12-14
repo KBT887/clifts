@@ -206,9 +206,9 @@ export function yearFacts(i: { year: number; dates: readonly string[]; sets: rea
 export const monthName = (m: number) => MONTHS[m]
 
 /** The yearly page as plain sentences, in reading order. */
-export function yearSentences(f: YearFacts, unit: Unit): string[] {
+export function yearSentences(f: YearFacts, unit: Unit, locale?: string): string[] {
   const out = [`You did ${plural(f.workouts, 'workout')} on ${plural(f.daysTrained, 'day')}, with ${plural(f.workingSets, 'working set')}.`]
-  if (f.totalWeight > 0) out.push(`You lifted ${f.totalWeight.toLocaleString('en-US')} ${unit} in total.`)
+  if (f.totalWeight > 0) out.push(`You lifted ${f.totalWeight.toLocaleString(locale)} ${unit} in total.`)
   if (f.longestWeeks > 0) {
     out.push(
       `Your longest run was ${plural(f.longestWeeks, 'week')} in a row with ${f.hasPlan ? `${plural(f.streakTarget, 'workout')} or more, as planned` : 'at least one workout'}.`,

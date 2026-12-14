@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 apply plugin: 'com.android.application'
 
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
@@ -7,14 +9,27 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+def pkgJson = new JsonSlurper().parse(file('../../package.json'))
+def cliftsVersionName = (pkgJson.version ?: '2.0.0').toString()
+def semverParts = cliftsVersionName.split('\\.')
+def derivedVersionCode = (semverParts.length >= 3)
+        ? (semverParts[0].toInteger() * 10000 + semverParts[1].toInteger() * 100 + semverParts[2].toInteger())
+        : 1
+def cliftsVersionCode = System.getenv('CLIFTS_VERSION_CODE')?.isInteger()
+        ? System.getenv('CLIFTS_VERSION_CODE').toInteger()
+        : derivedVersionCode
+
+def releaseKeystorePath = System.getenv('CLIFTS_KEYSTORE_PATH')
+def hasReleaseKeystore = releaseKeystorePath && file(releaseKeystorePath).exists()
+
 android {
     namespace = "dev.ghostaistudio.clifts"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "dev.ghostaistudio.clifts"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode cliftsVersionCode
+        versionName cliftsVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,10 +37,30 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                storeFile file(releaseKeystorePath)
+                storePassword System.getenv('CLIFTS_KEYSTORE_PASSWORD') ?: ''
+                keyAlias System.getenv('CLIFTS_KEY_ALIAS') ?: ''
+                keyPassword System.getenv('CLIFTS_KEY_PASSWORD') ?: ''
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+    packaging {
+        jniLibs {
+            // Uncompressed aligned native libraries for Android 15+ 16 KB memory page-size compliance.
+            useLegacyPackaging = false
         }
     }
 }

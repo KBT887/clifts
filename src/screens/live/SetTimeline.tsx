@@ -432,7 +432,7 @@ export function SetTimeline({
                           if (e.key === 'Enter') commitEditor(set)
                           if (e.key === 'Escape') setEditingField(null)
                         }}
-                        className="h-12 w-full rounded-xl border-[1.5px] border-ink bg-canvas text-center t-num-l outline-none"
+                        className="h-12 w-full rounded-xl border-[1.5px] border-ink bg-canvas text-center t-num-l"
                       />
                     ) : (
                       <button
@@ -533,7 +533,7 @@ export function SetTimeline({
                           if (e.key === 'Enter') commitEditor(set)
                           if (e.key === 'Escape') setEditingField(null)
                         }}
-                        className="h-12 w-full rounded-xl border-[1.5px] border-ink bg-canvas text-center t-num-l !text-[22px] outline-none"
+                        className="h-12 w-full rounded-xl border-[1.5px] border-ink bg-canvas text-center t-num-l !text-[22px]"
                       />
                     ) : (
                       <button

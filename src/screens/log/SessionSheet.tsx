@@ -12,7 +12,7 @@ import { buildRoutineDraft } from './routineDraft'
 
 const RoutineEditor = lazy(() => import('../RoutineEditor').then((m) => ({ default: m.RoutineEditor })))
 
-const when = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+const when = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 
 /** One finished workout: sets grouped by lift, each editable, plus delete session. */
 export function SessionSheet({

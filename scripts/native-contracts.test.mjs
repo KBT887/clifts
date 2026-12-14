@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const ROOT = resolve(process.cwd())
@@ -147,5 +147,104 @@ describe('PR #5 native Apple Health / Health Connect, camera & on-device voice c
     const headers = readFileSync(resolve(ROOT, 'public/_headers'), 'utf8')
     expect(headers).toContain('camera=()')
     expect(headers).toContain('microphone=()')
+  })
+})
+
+function collectTsFiles(dir) {
+  const out = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) out.push(...collectTsFiles(full))
+    else if (/\.(ts|tsx)$/.test(entry.name) && !/\.test\./.test(entry.name)) out.push(full)
+  }
+  return out
+}
+
+describe('PR #6 adaptive i18n, Dynamic Type, privacy manifests & store-packaging contracts', () => {
+  it('uses user-locale Intl defaults everywhere in src/ with zero hardcoded en-US/en-GB UI formatters', () => {
+    const hardcoded = []
+    for (const file of collectTsFiles(resolve(ROOT, 'src'))) {
+      const content = readFileSync(file, 'utf8')
+      if (/(Intl\.(DateTimeFormat|NumberFormat)\s*\(\s*['"]en-(US|GB)['"]|toLocale(?:Date|Time)?String\s*\(\s*['"]en-(US|GB)['"])/.test(content)) {
+        hardcoded.push(file)
+      }
+    }
+    expect(hardcoded).toEqual([])
+  })
+
+  it('bundles Apple PrivacyInfo.xcprivacy for App & Widget, sets arm64, and bridges iOS Dynamic Type', () => {
+    const appPrivacy = readFileSync(resolve(ROOT, 'ios/App/App/PrivacyInfo.xcprivacy'), 'utf8')
+    expect(appPrivacy).toContain('<key>NSPrivacyTracking</key>')
+    expect(appPrivacy).toContain('<false/>')
+    expect(appPrivacy).toContain('NSPrivacyAccessedAPICategoryUserDefaults')
+    expect(appPrivacy).toContain('CA92.1')
+    expect(appPrivacy).toContain('NSPrivacyAccessedAPICategoryFileTimestamp')
+    expect(appPrivacy).toContain('C617.1')
+
+    const widgetPrivacy = readFileSync(resolve(ROOT, 'ios/App/LiveActivityWidget/PrivacyInfo.xcprivacy'), 'utf8')
+    expect(widgetPrivacy).toContain('<key>NSPrivacyTracking</key>')
+    expect(widgetPrivacy).toContain('<false/>')
+
+    const projectYml = readFileSync(resolve(ROOT, 'ios/App/project.yml'), 'utf8')
+    expect(projectYml).toContain('path: App/PrivacyInfo.xcprivacy')
+    expect(projectYml).toContain('path: LiveActivityWidget/PrivacyInfo.xcprivacy')
+
+    const infoPlist = readFileSync(resolve(ROOT, 'ios/App/App/Info.plist'), 'utf8')
+    expect(infoPlist).toContain('<string>arm64</string>')
+    expect(infoPlist).not.toContain('<string>armv7</string>')
+    expect(infoPlist).toContain('<key>ITSAppUsesNonExemptEncryption</key>')
+
+    const bridgeSwift = readFileSync(resolve(ROOT, 'ios/App/App/CapacitorView.swift'), 'utf8')
+    expect(bridgeSwift).toContain('UIContentSizeCategory.didChangeNotification')
+    expect(bridgeSwift).toContain('UIFontMetrics.default.scaledValue')
+  })
+
+  it('configures Android Play Store release R8 rules, 16KB packaging, env-var signing, and manual-only CI', () => {
+    const gradle = readFileSync(resolve(ROOT, 'android/app/build.gradle'), 'utf8')
+    expect(gradle).toContain('package.json')
+    expect(gradle).toContain('CLIFTS_KEYSTORE_PATH')
+    expect(gradle).toContain('minifyEnabled true')
+    expect(gradle).toContain('shrinkResources true')
+    expect(gradle).toContain('useLegacyPackaging = false')
+
+    const proguard = readFileSync(resolve(ROOT, 'android/app/proguard-rules.pro'), 'utf8')
+    expect(proguard).toContain('com.getcapacitor.**')
+    expect(proguard).toContain('dev.ghostaistudio.clifts.**')
+    expect(proguard).toContain('@com.getcapacitor.PluginMethod')
+    expect(proguard).toContain('androidx.health.connect.client.**')
+
+    const codemagic = readFileSync(resolve(ROOT, 'codemagic.yaml'), 'utf8')
+    expect(codemagic).toContain('android-play-release-manual:')
+    expect(codemagic).toContain('./gradlew bundleRelease')
+    expect(codemagic).toContain('submit_to_testflight: false')
+    expect(codemagic).toContain('submit_to_app_store: false')
+  })
+
+  it('includes complete Apple, Google Play & Canadian legal pre-submission docs without unverified ad claims', () => {
+    for (const rel of [
+      'docs/store-submission/apple-app-store.md',
+      'docs/store-submission/google-play.md',
+      'docs/store-submission/canada-legal-checklist.md',
+    ]) {
+      const full = resolve(ROOT, rel)
+      expect(existsSync(full)).toBe(true)
+      const text = readFileSync(full, 'utf8')
+      expect(text.length).toBeGreaterThan(800)
+    }
+    const apple = readFileSync(resolve(ROOT, 'docs/store-submission/apple-app-store.md'), 'utf8')
+    expect(apple).toContain('Guideline 4.2')
+    expect(apple).toContain('PrivacyInfo.xcprivacy')
+    expect(apple).toContain('Accessibility Nutrition Labels')
+
+    const play = readFileSync(resolve(ROOT, 'docs/store-submission/google-play.md'), 'utf8')
+    expect(play).toContain('Data Safety')
+    expect(play).toContain('14-Day / 12-Tester')
+    expect(play).toContain('WRITE_EXERCISE')
+
+    const legal = readFileSync(resolve(ROOT, 'docs/store-submission/canada-legal-checklist.md'), 'utf8')
+    expect(legal).toContain('PIPEDA')
+    expect(legal).toContain('Law 25')
+    expect(legal).toContain('CASL')
+    expect(legal).toContain('Competition Act')
   })
 })

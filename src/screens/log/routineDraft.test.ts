@@ -47,7 +47,10 @@ describe('buildRoutineDraft', () => {
   })
 
   it('falls back to a dated name when the workout has none, and trims long names', () => {
-    expect(buildRoutineDraft({ routineSnapshotName: '', startedAt: '2026-12-05T10:00:00' }, [], lifts).name).toBe('Workout on 5 Dec')
+    const expected = `Workout on ${new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }).format(new Date('2026-12-05T10:00:00'))}`
+    expect(buildRoutineDraft({ routineSnapshotName: '', startedAt: '2026-12-05T10:00:00' }, [], lifts).name).toBe(expected)
+    expect(buildRoutineDraft({ routineSnapshotName: '', startedAt: '2026-12-05T10:00:00' }, [], lifts, 'en-GB').name).toBe('Workout on 5 Dec')
+    expect(buildRoutineDraft({ routineSnapshotName: '', startedAt: '2026-12-05T10:00:00' }, [], lifts, 'en-US').name).toBe('Workout on Dec 5')
     expect(buildRoutineDraft({ routineSnapshotName: 'x'.repeat(60), startedAt: '2026-12-05T10:00:00' }, [], lifts).name).toHaveLength(40)
   })
 

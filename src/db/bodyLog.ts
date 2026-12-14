@@ -152,20 +152,24 @@ export function bodySeries(entries: readonly BodyEntry[], system: Unit): { t: nu
   return [...perDay.values()].map((e) => ({ t: dayStart(e.date), value: bodyValueIn(e, system) })).sort((a, b) => a.t - b.t)
 }
 
-const dayMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
-const dayMonthYear = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-
-/** "1 Dec", or "1 Dec 2025" outside `year`. Takes a YYYY-MM-DD date or a time. */
-export function shortDate(date: string | number, year = new Date().getFullYear()): string {
+/** Locale-formatted short date (e.g. "Dec 1" or "1 Dec"), adding year outside `year`. Takes a YYYY-MM-DD date or a time. */
+export function shortDate(date: string | number, year = new Date().getFullYear(), locale?: string): string {
   const t = typeof date === 'number' ? date : dayStart(date)
-  return (new Date(t).getFullYear() === year ? dayMonth : dayMonthYear).format(t)
+  const opts: Intl.DateTimeFormatOptions =
+    new Date(t).getFullYear() === year ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }
+  return new Intl.DateTimeFormat(locale, opts).format(t)
 }
 
-/** Plain change from the first to the last point, no judgement: "+0.4 kg since 1 Dec". Null with fewer than two. */
-export function changeSince(points: readonly { t: number; value: number }[], unit: BodyUnit, year = new Date().getFullYear()): string | null {
+/** Plain change from the first to the last point, no judgement: "+0.4 kg since ...". Null with fewer than two. */
+export function changeSince(
+  points: readonly { t: number; value: number }[],
+  unit: BodyUnit,
+  year = new Date().getFullYear(),
+  locale?: string,
+): string | null {
   if (points.length < 2) return null
   const first = points[0]
   const diff = round1(points[points.length - 1].value - first.value)
-  const since = `since ${shortDate(first.t, year)}`
+  const since = `since ${shortDate(first.t, year, locale)}`
   return diff === 0 ? `No change ${since}` : `${diff > 0 ? '+' : ''}${diff} ${unit} ${since}`
 }
