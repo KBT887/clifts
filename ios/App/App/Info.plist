@@ -10,6 +10,20 @@
 	<false/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlock C&apos; Lifts and your private Body and Progress Photos on this device.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>C&apos; Lifts writes completed strength workouts to Apple Health only when you turn on Health sync in Settings.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Save completed strength workouts from C&apos; Lifts to Apple Health on this device.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take private progress photos in C&apos; Lifts. Photos are stripped of EXIF and location data and stay on this device.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose an existing progress photo to store privately on this device with EXIF data removed.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save a progress photo to your photo library when you tap Save to phone.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Log sets by speaking weight and reps like 185 for 8. On-device recognition is preferred and audio is never stored.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Listen only when you tap the mic button to speak a set&apos;s weight and reps.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>CFBundleURLTypes</key>

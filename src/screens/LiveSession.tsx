@@ -38,6 +38,7 @@ import {
   type DraftSet,
   type Exercise,
   type Routine,
+  type SetType,
   type UnitSystem,
 } from '../db'
 import { demoDisclosureText, demoFor } from '../data/demos'
@@ -448,6 +449,23 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   const handleLogActiveSet = () => {
     if (!activeSet) return
     handleLogSetById(activeSet.id)
+  }
+
+  const handleVoiceConfirmSet = (setId: string, patch: { weight: number; reps: number; setType?: SetType }) => {
+    if (busy) return
+    const target = draftSets.find((s) => s.id === setId)
+    if (!target || target.completed) return
+    primeRestAudio()
+    setWeightError(null)
+    hapticImpact('medium')
+    if (allCompletedCount === draftSets.length - 1) {
+      setFinishHold(true)
+      setTimeout(() => setFinishHold(false), 800)
+    }
+    void runMutation(async () => {
+      await updateDraftSet(setId, patch)
+      await logDraftSet(setId)
+    })
   }
 
   const handleAdjustRest = (deltaSeconds: number) => {
@@ -1006,6 +1024,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                   weightError={weightError}
                   onUpdateSet={handleUpdateSet}
                   onCompleteSet={handleLogSetById}
+                  onVoiceConfirmSet={__NATIVE_SHELL__ ? handleVoiceConfirmSet : undefined}
                   onAddSet={() => void runMutation(() => addDraftSet(currentSlot.slotIndex))}
                 />
 

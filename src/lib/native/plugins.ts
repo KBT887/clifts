@@ -5,12 +5,15 @@
 import { applyAppVisible, recordAppHidden, setAppLockAdapter } from '../appLock'
 import { setHapticsDriver } from '../haptics'
 import { createNativeBiometricAdapter, type NativeBiometricLike } from './biometric'
+import { createCapacitorCameraDriver, setCameraDriver, type NativeCameraDriver } from './camera'
+import { createCapacitorHealthDriver, setHealthDriver, type NativeHealthDriver } from './health'
 import {
   createCapacitorRestTimerDriver,
   handleNativeRestUrlOrAction,
   setRestTimerDriver,
   type NativeRestTimerDriver,
 } from './restNotifications'
+import { createCapacitorVoiceDriver, setVoiceDriver, type NativeVoiceDriver } from './voice'
 
 export interface NativePluginBundle {
   platform: 'ios' | 'android'
@@ -35,6 +38,9 @@ export interface NativePluginBundle {
     minimizeApp?: () => Promise<void>
   }
   restTimer?: NativeRestTimerDriver
+  health?: NativeHealthDriver
+  camera?: NativeCameraDriver
+  voice?: NativeVoiceDriver
   onBackground?: () => void
   onRecoverVault?: () => Promise<void>
 }
@@ -141,6 +147,21 @@ export async function bootstrapNativePlugins(bundle: NativePluginBundle): Promis
     })
   }
 
+  if (bundle.health) {
+    setHealthDriver(bundle.health)
+    cleanups.push(() => setHealthDriver(null))
+  }
+
+  if (bundle.camera) {
+    setCameraDriver(bundle.camera)
+    cleanups.push(() => setCameraDriver(null))
+  }
+
+  if (bundle.voice) {
+    setVoiceDriver(bundle.voice)
+    cleanups.push(() => setVoiceDriver(null))
+  }
+
   if (bundle.onRecoverVault) {
     await bundle.onRecoverVault().catch(() => {})
   }
@@ -165,10 +186,13 @@ export async function loadAndBootstrapCapacitor(platform: 'ios' | 'android'): Pr
     import('./vault'),
   ])
 
-  const [fsDriver, restDriver] = await Promise.all([
+  const [fsDriver, restDriver, cameraDriver] = await Promise.all([
     vaultMod.createCapacitorVaultDriver(),
     createCapacitorRestTimerDriver(platform),
+    createCapacitorCameraDriver(),
   ])
+  const healthDriver = createCapacitorHealthDriver(platform)
+  const voiceDriver = createCapacitorVoiceDriver()
   vaultMod.setVaultDriver(fsDriver)
 
   await bootstrapNativePlugins({
@@ -189,6 +213,9 @@ export async function loadAndBootstrapCapacitor(platform: 'ios' | 'android'): Pr
       minimizeApp: () => App.minimizeApp(),
     },
     restTimer: restDriver,
+    health: healthDriver,
+    camera: cameraDriver,
+    voice: voiceDriver,
     onBackground: () => {
       void vaultMod.mirrorVaultNow('background').catch(() => {})
     },

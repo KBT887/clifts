@@ -44,6 +44,11 @@ export const FORBIDDEN_ENTRY_MODULES = [
   'src/lib/native/vault.ts',
   'src/lib/native/restPayload.ts',
   'src/lib/native/restNotifications.ts',
+  'src/lib/native/healthPayload.ts',
+  'src/lib/native/health.ts',
+  'src/lib/native/camera.ts',
+  'src/lib/native/voice.ts',
+  'src/lib/voiceSetParser.ts',
 ]
 
 export const FORBIDDEN_PRECACHE = [/^demos\//, /^coach\/[fm]-kit\d+\.webp$/, /archivo-(latin-ext|vietnamese)-/]
