@@ -15,7 +15,9 @@ import {
   type BuildMinutes,
   type TrimMinutes,
 } from '../../lib/buildToday'
+import { buildFocusOverlapCaution } from '../../lib/freshness'
 import { formatScheme } from './helpers'
+import './restDayCaution.css'
 
 export interface BuildTodaySheetProps {
   open: boolean
@@ -27,6 +29,8 @@ export interface BuildTodaySheetProps {
   recentSets: readonly LoggedSet[]
   now: Date
   hasActiveWorkout: boolean
+  /** Optional starting tab when opened from a recovery-overlap prompt. */
+  initialMode?: 'trim' | 'fresh'
   onStartWorkout: (routine: Routine) => void
 }
 
@@ -50,9 +54,15 @@ export function BuildTodaySheet({
   recentSets,
   now,
   hasActiveWorkout,
+  initialMode = 'trim',
   onStartWorkout,
 }: BuildTodaySheetProps) {
-  const [mode, setMode] = useState<'trim' | 'fresh'>('trim')
+  const [mode, setMode] = useState<'trim' | 'fresh'>(initialMode)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (open) setMode(initialMode)
+  }
   const [trimMinutes, setTrimMinutes] = useState<TrimMinutes>(30)
   const [buildMinutes, setBuildMinutes] = useState<BuildMinutes>(30)
   const [focus, setFocus] = useState<BuildFocus>('fresh')
@@ -78,6 +88,11 @@ export function BuildTodaySheet({
   const built = useMemo(
     () => buildFreshWorkout({ minutes: buildMinutes, focus, gym, lifts, recentSets, now, hiddenIds }),
     [buildMinutes, focus, gym, lifts, recentSets, now, hiddenIds],
+  )
+
+  const focusOverlap = useMemo(
+    () => (activeMode === 'fresh' && focus !== 'fresh' ? buildFocusOverlapCaution({ focus, recentSets, lifts, now }) : null),
+    [activeMode, focus, recentSets, lifts, now],
   )
 
   const start = (routine: Routine) => {
@@ -202,6 +217,22 @@ export function BuildTodaySheet({
               })}
             </div>
             <p className="mt-2.5 t-small text-muted">{built.freshnessHint}</p>
+            {focusOverlap && (
+              <div
+                data-testid="build-today-overlap-caution"
+                className="caution-card mt-3 flex flex-col gap-2 rounded-xl px-3.5 py-2.5"
+              >
+                <p className="t-small font-medium text-ink">{focusOverlap.text}</p>
+                <button
+                  type="button"
+                  data-testid="build-today-switch-fresh"
+                  onClick={() => setFocus('fresh')}
+                  className="press hover-dim self-start t-small font-semibold text-[var(--caution-ink)]"
+                >
+                  Switch to Fresh muscles
+                </button>
+              </div>
+            )}
           </div>
 
           <section className="mt-4" aria-label="Built workout preview">
