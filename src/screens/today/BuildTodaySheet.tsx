@@ -27,6 +27,8 @@ export interface BuildTodaySheetProps {
   recentSets: readonly LoggedSet[]
   now: Date
   hasActiveWorkout: boolean
+  /** Optional starting tab when opened from a recovery-overlap prompt. */
+  initialMode?: 'trim' | 'fresh'
   onStartWorkout: (routine: Routine) => void
 }
 
@@ -50,9 +52,15 @@ export function BuildTodaySheet({
   recentSets,
   now,
   hasActiveWorkout,
+  initialMode = 'trim',
   onStartWorkout,
 }: BuildTodaySheetProps) {
-  const [mode, setMode] = useState<'trim' | 'fresh'>('trim')
+  const [mode, setMode] = useState<'trim' | 'fresh'>(initialMode)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (open) setMode(initialMode)
+  }
   const [trimMinutes, setTrimMinutes] = useState<TrimMinutes>(30)
   const [buildMinutes, setBuildMinutes] = useState<BuildMinutes>(30)
   const [focus, setFocus] = useState<BuildFocus>('fresh')
