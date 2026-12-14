@@ -21,6 +21,8 @@ export interface PlanPreviewProps {
   coachChoice?: CoachChoice
   coachStyle?: CoachStyle
   showCoach?: boolean
+  allowSpacingReorder?: boolean
+  onToggleSpacingReorder?: () => void
 }
 
 const VISIBLE_TUNING_OPTIONS = TUNING_OPTIONS.filter((opt) => opt.id !== 'beginner')
@@ -42,6 +44,8 @@ export function PlanPreview({
   coachChoice = 'both',
   coachStyle = 'explain',
   showCoach = true,
+  allowSpacingReorder = true,
+  onToggleSpacingReorder,
 }: PlanPreviewProps) {
   if (!plan) {
     return (
@@ -54,7 +58,11 @@ export function PlanPreview({
     )
   }
 
-  const activeHints = VISIBLE_TUNING_OPTIONS.filter((opt) => Boolean(tuning[opt.id]))
+  const fineTune = plan.advice.fineTune
+  const visibleTuning = fineTune
+    ? VISIBLE_TUNING_OPTIONS.filter((opt) => opt.id !== 'backToBackOrShifting')
+    : VISIBLE_TUNING_OPTIONS
+  const activeHints = visibleTuning.filter((opt) => Boolean(tuning[opt.id]))
   const [firstNote, ...moreNotes] = plan.advice.notes
   const previewAsset = coachAssetFor(coachChoice, 'ready')
 
@@ -75,21 +83,30 @@ export function PlanPreview({
           headingId="onboarding-why-title"
           avatar={<CoachAvatar asset={previewAsset} size={44} />}
           speaker={COACH_NAMES[previewAsset.sex]}
-          subtitle="Why this plan"
+          subtitle={fineTune ? 'Your routine, tuned' : 'Why this plan'}
           styleLabel={coachStyleLabel(coachStyle)}
-          lead={plan.advice.why}
+          lead={fineTune ? fineTune.keptLine : plan.advice.why}
         >
+          {fineTune && fineTune.adjustments.length > 0 && (
+            <ul data-testid="plan-finetune-list" className="space-y-1.5 border-t border-line pt-2.5">
+              {fineTune.adjustments.map((item) => (
+                <li key={item} className="t-small text-muted">
+                  {item}
+                </li>
+              ))}
+            </ul>
+          )}
           {goalIntent === 'lean' && (
             <p className="t-small text-muted" data-testid="plan-lean-note">
               Volume is trimmed for recovery while cutting; keep working weights steady and focus on longer trends rather than single weigh-ins.
             </p>
           )}
-          {firstNote && <p className="t-small text-muted">{firstNote}</p>}
-          {moreNotes.length > 0 && (
+          {!fineTune && firstNote && <p className="t-small text-muted">{firstNote}</p>}
+          {(fineTune ? plan.advice.notes.length > fineTune.adjustments.length : moreNotes.length > 0) && (
             <details className="border-t border-line">
               <summary className="press hover-dim flex min-h-12 cursor-pointer items-center t-strong">More about this plan</summary>
               <ul className="space-y-1.5 pb-1">
-                {moreNotes.map((note) => (
+                {(fineTune ? plan.advice.notes.slice(fineTune.adjustments.length) : moreNotes).map((note) => (
                   <li key={note} className="t-small text-muted">
                     {note}
                   </li>
@@ -101,15 +118,24 @@ export function PlanPreview({
       ) : (
         <section className="satin-card mt-4 rounded-2xl border border-line bg-surface px-4 py-3.5" aria-labelledby="onboarding-why-title">
           <h4 id="onboarding-why-title" className="t-title">
-            Why this plan
+            {fineTune ? 'Your routine, tuned' : 'Why this plan'}
           </h4>
-          <p className="mt-1.5 t-body">{plan.advice.why}</p>
-          {firstNote && <p className="mt-1.5 t-small text-muted">{firstNote}</p>}
-          {moreNotes.length > 0 && (
+          <p className="mt-1.5 t-body">{fineTune ? fineTune.keptLine : plan.advice.why}</p>
+          {fineTune && fineTune.adjustments.length > 0 && (
+            <ul data-testid="plan-finetune-list" className="mt-2 space-y-1.5 border-t border-line pt-2">
+              {fineTune.adjustments.map((item) => (
+                <li key={item} className="t-small text-muted">
+                  {item}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!fineTune && firstNote && <p className="mt-1.5 t-small text-muted">{firstNote}</p>}
+          {(fineTune ? plan.advice.notes.length > fineTune.adjustments.length : moreNotes.length > 0) && (
             <details className="mt-1 border-t border-line">
               <summary className="press hover-dim flex min-h-12 cursor-pointer items-center t-strong">More about this plan</summary>
               <ul className="space-y-1.5 pb-1">
-                {moreNotes.map((note) => (
+                {(fineTune ? plan.advice.notes.slice(fineTune.adjustments.length) : moreNotes).map((note) => (
                   <li key={note} className="t-small text-muted">
                     {note}
                   </li>
@@ -125,7 +151,7 @@ export function PlanPreview({
           Tune for your schedule (optional)
         </h4>
         <div role="group" aria-labelledby="onboarding-tune-title" className="flex flex-wrap gap-1.5">
-          {VISIBLE_TUNING_OPTIONS.map((opt) => {
+          {visibleTuning.map((opt) => {
             const active = Boolean(tuning[opt.id])
             return (
               <button
@@ -143,6 +169,18 @@ export function PlanPreview({
               </button>
             )
           })}
+          {fineTune?.hadOverlapConflict && onToggleSpacingReorder && (
+            <button
+              type="button"
+              aria-pressed={!allowSpacingReorder}
+              onClick={onToggleSpacingReorder}
+              className={`press min-h-9 rounded-full px-3 py-1.5 text-[12px] leading-4 font-semibold whitespace-nowrap ${
+                !allowSpacingReorder ? 'onb-chip-selected' : 'glass-pill'
+              }`}
+            >
+              Keep my exact day order
+            </button>
+          )}
         </div>
         {activeHints.length > 0 ? (
           <ul className="mt-2 space-y-1">

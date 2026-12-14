@@ -47,6 +47,7 @@ export interface CoachWelcomeProps {
   goalIntent: GoalIntent | null
   gymName: string
   templateName?: string | null
+  fineTuned?: boolean
 }
 
 /**
@@ -63,15 +64,18 @@ export function CoachWelcome({
   goalIntent,
   gymName,
   templateName,
+  fineTuned = false,
 }: CoachWelcomeProps) {
   const theoAsset = coachAssetFor('male', 'ready')
   const tessAsset = coachAssetFor('female', 'ready')
   const singleAsset = choice === 'female' ? tessAsset : theoAsset
   const welcomeKit = choice === 'both' ? null : getCoachKitForAsset(singleAsset)
   const cleanTemplate = templateName
-    ? templateName.replace(/^\d+-Day\s+/i, `${daysPerWeek}-day `).replace(/\s*\([^)]*\)$/, '').replace(/\//g, ' / ')
+    ? fineTuned
+      ? templateName
+      : templateName.replace(/^\d+-Day\s+/i, `${daysPerWeek}-day `).replace(/\s*\([^)]*\)$/, '').replace(/\//g, ' / ')
     : `${daysPerWeek}-day`
-  const copy = coachWelcomeCopy(choice, firstName, cleanTemplate, gymName)
+  const copy = coachWelcomeCopy(choice, firstName, cleanTemplate, gymName, fineTuned)
   const goalChip = goalIntent ? GOAL_CHIP_LABEL[goalIntent] : null
   const switcherRef = useRef<HTMLDivElement>(null)
 

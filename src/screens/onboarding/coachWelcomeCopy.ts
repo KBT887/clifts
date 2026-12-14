@@ -17,6 +17,7 @@ export function coachWelcomeCopy(
   firstName: string,
   planSummary?: string | null,
   gymName?: string | null,
+  fineTuned?: boolean,
 ): CoachWelcomeCopy {
   const isBoth = choice === 'both'
   const speaker = isBoth ? `${COACH_NAMES.male} & ${COACH_NAMES.female}` : COACH_NAMES[choice]
@@ -27,8 +28,11 @@ export function coachWelcomeCopy(
   const journey = isBoth
     ? "We'll take turns coaching you throughout your journey."
     : "I'll be your coach throughout your journey."
-  const matchNote =
-    planSummary && gymName
+  const matchNote = fineTuned
+    ? planSummary && gymName
+      ? ` We kept your ${planSummary} routine and fine tuned it for ${gymName}.`
+      : ` We kept your routine and fine tuned it for your gym.`
+    : planSummary && gymName
       ? ` Your ${planSummary} plan is matched to ${gymName}.`
       : planSummary
         ? ` Your ${planSummary} plan is ready to review.`

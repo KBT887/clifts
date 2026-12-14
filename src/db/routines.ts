@@ -198,6 +198,17 @@ export async function replacePlan(days: readonly PlanDay[], profile: NonNullable
     }
     const cleanTuning = normalizeTuning(profile.tuning)
     if (cleanTuning) storedProfile.tuning = cleanTuning
+    if (profile.goalIntent) storedProfile.goalIntent = profile.goalIntent
+    if (profile.existingRoutine) {
+      storedProfile.existingRoutine = {
+        splitId: profile.existingRoutine.splitId,
+        scheduleDays: [...profile.existingRoutine.scheduleDays],
+        dayFocuses: [...profile.existingRoutine.dayFocuses],
+        ...(profile.existingRoutine.allowSpacingReorder !== undefined
+          ? { allowSpacingReorder: Boolean(profile.existingRoutine.allowSpacingReorder) }
+          : {}),
+      }
+    }
     await db.settings.put({
       key: 'onboardingProfile',
       value: storedProfile,
