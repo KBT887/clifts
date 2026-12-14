@@ -1,7 +1,7 @@
 {
   "name": "clifts",
   "private": true,
-  "version": "2.0.17",
+  "version": "2.0.18",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@capacitor/app": "^9.0.2",
+    "@capacitor/camera": "9.0.1",
     "@capacitor/core": "^9.2.0",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/haptics": "^9.0.0",

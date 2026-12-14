@@ -88,6 +88,18 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         heading: 'Backups and exports',
         body: ['You can export a full backup (ZIP with compressed progress photos, or JSON) or your sets (CSV) at any time from Settings, or opt into saving backups to a local, iCloud Drive, or Google Drive folder you pick. Where the file goes after that is up to you.'],
       },
+      ...(typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__
+        ? [
+            {
+              heading: 'Apple Health, Health Connect, camera, and voice (native app)',
+              body: [
+                "Apple Health (iOS) and Health Connect (Android) sync are off by default. If you turn sync on in Settings, C' Lifts writes only completed strength workouts (start time, end time, duration, routine title, and set count) to the health store on this device. C' Lifts never reads health data, never invents calories or heart rate, and never sends health data to any server.",
+                "When you take or pick a progress photo with the native camera, C' Lifts re-encodes the image locally on this device to remove EXIF metadata (including GPS location) before saving it in your device log and local durability vault. Photos are not saved to your system gallery unless you tap Save to phone.",
+                "Voice set logging is off by default and listens only after you tap the microphone on an active set. C' Lifts requests on-device speech recognition whenever your phone supports it, parses weight and reps locally, never records or stores audio, and always asks for your tap to confirm before logging.",
+              ],
+            },
+          ]
+        : []),
       {
         heading: 'Feedback you choose to send',
         body: [
