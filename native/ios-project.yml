@@ -2,7 +2,8 @@
 # macOS CI runs:
 #   npx cap sync ios
 #   xcodegen generate --spec native/ios-project.yml --project ios/App
-# so App, Shared ActivityKit attributes, CapApp-SPM, LiveActivityWidget, and AppUITests
+# so App (with public/, capacitor.config.json, config.xml in Copy Bundle Resources),
+# Shared ActivityKit attributes, CapApp-SPM, LiveActivityWidget, and AppUITests
 # compile cleanly without ever opening Xcode locally on a Mac.
 
 name: App
@@ -37,12 +38,14 @@ targets:
           - Info.plist
           - capacitor.config.json
           - config.xml
-      - path: ../ios/App/Shared
-    resources:
       - path: ../ios/App/App/public
         type: folder
+        buildPhase: resources
       - path: ../ios/App/App/capacitor.config.json
+        buildPhase: resources
       - path: ../ios/App/App/config.xml
+        buildPhase: resources
+      - path: ../ios/App/Shared
     dependencies:
       - package: CapApp-SPM
         product: CapApp-SPM
