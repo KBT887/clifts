@@ -133,6 +133,9 @@ async function writeRestoredData(tables: Record<TableName, unknown[]>, photos?: 
   } catch {
     // Blocked storage cannot hold a stale stamp anyway.
   }
+  if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) {
+    void import('../lib/native/vault').then((m) => m.scheduleVaultMirror('backup-restored')).catch(() => {})
+  }
 }
 
 /** Full ZIP archive: compressed backup.json + optional EXIF-stripped compressed progress photos streamed one at a time. */
@@ -300,6 +303,12 @@ export async function wipeAllData(): Promise<void> {
     async () => {
       const regs = (await navigator.serviceWorker?.getRegistrations()) ?? []
       await Promise.all(regs.map((r) => r.unregister()))
+    },
+    async () => {
+      if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) {
+        const { clearNativeVault } = await import('../lib/native/vault')
+        await clearNativeVault()
+      }
     },
   ]
   let failure: unknown

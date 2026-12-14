@@ -59,6 +59,9 @@ export async function addPhoto(input: NewPhoto): Promise<ProgressPhoto> {
   } catch (e) {
     throw new Error(photoStorageMessage(e))
   }
+  if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) {
+    void import('../lib/native/vault').then((m) => m.scheduleVaultMirror('photo-added')).catch(() => {})
+  }
   return row
 }
 
@@ -67,6 +70,9 @@ export async function deletePhoto(id: string): Promise<void> {
   await db.transaction('rw', db.progressPhotos, db.progressPhotoMeta, async () => {
     await Promise.all([db.progressPhotos.delete(id), db.progressPhotoMeta.delete(id)])
   })
+  if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) {
+    void import('../lib/native/vault').then((m) => m.scheduleVaultMirror('photo-deleted')).catch(() => {})
+  }
 }
 
 /**

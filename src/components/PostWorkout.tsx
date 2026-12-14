@@ -14,6 +14,7 @@ import {
 } from '../lib/backupSync'
 import { MESSAGE_MAX, MESSAGE_MIN, pickPostWorkoutSheet, sendFeedback, type FeedbackCategory, type FeedbackResult, type PostWorkoutSheet } from '../lib/feedback'
 import { useInstallState } from '../lib/install'
+import { isNativeApp } from '../lib/native/bridge'
 import { detectPlatform, isIosPlatform } from '../lib/platform'
 import { Button } from './Button'
 import { Segmented } from './Segmented'
@@ -196,7 +197,8 @@ export function StarSheet({
  * `settings` must be read fresh from the database after the finish.
  */
 export default function PostWorkout({ settings, onChange, onDone }: { settings: Settings; onChange: (patch: Partial<Settings>) => void; onDone: () => void }) {
-  const { installed } = useInstallState()
+  const { installed: pwaInstalled } = useInstallState()
+  const installed = pwaInstalled || isNativeApp()
   const [kind, setKind] = useState<PostWorkoutSheet>(null)
   const [linkedFileName, setLinkedFileName] = useState<string | null>(null)
 

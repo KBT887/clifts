@@ -38,6 +38,10 @@ export const FORBIDDEN_ENTRY_MODULES = [
   'src/components/InstallGuide.tsx',
   'src/components/SettingsSheet.tsx',
   'src/components/MiniLoad.tsx',
+  'src/lib/haptics.ts',
+  'src/lib/native/bridge.ts',
+  'src/lib/native/biometric.ts',
+  'src/lib/native/vault.ts',
 ]
 
 export const FORBIDDEN_PRECACHE = [/^demos\//, /^coach\/[fm]-kit\d+\.webp$/, /archivo-(latin-ext|vietnamese)-/]
