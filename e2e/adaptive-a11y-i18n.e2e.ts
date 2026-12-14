@@ -111,20 +111,29 @@ test.describe('Adaptive 2-pane tablet layout, WCAG 2.2 AA a11y & user-locale for
     await expect(page).toHaveTitle("Log · C' Lifts")
     await page.getByRole('button', { name: 'Workout', exact: true }).click()
 
-    // 200% Dynamic Type (root font-size 32px) scales rem typography cleanly with 0 horizontal overflow
+    // 200% Dynamic Type (root font-size 32px) doubles body copy cleanly without overlapping CoachFigure or crushing header
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '32px'
     })
     await page.waitForTimeout(150)
     const zoomMetrics = await page.evaluate(() => {
       const h1 = document.getElementById('session-title')!
-      const h1Size = parseFloat(getComputedStyle(h1).fontSize)
+      const bodyP = h1.nextElementSibling!
+      const coach = document.querySelector('[data-testid="today-coach"]')
+      const gymBtn = document.querySelector('header button')!
       return {
-        h1Size,
+        h1Size: parseFloat(getComputedStyle(h1).fontSize),
+        bodySize: parseFloat(getComputedStyle(bodyP).fontSize),
+        h1Right: h1.getBoundingClientRect().right,
+        coachLeft: coach ? coach.getBoundingClientRect().left : 999,
+        gymBtnWidth: gymBtn.getBoundingClientRect().width,
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       }
     })
-    expect(zoomMetrics.h1Size).toBeGreaterThanOrEqual(78)
+    expect(zoomMetrics.bodySize).toBeGreaterThanOrEqual(29)
+    expect(zoomMetrics.h1Size).toBeGreaterThanOrEqual(44)
+    expect(zoomMetrics.h1Right).toBeLessThanOrEqual(zoomMetrics.coachLeft + 2)
+    expect(zoomMetrics.gymBtnWidth).toBeGreaterThan(80)
     expect(zoomMetrics.overflow).toBe(false)
 
     // 320px narrow reflow at normal text size has 0 horizontal overflow

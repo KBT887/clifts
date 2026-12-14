@@ -54,7 +54,7 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void
                     if (!active) setSettled(t)
                     onChange(t)
                   }}
-                  className={`press hover-dim flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-full t-tab ${
+                  className={`press hover-dim flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-full px-1 t-tab ${
                     active ? 'tab-pill-active font-bold text-ink' : 'text-muted'
                   }`}
                 >

@@ -168,18 +168,19 @@
   --font-sans: "Archivo Variable", system-ui, sans-serif;
 }
 
-/* Type scale from Figma in rem (100% identical at default 16px root; scales cleanly with 200% zoom & Dynamic Type). */
+/* Type scale from Figma in rem (100% identical at default 16px root; body/title/controls scale 200% for WCAG 1.4.4,
+   while giant display numerals & 4-column tab bar cap cleanly per Apple HIG Dynamic Type so text never overlaps). */
 @utility t-display {
-  font-size: 2.5rem; line-height: 2.75rem; font-weight: 800; letter-spacing: -0.5px; font-stretch: 125%;
+  font-size: min(2.5rem, 44px); line-height: min(2.75rem, 48px); font-weight: 800; letter-spacing: -0.5px; font-stretch: 125%;
 }
 @utility t-title {
   font-size: 1.0625rem; line-height: 1.375rem; font-weight: 800; font-stretch: 125%;
 }
 @utility t-num-xl {
-  font-size: 3.5rem; line-height: 3.5rem; font-weight: 800; letter-spacing: -1px; font-stretch: 125%;
+  font-size: min(3.5rem, 64px); line-height: min(3.5rem, 64px); font-weight: 800; letter-spacing: -1px; font-stretch: 125%;
 }
 @utility t-num-l {
-  font-size: 2rem; line-height: 2.25rem; font-weight: 800; letter-spacing: -0.5px; font-stretch: 125%;
+  font-size: min(2rem, 42px); line-height: min(2.25rem, 46px); font-weight: 800; letter-spacing: -0.5px; font-stretch: 125%;
 }
 @utility t-num-m {
   font-size: 1.0625rem; line-height: 1.375rem; font-weight: 700; font-stretch: 100%;
@@ -194,7 +195,7 @@
   font-size: 0.8125rem; line-height: 1.125rem; font-weight: 400; font-stretch: 100%;
 }
 @utility t-tab {
-  font-size: 0.6875rem; line-height: 0.875rem; font-weight: 600; letter-spacing: 0.2px; font-stretch: 100%;
+  font-size: min(0.6875rem, 14px); line-height: min(0.875rem, 18px); font-weight: 600; letter-spacing: 0.2px; font-stretch: 100%;
 }
 @utility t-button {
   font-size: 1.0625rem; line-height: 1.375rem; font-weight: 700; font-stretch: 100%;

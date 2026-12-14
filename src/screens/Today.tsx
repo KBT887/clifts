@@ -250,7 +250,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
 
   return (
     <div className="px-6 pt-3 pb-8">
-      <header className="flex min-h-6 items-center justify-between gap-2">
+      <header className="flex min-h-6 flex-wrap items-center justify-between gap-x-2">
         <button type="button" className="hover-dim -ml-2 flex min-h-12 min-w-0 items-center gap-1 px-2 t-strong" onClick={onOpenGym}>
           <span className="truncate">{gymName}</span>
           <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -294,7 +294,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
           <div className="min-w-0">
             <section className="flex flex-col gap-3" aria-labelledby="session-title">
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 break-words">
                   <h1 id="session-title" className="t-display">
                     {currentRoutine ? currentRoutine.name : T.title}
                   </h1>
