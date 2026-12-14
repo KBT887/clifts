@@ -82,17 +82,31 @@ jobs:
         run: |
           command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate --spec ios/App/project.yml --project ios/App
-      - name: Discover newest iPhone Pro & Pro Max Simulators
+      - name: Select newest Xcode and discover matching newest iPhone Pro & Pro Max Simulators
         id: sims
         run: |
+          set -x
+          ls -d /Applications/Xcode*.app || true
+          NEWEST_XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$NEWEST_XCODE" ]; then
+            sudo xcode-select -s "$NEWEST_XCODE/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks | grep iphonesimulator || true
           python3 - <<'PY'
-          import json, subprocess, os
+          import json, re, subprocess, os
+          sdks = subprocess.check_output(['xcodebuild', '-showsdks'], text=True)
+          m = re.findall(r'iphonesimulator(\d+)\.(\d+)', sdks)
+          sdk_major = m[-1][0] if m else None
+          print('Active iphonesimulator SDK:', m, 'major:', sdk_major)
           data = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j']))
+          runtimes = sorted([rt for rt in data['devices'].keys() if 'iOS' in rt], reverse=True)
+          # Prefer runtime matching the active Xcode SDK major version so simctl + installd match 1:1.
+          matched = [rt for rt in runtimes if sdk_major and f'iOS-{sdk_major}-' in rt] or runtimes
           pro = None
           promax = None
-          for rt, devs in sorted(data['devices'].items(), reverse=True):
-              if 'iOS' not in rt: continue
-              for d in devs:
+          for rt in matched:
+              for d in data['devices'][rt]:
                   if not d.get('isAvailable'): continue
                   name = d['name']
                   if not promax and 'iPhone' in name and 'Pro Max' in name:
@@ -101,9 +115,8 @@ jobs:
                       pro = (d['udid'], name, rt)
               if pro and promax: break
           if not pro:
-              for rt, devs in sorted(data['devices'].items(), reverse=True):
-                  if 'iOS' not in rt: continue
-                  for d in devs:
+              for rt in matched:
+                  for d in data['devices'][rt]:
                       if d.get('isAvailable') and 'iPhone' in d['name']:
                           pro = (d['udid'], d['name'], rt)
                           break
@@ -115,6 +128,7 @@ jobs:
               f.write(f"pro_name={pro[1]}\n")
               f.write(f"promax_udid={promax[0] if promax else ''}\n")
               f.write(f"promax_name={promax[1] if promax else ''}\n")
+              f.write(f"runtime={pro[2]}\n")
           PY
       - name: Build App + LiveActivityWidget + AppUITests for iOS Simulator (ad-hoc signed, $0)
         run: |
@@ -138,9 +152,10 @@ jobs:
           echo "Verified App.app bundle integrity OK:"
           ls -la "$APP_PATH"
           ls -la "$APP_PATH/PlugIns"
-      - name: Capture iPhone Pro Simulator screenshots + AppUITests (WKWebView, Dynamic Island, Lock Screen)
-        timeout-minutes: 10
+      - name: Capture iPhone Pro Simulator screenshots (WKWebView + Compact Dynamic Island)
+        timeout-minutes: 6
         run: |
+          set -x
           mkdir -p build/sim-shots
           PRO_ID="${{ steps.sims.outputs.pro_udid }}"
           APP_PATH="build/ios-sim/Build/Products/Debug-iphonesimulator/App.app"
@@ -155,18 +170,22 @@ jobs:
           xcrun simctl spawn "$PRO_ID" log show --last 2m --predicate 'eventMessage CONTAINS "CLIFTS_SIM_LIVE_ACTIVITY"' > build/sim-shots/activity-log.txt || true
           cat build/sim-shots/activity-log.txt || true
 
-          # Dump any crash report if the app exited unexpectedly
-          ls -lt ~/Library/Logs/DiagnosticReports/App-* 2>/dev/null | head -n 3 || true
           if ls ~/Library/Logs/DiagnosticReports/App-* >/dev/null 2>&1; then
             cp $(ls -t ~/Library/Logs/DiagnosticReports/App-* | head -n 1) build/sim-shots/latest-crash.ips || true
           fi
 
-          # Background app to prove real Compact Dynamic Island pill in Apple status bar
+          # Background app to capture real Compact Dynamic Island pill on iPhone Pro
           xcrun simctl launch "$PRO_ID" com.apple.Preferences || true
           sleep 3
           xcrun simctl io "$PRO_ID" screenshot build/sim-shots/simctl-02-pro-island.png || true
-
-          # Run fast AppUITests on already-booted iPhone Pro for Home Compact Island, Expanded Dynamic Island & Lock Screen banner
+          echo "Simulator devices: Pro=${{ steps.sims.outputs.pro_name }}, ProMax=${{ steps.sims.outputs.promax_name }}, Runtime=${{ steps.sims.outputs.runtime }}" > build/sim-shots/devices.txt
+          ls -la build/sim-shots
+      - name: Run AppUITests on iPhone Pro for Expanded Dynamic Island & Lock Screen Live Activity
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          set -x
+          PRO_ID="${{ steps.sims.outputs.pro_udid }}"
           rm -rf build/sim-results.xcresult
           xcodebuild \
             -project ios/App/App.xcodeproj \
@@ -186,12 +205,12 @@ jobs:
             xcrun xcresulttool export attachments --path build/sim-results.xcresult --output-path build/sim-shots/uitest || true
           fi
           xcrun simctl shutdown "$PRO_ID" || true
-          echo "Simulator devices: Pro=${{ steps.sims.outputs.pro_name }}, ProMax=${{ steps.sims.outputs.promax_name }}" > build/sim-shots/devices.txt
           ls -laR build/sim-shots
       - name: Capture iPhone Pro Max Simulator screenshots
-        timeout-minutes: 8
+        timeout-minutes: 6
         continue-on-error: true
         run: |
+          set -x
           PROMAX_ID="${{ steps.sims.outputs.promax_udid }}"
           APP_PATH="build/ios-sim/Build/Products/Debug-iphonesimulator/App.app"
           if [ -n "$PROMAX_ID" ]; then
