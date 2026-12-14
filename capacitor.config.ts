@@ -35,6 +35,10 @@ const config: CapacitorConfig = {
       style: 'DARK',
       backgroundColor: '#1C1D1F',
     },
+    LocalNotifications: {
+      smallIcon: 'ic_stat_clifts_timer',
+      iconColor: '#34D399',
+    },
   },
 }
 

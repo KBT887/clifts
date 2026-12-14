@@ -42,6 +42,8 @@ export const FORBIDDEN_ENTRY_MODULES = [
   'src/lib/native/bridge.ts',
   'src/lib/native/biometric.ts',
   'src/lib/native/vault.ts',
+  'src/lib/native/restPayload.ts',
+  'src/lib/native/restNotifications.ts',
 ]
 
 export const FORBIDDEN_PRECACHE = [/^demos\//, /^coach\/[fm]-kit\d+\.webp$/, /archivo-(latin-ext|vietnamese)-/]

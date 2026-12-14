@@ -1,8 +1,9 @@
-# XcodeGen blueprint for deterministic zero-Mac iOS builds and PR #4 WidgetExtension readiness.
-# PR #3 uses Capacitor 9's committed SPM project (ios/App/App.xcodeproj + CapApp-SPM).
-# When PR #4 adds ios/App/LiveActivityWidget (SwiftUI ActivityKit Live Activity + Dynamic Island),
-# macOS CI runs `xcodegen generate --spec native/ios-project.yml` so both targets + App Group
-# build cleanly without ever opening Xcode locally on a Mac.
+# XcodeGen spec for deterministic zero-Mac iOS builds (App + LiveActivityWidget extension).
+# macOS CI runs:
+#   npx cap sync ios
+#   xcodegen generate --spec native/ios-project.yml --project ios/App
+# so App, Shared ActivityKit attributes, CapApp-SPM, and LiveActivityWidget compile cleanly
+# without ever opening Xcode locally on a Mac.
 
 name: App
 options:
@@ -15,9 +16,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    MARKETING_VERSION: "2.0.16"
+    MARKETING_VERSION: "2.0.17"
     CURRENT_PROJECT_VERSION: "1"
-    PRODUCT_BUNDLE_IDENTIFIER: dev.ghostaistudio.clifts
     DEVELOPMENT_TEAM: ${APPLE_DEVELOPMENT_TEAM:-""}
 
 packages:
@@ -33,6 +33,8 @@ targets:
       - path: ../ios/App/App
         excludes:
           - public
+          - App.entitlements
+      - path: ../ios/App/Shared
     resources:
       - path: ../ios/App/App/public
         type: folder
@@ -41,24 +43,37 @@ targets:
     dependencies:
       - package: CapApp-SPM
         product: CapApp-SPM
-    info:
-      path: ../ios/App/App/Info.plist
-      properties:
-        CFBundleDisplayName: C' Lifts
-        ITSAppUsesNonExemptEncryption: false
-        NSFaceIDUsageDescription: Unlock C' Lifts and your private Body and Progress Photos on this device.
-        UIStatusBarStyle: UIStatusBarStyleLightContent
-        UILaunchStoryboardName: LaunchScreen
-        UIViewControllerBasedStatusBarAppearance: true
+      - target: LiveActivityWidget
+        embed: true
+      - sdk: ActivityKit.framework
+        weak: true
     settings:
       base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ghostaistudio.clifts
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        INFOPLIST_FILE: ../ios/App/App/Info.plist
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/App.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
-    # Reserved for PR #4 (feature/native-live-activities-notifs):
-    # entitlements:
-    #   path: ../ios/App/App/App.entitlements
-    #   properties:
-    #     com.apple.security.application-groups:
-    #       - group.dev.ghostaistudio.clifts
-    #     NSSupportsLiveActivities: true
+
+  LiveActivityWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.2"
+    sources:
+      - path: ../ios/App/LiveActivityWidget
+        excludes:
+          - Info.plist
+          - LiveActivityWidget.entitlements
+      - path: ../ios/App/Shared
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: ActivityKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ghostaistudio.clifts.LiveActivityWidget
+        INFOPLIST_FILE: LiveActivityWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: LiveActivityWidget/LiveActivityWidget.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        TARGETED_DEVICE_FAMILY: "1,2"

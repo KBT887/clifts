@@ -76,6 +76,10 @@ jobs:
       - run: npm ci
       - run: npm run build:native
       - run: npx cap sync ios
+      - name: Generate App + LiveActivityWidget targets via XcodeGen
+        run: |
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate --spec native/ios-project.yml --project ios/App
       - name: Apply Trapeze plist configuration
         run: npx --yes @trapezedev/configure run native/trapeze.yaml --ios-project ios/App -y
       - name: Build iOS Simulator target
