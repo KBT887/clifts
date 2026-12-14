@@ -1,14 +1,26 @@
 import { db, type ActiveSession, type LoggedSet, type ProgressionState, type Session } from './schema'
 
+export interface WorkoutTimeRow {
+  id: string
+  routineSnapshotName: string
+  startedAt: string
+  completedAt: string
+}
+
 /**
- * Every finished workout, oldest first. The retention note reads gaps and rhythm from this
- * on the device; nothing leaves the phone.
+ * Every finished workout, oldest first. The retention note and rest-day weekly recap read
+ * gaps, rhythm, and this week's sessions from this on the device; nothing leaves the phone.
  */
-export async function listWorkoutTimes(): Promise<{ startedAt: string; completedAt: string }[]> {
+export async function listWorkoutTimes(): Promise<WorkoutTimeRow[]> {
   const rows = await db.sessions.toArray()
   return rows
     .filter((s): s is Session & { completedAt: string } => s.completedAt !== null)
-    .map((s) => ({ startedAt: s.startedAt, completedAt: s.completedAt }))
+    .map((s) => ({
+      id: s.id,
+      routineSnapshotName: s.routineSnapshotName,
+      startedAt: s.startedAt,
+      completedAt: s.completedAt,
+    }))
     .sort((a, b) => a.completedAt.localeCompare(b.completedAt))
 }
 

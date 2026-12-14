@@ -24,7 +24,7 @@ export function coachPreviewLine(sex: CoachSex, style: CoachStyle): string {
 
 export interface CoachBriefingBeat {
   num: '01' | '02' | '03'
-  label: 'Setup' | 'Move' | 'Watch for'
+  label: string
   text: string
 }
 

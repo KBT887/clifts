@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { Exercise, LoggedSet } from '../db/schema'
-import { muscleFreshness, freshnessGroups } from './freshness'
+import type { Exercise, LoggedSet, Routine } from '../db/schema'
+import {
+  buildRestDayRecovery,
+  buildTrainingRecoveryNote,
+  freshnessGroups,
+  muscleFreshness,
+  weekRecoveryMap,
+  weekSessionSummaries,
+} from './freshness'
 
 const NOW = new Date('2026-12-10T12:00:00.000Z')
 const H = 3_600_000
@@ -92,5 +99,91 @@ describe('freshnessGroups', () => {
     expect(g.just).toEqual(['chest', 'shoulders', 'triceps'])
     expect(g.recovering).toEqual(['glutes', 'quads'])
     expect(g.fresh).toHaveLength(14 - 5)
+  })
+})
+
+describe('rest-day recovery briefing, weekly recap & training-day spacing', () => {
+  const lowerRoutine: Routine = {
+    id: 'r_lower',
+    name: 'Lower A',
+    isTemplate: false,
+    scheduleDays: [2],
+    slots: [{ exerciseId: 'squat', order: 0, targetSets: 3, repMin: 6, repMax: 8, restSeconds: 150 }],
+  }
+  const upperRoutine: Routine = {
+    id: 'r_upper',
+    name: 'Upper A',
+    isTemplate: false,
+    scheduleDays: [0],
+    slots: [{ exerciseId: 'bench', order: 0, targetSets: 4, repMin: 6, repMax: 8, restSeconds: 150 }],
+  }
+
+  it('builds anatomical heat levels, weekly workout summaries, and sleep/protein/next-up recovery beats', () => {
+    const weekIso = new Date('2026-12-07T00:00:00.000Z').toISOString()
+    const benchSets = many('bench', 20, 4).map((s) => ({ ...s, sessionId: 'sess_mon' }))
+    const workouts = [
+      { id: 'sess_mon', routineSnapshotName: 'Upper A', startedAt: benchSets[0].completedAt, completedAt: benchSets[0].completedAt },
+    ]
+    const map = weekRecoveryMap(benchSets, benchSets, lifts, NOW)
+    expect(map.totalWeekSets).toBe(4)
+    expect(map.levels.chest).toBeGreaterThan(0.5)
+    expect(map.workedMuscles[0]).toMatchObject({ muscle: 'chest', sets: 4, status: 'just' })
+
+    const summary = weekSessionSummaries(workouts, benchSets, lifts, weekIso)
+    expect(summary).toHaveLength(1)
+    expect(summary[0]).toMatchObject({ name: 'Upper A', setCount: 4, muscles: ['chest'] })
+
+    const brief = buildRestDayRecovery({
+      map,
+      next: { routine: lowerRoutine, dayName: 'Friday' },
+      lifts,
+      coachSex: 'female',
+      coachStyle: 'explain',
+    })
+    expect(brief.lead).toContain('chest')
+    expect(brief.lead).not.toContain('!')
+    expect(brief.beats.map((b) => b.label)).toEqual(['Sleep', 'Protein', 'Next up'])
+    expect(brief.beats[0].text).toMatch(/sleep/i)
+    expect(brief.beats[0].text).toContain('chest')
+    expect(brief.beats[1].text).toMatch(/protein/i)
+    expect(brief.beats[1].text).not.toMatch(/calorie|kcal|RPE|RIR/i)
+    expect(brief.beats[2].text).toContain('Lower A')
+    expect(brief.beats[2].text).toContain('quads')
+  })
+
+  it('explains why today skips recently worked chest for recovery on a Lower day', () => {
+    const recentBench = many('bench', 26, 4)
+    const note = buildTrainingRecoveryNote({
+      todayRoutine: lowerRoutine,
+      recentSets: recentBench,
+      lifts,
+      now: NOW,
+      coachSex: 'female',
+      coachStyle: 'explain',
+    })
+    expect(note).not.toBeNull()
+    expect(note!.kind).toBe('protected')
+    expect(note!.suggestFreshBuild).toBe(false)
+    expect(note!.text).toContain('chest')
+    expect(note!.text).toContain('quads')
+    expect(note!.text).toMatch(/recovery|recover/i)
+    expect(note!.text).not.toContain('!')
+  })
+
+  it('warns calmly and suggests Build Fresh when today overlaps a still-recovering muscle', () => {
+    const recentBench = many('bench', 18, 4)
+    const note = buildTrainingRecoveryNote({
+      todayRoutine: upperRoutine,
+      recentSets: recentBench,
+      lifts,
+      now: NOW,
+      coachSex: 'male',
+      coachStyle: 'straight',
+    })
+    expect(note).not.toBeNull()
+    expect(note!.kind).toBe('overlap')
+    expect(note!.suggestFreshBuild).toBe(true)
+    expect(note!.text).toMatch(/chest/i)
+    expect(note!.text).toMatch(/fresh/i)
   })
 })
