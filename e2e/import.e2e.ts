@@ -46,6 +46,8 @@ test('Strong CSV import from Settings: gate, unit, mapping, import, targets for 
   await build.getByRole('button', { name: 'Next' }).click()
   await build.getByRole('button', { name: /^Experienced/ }).click()
   await build.getByRole('button', { name: 'Next' }).click()
+  await build.getByRole('button', { name: 'Build fresh for me' }).click()
+  await build.getByRole('button', { name: 'Next' }).click()
   await build.getByRole('button', { name: /^Build muscle & physique/ }).click()
   await build.getByRole('button', { name: 'Next' }).click()
   await build.getByRole('button', { name: /^Hotel \/ Travel/ }).click()
