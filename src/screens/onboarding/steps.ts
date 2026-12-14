@@ -160,12 +160,12 @@ export const EXPERIENCE_OPTIONS: readonly ChoiceOption<ExperienceId>[] = [
   {
     id: 'some',
     name: 'Lifting consistently \u00b7 6 mo \u2013 2 yr',
-    description: 'Comfortable with main lifts. Steady weekly volume and focused form cues.',
+    description: 'Comfortable with main lifts. Keep and fine tune your current split with steady weekly volume.',
   },
   {
     id: 'experienced',
     name: 'Experienced \u00b7 2+ years',
-    description: 'Confident with barbell work and pacing. Full working volume and concise coaching.',
+    description: 'Confident with barbell work and pacing. Keep and fine tune your current split at full working volume.',
   },
 ]
 

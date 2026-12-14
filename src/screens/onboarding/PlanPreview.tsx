@@ -83,7 +83,7 @@ export function PlanPreview({
           headingId="onboarding-why-title"
           avatar={<CoachAvatar asset={previewAsset} size={44} />}
           speaker={COACH_NAMES[previewAsset.sex]}
-          subtitle={fineTune ? 'Fine tuned from your routine' : 'Why this plan'}
+          subtitle={fineTune ? 'Your routine, tuned' : 'Why this plan'}
           styleLabel={coachStyleLabel(coachStyle)}
           lead={fineTune ? fineTune.keptLine : plan.advice.why}
         >
@@ -118,7 +118,7 @@ export function PlanPreview({
       ) : (
         <section className="satin-card mt-4 rounded-2xl border border-line bg-surface px-4 py-3.5" aria-labelledby="onboarding-why-title">
           <h4 id="onboarding-why-title" className="t-title">
-            {fineTune ? 'Fine tuned from your routine' : 'Why this plan'}
+            {fineTune ? 'Your routine, tuned' : 'Why this plan'}
           </h4>
           <p className="mt-1.5 t-body">{fineTune ? fineTune.keptLine : plan.advice.why}</p>
           {fineTune && fineTune.adjustments.length > 0 && (

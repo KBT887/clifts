@@ -61,7 +61,7 @@ test('Experienced lifter keeps 5-day Body Part Split on custom weekdays and rece
   await dialog.getByRole('button', { name: 'Skip', exact: true }).click()
   await dialog.getByRole('button', { name: 'Skip', exact: true }).click()
 
-  await expect(dialog.getByTestId('plan-why-briefing')).toContainText('Fine tuned from your routine')
+  await expect(dialog.getByTestId('plan-why-briefing')).toContainText('Your routine, tuned')
   const bullets = dialog.getByTestId('plan-finetune-list')
   await expect(bullets).toBeVisible()
   const summaryText = await dialog.getByTestId('plan-why-briefing').innerText()

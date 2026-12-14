@@ -1144,6 +1144,8 @@ function buildFineTuneSummary(
     adjustments.push('Gave chest, back, shoulders, and arms extra working sets while holding legs at steady volume.')
   } else if (goal === 'lower') {
     adjustments.push('Added quad, hamstring, and glute volume while holding upper body sets steady.')
+  } else {
+    adjustments.push('Set working sets in the 6 to 15 rep growth range with 2 to 3 minutes of rest on heavy lifts and 60 to 90 seconds on smaller ones.')
   }
 
   return {
