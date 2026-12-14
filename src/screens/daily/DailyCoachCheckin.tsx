@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import '../onboarding/welcomeTagline.css'
 import { Button } from '../../components/Button'
 import { CoachKitBanner } from '../../components/CoachKitCredit'
 import { CoachSpotlight } from '../../components/CoachSpotlight'
@@ -46,9 +47,9 @@ export interface DailyCoachCheckinProps {
 
 type LaunchPhase = 'play' | 'fade' | 'done'
 
-const LAUNCH_PLAY_MS = 1040
-const LAUNCH_PLAY_REDUCED_MS = 380
-const LAUNCH_FADE_MS = 500
+const LAUNCH_PLAY_MS = 1920
+const LAUNCH_PLAY_REDUCED_MS = 420
+const LAUNCH_FADE_MS = 460
 const LAUNCH_FADE_REDUCED_MS = 220
 
 /**
@@ -184,17 +185,17 @@ export function DailyCoachCheckin({
         : undefined
 
   return (
-    <Sheet open={open} onClose={onClose} title="Daily check-in" full instant={launchIntro} hideTitle>
+    <Sheet open={open} onClose={onClose} swipeBack={launchPhase === 'done'} title="Daily check-in" full instant={launchIntro} hideTitle>
       {launchPhase !== 'done' && (
         <div
           data-testid="launch-logo-splash"
           data-phase={launchPhase}
           onClick={launchPhase === 'play' ? skipLaunchLogo : undefined}
           style={splashStyle}
-          className="launch-splash fixed inset-0 z-40 grid place-items-center bg-canvas px-6"
+          className="launch-splash fixed inset-0 z-40 grid place-items-center bg-canvas px-6 text-center"
           aria-hidden={launchPhase === 'fade' || undefined}
         >
-          <div style={logoGroupStyle} className="launch-logo-group flex flex-col items-center">
+          <div style={logoGroupStyle} className="launch-logo-group flex w-full flex-col items-center">
             <div className="welcome-mark welcome-medallion text-ink" aria-hidden="true">
               <svg viewBox="0 0 100 100">
                 <g className="mark-ring">
@@ -211,7 +212,28 @@ export function DailyCoachCheckin({
                 <path className="mark-l" d="M73.5 54h11v20h8v10H73.5z" fill="#2e8b4f" />
               </svg>
             </div>
-            <p className="launch-wordmark mt-5 t-title text-ink opacity-85">C&apos; Lifts</p>
+            <p className="launch-wordmark mt-6 t-display text-ink">C&apos; Lifts</p>
+            <div className="welcome-tagline-wrap">
+              <div className="welcome-rule" aria-hidden="true">
+                <span className="welcome-rule-bar">
+                  <span className="welcome-rule-sheen" />
+                </span>
+                <span className="welcome-rule-dot" />
+              </div>
+              <p className="welcome-tagline t-body">
+                <span className="welcome-mask">
+                  <span className="welcome-line-lead">Offline strength log.</span>
+                </span>{' '}
+                <span className="welcome-line-row">
+                  <span className="welcome-mask">
+                    <span className="welcome-clause welcome-clause-1">No account,</span>
+                  </span>{' '}
+                  <span className="welcome-mask">
+                    <span className="welcome-clause welcome-clause-2">no tracking.</span>
+                  </span>
+                </span>
+              </p>
+            </div>
           </div>
         </div>
       )}
