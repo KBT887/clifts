@@ -64,7 +64,7 @@ test('Progress photos: added without EXIF, opened, compared, deleted and kept on
 
   const section = page.getByRole('region', { name: 'Photos' })
   await expect(section.getByText('Add a photo to keep a dated picture log next to your measurements.')).toBeVisible()
-  await expect(section.getByText('Photos stay on this phone and are not in the backup file. Use Save to phone to keep a copy.')).toBeVisible()
+  await expect(section.getByText('Photos stay on this phone and are included in full ZIP backups from Settings. Use Save to phone to export one photo.')).toBeVisible()
 
   // First photo: a 2400 x 1800 landscape file whose EXIF says it was taken turned, so it is stored upright as 1200 x 1600.
   const first = await makeJpeg(page, 2400, 1800, '#3a6ea5', 6)
@@ -144,11 +144,12 @@ test('Progress photos: added without EXIF, opened, compared, deleted and kept on
   await viewer2.getByRole('button', { name: 'Delete' }).click()
   await expect(section.getByRole('button', { name: /^Photo from/ })).toHaveCount(1)
 
-  // After a reload the other photo is still there, and Settings says photos are not in the backup file.
+  // After a reload the other photo is still there, and Settings shows the photo count included in ZIP backups.
   await page.reload()
   await page.getByRole('button', { name: 'Settings' }).click()
   const settings = page.getByRole('dialog', { name: 'Settings' })
-  await expect(settings.getByText('Progress photos are not in the backup file.', { exact: false })).toBeVisible()
+  await expect(settings.getByText('Include progress photos (1)')).toBeVisible()
+  await expect(settings.getByRole('button', { name: 'Export backup (ZIP)' })).toBeVisible()
   await settings.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Body', exact: true }).click()
   await page.getByRole('tab', { name: 'Measurements' }).click()

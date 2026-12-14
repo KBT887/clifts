@@ -168,7 +168,7 @@ export function Photos({ requireLegal }: { requireLegal: RequireLegal }) {
         </>
       )}
 
-      <p className="mt-3 t-small text-muted">Photos stay on this phone and are not in the backup file. Use Save to phone to keep a copy.</p>
+      <p className="mt-3 t-small text-muted">Photos stay on this phone and are included in full ZIP backups from Settings. Use Save to phone to export one photo.</p>
 
       <Suspense fallback={null}>
         {adding && <AddPhotoSheet key={adding.n} file={adding.file} open={addOpen} onClose={() => setAddOpen(false)} requireLegal={requireLegal} />}
