@@ -16,7 +16,7 @@ import { Measurements } from './body/Measurements'
 
 const LiftLibrary = lazy(() => import('./LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
 
-const weekLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+const weekLabel = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 const LEGEND_STEPS = [0.15, 0.36, 0.58, 0.79, 1] as const
 const HERO_SIZE = 'h-[300px] w-[150px] md:h-[400px] md:w-[200px]'
 const VIEWS = [['muscles', 'Muscles'], ['measurements', 'Measurements']] as const
@@ -126,67 +126,71 @@ function BodyContent({ requireLegal, canLock, onLock }: { requireLegal: RequireL
         {view === 'measurements' ? (
           <Measurements requireLegal={requireLegal} />
         ) : (
-        <>
-          <div className="mt-4 flex justify-center gap-6 md:gap-10">
-            <figure className="flex flex-col items-center">
-              <BodyMap figure={frontFigure} view="front" levels={levels} selected={selected} onToggle={toggle} className={HERO_SIZE} />
-              <figcaption className="mt-1 t-small text-muted">Front</figcaption>
-            </figure>
-            <figure className="flex flex-col items-center">
-              <BodyMap figure={backFigure} view="back" levels={levels} selected={selected} onToggle={toggle} className={HERO_SIZE} />
-              <figcaption className="mt-1 t-small text-muted">Back</figcaption>
-            </figure>
-          </div>
-
-          <div className="mt-3 flex items-center justify-center gap-2 t-small text-muted">
-            <span>No sets</span>
-            <span className="flex gap-0.5" aria-hidden="true">
-              {LEGEND_STEPS.map((opacity) => (
-                <span key={opacity} className="h-2.5 w-4 rounded-[2px] bg-ink" style={{ opacity }} />
-              ))}
-            </span>
-            <span>Weekly target</span>
-          </div>
-
-          <Segmented
-            label="Muscle map figure"
-            hideLabel
-            className="mt-4"
-            track="bg-surface"
-            value={figure ?? 'mixed'}
-            options={BODY_FIGURE_OPTIONS}
-            onChange={(bodyFigure) => void updateSettings({ bodyFigure })}
-          />
-
-          <Freshness sets={loggedSets ?? []} lifts={lifts ?? []} now={now} />
-
-          <section className="mt-6" aria-labelledby="muscles-title">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 id="muscles-title" className="t-title">
-                Muscles
-              </h2>
-              <span className="t-small text-muted">Sets / target</span>
+        <div className="pane-2 mt-4">
+          <div className="pane-sticky min-w-0">
+            <div className="flex justify-center gap-6 md:gap-10">
+              <figure className="flex flex-col items-center">
+                <BodyMap figure={frontFigure} view="front" levels={levels} selected={selected} onToggle={toggle} className={HERO_SIZE} />
+                <figcaption className="mt-1 t-small text-muted">Front</figcaption>
+              </figure>
+              <figure className="flex flex-col items-center">
+                <BodyMap figure={backFigure} view="back" levels={levels} selected={selected} onToggle={toggle} className={HERO_SIZE} />
+                <figcaption className="mt-1 t-small text-muted">Back</figcaption>
+              </figure>
             </div>
-            <p className="mt-1 t-small text-muted">
-              {hasPlan ? 'Tap muscles to filter lifts.' : 'Weekly sets appear once a plan is built.'}
-            </p>
-            <div className="mt-3">
-              <MusclePicker selected={selected} onToggle={toggle} volume={volume} figure={figure} />
-            </div>
-          </section>
 
-          <div className="mt-6">
-            <Button
-              disabled={selected.length === 0}
-              onClick={() => {
-                setLiftsMounted(true)
-                setLiftsOpen(true)
-              }}
-            >
-              {buttonLabel}
-            </Button>
+            <div className="mt-3 flex items-center justify-center gap-2 t-small text-muted">
+              <span>No sets</span>
+              <span className="flex gap-0.5" aria-hidden="true">
+                {LEGEND_STEPS.map((opacity) => (
+                  <span key={opacity} className="h-2.5 w-4 rounded-[2px] bg-ink" style={{ opacity }} />
+                ))}
+              </span>
+              <span>Weekly target</span>
+            </div>
+
+            <Segmented
+              label="Muscle map figure"
+              hideLabel
+              className="mt-4"
+              track="bg-surface"
+              value={figure ?? 'mixed'}
+              options={BODY_FIGURE_OPTIONS}
+              onChange={(bodyFigure) => void updateSettings({ bodyFigure })}
+            />
           </div>
-        </>
+
+          <div className="min-w-0">
+            <Freshness sets={loggedSets ?? []} lifts={lifts ?? []} now={now} />
+
+            <section className="mt-6" aria-labelledby="muscles-title">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 id="muscles-title" className="t-title">
+                  Muscles
+                </h2>
+                <span className="t-small text-muted">Sets / target</span>
+              </div>
+              <p className="mt-1 t-small text-muted">
+                {hasPlan ? 'Tap muscles to filter lifts.' : 'Weekly sets appear once a plan is built.'}
+              </p>
+              <div className="mt-3">
+                <MusclePicker selected={selected} onToggle={toggle} volume={volume} figure={figure} />
+              </div>
+            </section>
+
+            <div className="mt-6">
+              <Button
+                disabled={selected.length === 0}
+                onClick={() => {
+                  setLiftsMounted(true)
+                  setLiftsOpen(true)
+                }}
+              >
+                {buttonLabel}
+              </Button>
+            </div>
+          </div>
+        </div>
         )}
       </div>
 

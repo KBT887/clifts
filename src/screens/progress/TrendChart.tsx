@@ -4,7 +4,7 @@ import type { Point } from '../../lib/analytics'
 const W = 340
 const H = 180
 const M = { l: 46, r: 14, t: 12, b: 30 }
-const date = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' })
+const date = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' })
 
 /** Hand-drawn trend line with the Competition Emerald progress gradient; grey grid, no chart library. */
 export function TrendChart({ points, unitLabel, label, noun = ['session', 'sessions'], plain = false }: { points: readonly Point[]; unitLabel: string; label: string; noun?: readonly [string, string]; /** Ink line and dots instead of emerald: for values where up or down is not better. */ plain?: boolean }) {

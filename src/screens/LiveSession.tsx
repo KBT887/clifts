@@ -594,6 +594,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     <>
       <Sheet
         full
+        wide
         open={open}
         onClose={handleClose}
         title={title}
@@ -632,7 +633,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                       </p>
                       {finishStats && finishStats.volume > 0 && (
                         <p className="mt-0.5 t-body text-muted tabular-nums" data-testid="finish-volume">
-                          {finishStats.volume.toLocaleString('en-US')} {sessionUnit} lifted
+                          {finishStats.volume.toLocaleString()} {sessionUnit} lifted
                         </p>
                       )}
                       {finishText && !resolvedShowCoach && (
@@ -832,8 +833,10 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                   </button>
                 </div>
 
-                {/* Active lift title + Load / Form switch (or Form cues button when no clip / coach off / Data Saver) */}
-                <div className="mt-2.5 flex items-start justify-between gap-2">
+                <div className="pane-2 mt-2.5">
+                  <div className="pane-sticky min-w-0">
+                    {/* Active lift title + Load / Form switch (or Form cues button when no clip / coach off / Data Saver) */}
+                    <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <h3 className="t-title text-[20px] leading-[24px]">{currentExercise.name}</h3>
                     <p className="mt-0.5 flex min-w-0 items-center gap-1.5 t-small text-muted" data-testid="live-set-subtitle">
@@ -1013,6 +1016,8 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                 )}
 
                 {/* Vertical set timeline */}
+                  </div>
+                  <div className="min-w-0">
                 <SetTimeline
                   slot={currentSlot}
                   exercise={currentExercise}
@@ -1102,6 +1107,8 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                     </div>
                   )}
                 </div>
+                  </div>
+                </div>
               </>
             ) : null}
 
@@ -1115,26 +1122,28 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
           {/* Sticky bottom dock: timestamp-driven Rest Timer + 1-tap Log Set / Finish CTA */}
           {activeSession && slots.length > 0 && (
             <div className="sticky bottom-0 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] border-t border-line/60 bg-canvas px-6 pt-2 pb-[max(24px,env(safe-area-inset-bottom))]">
-              <RestTimerDock
-                endAt={activeSession.restTimerEndAt}
-                durationSeconds={activeSession.restDurationSeconds ?? 0}
-                onAdjust={handleAdjustRest}
-                onSkip={handleSkipRest}
-                line={restEncouragement}
-                next={restNext}
-                coachAsset={restCoachAsset}
-                coachName={restCoachAsset ? COACH_NAMES[restCoachAsset.sex] : undefined}
-                showCoach={resolvedShowCoach}
-                stageView={stageView}
-                onToggleStage={
-                  !allDone && showStageForm ? () => setCurrentStageView(stageView === 'load' ? 'form' : 'load') : undefined
-                }
-                effortValue={rateableSet?.repsLeft ?? null}
-                onRateEffort={rateableSet ? (val) => handleRateEffort(rateableSet.id, val) : undefined}
-              />
-              <Button disabled={busy || (allDone && finishHold)} onClick={allDone || !activeSet ? handleFinish : handleLogActiveSet}>
-                {ctaLabel}
-              </Button>
+              <div className="dock-centered">
+                <RestTimerDock
+                  endAt={activeSession.restTimerEndAt}
+                  durationSeconds={activeSession.restDurationSeconds ?? 0}
+                  onAdjust={handleAdjustRest}
+                  onSkip={handleSkipRest}
+                  line={restEncouragement}
+                  next={restNext}
+                  coachAsset={restCoachAsset}
+                  coachName={restCoachAsset ? COACH_NAMES[restCoachAsset.sex] : undefined}
+                  showCoach={resolvedShowCoach}
+                  stageView={stageView}
+                  onToggleStage={
+                    !allDone && showStageForm ? () => setCurrentStageView(stageView === 'load' ? 'form' : 'load') : undefined
+                  }
+                  effortValue={rateableSet?.repsLeft ?? null}
+                  onRateEffort={rateableSet ? (val) => handleRateEffort(rateableSet.id, val) : undefined}
+                />
+                <Button disabled={busy || (allDone && finishHold)} onClick={allDone || !activeSet ? handleFinish : handleLogActiveSet}>
+                  {ctaLabel}
+                </Button>
+              </div>
             </div>
           )}
         </div>

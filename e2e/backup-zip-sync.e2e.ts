@@ -37,7 +37,8 @@ test('Full ZIP backup exports compressed progress photos, survives a full wipe, 
   await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
   await gate.getByRole('button', { name: 'Accept and continue' }).click()
   await expect(addSheet).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Photo from 10 December 2026' })).toBeVisible()
+  const dec10Long = await page.evaluate(() => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(2026, 11, 10)))
+  await expect(page.getByRole('button', { name: `Photo from ${dec10Long}` })).toBeVisible()
 
   // Switch theme to Light and set first name, then export full ZIP backup from Settings.
   await page.getByRole('button', { name: 'Workout', exact: true }).click()
@@ -90,7 +91,7 @@ test('Full ZIP backup exports compressed progress photos, survives a full wipe, 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await page.getByRole('button', { name: 'Body', exact: true }).click()
   await page.getByRole('tab', { name: 'Measurements' }).click()
-  const tile = page.getByRole('button', { name: 'Photo from 10 December 2026' })
+  const tile = page.getByRole('button', { name: `Photo from ${dec10Long}` })
   await expect(tile).toBeVisible()
   await expect.poll(() => tile.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0)
 })

@@ -26,6 +26,7 @@ export function buildRoutineDraft(
   session: { routineSnapshotName?: string; startedAt: string },
   sets: readonly LoggedSet[],
   lifts: readonly Exercise[],
+  locale?: string,
 ): RoutineDraft {
   const byLift = new Map<string, LoggedSet[]>()
   for (const s of sets) byLift.set(s.exerciseId, [...(byLift.get(s.exerciseId) ?? []), s])
@@ -54,6 +55,6 @@ export function buildRoutineDraft(
   }
 
   const d = new Date(session.startedAt)
-  const dated = `Workout on ${d.getDate()} ${d.toLocaleString('en-US', { month: 'short' })}`
+  const dated = `Workout on ${new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(d)}`
   return { name: (session.routineSnapshotName?.trim() || dated).slice(0, MAX_NAME), slots: cleanSupersets(slots), leftOut }
 }
