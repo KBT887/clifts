@@ -201,7 +201,7 @@ export function RestDayBriefing({
       className="border-t border-line pt-3"
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 t-small font-semibold text-muted hover-dim">
-        <span>Research basis · {brief.sources.length} sports-science pillars</span>
+        <span>Research basis · {brief.sources.length} topics</span>
         <span className="t-tab text-muted">Sources</span>
       </summary>
       <ul className="mt-2 flex flex-col gap-2.5 pb-1">
@@ -214,7 +214,7 @@ export function RestDayBriefing({
         ))}
       </ul>
       <p className="mt-2 t-tab text-muted">
-        General strength-training guidance computed locally from your log. Not clinical advice.
+        General training guidance from your local log. Not clinical advice.
       </p>
     </details>
   )

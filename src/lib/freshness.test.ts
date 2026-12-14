@@ -171,7 +171,7 @@ describe('rest-day recovery briefing, weekly recap & training-day spacing', () =
     })
     expect(brief.lead).toContain('chest')
     expect(brief.lead).not.toContain('!')
-    expect(brief.beats.map((b) => b.label)).toEqual(['Sleep', 'Food & protein', 'Rest-day habits', 'Next workout'])
+    expect(brief.beats.map((b) => b.label)).toEqual(['Sleep', 'Food and protein', 'Rest day habits', 'Next workout'])
     expect(brief.beats[0].text).toMatch(/sleep/i)
     expect(brief.beats[0].text).toContain('chest')
     expect(brief.beats[1].text).toContain('130 to 180 g')
@@ -196,7 +196,7 @@ describe('rest-day recovery briefing, weekly recap & training-day spacing', () =
       unitSystem: 'lb',
       isBeginner: true,
     })
-    expect(beginnerBrief.beats[1].text).toMatch(/palm-sized/i)
+    expect(beginnerBrief.beats[1].text).toMatch(/size of your palm/i)
     expect(beginnerBrief.beats[1].text).toMatch(/chicken, fish, eggs/i)
     expect(beginnerBrief.beats[2].text).toMatch(/walk|stretching/i)
 
@@ -214,11 +214,13 @@ describe('rest-day recovery briefing, weekly recap & training-day spacing', () =
     expect(interBrief.beats[1].text).toMatch(/25 to 40 g/i)
   })
 
-  it('enforces plain-English clarity (zero textbook jargon and zero banned words) across all coach combinations', () => {
+  it('enforces plain-English clarity, zero dashes, and zero AI tells across all coach combinations', () => {
     const BANNED_RE =
       /!|[\u{1F300}-\u{1FAFF}]|\b(rpe|rir|calories?|kcal|weight\s*loss|burn\s*fat|injur\w*|pain\w*|physio\w*|doctor\w*|medical|medication|rehab|cure|heal|men|women|male|female|huberman|nippard|israetel|body\s*fat|shredded)\b/iu
     const JARGON_RE =
       /\b(myofibrillar|postprandial|leucine|cortisol|hypertrophy|mTOR|p70S6K|neuromuscular|glycogen|anabolic|catabolic|cytokine|vasoconstriction|plasma\s+volume|micro-?tear|damage|inflammation|remodeling|bar\s+speed)\b/i
+    const NO_DASHES_RE = /[—–-]/
+    const AI_TELL_RE = /\b(actually|crucial|pivotal|delve|enhance|showcase|underscore|quietly|additionally)\b/i
 
     const squatFailSets = [
       ...many('squat', 16, 4),
@@ -231,6 +233,7 @@ describe('rest-day recovery briefing, weekly recap & training-day spacing', () =
 
     const standardSets = many('bench', 26, 4).map((s) => ({ ...s, sessionId: 'sess_bench' }))
     const stdMap = weekRecoveryMap(standardSets, standardSets, lifts, NOW)
+    const emptyMap = weekRecoveryMap([], [], lifts, NOW)
 
     const workouts = [
       { id: 'w1', routineSnapshotName: 'Upper', startedAt: new Date(NOW.getTime() - 24 * H).toISOString(), completedAt: new Date(NOW.getTime() - 24 * H).toISOString() },
@@ -242,7 +245,7 @@ describe('rest-day recovery briefing, weekly recap & training-day spacing', () =
     for (const coachSex of ['male', 'female'] as const) {
       for (const coachStyle of ['straight', 'encouraging', 'explain'] as const) {
         for (const isBeginner of [true, false] as const) {
-          for (const m of [map, stdMap]) {
+          for (const m of [map, stdMap, emptyMap]) {
             for (const bw of [null, 82]) {
               const b = buildRestDayRecovery({
                 map: m,
@@ -266,6 +269,8 @@ describe('rest-day recovery briefing, weekly recap & training-day spacing', () =
               ].join(' ')
               expect(allText).not.toMatch(BANNED_RE)
               expect(allText).not.toMatch(JARGON_RE)
+              expect(allText).not.toMatch(NO_DASHES_RE)
+              expect(allText).not.toMatch(AI_TELL_RE)
             }
           }
         }

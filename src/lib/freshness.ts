@@ -259,28 +259,28 @@ export interface RecoveryCitation {
 /** Peer-reviewed sports-science studies backing the rest-day and muscle-spacing scripts (plain-English summaries). */
 export const RECOVERY_EVIDENCE_SOURCES: readonly RecoveryCitation[] = [
   {
-    topic: 'Sleep & muscle rebuilding',
-    summary: 'Short sleep slows overnight muscle rebuilding by nearly a fifth and drops strength on big lifts like squats and deadlifts first.',
+    topic: 'Sleep and muscle rebuilding',
+    summary: 'Short sleep slows overnight muscle rebuilding by nearly a fifth and weakens big lifts like squats and deadlifts first.',
     reference: 'Knowles et al. (2018), J Sci Med Sport; Saner et al. (2020), J Physiol; Lamon et al. (2021), Physiol Rep',
   },
   {
-    topic: 'Daily & meal-by-meal protein',
-    summary: '49-study review puts strength-training protein around 1.6 to 2.2 g/kg/day (0.7 to 1.0 g/lb), spread across 3 to 4 meals plus optional slow protein before sleep.',
+    topic: 'Daily and per meal protein',
+    summary: 'A 49 study review puts lifting protein around 1.6 to 2.2 g per kg each day (0.7 to 1.0 g per lb), split across 3 or 4 meals, with optional slow protein before bed.',
     reference: 'Morton et al. (2018), Br J Sports Med; Schoenfeld & Aragon (2018), JISSN; Snijders et al. (2019), Front Nutr',
   },
   {
-    topic: '2 to 3 day spacing & failure sets',
-    summary: 'Heavy leg lifts and sets pushed all the way to your limit take 2 to 3 days for full strength to return vs 1 to 2 days when stopping a rep or two shy.',
+    topic: 'Two to three day spacing and failure sets',
+    summary: 'Heavy leg lifts and sets taken to your limit need 2 to 3 days before full strength returns, while stopping a rep or two shy usually clears in 1 to 2 days.',
     reference: 'Korak et al. (2015), Int J Exerc Sci; Moran-Navarro et al. (2017), Eur J Appl Physiol; Damas et al. (2015), Sports Med',
   },
   {
-    topic: 'Walking & warmth vs stretching & ice baths',
-    summary: '99-study review shows walking, massage, and warm showers ease stiffness far better than static stretching; routine ice baths right after lifting slow muscle growth.',
+    topic: 'Walking, warmth, stretching, and cold plunges',
+    summary: 'A 99 study review shows walking, massage, and warm showers ease stiffness better than static stretching. Cold plunges right after lifting slow muscle growth.',
     reference: 'Dupuy et al. (2018), Front Physiol; Roberts et al. (2015), J Physiol; Pinero et al. (2024), Eur J Sport Sci',
   },
   {
-    topic: 'Carbs & rest-day hydration',
-    summary: 'Everyday carbs refill worked-muscle fuel over 24 hours while steady water and normal lightly salted meals restore fluids.',
+    topic: 'Carbs and rest day hydration',
+    summary: 'Everyday carbs refill muscle fuel over 24 hours, and regular water with lightly salted meals restores fluids.',
     reference: 'Kerksick et al. (2018), J Int Soc Sports Nutr; Sawka et al. (2007), ACSM',
   },
 ]
@@ -337,58 +337,59 @@ export function buildRestDayRecovery(input: {
   } else if (consecutiveDays >= 3) {
     lead =
       coachSex === 'male'
-        ? `${nameLead} ${consecutiveDays} lifting days in a row across ${area}. Take a real day off so whole-body tiredness clears and strength comes back strong.`
-        : `${nameLead} You trained ${consecutiveDays} days in a row across ${area}, so taking today completely off gives your body and muscles time to bounce back.`
+        ? `${nameLead} You lifted ${consecutiveDays} days in a row across ${area}. Take today off so tiredness clears and your strength bounces back.`
+        : `${nameLead} That is ${consecutiveDays} lifting days in a row across ${area}. Taking today completely off lets your body catch up.`
   } else if (map.hadFailureSets) {
     lead =
       coachSex === 'male'
-        ? `${nameLead} Pushing ${area} to the limit takes ${daysSpan} to bounce back instead of one. Today protects that strength.`
-        : `${nameLead} Because you pushed ${area} all the way to the limit this week, full strength needs ${daysSpan} to return, and resting today locks those gains in.`
+        ? `${nameLead} You pushed ${area} to your limit this week. Those muscles need ${daysSpan} to bounce back.`
+        : `${nameLead} Because you took ${area} all the way to your limit this week, full strength needs ${daysSpan} to come back.`
   } else if (map.hadLowerCompound) {
     const setsWord = map.totalWeekSets === 1 ? '1 working set' : `${map.totalWeekSets} working sets`
     lead =
       coachSex === 'male'
-        ? `${nameLead} ${setsWord} including heavy lower-body lifts across ${area}. Give legs and core ${daysSpan} for full strength to return.`
-        : `${nameLead} Lifting gives the signal, and rest is when muscles actually rebuild stronger. After heavy lower-body work across ${area} (${setsWord}), resting today lets your body catch up.`
+        ? `${nameLead} ${setsWord} across ${area}, including heavy leg work. Give your legs ${daysSpan} so strength comes back full.`
+        : `${nameLead} Your ${area} handled heavy leg work this week (${setsWord}), so taking today off gives your body room to recover.`
   } else {
     const setsWord = map.totalWeekSets === 1 ? '1 working set' : `${map.totalWeekSets} working sets`
     if (coachSex === 'male') {
-      if (coachStyle === 'straight') lead = `${nameLead} ${setsWord} across ${area}. Muscle rebuilds between sessions.`
-      else if (coachStyle === 'encouraging') lead = `${nameLead} ${setsWord} across ${area} this week. Good work — now let those muscles rebuild.`
-      else lead = `${nameLead} ${setsWord} across ${area}. Lifting gives the signal; rest is when muscle tissue actually rebuilds stronger.`
+      if (coachStyle === 'straight') lead = `${nameLead} ${setsWord} across ${area} this week. Muscle rebuilds between workouts.`
+      else if (coachStyle === 'encouraging') lead = `${nameLead} ${setsWord} across ${area} this week. Good work, now give those muscles room to rebuild.`
+      else lead = `${nameLead} ${setsWord} across ${area} this week. Your workouts start the signal, and your muscles rebuild on days off.`
     } else {
-      if (coachStyle === 'straight') lead = `${nameLead} ${setsWord} logged across ${area}. Today is for rebuilding.`
-      else if (coachStyle === 'encouraging') lead = `${nameLead} You put in ${setsWord} across ${area}, and resting today turns that work into real strength.`
-      else lead = `${nameLead} Your ${area} did real work this week (${setsWord}). Workouts only start the process — your body actually builds new strength here on rest days.`
+      if (coachStyle === 'straight') lead = `${nameLead} You logged ${setsWord} across ${area}. Today is for recovery.`
+      else if (coachStyle === 'encouraging') lead = `${nameLead} You put ${setsWord} into ${area} this week. Resting today lets that work turn into new strength.`
+      else lead = `${nameLead} You logged ${setsWord} across ${area} this week. Today is when those muscles repair and come back stronger.`
     }
   }
 
   // 01 · Sleep (Watson 2015; Knowles 2018; Saner 2020; Lamon 2021; Gardiner 2023 caffeine cutoff)
   let sleepText: string
   if (!hasWork) {
-    sleepText =
-      'Aim for 7 to 9 hours on a steady bedtime and wake schedule. Good sleep keeps big multi-joint lifts strong and starts every week on full energy.'
+    sleepText = 'Get 7 to 9 hours of sleep on a regular schedule. Consistent nights keep big lifts strong and your energy high.'
   } else if (map.hadLowerCompound || consecutiveDays >= 3) {
     sleepText =
       coachStyle === 'straight'
-        ? 'Get 8 to 9 hours tonight (at least 7). Stacking short nights under 6 hours drops squat and deadlift strength first; wrap up coffee 8 to 9 hours before bed.'
-        : `Aim for 8 to 9 hours tonight (at least 7) in a cool, dark room. Short sleep under 6 hours drains big barbell lifts like squats and deadlifts first, so wrap up coffee 8 to 9 hours before bed and keep your bedtime steady.`
+        ? 'Aim for 8 to 9 hours tonight, or at least 7. Short nights under 6 hours hit squat and deadlift strength first, so finish coffee 8 to 9 hours before bed.'
+        : 'Aim for 8 to 9 hours tonight (at least 7) in a cool, dark room. Short nights under 6 hours drain big lifts like squats and deadlifts first, so wrap up coffee 8 to 9 hours before bed.'
   } else if (map.hadFailureSets || map.totalWeekSets >= 12) {
     const verb = areaPlural ? 'rebuild' : 'rebuilds'
     sleepText =
       coachStyle === 'straight'
-        ? `Aim for 7 to 9 hours tonight. Missing sleep slows how fast your ${area} ${verb} by nearly a fifth and makes warm-ups feel heavy.`
-        : `Aim for 7 to 9 hours of steady sleep tonight. Even one super-short night slows down how fast your ${area} ${verb} by nearly a fifth and makes weights feel heavier next time — cut caffeine by early afternoon.`
+        ? `Get 7 to 9 hours tonight. Missing sleep slows how fast your ${area} ${verb} by nearly a fifth and makes warmups feel heavy.`
+        : `Try for 7 to 9 hours tonight and stop caffeine by early afternoon. Even one very short night slows how fast your ${area} ${verb} by nearly a fifth and makes weights feel heavier next session.`
   } else if (isBeginner) {
-    sleepText = `Get 7 to 9 hours at roughly the same bedtime tonight. Deep sleep early in the night is when your body sends its strongest rebuilding wave to your ${area}, so put your phone away 30 minutes before bed and stop coffee about 8 hours earlier.`
+    sleepText = `Sleep 7 to 9 hours around your usual bedtime tonight. Your body does most of its rebuilding for your ${area} during deep sleep early in the night, so set your phone aside 30 minutes before bed and finish coffee about 8 hours earlier.`
   } else {
-    sleepText = `Lock in 7 to 9 hours on a consistent sleep schedule. Most overnight rebuilding for your ${area} happens during deep sleep early in the night — wrap up coffee 8 to 9 hours before bed so you do not lose deep sleep.`
+    sleepText = `Keep your bedtime regular and get 7 to 9 hours tonight. Most overnight rebuilding for your ${area} happens during deep sleep early in the night, and cutting coffee 8 to 9 hours before bed protects that deep sleep.`
   }
 
-  // 02 · Food & protein (Morton 2018 BJSM; Schoenfeld & Aragon 2018; Snijders 2019; Trommelen 2023; Kerksick 2018)
+  // 02 · Food and protein (Morton 2018 BJSM; Schoenfeld & Aragon 2018; Snijders 2019; Trommelen 2023; Kerksick 2018)
   let proteinText: string
   const needsCarbRefill = map.hadLowerCompound || map.totalWeekSets >= 12
   const validWeightKg = typeof bodyWeightKg === 'number' && Number.isFinite(bodyWeightKg) && bodyWeightKg >= 35 && bodyWeightKg <= 250
+  const staySupplied = areaPlural ? 'stay supplied' : 'stays supplied'
+  const stayFed = areaPlural ? 'stay fed' : 'stays fed'
 
   if (validWeightKg) {
     const lowMult = goalIntent === 'lean' ? 1.8 : 1.6
@@ -396,19 +397,19 @@ export function buildRestDayRecovery(input: {
     const highG = Math.max(lowG + 20, round5(bodyWeightKg * 2.2))
     const mealG = Math.min(50, Math.max(25, round5(bodyWeightKg * 0.4)))
     if (coachStyle === 'straight') {
-      proteinText = `Eat full protein today: ${lowG}–${highG} g total (~${mealG} g across 3–4 meals).${needsCarbRefill ? ' Keep normal carbs (rice, potatoes, oats, fruit) to refill muscle fuel.' : ' Optional: cottage cheese or Greek yogurt 30–60 min before bed.'}`
+      proteinText = `Keep protein full today at ${lowG} to ${highG} g total, around ${mealG} g across 3 or 4 meals.${needsCarbRefill ? ' Eat normal carbs like rice, potatoes, oats, or fruit to refill muscle fuel.' : ' Cottage cheese or Greek yogurt 30 to 60 minutes before bed is an easy evening option.'}`
     } else if (isBeginner) {
       const beRebuild = areaPlural ? 'are still rebuilding' : 'is still rebuilding'
-      const base = `Do not cut back on protein just because you are resting — your ${area} ${beRebuild}. For your logged weight, aim for roughly ${lowG} to ${highG} g today (around ${mealG} g, or a palm-sized serving of chicken, fish, eggs, tofu, lentils, or Greek yogurt, at each main meal).`
+      const base = `Keep eating full protein on rest days because your ${area} ${beRebuild}. For your logged weight, aim for roughly ${lowG} to ${highG} g today, or about ${mealG} g at each meal (a serving of chicken, fish, eggs, tofu, lentils, or Greek yogurt about the size of your palm).`
       const extra = needsCarbRefill
-        ? ' Keep everyday carbs like rice, potatoes, oats, or fruit in your meals so your muscles refill their fuel tanks for next session.'
-        : ' If you are short at night, cottage cheese or Greek yogurt 30 to 60 minutes before bed helps overnight rebuilding — skip it if late food disturbs sleep.'
+        ? ' Include everyday carbs like rice, potatoes, oats, or fruit so your muscles refill their energy for your next workout.'
+        : ' If you are short at night, cottage cheese or Greek yogurt about an hour before bed supports overnight rebuilding, unless late food keeps you awake.'
       proteinText = base + extra
     } else {
-      const base = `Keep rest-day protein as steady as lifting days. For your logged weight, target ${lowG} to ${highG} g today — about ${mealG} g across 3 or 4 meals switches muscle repair on for your ${area}, and a busy day with larger meals still works well.`
+      const base = `Keep rest day protein the same as lifting days. For your logged weight, aim for ${lowG} to ${highG} g today, around ${mealG} g across 3 or 4 meals, so your ${area} ${staySupplied} while rebuilding. Fewer larger meals on a busy day work fine too.`
       const extra = needsCarbRefill
-        ? ' Keep normal carb foods like rice, potatoes, oats, or bread in your meals to refill muscle fuel over 24 hours.'
-        : ' About 30 to 40 g of slow-digesting protein like cottage cheese or Greek yogurt 30 to 60 minutes before sleep keeps rebuilding going overnight.'
+        ? ' Eat normal carbs like rice, potatoes, oats, or bread to refill muscle fuel over 24 hours.'
+        : ' Around 30 to 40 g of slow protein like cottage cheese or Greek yogurt 30 to 60 minutes before bed keeps rebuilding going overnight.'
       proteinText = base + extra
     }
   } else {
@@ -416,42 +417,42 @@ export function buildRestDayRecovery(input: {
     const beRebuild = areaPlural ? 'are still rebuilding' : 'is still rebuilding'
     if (coachStyle === 'straight') {
       proteinText = isBeginner
-        ? `Keep protein steady: build 3–4 meals around a palm-sized serving of meat, fish, eggs, tofu, lentils, or Greek yogurt.${needsCarbRefill ? ' Keep normal carbs to refill fuel.' : ''}`
-        : `Keep protein steady at ${ratio} (~25–40 g across 3–4 meals).${needsCarbRefill ? ' Include normal carbs for fuel refill.' : ''}`
+        ? `Keep protein up across 3 or 4 meals with a palm size serving of meat, fish, eggs, tofu, lentils, or Greek yogurt.${needsCarbRefill ? ' Keep normal carbs to refill fuel.' : ''}`
+        : `Keep protein at ${ratio}, around 25 to 40 g across 3 or 4 meals.${needsCarbRefill ? ' Eat normal carbs to refill fuel.' : ''}`
     } else if (isBeginner) {
       const base = hasWork
-        ? `Keep eating full protein on rest days since your ${area} ${beRebuild} for 1 to 2 days after lifting. Center each of your 3 or 4 meals on a palm-sized portion of chicken, fish, eggs, tofu, lentils, or Greek yogurt — no need to count every gram.`
-        : 'Build each of your 3 or 4 meals around a palm-sized serving of chicken, fish, eggs, tofu, lentils, or Greek yogurt so your muscles always have building blocks ready.'
+        ? `Keep eating full protein on days off because your ${area} ${beRebuild} for 1 to 2 days after lifting. Build 3 or 4 meals around a serving of chicken, fish, eggs, tofu, lentils, or Greek yogurt about the size of your palm, with no pressure to track every gram.`
+        : 'Build 3 or 4 meals around a serving of chicken, fish, eggs, tofu, lentils, or Greek yogurt about the size of your palm so your muscles have what they need.'
       const extra = needsCarbRefill
-        ? ' Include everyday carbs like rice, potatoes, oats, or fruit to top off muscle fuel for your next workout.'
-        : ' A bowl of cottage cheese or Greek yogurt about an hour before bed can help overnight repair if dinner was light.'
+        ? ' Keep everyday carbs like rice, potatoes, oats, or fruit on your plate to refill energy for your next session.'
+        : ' A bowl of cottage cheese or Greek yogurt about an hour before bed helps overnight repair if dinner was light.'
       proteinText = base + extra
     } else {
       const base = hasWork
-        ? `Do not cut protein on rest days — aim for ${ratio}, spread across 3 or 4 meals of roughly 25 to 40 g so your ${area} stay fed while rebuilding.`
-        : `Aim for ${ratio}, split into 3 or 4 meals of about 25 to 40 g across the day.`
+        ? `Keep rest day protein at ${ratio}, spread across 3 or 4 meals of roughly 25 to 40 g, so your ${area} ${stayFed} while rebuilding.`
+        : `Aim for ${ratio}, split across 3 or 4 meals of about 25 to 40 g.`
       const extra = needsCarbRefill
-        ? ' Pair meals with rice, potatoes, oats, or fruit to refill drained muscle fuel within 24 hours.'
-        : ' If you fall short before bed, 30 to 40 g of slow protein like cottage cheese or Greek yogurt supports overnight rebuilding unless eating late bothers your sleep.'
+        ? ' Pair meals with rice, potatoes, oats, or fruit to refill muscle fuel within 24 hours.'
+        : ' If you come up short at night, 30 to 40 g of cottage cheese or Greek yogurt before bed helps overnight rebuilding as long as late eating does not bother your sleep.'
       proteinText = base + extra
     }
   }
 
-  // 03 · Rest-day habits (Dupuy 2018; Roberts 2015; Pinero 2024; Afonso 2021; Cleveland Clinic hydration)
+  // 03 · Rest day habits (Dupuy 2018; Roberts 2015; Pinero 2024; Afonso 2021; Cleveland Clinic hydration)
   let activeText: string
   if (consecutiveDays >= 3) {
     activeText =
-      'Skip bonus workouts or leg circuits today so tiredness clears. Take a relaxed 15 to 30 minute walk, drink water with normal lightly salted meals (aim for pale-yellow urine), and rest up.'
+      'Skip bonus workouts or circuits today so tiredness clears. Take an easy 15 to 30 minute walk and drink water with normal lightly salted meals, aiming for pale yellow urine.'
   } else if (needsCarbRefill || map.totalWeekSets >= 14) {
     activeText =
-      'A relaxed 20 to 30 minute walk plus steady water with normal salted meals helps move fluid and stiffness out of tired muscles. Skip ice baths right after lifting if muscle growth matters — cold water quiets the growth signal; choose a warm shower instead.'
+      'An easy 20 to 30 minute walk and regular water with normal salted meals help ease stiffness in tired muscles. Skip ice baths right after lifting because very cold water slows muscle growth; a warm shower is a better fit.'
   } else if (map.hadFailureSets || isBeginner) {
     activeText =
-      'A light 20 minute walk, warm shower, or brief self-massage loosens stiffness much better than static stretching alone, which barely speeds recovery. You do not need to feel sore for a workout to count — drink water to pale-yellow urine and protect sleep.'
+      'A 20 minute walk, a warm shower, or light massage eases stiffness better than static stretching, which barely speeds recovery. You do not need to feel sore for a workout to count; drink enough water for pale yellow urine and protect your sleep.'
   } else if (hasWork) {
-    activeText = `Take an easy 20 to 30 minute walk and drink water alongside normal lightly salted meals to keep circulation flowing to your ${area}. Skip cold plunges right after strength sessions — a warm shower feels good without slowing growth.`
+    activeText = `Take an easy 20 to 30 minute walk and drink water with lightly salted meals to keep blood moving to your ${area}. Skip cold plunges right after lifting and take a warm shower instead so you do not slow muscle growth.`
   } else {
-    activeText = 'A 20 to 30 minute relaxed walk and steady water with normal meals keep you loose and ready for your next workout.'
+    activeText = 'A 20 to 30 minute relaxed walk and regular water with normal meals keep you loose for your next session.'
   }
 
   // 04 · Next workout (Korak 2015; Schoenfeld & Grgic 2019; McLester 2003)
@@ -463,22 +464,22 @@ export function buildRestDayRecovery(input: {
     const freshNext = nextPrimary.filter((m) => !recoveringSet.has(m))
     if (hasWork && freshNext.length > 0) {
       const finishVerb = areaPlural ? 'finish their' : 'finishes its'
-      nextText = `${next.routine.name} on ${next.dayName} shifts the work to fresh ${lowerNames(freshNext, 3)} while your ${area} ${finishVerb} ${daysSpan} recharge, so you can push full weights cleanly.`
+      nextText = `${next.routine.name} on ${next.dayName} shifts to fresh ${lowerNames(freshNext, 3)} while your ${area} ${finishVerb} ${daysSpan} recharge, so you can lift strong without stacking tired sets.`
     } else if (hasWork) {
-      nextText = `Resting today gives your ${area} the ${daysSpan} of recovery needed before ${next.routine.name} on ${next.dayName} so weights stay strong.`
+      nextText = `Taking today off gives your ${area} ${daysSpan} of recovery before ${next.routine.name} on ${next.dayName}.`
     } else {
-      nextText = `${next.routine.name} is next on ${next.dayName} (${next.routine.slots.length} ${next.routine.slots.length === 1 ? 'lift' : 'lifts'}) with every muscle group fresh.`
+      nextText = `${next.routine.name} is up on ${next.dayName} (${next.routine.slots.length} ${next.routine.slots.length === 1 ? 'lift' : 'lifts'}) with every muscle group fresh.`
     }
   } else {
-    nextText = 'When you feel ready, pick your next planned workout or build a fresh-muscle session.'
+    nextText = 'When you feel ready, pick your next planned workout or build a fresh muscle session.'
   }
 
   return {
     lead,
     beats: [
       { num: '01', label: 'Sleep', text: sleepText },
-      { num: '02', label: 'Food & protein', text: proteinText },
-      { num: '03', label: 'Rest-day habits', text: activeText },
+      { num: '02', label: 'Food and protein', text: proteinText },
+      { num: '03', label: 'Rest day habits', text: activeText },
       { num: '04', label: 'Next workout', text: nextText },
     ],
     sources: RECOVERY_EVIDENCE_SOURCES,
@@ -608,14 +609,14 @@ export function buildTrainingRecoveryNote(input: {
     if (st.hadFailure) {
       text =
         coachSex === 'male'
-          ? `${capNames} went to the limit on ${st.topLiftName ?? 'your last session'} ${when}. Failure sets need 2 to 3 days to bounce back — switch to ${altPhrase} today.`
-          : `You pushed ${names} all the way to the limit on ${st.topLiftName ?? 'your last session'} ${when}, which usually needs 2 to 3 days to recover. Switching to ${altPhrase} today keeps your lifts strong.`
+          ? `${capNames} went to your limit on ${st.topLiftName ?? 'your last session'} ${when}. Failure sets need 2 to 3 days to bounce back, so switch to ${altPhrase} today.`
+          : `You took ${names} all the way to your limit on ${st.topLiftName ?? 'your last session'} ${when}, which usually needs 2 to 3 days to recover. Switching to ${altPhrase} today keeps your sets strong.`
     } else if (isBeginner) {
-      text = `Your ${names} worked hard ${when} (${liftPhrase}) and usually ${needVerb} ${waitDays} to rebuild. Lifting tired muscles back-to-back means lighter weights and fewer solid reps — switch to ${altPhrase} today.`
+      text = `Your ${names} worked hard ${when} (${liftPhrase}) and usually ${needVerb} ${waitDays} to rebuild. Training tired muscles two days in a row means lighter weights and fewer good reps, so switch to ${altPhrase} today.`
     } else if (coachSex === 'male') {
-      text = `${capNames} took ${liftPhrase} ${when} and still ${needVerb} ${waitDays} to recharge. Hitting ${objPronoun} again early drops rep output — switch to ${altPhrase} today.`
+      text = `${capNames} took ${liftPhrase} ${when} and still ${needVerb} ${waitDays} to recharge. Hitting ${objPronoun} again early drops your reps, so switch to ${altPhrase} today.`
     } else {
-      text = `Your ${names} took ${liftPhrase} ${when} and usually ${needVerb} ${waitDays} for full strength to come back. Training ${objPronoun} again too soon cuts rep quality — switch to ${altPhrase} today.`
+      text = `Your ${names} took ${liftPhrase} ${when} and usually ${needVerb} ${waitDays} before full strength returns. Training ${objPronoun} again too soon lowers set quality, so switch to ${altPhrase} today.`
     }
     return {
       kind: 'overlap',
@@ -655,31 +656,31 @@ export function buildTrainingRecoveryNote(input: {
   if (leadStat.hadFailure) {
     text =
       coachSex === 'male'
-        ? `You pushed ${skippedNames} to the limit (${liftRef} ${when}). Those sets need 2 to 3 days to bounce back, so today works fresh ${focusNames}.`
-        : `Because you pushed ${skippedNames} all the way to the limit on ${leadStat.topLiftName ?? 'your last session'} ${when}, full strength takes 2 to 3 days to return. Today skips those lifts and trains fresh ${focusNames}.`
+        ? `You took ${skippedNames} to your limit (${liftRef} ${when}). Those sets need 2 to 3 days to bounce back, so today works fresh ${focusNames}.`
+        : `Because you took ${skippedNames} all the way to your limit on ${leadStat.topLiftName ?? 'your last session'} ${when}, full strength needs 2 to 3 days to return. Today skips those lifts and works fresh ${focusNames}.`
   } else if (leadStat.hadLowerCompound) {
     text =
       coachSex === 'male'
-        ? `${liftRef} ${when} — big lower-body lifts take 2 to 3 days for full strength to come back. Today trains fresh ${focusNames} while ${skippedNames} ${subjRecharge}.`
-        : `Heavy lower-body lifts like ${leadStat.topLiftName ?? 'squats and hinges'} (${when}) need 2 to 3 days for full strength to return. Today leaves those out and works fresh ${focusNames}.`
+        ? `You logged ${liftRef} ${when}. Heavy leg lifts need 2 to 3 days before full strength comes back, so today trains fresh ${focusNames} while ${skippedNames} ${subjRecharge}.`
+        : `Heavy leg lifts like ${leadStat.topLiftName ?? 'squats and hinges'} (${when}) need 2 to 3 days before full strength returns. Today leaves those out and works fresh ${focusNames}.`
   } else if (isBeginner) {
     text =
       coachStyle === 'straight'
-        ? `${liftRef} on ${skippedNames} ${when}. Giving ${skippedNames} ${waitDays} to rebuild while you train fresh ${focusNames}.`
-        : `Because you logged ${liftRef} ${when}${carryoverTail}, today leaves ${skippedNames} exercises out for ${waitDays} so ${subjPronoun} cleanly while you work fresh ${focusNames}.`
+        ? `You logged ${liftRef} on ${skippedNames} ${when}. Today gives ${skippedNames} ${waitDays} to rebuild and works fresh ${focusNames}.`
+        : `Because you logged ${liftRef} ${when}${carryoverTail}, today leaves ${skippedNames} exercises out for ${waitDays} so ${subjPronoun} cleanly while you train fresh ${focusNames}.`
   } else if (coachSex === 'male') {
     if (coachStyle === 'straight') {
-      text = `${liftRef} on ${skippedNames} ${when} — ${subjNeed} ${waitDays}. Today skips ${objSkip} and hits fresh ${focusNames}.`
+      text = `You did ${liftRef} on ${skippedNames} ${when}, which ${subjNeed} ${waitDays}. Today skips ${objSkip} and hits fresh ${focusNames}.`
     } else if (coachStyle === 'encouraging') {
       text = `You logged ${liftRef} ${when}, so giving ${skippedNames} ${waitDays} to rebuild lets you hit fresh ${focusNames} at full strength.`
     } else {
-      text = `Because you logged ${liftRef} ${when}${carryoverTail}, ${skippedNames} ${subjNeed} ${waitDays} for full strength to return. Today leaves those exercises out so ${subjPronoun} cleanly while you train fresh ${focusNames}.`
+      text = `Because you logged ${liftRef} ${when}${carryoverTail}, ${skippedNames} ${subjNeed} ${waitDays} before full strength returns. Today leaves those exercises out so ${subjPronoun} cleanly while you train fresh ${focusNames}.`
     }
   } else {
     if (coachStyle === 'straight') {
-      text = `You logged ${liftRef} ${when}, so today skips ${skippedNames} for ${waitDays} recovery and trains fresh ${focusNames}.`
+      text = `You logged ${liftRef} ${when}, so today skips ${skippedNames} for ${waitDays} and works fresh ${focusNames}.`
     } else if (coachStyle === 'encouraging') {
-      text = `After ${liftRef} ${when}, spacing ${skippedNames} by ${waitDays} lets those muscles adapt stronger while you put clean work into fresh ${focusNames}.`
+      text = `After ${liftRef} ${when}, giving ${skippedNames} ${waitDays} lets those muscles come back stronger while you put clean work into fresh ${focusNames}.`
     } else {
       text = `Because you worked ${skippedNames} (${liftRef} ${when})${carryoverTail}, today leaves those exercises out for ${waitDays} so ${subjPronoun} fully while you train fresh ${focusNames}.`
     }

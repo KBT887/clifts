@@ -106,12 +106,13 @@ test.describe('Rest-day anatomical recovery view & training-day muscle spacing',
     const briefing = page.getByTestId('rest-day-briefing')
     await expect(briefing).toBeVisible()
     await expect(briefing).toContainText(/Sleep/i)
-    await expect(briefing).toContainText(/Food & protein/i)
+    await expect(briefing).toContainText(/Food and protein/i)
     await expect(briefing).toContainText(/130 to 180 g/i)
-    await expect(briefing).toContainText(/Rest-day habits/i)
+    await expect(briefing).toContainText(/Rest day habits/i)
     await expect(briefing).toContainText(/Next workout/i)
     await expect(briefing).toContainText(/chest/i)
     await expect(briefing).toContainText(/Lower A/i)
+    expect(await briefing.innerText()).not.toMatch(/[—–]/)
 
     const sources = page.getByTestId('rest-day-research-sources')
     await sources.locator('summary').click()
@@ -132,6 +133,7 @@ test.describe('Rest-day anatomical recovery view & training-day muscle spacing',
     await expect(note).toContainText(/chest/i)
     await expect(note).toContainText(/quads/i)
     await expect(note).toContainText(/rebuild|recover/i)
+    expect(await note.innerText()).not.toMatch(/[—–]/)
   })
 
   test('Training day flags recovery overlap on Upper A and opens Build Fresh in 1 tap', async ({ page }) => {
@@ -144,6 +146,7 @@ test.describe('Rest-day anatomical recovery view & training-day muscle spacing',
     await expect(note).toBeVisible()
     await expect(note).toHaveAttribute('data-recovery-kind', 'overlap')
     await expect(note).toContainText(/chest/i)
+    expect(await note.innerText()).not.toMatch(/[—–]/)
 
     await page.getByTestId('recovery-build-fresh-btn').click()
     const buildDialog = page.getByRole('dialog', { name: "Today's workout" })
