@@ -25,6 +25,8 @@ async function stepToCoachWelcome(page: Page, coach: 'Theo' | 'Tess' | 'Both' = 
   await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: /^Lifting consistently/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: 'Build fresh for me' }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: /^Build muscle & physique/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: /^Commercial Gym/ }).click()

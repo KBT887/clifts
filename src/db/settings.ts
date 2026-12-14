@@ -7,6 +7,8 @@ import { cleanHeightCm, cleanHeightUnit, type HeightUnit } from '../lib/height'
 import { cleanProgressionRules, type ProgressionRule } from '../lib/progressionRules'
 import { cleanTrainingBlock, type BlockLength, type TrainingBlock } from '../lib/trainingBlock'
 
+import type { StoredExistingRoutine } from '../lib/splitFineTune'
+
 export type { BlockLength, CoachStyle, HeightUnit, ProgressionRule, TrainingBlock }
 
 export type UnitSystem = 'lb' | 'kg'
@@ -33,6 +35,7 @@ export interface Settings {
     equipment: string[]
     tuning?: ScheduleTuning
     goalIntent?: 'muscle' | 'strength' | 'lean'
+    existingRoutine?: StoredExistingRoutine
   } | null
   bodyFigure?: BodyFigure // missing means 'mixed'
   firstName?: string // optional, trimmed, max 30 chars; empty or missing means no name

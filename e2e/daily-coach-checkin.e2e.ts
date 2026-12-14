@@ -46,6 +46,8 @@ async function completeOnboarding(page: Page, { name, coach }: { name: string; c
   await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: /^Lifting consistently/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: 'Build fresh for me' }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: /^Build muscle & physique/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: /^Commercial Gym/ }).click()
