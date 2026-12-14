@@ -5,6 +5,7 @@ import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { MusclePicker } from '../components/MusclePicker'
 import { Segmented } from '../components/Segmented'
+import { BodyLockGate } from '../components/UpdateBanner'
 import { BODY_FIGURE_OPTIONS, FIGURE_PAIR } from '../data/bodyart'
 import type { MuscleId } from '../data/muscles'
 import { weeklyVolume } from '../lib/volume'
@@ -58,8 +59,17 @@ function ViewTabs({ value, onChange, idBase }: { value: View; onChange: (v: View
   )
 }
 
-/** Body tab: front and back silhouettes shaded by this week's working sets, and the muscle picker that filters the lift library. */
+/** Body tab: gated by optional device biometric/PIN lock before any measurements or progress photos mount. */
 export function Body({ requireLegal }: { requireLegal: RequireLegal }) {
+  return (
+    <BodyLockGate>
+      {(canLock, onLock) => <BodyContent requireLegal={requireLegal} canLock={canLock} onLock={onLock} />}
+    </BodyLockGate>
+  )
+}
+
+/** Body tab content: front and back silhouettes shaded by this week's working sets, measurements, and progress photos. */
+function BodyContent({ requireLegal, canLock, onLock }: { requireLegal: RequireLegal; canLock: boolean; onLock: () => void }) {
   const [monday] = useState(() => weekStart())
   const [selected, setSelected] = useState<MuscleId[]>([])
   const [liftsOpen, setLiftsOpen] = useState(false)
@@ -98,9 +108,16 @@ export function Body({ requireLegal }: { requireLegal: RequireLegal }) {
 
   return (
     <div className="px-6 pt-4 pb-8">
-      <header className="flex items-baseline justify-between gap-3">
+      <header className="flex items-center justify-between gap-3">
         <h1 className="t-display">Body</h1>
-        {view === 'muscles' && <span className="t-body text-muted">Week of {weekLabel.format(monday)}</span>}
+        <div className="flex items-center gap-2">
+          {view === 'muscles' && <span className="t-body text-muted">Week of {weekLabel.format(monday)}</span>}
+          {canLock && (
+            <Button variant="small" onClick={onLock} data-testid="body-lock-now">
+              Lock
+            </Button>
+          )}
+        </div>
       </header>
 
       <ViewTabs value={view} onChange={setView} idBase={tabsId} />
