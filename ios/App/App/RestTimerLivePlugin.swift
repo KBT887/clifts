@@ -120,6 +120,43 @@ public class RestTimerLivePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc public func consumePendingAction(_ call: CAPPluginCall) {
         let action = pendingAction
         pendingAction = nil
-        call.resolve(["action": action as Any])
+        if let action = action {
+            call.resolve(["action": action])
+        } else {
+            call.resolve([:])
+        }
     }
+
+    #if DEBUG
+    /// Debug-only helper invoked when iOS Simulator CI passes `-CLIFTS_SIM_PREVIEW_REST`
+    /// so Xcode Simulator can capture real Dynamic Island & Lock Screen Live Activity screenshots.
+    public static func startSimulatorPreviewIfRequested() {
+        guard ProcessInfo.processInfo.arguments.contains("-CLIFTS_SIM_PREVIEW_REST") else { return }
+        #if canImport(ActivityKit)
+        if #available(iOS 16.2, *) {
+            Task {
+                for old in Activity<RestTimerAttributes>.activities {
+                    await old.end(nil, dismissalPolicy: .immediate)
+                }
+                let now = Date()
+                let attrs = RestTimerAttributes(exerciseName: "Barbell bench press", sessionName: "Upper A")
+                let state = RestTimerAttributes.ContentState(
+                    startDate: now,
+                    endDate: now.addingTimeInterval(120),
+                    nextSetLabel: "Next: Set 2 · 185 lb × 8",
+                    durationSeconds: 120,
+                    isComplete: false
+                )
+                let content = ActivityContent(state: state, staleDate: now.addingTimeInterval(150))
+                do {
+                    let act = try Activity<RestTimerAttributes>.request(attributes: attrs, content: content, pushType: nil)
+                    print("CLIFTS_SIM_LIVE_ACTIVITY_STARTED id=\(act.id)")
+                } catch {
+                    print("CLIFTS_SIM_LIVE_ACTIVITY_ERROR \(error.localizedDescription)")
+                }
+            }
+        }
+        #endif
+    }
+    #endif
 }

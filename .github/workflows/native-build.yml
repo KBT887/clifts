@@ -63,7 +63,7 @@ jobs:
           retention-days: 7
 
   ios-simulator:
-    name: iOS Simulator Build (Unsigned)
+    name: iOS Simulator Build & New iPhone Pro Visual Proof
     needs: web-guardrails
     if: inputs.platform == 'all' || inputs.platform == 'ios'
     runs-on: macos-15
@@ -76,18 +76,118 @@ jobs:
       - run: npm ci
       - run: npm run build:native
       - run: npx cap sync ios
-      - name: Generate App + LiveActivityWidget targets via XcodeGen
+      - name: Apply Trapeze plist configuration
+        run: npx --yes @trapezedev/configure run native/trapeze.yaml --ios-project ios/App -y
+      - name: Generate App + LiveActivityWidget + AppUITests via XcodeGen
         run: |
           command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate --spec native/ios-project.yml --project ios/App
-      - name: Apply Trapeze plist configuration
-        run: npx --yes @trapezedev/configure run native/trapeze.yaml --ios-project ios/App -y
-      - name: Build iOS Simulator target
+      - name: Discover newest iPhone Pro & Pro Max Simulators
+        id: sims
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, os
+          data = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j']))
+          pro = None
+          promax = None
+          for rt, devs in sorted(data['devices'].items(), reverse=True):
+              if 'iOS' not in rt: continue
+              for d in devs:
+                  if not d.get('isAvailable'): continue
+                  name = d['name']
+                  if not promax and 'iPhone' in name and 'Pro Max' in name:
+                      promax = (d['udid'], name, rt)
+                  elif not pro and 'iPhone' in name and 'Pro' in name and 'Max' not in name:
+                      pro = (d['udid'], name, rt)
+              if pro and promax: break
+          if not pro:
+              for rt, devs in sorted(data['devices'].items(), reverse=True):
+                  if 'iOS' not in rt: continue
+                  for d in devs:
+                      if d.get('isAvailable') and 'iPhone' in d['name']:
+                          pro = (d['udid'], d['name'], rt)
+                          break
+                  if pro: break
+          print('Selected Pro:', pro)
+          print('Selected Pro Max:', promax)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f"pro_udid={pro[0]}\n")
+              f.write(f"pro_name={pro[1]}\n")
+              f.write(f"promax_udid={promax[0] if promax else ''}\n")
+              f.write(f"promax_name={promax[1] if promax else ''}\n")
+          PY
+      - name: Build App + LiveActivityWidget + AppUITests for iOS Simulator (ad-hoc signed, $0)
         run: |
           xcodebuild \
             -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+            -destination "platform=iOS Simulator,id=${{ steps.sims.outputs.pro_udid }}" \
+            -derivedDataPath build/ios-sim \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM="" \
+            build-for-testing
+      - name: Run AppUITests & capture real iPhone Pro + Pro Max Simulator screenshots
+        run: |
+          mkdir -p build/sim-shots
+          PRO_ID="${{ steps.sims.outputs.pro_udid }}"
+          PROMAX_ID="${{ steps.sims.outputs.promax_udid }}"
+          APP_PATH="build/ios-sim/Build/Products/Debug-iphonesimulator/App.app"
+
+          xcrun simctl boot "$PRO_ID" || true
+          xcrun simctl bootstatus "$PRO_ID" -b
+          xcrun simctl status_bar "$PRO_ID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+
+          # Run real XCUITest to capture WKWebView, Home Compact Dynamic Island, Expanded Dynamic Island, and Lock Screen Live Activity!
+          rm -rf build/sim-results.xcresult
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -destination "platform=iOS Simulator,id=$PRO_ID" \
+            -derivedDataPath build/ios-sim \
+            -resultBundlePath build/sim-results.xcresult \
+            -only-testing:AppUITests/SimulatorProofUITests \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM="" \
+            test-without-building || true
+
+          # Export every XCTAttachment PNG from the xcresult bundle
+          if [ -d build/sim-results.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/sim-results.xcresult --output-path build/sim-shots/uitest || true
+          fi
+
+          # Also capture direct simctl screenshots on iPhone Pro (app + backgrounded Settings showing Compact Dynamic Island)
+          xcrun simctl install "$PRO_ID" "$APP_PATH"
+          xcrun simctl launch "$PRO_ID" dev.ghostaistudio.clifts -CLIFTS_SIM_PREVIEW_REST || true
+          sleep 4
+          xcrun simctl io "$PRO_ID" screenshot build/sim-shots/simctl-01-pro-app.png || true
+          xcrun simctl launch "$PRO_ID" com.apple.Preferences || true
+          sleep 2
+          xcrun simctl io "$PRO_ID" screenshot build/sim-shots/simctl-02-pro-island.png || true
+          xcrun simctl shutdown "$PRO_ID" || true
+
+          # Capture iPhone Pro Max too so we verify the largest new iPhone screen (440x956 @3x)
+          if [ -n "$PROMAX_ID" ]; then
+            xcrun simctl boot "$PROMAX_ID" || true
+            xcrun simctl bootstatus "$PROMAX_ID" -b
+            xcrun simctl status_bar "$PROMAX_ID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+            xcrun simctl install "$PROMAX_ID" "$APP_PATH"
+            xcrun simctl launch "$PROMAX_ID" dev.ghostaistudio.clifts -CLIFTS_SIM_PREVIEW_REST || true
+            sleep 4
+            xcrun simctl io "$PROMAX_ID" screenshot build/sim-shots/simctl-03-promax-app.png || true
+            xcrun simctl launch "$PROMAX_ID" com.apple.Preferences || true
+            sleep 2
+            xcrun simctl io "$PROMAX_ID" screenshot build/sim-shots/simctl-04-promax-island.png || true
+            xcrun simctl shutdown "$PROMAX_ID" || true
+          fi
+
+          echo "Simulator devices: Pro=${{ steps.sims.outputs.pro_name }}, ProMax=${{ steps.sims.outputs.promax_name }}" > build/sim-shots/devices.txt
+          ls -laR build/sim-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clifts-ios-simulator-screenshots
+          path: build/sim-shots
+          retention-days: 7

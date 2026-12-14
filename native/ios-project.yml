@@ -1,9 +1,9 @@
-# XcodeGen spec for deterministic zero-Mac iOS builds (App + LiveActivityWidget extension).
+# XcodeGen spec for deterministic zero-Mac iOS builds (App + LiveActivityWidget + AppUITests).
 # macOS CI runs:
 #   npx cap sync ios
 #   xcodegen generate --spec native/ios-project.yml --project ios/App
-# so App, Shared ActivityKit attributes, CapApp-SPM, and LiveActivityWidget compile cleanly
-# without ever opening Xcode locally on a Mac.
+# so App, Shared ActivityKit attributes, CapApp-SPM, LiveActivityWidget, and AppUITests
+# compile cleanly without ever opening Xcode locally on a Mac.
 
 name: App
 options:
@@ -34,6 +34,9 @@ targets:
         excludes:
           - public
           - App.entitlements
+          - Info.plist
+          - capacitor.config.json
+          - config.xml
       - path: ../ios/App/Shared
     resources:
       - path: ../ios/App/App/public
@@ -77,3 +80,28 @@ targets:
         SKIP_INSTALL: YES
         APPLICATION_EXTENSION_API_ONLY: YES
         TARGETED_DEVICE_FAMILY: "1,2"
+
+  AppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: ../ios/App/AppUITests
+    dependencies:
+      - target: App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ghostaistudio.clifts.AppUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: App
+
+schemes:
+  App:
+    build:
+      targets:
+        App: all
+        LiveActivityWidget: all
+        AppUITests: [test]
+    test:
+      targets:
+        - AppUITests

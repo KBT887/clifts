@@ -12,6 +12,17 @@ private extension Color {
     static let cliftsMuted = Color(red: 0.631, green: 0.639, blue: 0.663)      // #A1A3A9
 }
 
+private extension View {
+    @ViewBuilder
+    func cliftsAccentable() -> some View {
+        if #available(iOS 18.0, *) {
+            self.widgetAccentable()
+        } else {
+            self
+        }
+    }
+}
+
 @available(iOS 16.2, *)
 struct RestTimerLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
@@ -39,12 +50,15 @@ struct RestTimerLiveActivityWidget: Widget {
                         Text("Ready")
                             .font(.title3.weight(.bold))
                             .foregroundStyle(Color.cliftsEmerald)
+                            .cliftsAccentable()
                             .padding(.trailing, 4)
                     } else {
                         Text(timerInterval: context.state.startDate...context.state.endDate, countsDown: true)
                             .font(.title3.monospacedDigit().weight(.bold))
                             .foregroundStyle(Color.cliftsEmerald)
-                            .frame(minWidth: 56, alignment: .trailing)
+                            .cliftsAccentable()
+                            .multilineTextAlignment(.trailing)
+                            .frame(minWidth: 54, alignment: .trailing)
                             .padding(.trailing, 4)
                     }
                 }
@@ -57,6 +71,7 @@ struct RestTimerLiveActivityWidget: Widget {
                                 EmptyView()
                             }
                             .tint(Color.cliftsEmerald)
+                            .cliftsAccentable()
                         }
                         HStack(spacing: 8) {
                             Link(destination: URL(string: "clifts://rest/add15")!) {
@@ -83,21 +98,25 @@ struct RestTimerLiveActivityWidget: Widget {
                 Image(systemName: "timer")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(Color.cliftsEmerald)
+                    .cliftsAccentable()
             } compactTrailing: {
                 if context.state.isComplete {
                     Image(systemName: "checkmark")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(Color.cliftsEmerald)
+                        .cliftsAccentable()
                 } else {
                     Text(timerInterval: context.state.startDate...context.state.endDate, countsDown: true)
                         .font(.caption2.monospacedDigit().weight(.bold))
                         .foregroundStyle(Color.cliftsInk)
-                        .frame(maxWidth: 46, alignment: .trailing)
+                        .multilineTextAlignment(.trailing)
+                        .frame(minWidth: 38, maxWidth: 48, alignment: .trailing)
                 }
             } minimal: {
                 Image(systemName: context.state.isComplete ? "checkmark" : "timer")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(Color.cliftsEmerald)
+                    .cliftsAccentable()
             }
             .widgetURL(URL(string: "clifts://rest/open"))
             .keylineTint(Color.cliftsEmerald)
@@ -107,6 +126,7 @@ struct RestTimerLiveActivityWidget: Widget {
 
 @available(iOS 16.2, *)
 private struct LockScreenRestView: View {
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
     let context: ActivityViewContext<RestTimerAttributes>
 
     var body: some View {
@@ -127,11 +147,13 @@ private struct LockScreenRestView: View {
                     Text("Ready")
                         .font(.title2.weight(.bold))
                         .foregroundStyle(Color.cliftsEmerald)
+                        .cliftsAccentable()
                 } else {
                     Text(timerInterval: context.state.startDate...context.state.endDate, countsDown: true)
                         .font(.title2.monospacedDigit().weight(.bold))
                         .foregroundStyle(Color.cliftsInk)
                         .multilineTextAlignment(.trailing)
+                        .frame(minWidth: 62, alignment: .trailing)
                 }
             }
 
@@ -142,6 +164,8 @@ private struct LockScreenRestView: View {
                     EmptyView()
                 }
                 .tint(Color.cliftsEmerald)
+                .cliftsAccentable()
+                .opacity(isLuminanceReduced ? 0.65 : 1.0)
             }
 
             HStack(spacing: 8) {
@@ -155,7 +179,7 @@ private struct LockScreenRestView: View {
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 5)
-                        .background(Color.cliftsSurface, in: Capsule())
+                        .background(Color.cliftsSurface.opacity(isLuminanceReduced ? 0.5 : 1.0), in: Capsule())
                         .foregroundStyle(Color.cliftsInk)
                 }
                 Link(destination: URL(string: "clifts://rest/skip")!) {
@@ -163,7 +187,7 @@ private struct LockScreenRestView: View {
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 5)
-                        .background(Color.cliftsSurface, in: Capsule())
+                        .background(Color.cliftsSurface.opacity(isLuminanceReduced ? 0.5 : 1.0), in: Capsule())
                         .foregroundStyle(Color.cliftsInk)
                 }
             }
