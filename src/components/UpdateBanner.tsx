@@ -1,6 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import { createSwUpdateMonitor, shouldShowUpdateBanner, type SwUpdateController } from '../lib/swUpdate'
-export { PullToRefresh } from './PullToRefresh'
+import { AppLockGate, AppLockPrivacyGuard } from './AppLockGate'
+import { PullToRefresh as BasePullToRefresh } from './PullToRefresh'
+export { AppLockGate, AppLockPrivacyGuard, AppLockSettingsCard, BodyLockGate, PhotoLockGuard } from './AppLockGate'
+
+export function PullToRefresh(
+  props: Parameters<typeof BasePullToRefresh>[0] & {
+    tab?: string
+    locked?: boolean
+    onAppLockChange?: (locked: boolean) => void
+  },
+) {
+  const { tab, locked, onAppLockChange, ...rest } = props
+  if (locked && onAppLockChange) {
+    return <AppLockGate mode="app" onUnlocked={() => onAppLockChange(false)} />
+  }
+  return (
+    <>
+      <BasePullToRefresh {...rest} />
+      {onAppLockChange && <AppLockPrivacyGuard tab={tab ?? 'workout'} onAppLockChange={onAppLockChange} />}
+    </>
+  )
+}
 
 export interface UpdateBannerProps {
   /** True when a workout has logged sets in progress so updates never interrupt a live session. */
