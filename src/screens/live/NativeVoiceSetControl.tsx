@@ -188,34 +188,35 @@ export function NativeVoiceSetControl({ set, exercise, unit, busy, onConfirm }: 
     }
   }
 
-  return (
-    <div className="mt-1.5" data-testid="voice-set-control">
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          aria-pressed={state === 'listening'}
-          onClick={toggleListen}
-          data-testid="voice-mic-button"
-          className={`press inline-flex min-h-12 items-center gap-2 rounded-full border px-3.5 t-small font-semibold ${
-            state === 'listening'
-              ? 'border-ink bg-ink text-on-ink'
-              : 'glass-pill border-line text-ink'
-          } disabled:opacity-40`}
-        >
-          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="5.5" y="2" width="5" height="8" rx="2.5" />
-            <path d="M3.2 8a4.8 4.8 0 0 0 9.6 0M8 12.8V14.5M5.8 14.5H10.2" />
-          </svg>
-          <span>{state === 'listening' ? 'Stop listening' : 'Speak set'}</span>
-        </button>
+  const listening = state === 'listening'
+  const hasExtra = listening || Boolean(proposal) || Boolean(notice && !proposal)
 
-        {state === 'listening' && (
-          <span role="status" className="min-w-0 flex-1 truncate text-right t-small text-muted" data-testid="voice-live-transcript">
-            {liveTranscript || (timed ? 'Say e.g. "45 seconds"' : 'Say e.g. "185 for 8"')}
-          </span>
-        )}
-      </div>
+  // Lives in the bottom CTA row (v32-live.css .lv-cta-row): the square ring button sits beside Log set, and the
+  // transcript, confirmation chip and notices take the full-width row above it. `contents` keeps both as grid items.
+  return (
+    <div className="contents" data-testid="voice-set-control">
+      <button
+        type="button"
+        disabled={busy}
+        aria-pressed={listening}
+        aria-label={listening ? 'Stop listening' : 'Speak set'}
+        onClick={toggleListen}
+        data-testid="voice-mic-button"
+        className="press lv-key lv-voice"
+      >
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" fill="none">
+          <circle cx="13" cy="13" r="10" stroke="var(--emerald-dot)" strokeWidth="2.6" />
+          <circle cx="13" cy="13" r={listening ? 5.5 : 4.5} fill={listening ? 'var(--emerald-dot)' : 'currentColor'} />
+        </svg>
+      </button>
+
+      {hasExtra && (
+      <div className="lv-voice-extra">
+      {listening && (
+        <p role="status" className="truncate t-small text-muted" data-testid="voice-live-transcript">
+          {liveTranscript || (timed ? 'Listening. Say e.g. "45 seconds"' : 'Listening. Say e.g. "185 for 8"')}
+        </p>
+      )}
 
       {/* Mandatory 1-tap confirmation chip — NEVER mutates Dexie without explicit tap */}
       {proposal && (
@@ -271,11 +272,13 @@ export function NativeVoiceSetControl({ set, exercise, unit, busy, onConfirm }: 
           <button
             type="button"
             onClick={() => setUi(EMPTY_UI(set.id))}
-            className="press hover-dim shrink-0 px-1.5 py-1 font-semibold text-ink"
+            className="press hover-dim min-h-11 shrink-0 px-1.5 font-semibold text-ink"
           >
             Dismiss
           </button>
         </div>
+      )}
+      </div>
       )}
     </div>
   )

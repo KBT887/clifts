@@ -162,6 +162,17 @@ export default defineConfig({
             },
           },
           {
+            // v3.2 studio barbell photos (Today hero, Welcome): kept out of install precache to stay
+            // under the precache budget, cached on first view so they work offline after that.
+            urlPattern: /\/v32\/[a-z0-9-]+\.webp$/,
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'v32-art',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 8, maxAgeSeconds: 365 * 86_400, purgeOnQuotaError: true },
+            },
+          },
+          {
             urlPattern: /\/assets\/archivo-.*\.woff2$/,
             handler: 'CacheFirst',
             options: {

@@ -739,11 +739,9 @@ function OnboardingContent({
           {view === 'survey' ? (
             <>
               <div className="flex min-h-12 items-center justify-between gap-3">
-                <p className="t-small text-muted" data-testid="onboarding-phase-label">
-                  <span className="font-semibold text-ink">
-                    {currentStep.phase === 'plan' ? 'Your plan' : 'Personalize'}
-                  </span>
-                  {' \u00b7 '}
+                <p className="v32-eyebrow" data-testid="onboarding-phase-label">
+                  <span className="text-ink">{currentStep.phase === 'plan' ? 'Your plan' : 'Personalize'}</span>
+                  {' / '}
                   {currentStep.phaseIndex} of {currentStep.phaseTotal}
                 </p>
                 {showTopSkip && (
@@ -873,7 +871,7 @@ function OnboardingContent({
                           <span className="block t-strong text-ink">{opt.name}</span>
                           <span className="mt-1 block t-small text-muted">{opt.description}</span>
                           <span
-                            className={`mt-2.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] leading-4 font-semibold ${
+                            className={`mt-2.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs leading-4 font-semibold ${
                               selected ? 'onb-voice-pill onb-voice-pill-selected' : 'onb-voice-pill'
                             }`}
                           >
@@ -1004,7 +1002,7 @@ function OnboardingContent({
                   />
                   {coachPref.show && (
                     <div className="mt-2">
-                      <p className="text-[11.5px] font-bold uppercase tracking-[0.07em] text-muted">
+                      <p className="text-xs font-bold uppercase tracking-[0.07em] text-muted">
                         Choose your coach
                       </p>
                       <div
@@ -1112,7 +1110,7 @@ function OnboardingContent({
                   </Button>
                 </div>
               </div>
-              <p className="text-center text-[11.5px] leading-[15px] text-muted">{welcomeDisclosure}</p>
+              <p className="text-center text-xs leading-4 text-muted">{welcomeDisclosure}</p>
             </div>
           ) : !planResult?.ok ? (
             <Button variant="secondary" onClick={handleBackFromPlan}>
@@ -1166,51 +1164,55 @@ function WelcomeScreen({
 }) {
   return (
     <div
-      className="welcome-screen flex min-h-[calc(var(--app-h)-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col"
+      className="welcome-screen wv flex min-h-[calc(var(--app-h)-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col"
       data-intro={phase}
       onAnimationEnd={(e) => {
-        if (e.animationName === 'welcome-dock-in' || e.animationName === 'intro-fade') onSettled()
+        if (e.animationName === 'wv-dock-end') onSettled()
       }}
     >
-      <div className="flex flex-1 flex-col items-center justify-center px-1 py-4 text-center">
-        {/* Inline copy of public/logo.svg with the C ring in currentColor ink inside the machined plate medallion. */}
-        <div className="welcome-mark welcome-medallion text-ink" aria-hidden="true">
+      <div className="wv-body">
+        {/* Inline copy of public/logo.svg: the C ring in ink, red plate and green L, inside the app-icon tile. */}
+        <div className="wv-tile" aria-hidden="true">
           <svg viewBox="0 0 100 100">
-            <g className="mark-ring">
-              <path className="mark-c" pathLength="1" d="M64.78 27.02A30 30 0 1 0 64.78 72.98" fill="none" stroke="currentColor" strokeWidth="16" />
-            </g>
-            <rect className="mark-plate" x="73.5" y="16" width="11" height="30" rx="3" fill="#d7262e" />
-            <path className="mark-l" d="M73.5 54h11v20h8v10H73.5z" fill="#2e8b4f" />
+            <path className="wv-c" pathLength="1" d="M64.78 27.02A30 30 0 1 0 64.78 72.98" fill="none" stroke="currentColor" strokeWidth="16" />
+            <rect className="wv-plate" x="73.5" y="16" width="11" height="30" rx="3" fill="#d7262e" />
+            <path className="wv-l" d="M73.5 54h11v20h8v10H73.5z" fill="#2e8b4f" />
           </svg>
         </div>
-        <div className="welcome-copy flex w-full flex-col items-center">
-          <h3 className="mt-6 t-display text-ink">C&apos; Lifts</h3>
-          <div className="welcome-tagline-wrap">
-            <div className="welcome-rule" aria-hidden="true">
-              <span className="welcome-rule-bar">
-                <span className="welcome-rule-sheen" />
-              </span>
-              <span className="welcome-rule-dot" />
-            </div>
-            <p className="welcome-tagline t-body">
-              <span className="welcome-mask">
-                <span className="welcome-line-lead">Offline strength log.</span>
-              </span>{' '}
-              <span className="welcome-line-row">
-                <span className="welcome-mask">
-                  <span className="welcome-clause welcome-clause-1">No account,</span>
-                </span>{' '}
-                <span className="welcome-mask">
-                  <span className="welcome-clause welcome-clause-2">no tracking.</span>
-                </span>
-              </span>
-            </p>
-          </div>
+        <h3 className="wv-title t-display text-ink">C&apos; Lifts</h3>
+        <p className="wv-tag t-body">Offline strength log. No account, no tracking.</p>
+        <div className="wv-bb" aria-hidden="true">
+          <span className="wv-sheen">
+            <i />
+          </span>
         </div>
+        <p className="wv-load t-small">
+          <b>45 + 25 lb per side</b> on a 45 lb bar
+        </p>
+        <div className="wv-rule" aria-hidden="true" />
+        <ul className="wv-stats">
+          <li>
+            <b>100%</b>
+            <span>Offline</span>
+          </li>
+          <li>
+            <b>Plate</b>
+            <span>Math</span>
+          </li>
+          <li>
+            <b>Zero</b>
+            <span>Signal</span>
+          </li>
+        </ul>
       </div>
 
-      <div className="welcome-dock flex flex-col gap-2.5 pt-3">
-        <Button onClick={onStart}>Get started</Button>
+      <div className="wv-dock">
+        <Button onClick={onStart}>
+          <span>Get started</span>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </Button>
         <Button variant="secondary" onClick={onImport}>
           Import from Strong or Hevy
         </Button>
@@ -1271,7 +1273,7 @@ export function Onboarding({ open, intro = false, onClose, requireLegal, onBuild
   const playing = showWelcome && !settled
 
   // Start once the dialog is open. A tap anywhere skips straight to the settled welcome CTA.
-  // Under full motion, taps before the dock fades in (~1450 ms) settle the intro without firing an invisible button (Close still works in 1 tap).
+  // Under full motion, taps before the dock fades in (~1900 ms) settle the intro without firing an invisible button (Close still works in 1 tap).
   useEffect(() => {
     if (!playing) return
     let dialog: HTMLDialogElement | null = null
@@ -1281,7 +1283,7 @@ export function Onboarding({ open, intro = false, onClose, requireLegal, onBuild
     const end = () => setSettled(true)
     const onDown = (e: PointerEvent) => {
       const inHead = e.target instanceof Element && Boolean(e.target.closest('.sheet-head'))
-      const beforeReveal = !reduced && startedAt > 0 && performance.now() - startedAt < 2040
+      const beforeReveal = !reduced && startedAt > 0 && performance.now() - startedAt < 1900
       setSettled(true)
       if (!inHead && beforeReveal && dialog) {
         const stop = (ev: MouseEvent) => {
@@ -1331,7 +1333,7 @@ export function Onboarding({ open, intro = false, onClose, requireLegal, onBuild
       instant={intro}
       hideTitle={showWelcome || showInstall}
     >
-      <div ref={hostRef}>
+      <div ref={hostRef} className="v32-onb">
         {open &&
           (showWelcome ? (
             <WelcomeScreen

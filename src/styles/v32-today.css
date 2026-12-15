@@ -1,1 +1,390 @@
-/* v3.2 today styles. Owned by the today worker; only this file and its screen files change. */
+/* v3.2 today styles. Owned by the today worker; only this file and its screen files change.
+   Colours come from the theme variables (ink, muted, line); plate colours live in MiniLoad. */
+
+/* Header: gym picker left, gear right. */
+.v32-gear {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-right: -12px;
+  border-radius: 12px;
+}
+
+/* Hero: mono caps line, very large title, muted facts, studio barbell photo on the right. */
+.v32-hero {
+  position: relative;
+  margin-top: 8px;
+  min-height: 150px;
+}
+.v32-hero-img {
+  position: absolute;
+  top: -20px;
+  right: -24px;
+  width: 180px;
+  height: auto;
+  max-width: 48%;
+  pointer-events: none;
+  user-select: none;
+}
+.v32-hero-copy {
+  position: relative;
+  z-index: 1;
+}
+.v32-mono {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 24px;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.v32-mono-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -10px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.v32-title {
+  max-width: 74%;
+  margin: 0;
+  font-size: min(3.5rem, 60px);
+  line-height: 1;
+  font-weight: 800;
+  font-stretch: 100%;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+  color: var(--text-ink);
+}
+.v32-meta {
+  margin: 10px 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.375rem;
+  color: var(--text-muted);
+}
+.v32-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+/* Section header: "Today's lifts" + Edit. */
+.v32-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+}
+.v32-section-title {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+  font-stretch: 100%;
+  letter-spacing: -0.01em;
+}
+.v32-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 4px;
+  margin-right: -4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.v32-chev {
+  flex: none;
+  transition: transform 180ms var(--ease-out);
+}
+[aria-expanded="true"] > .v32-chev,
+[aria-expanded="true"] .v32-chev {
+  transform: rotate(180deg);
+}
+.v32-menu {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line-default);
+  animation: v32-fade 180ms var(--ease-out);
+}
+.v32-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+@keyframes v32-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Lift rows. */
+.v32-lift {
+  border-top: 1px solid var(--line-default);
+  list-style: none;
+}
+.v32-lift-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+  width: 100%;
+  min-height: 72px;
+  padding: 14px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.v32-lift-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  min-height: 32px;
+}
+.v32-lift-bw {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+.v32-lift-main,
+.v32-lift-load {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.v32-lift-load {
+  align-items: flex-end;
+  white-space: nowrap;
+}
+.v32-lift-name {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  font-stretch: 100%;
+}
+.v32-lift-weight {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+}
+.v32-lift-sub {
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  color: var(--text-muted);
+}
+.v32-lift-why {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  color: var(--text-muted);
+}
+
+/* Sets this week: collapsible. */
+.v32-sets {
+  border-top: 1px solid var(--line-default);
+}
+.v32-sets-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.v32-sets-toggle > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* Start workout: wide chalk button, label left, arrow right (button itself lives in App.tsx). */
+.dock-centered > .btn-primary {
+  justify-content: space-between;
+  padding-inline: 28px;
+  font-weight: 700;
+}
+.dock-centered > .btn-primary::after {
+  content: "\2192" / "";
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+/* Rest day. */
+.v32-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+  min-height: 84px;
+  margin-top: 16px;
+  padding: 0 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line-default);
+  background: none;
+  color: var(--text-ink);
+  cursor: pointer;
+}
+.v32-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 72px;
+  border-radius: 14px;
+  color: var(--text-muted);
+}
+.v32-day-name {
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+}
+.v32-day-num {
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  color: var(--text-ink);
+}
+.v32-day-mark {
+  display: flex;
+  height: 14px;
+  align-items: center;
+  color: var(--emerald-dot);
+}
+.v32-day-today {
+  background: var(--text-ink);
+  color: var(--text-on-ink);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.28);
+}
+.v32-day-today .v32-day-num {
+  color: var(--text-on-ink);
+}
+
+.v32-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px 16px 16px 20px;
+  border: 1px solid var(--line-default);
+  border-radius: 20px;
+  background: var(--bg-surface);
+}
+.v32-next-title {
+  margin: 2px 0 0;
+  font-size: 1.5rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+  font-stretch: 100%;
+}
+.v32-next-btn {
+  flex: none;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--line-default);
+  border-radius: 14px;
+  background: var(--bg-surface-2);
+  color: var(--text-ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.v32-rest-section {
+  margin-top: 24px;
+}
+.v32-fresh {
+  color: var(--emerald-dot);
+}
+.v32-recovery {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 16px;
+  margin-top: 8px;
+}
+.v32-recovery-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.v32-recovery-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--line-default);
+}
+.v32-recovery-list > li:last-child {
+  border-bottom: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v32-link:hover,
+  .v32-menu-item:hover,
+  .v32-sets-toggle:hover,
+  .v32-next-btn:hover,
+  .v32-mono-btn:hover {
+    opacity: 0.72;
+  }
+}
+.v32-link:focus-visible,
+.v32-menu-item:focus-visible,
+.v32-sets-toggle:focus-visible,
+.v32-next-btn:focus-visible,
+.v32-mono-btn:focus-visible,
+.v32-lift-row:focus-visible,
+.v32-week:focus-visible {
+  outline: 2.5px solid var(--text-ink);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .v32-chev {
+    transition: none;
+  }
+  .v32-menu {
+    animation: none;
+  }
+}

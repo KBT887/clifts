@@ -22,10 +22,10 @@ export interface LoadedBarbellProps {
   onSnapWeight?: (weight: number) => void
 }
 
-function summarizePlates(plates: readonly number[]): string {
+function summarizePlates(plates: readonly number[], sep = ', '): string {
   if (plates.length === 0) return ''
   // Compact summary when a very heavy bar carries 7+ plates per side, exact list otherwise.
-  if (plates.length <= 6) return plates.join(', ')
+  if (plates.length <= 6) return plates.join(sep)
   const counts: [number, number][] = []
   for (const p of plates) {
     const last = counts[counts.length - 1]
@@ -154,6 +154,19 @@ export function LoadedBarbell({ exercise, weight, unit, gym, onSnapWeight }: Loa
             : `Empty ${barWeight} ${unit} bar`
           : `Not loadable with ${gym?.name ?? 'this gym'}'s plates`
 
+    // v3.2 visible caption: "45 + 25 lb per side on a 45 lb bar" (the plate list leads, the bar is muted).
+    const shownCaption =
+      weight !== null && result.loadable && perSide.length > 0 ? (
+        <>
+          <span className="font-semibold text-ink">
+            {summarizePlates(perSide, ' + ')} {unit} per side
+          </span>{' '}
+          on a {barWeight} {unit} bar
+        </>
+      ) : (
+        caption
+      )
+
     const readout = (
       <text
         x="335"
@@ -169,9 +182,9 @@ export function LoadedBarbell({ exercise, weight, unit, gym, onSnapWeight }: Loa
     )
 
     return (
-      <div className="mt-2">
+      <div>
         <div
-          className="rounded-xl border border-line bg-surface px-2.5 pt-2 pb-2"
+          className="px-1"
           role="img"
           aria-label={weight !== null ? `Plate stack for ${weight} ${unit}: ${caption}` : 'Empty barbell'}
         >
@@ -259,9 +272,9 @@ export function LoadedBarbell({ exercise, weight, unit, gym, onSnapWeight }: Loa
           )}
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="t-small text-muted" aria-live="polite">
-            {caption}
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+          <p className="text-center t-body text-muted" aria-live="polite">
+            {shownCaption}
           </p>
           {weight !== null && !result.loadable && onSnapWeight && (
             <div className="flex items-center gap-1.5">
@@ -269,7 +282,7 @@ export function LoadedBarbell({ exercise, weight, unit, gym, onSnapWeight }: Loa
                 <button
                   type="button"
                   onClick={() => onSnapWeight(result.below!)}
-                  className="press hover-surface min-h-12 rounded-xl border border-line-strong bg-surface px-3 t-small font-semibold"
+                  className="press lv-key px-3 t-small font-semibold"
                 >
                   Use {result.below} {unit}
                 </button>
@@ -278,7 +291,7 @@ export function LoadedBarbell({ exercise, weight, unit, gym, onSnapWeight }: Loa
                 <button
                   type="button"
                   onClick={() => onSnapWeight(result.above!)}
-                  className="press hover-surface min-h-12 rounded-xl border border-line-strong bg-surface px-3 t-small font-semibold"
+                  className="press lv-key px-3 t-small font-semibold"
                 >
                   Use {result.above} {unit}
                 </button>
@@ -323,7 +336,7 @@ export function LoadedBarbell({ exercise, weight, unit, gym, onSnapWeight }: Loa
             : 'Bodyweight'
 
   return (
-    <div className="mt-2 rounded-xl border border-line bg-surface px-4 py-3.5">
+    <div className="rounded-[14px] border border-line bg-surface px-4 py-3.5">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           {useMini ? (

@@ -120,7 +120,7 @@ export function CurrentSplitStep({
                 )
               })}
             </div>
-            <p className="mt-2 text-[11.5px] leading-4 text-muted">
+            <p className="mt-2 text-xs leading-4 text-muted">
               Pick the 2 to 6 days you already lift. We keep these exact days.
             </p>
           </section>

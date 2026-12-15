@@ -61,16 +61,22 @@ import { primeRestAudio } from '../lib/restTimer'
 import { DemoFrame } from './library/DemoFrame'
 import { LiftDetailsSheet } from './library/LiftDetailsSheet'
 import { HistorySheet } from './live/HistorySheet'
+import { LiveMenu, type LiveMenuItem } from './live/LiveMenu'
 import { ManageLiftsSheet } from './live/ManageLiftsSheet'
 import { ReplaceSheet } from './live/ReplaceSheet'
 import { RestTimerDock } from './live/RestTimerDock'
 import { SessionClock } from './live/SessionClock'
 import { SetTimeline } from './live/SetTimeline'
+import { repRangeLabel } from './live/repRange'
 import { cleanBodyFigure } from '../lib/bodyFigure'
 
 const StarSheet = lazy(() => import('../components/PostWorkout').then((m) => ({ default: m.StarSheet })))
 const LiftLibrary = lazy(() => import('./LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
 const LiftDemo = lazy(() => import('./library/LiftDemo'))
+// Native shell only: voice set logging sits beside Log set (0 B in Web PWA builds).
+const NativeVoiceSetControl = __NATIVE_SHELL__
+  ? lazy(() => import('./live/NativeVoiceSetControl').then((m) => ({ default: m.NativeVoiceSetControl })))
+  : null
 
 export interface LiveSessionProps {
   open: boolean
@@ -588,6 +594,19 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   })()
 
   const offDayActive = Boolean(activeSession?.isOffDayFrozen || currentSlot?.isOffDayFrozen)
+  const liveControls = Boolean(activeSession && !allDone && slots.length > 0 && currentExercise)
+  const menuItems: LiveMenuItem[] = liveControls
+    ? [
+        { label: 'Edit lifts', onSelect: () => setManageOpen(true) },
+        { label: 'Lift details', onSelect: () => setCuesOpen(true) },
+        { label: 'Lift history', onSelect: () => setHistoryOpen(true) },
+        { label: 'Replace lift', onSelect: () => setReplaceOpen(true) },
+      ]
+    : []
+  const repRange = currentSlot ? repRangeLabel(currentSlot, isTimedLift(currentExercise)) : ''
+  const cueLines = currentExercise?.cues
+    ? [currentExercise.cues.setup, currentExercise.cues.execution, currentExercise.cues.mistake].filter((c) => c.trim() !== '')
+    : []
   const workingDoneInSlot = currentSlotSets.filter((s) => s.setType !== 'warmup' && s.completed).length
   const workingTotalInSlot = currentSlotSets.filter((s) => s.setType !== 'warmup').length
 
@@ -600,24 +619,24 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
         onClose={handleClose}
         title={title}
         titleAside={
-          activeSession ? (
-            activeSession.isEasyWeek ? (
-              <span className="inline-flex items-center gap-2">
-                <SessionClock startedAt={activeSession.startedAt} />
+          // v32-live.css lays the Sheet head out as:  ×  | title clock [Easy week] |  •••
+          <>
+            <span className="lv-head-meta">
+              {activeSession && <SessionClock startedAt={activeSession.startedAt} className="lv-clock" />}
+              {activeSession?.isEasyWeek && (
                 <span
                   data-testid="live-easy-week-badge"
-                  className="easy-pill inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-[11px] font-semibold leading-none whitespace-nowrap"
+                  className="easy-pill inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold leading-none whitespace-nowrap"
                 >
                   Easy week
                 </span>
-              </span>
-            ) : (
-              <SessionClock startedAt={activeSession.startedAt} />
-            )
-          ) : undefined
+              )}
+            </span>
+            <LiveMenu items={menuItems} />
+          </>
         }
       >
-        <div ref={bodyRef} className="flex min-h-[calc(var(--app-h)-56px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
+        <div ref={bodyRef} className="lv-root flex min-h-[calc(var(--app-h)-56px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
           <div className="flex-1 pb-6">
             {!activeSession || liftsWithHistory === undefined ? (
               <p className="mt-4 t-body text-muted">Starting workout...</p>
@@ -790,324 +809,293 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
               </section>
             ) : currentSlot && currentExercise ? (
               <>
-                {/* Compact lift switcher strip + inline Edit lifts pill (0 extra taps in normal flow; 0px height added) */}
-                <div className="mt-2 flex items-center gap-1.5 pb-1">
-                  <div role="tablist" aria-label="Session lifts" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
-                    {slots.map((sl) => {
-                      const slSets = draftSets.filter((s) => s.slotIndex === sl.slotIndex)
-                      const slDone = slSets.length > 0 && slSets.every((s) => s.completed)
-                      const selected = sl.slotIndex === currentSlot.slotIndex
-                      const exName = liftById.get(sl.exerciseId)?.name ?? sl.exerciseId
-                      const ssLabel = supersetLabelBySlot.get(sl.slotIndex)
-                      return (
-                        <button
-                          key={sl.slotIndex}
-                          type="button"
-                          role="tab"
-                          aria-selected={selected}
-                          onClick={() => void runMutation(() => setActiveSlot(sl.slotIndex))}
-                          className={`press inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-xl border px-3 t-small font-semibold ${
-                            selected
-                              ? 'border-ink bg-ink text-on-ink'
-                              : slDone
-                                ? 'border-line bg-surface-2 text-muted'
-                                : 'hover-surface border-line bg-surface text-ink'
-                          }`}
-                        >
-                          <span>{ssLabel ?? sl.slotIndex + 1}</span>
-                          {slDone && (
-                            <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M2.5 7.5L5.5 10.5L11.5 3.5" />
-                            </svg>
-                          )}
-                          <span className="max-w-[120px] truncate">{exName}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setManageOpen(true)}
-                    className="press hover-surface inline-flex min-h-12 shrink-0 items-center rounded-xl border border-line bg-surface px-3 t-small font-semibold text-muted"
-                  >
-                    Edit lifts
-                  </button>
+                {/* Lift progress: one segment per lift (done = green, current = ink); tap a segment to switch lifts. */}
+                <div role="tablist" aria-label="Session lifts" className="lv-segs">
+                  {slots.map((sl) => {
+                    const slSets = draftSets.filter((s) => s.slotIndex === sl.slotIndex)
+                    const slDone = slSets.length > 0 && slSets.every((s) => s.completed)
+                    const selected = sl.slotIndex === currentSlot.slotIndex
+                    const exName = liftById.get(sl.exerciseId)?.name ?? sl.exerciseId
+                    const ssLabel = supersetLabelBySlot.get(sl.slotIndex)
+                    return (
+                      <button
+                        key={sl.slotIndex}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        data-state={slDone ? 'done' : selected ? 'current' : 'todo'}
+                        onClick={() => void runMutation(() => setActiveSlot(sl.slotIndex))}
+                        className="lv-seg"
+                      >
+                        <span aria-hidden="true" className="lv-seg-bar" />
+                        <span className="sr-only">
+                          {ssLabel ?? sl.slotIndex + 1} {exName}
+                          {slDone ? ', done' : ''}
+                        </span>
+                      </button>
+                    )
+                  })}
                 </div>
 
-                <div className="pane-2 mt-2.5">
-                  <div className="pane-sticky min-w-0">
-                    {/* Active lift title + Load / Form switch (or Form cues button when no clip / coach off / Data Saver) */}
-                    <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="t-title text-[20px] leading-[24px]">{currentExercise.name}</h3>
-                    <p className="mt-0.5 flex min-w-0 items-center gap-1.5 t-small text-muted" data-testid="live-set-subtitle">
-                      {currentSupersetLabel && (
-                        <span
-                          data-testid="live-superset-badge"
-                          className="inline-flex h-[18px] shrink-0 items-center rounded-md px-1.5 text-[11px] font-bold leading-none whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--line-strong)]"
-                        >
-                          {currentSupersetLabel} · Superset
-                        </span>
-                      )}
-                      <span className="min-w-0 truncate">
-                        {activeSet
-                          ? activeSet.setType === 'warmup'
-                            ? 'Warm-up ramp'
-                            : `Set ${Math.min(workingDoneInSlot + 1, workingTotalInSlot)} of ${workingTotalInSlot}`
-                          : `Completed ${workingDoneInSlot} of ${workingTotalInSlot} sets`}
-                        {offDayActive ? ' · Off day (progression frozen)' : ''}
-                      </span>
-                    </p>
-                  </div>
-                  {showStageForm ? (
-                    <div
-                      role="radiogroup"
-                      aria-label="Show"
-                      data-testid="stage-switch"
-                      className="inline-grid h-12 shrink-0 grid-cols-2 rounded-full border border-line bg-surface"
-                    >
-                      {(['load', 'form'] as const).map((mode) => {
-                        const selected = stageView === mode
-                        return (
-                          <button
-                            key={mode}
-                            type="button"
-                            role="radio"
-                            aria-checked={selected}
-                            onClick={() => setCurrentStageView(mode)}
-                            className="press flex h-12 min-w-[60px] items-center justify-center rounded-full p-1 focus-visible:-outline-offset-2"
+                <div className="pane-2 mt-3">
+                  <div className="pane-sticky lv-stage-host min-w-0">
+                    <h3 className="lv-lift-title">{currentExercise.name}</h3>
+                    {/* Set N of M + muted rep range, with the Form | Load switch (or Form cues when no clip / coach off / Data Saver) */}
+                    <div className="mt-2 flex items-center justify-between gap-3">
+                      <p className="lv-setline" data-testid="live-set-subtitle">
+                        {currentSupersetLabel && (
+                          <span
+                            data-testid="live-superset-badge"
+                            className="inline-flex h-[20px] shrink-0 items-center rounded-md px-1.5 text-[12px] font-bold leading-none whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--line-strong)]"
                           >
-                            <span
-                              className={`flex size-full items-center justify-center rounded-full px-2.5 t-small font-semibold transition-colors duration-150 ${
-                                selected ? 'bg-ink text-on-ink' : 'text-muted'
-                              }`}
+                            {currentSupersetLabel} · Superset
+                          </span>
+                        )}
+                        <span className="font-semibold whitespace-nowrap text-ink">
+                          {activeSet
+                            ? activeSet.setType === 'warmup'
+                              ? 'Warm-up ramp'
+                              : `Set ${Math.min(workingDoneInSlot + 1, workingTotalInSlot)} of ${workingTotalInSlot}`
+                            : `Completed ${workingDoneInSlot} of ${workingTotalInSlot} sets`}
+                        </span>
+                        {activeSet && activeSet.setType !== 'warmup' && <span className="whitespace-nowrap text-muted">{repRange}</span>}
+                        {offDayActive && <span className="t-small text-muted">Off day (progression frozen)</span>}
+                      </p>
+                      {showStageForm ? (
+                        <div role="radiogroup" aria-label="Show" data-testid="stage-switch" className="lv-toggle">
+                          {(['form', 'load'] as const).map((mode) => (
+                            <button
+                              key={mode}
+                              type="button"
+                              role="radio"
+                              aria-checked={stageView === mode}
+                              onClick={() => setCurrentStageView(mode)}
+                              className="press lv-toggle-opt"
                             >
                               {mode === 'load' ? 'Load' : 'Form'}
-                            </span>
-                          </button>
-                        )
-                      })}
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <Button variant="small" className="shrink-0" onClick={() => setCuesOpen(true)}>
+                          Form cues
+                        </Button>
+                      )}
                     </div>
-                  ) : (
-                    <Button variant="small" className="shrink-0" onClick={() => setCuesOpen(true)}>
-                      Form cues
-                    </Button>
-                  )}
-                </div>
 
-                {/* Stage: LoadedBarbell (Load) or full-width 16:9 form demo (Form), 180 ms opacity fade */}
-                <div key={`${currentExercise.id}-${stageView}`} className="animate-[bodyart-in_180ms_var(--ease-out)] motion-reduce:animate-none">
-                  {stageView === 'form' && currentDemo ? (
-                    <div className="mt-2">
-                      <Suspense
-                        fallback={
-                          <div>
-                            <DemoFrame src={currentDemo} />
-                            <p data-testid="demo-disclosure" className="mt-1.5 t-small text-muted">
-                              {demoDisclosureText(currentDemo.coach)}
-                            </p>
-                          </div>
-                        }
-                      >
-                        <LiftDemo
-                          key={currentExercise.id}
-                          src={currentDemo}
-                          liftName={currentExercise.name}
-                          describedById={muscleCueId}
-                          active={open && !cuesOpen && stageView === 'form'}
-                          cacheFirst
-                          onLoadError={() => markClipFailed(currentExercise.id)}
-                        />
-                      </Suspense>
-                    </div>
-                  ) : (
-                    <LoadedBarbell
-                      exercise={currentExercise}
-                      weight={heroWeight}
-                      unit={sessionUnit}
-                      gym={gym}
-                      onSnapWeight={activeSet ? (w) => handleUpdateSet(activeSet.id, { weight: w }) : undefined}
-                    />
-                  )}
-                </div>
-
-                {/* Visible target-muscle anatomy card (compact on Form, full on Load; swaps setup -> execution cue during rest) */}
-                {muscleLabels && muscleLabels.summary && (() => {
-                  const compact = stageView === 'form'
-                  const cueText = restActive
-                    ? (currentExercise.cues?.execution ?? currentExercise.cues?.setup ?? 'Tap for form cues and setup.')
-                    : liftNote
-                      ? `Note: ${liftNote}`
-                      : (currentExercise.cues?.setup ?? 'Tap for form cues and setup.')
-                  return (
-                    <button
-                      type="button"
-                      data-testid="live-muscle-card"
-                      data-compact={compact ? 'true' : 'false'}
-                      onClick={() => setCuesOpen(true)}
-                      aria-label={`Target muscles: ${muscleLabels.summary}.${liftNote ? ` Your note: ${liftNote}.` : ''} Open form cues`}
-                      className={`press hover-surface mt-2 flex min-h-12 w-full items-center gap-3 rounded-xl border border-line bg-surface text-left ${
-                        compact ? 'px-2.5 py-1.5' : 'px-2.5 py-2'
-                      }`}
+                    {/* Stage: form clip (Form) or LoadedBarbell (Load) at one shared height, 180 ms opacity fade */}
+                    <div
+                      key={`${currentExercise.id}-${stageView}`}
+                      className="lv-stage mt-3 animate-[bodyart-in_180ms_var(--ease-out)] motion-reduce:animate-none"
                     >
-                      <span
-                        className={`flex shrink-0 items-center gap-1 rounded-lg bg-canvas ${compact ? 'px-1.5 py-1' : 'px-2 py-1'}`}
-                        aria-hidden="true"
-                      >
-                        <BodyMap figure={frontFigure} view="front" levels={muscleLevels} className={compact ? 'h-[52px] w-[26px]' : 'h-[88px] w-[44px]'} />
-                        <BodyMap figure={backFigure} view="back" levels={muscleLevels} className={compact ? 'h-[52px] w-[26px]' : 'h-[88px] w-[44px]'} />
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="truncate t-strong text-ink">{muscleLabels.primary || muscleLabels.secondary}</span>
-                          <svg
-                            width="15"
-                            height="15"
-                            viewBox="0 0 16 16"
-                            className="shrink-0 text-muted"
-                            aria-hidden="true"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
+                      {stageView === 'form' && currentDemo ? (
+                        <div>
+                          <Suspense
+                            fallback={
+                              <div>
+                                <DemoFrame src={currentDemo} />
+                                <p data-testid="demo-disclosure" className="mt-1.5 t-small text-muted">
+                                  {demoDisclosureText(currentDemo.coach)}
+                                </p>
+                              </div>
+                            }
                           >
-                            <path d="M6 3.5L10.5 8L6 12.5" />
-                          </svg>
-                        </span>
-                        {!compact && muscleLabels.primary && muscleLabels.secondary && (
-                          <span className="t-small leading-[17px] text-muted">Secondary: {muscleLabels.secondary}</span>
-                        )}
-                        <span
-                          id={muscleCueId}
-                          data-testid="live-muscle-cue"
-                          className={`mt-0.5 break-words t-small text-muted ${compact ? 'line-clamp-1' : 'line-clamp-2'}`}
-                        >
-                          {cueText}
-                        </span>
-                      </span>
-                    </button>
-                  )
-                })()}
-
-                {/* User-confirmed -10% stall reset card */}
-                {currentSlot.pendingResetWeight !== null && gym && (
-                  <div role="region" aria-label="Weight reset suggestion" className="mt-3 rounded-xl border-[1.5px] border-line-strong bg-surface p-3.5">
-                    <p className="t-strong">
-                      Missed target {isTimedLift(currentExercise) ? 'time' : 'reps'} twice. Reset to {currentSlot.pendingResetWeight} {sessionUnit}?
-                    </p>
-                    <p className="mt-1 t-small text-muted">{currentSlot.reasonSummary}</p>
-                    <div className="mt-3 flex gap-2">
-                      <Button
-                        variant="small"
-                        disabled={busy}
-                        onClick={() => void runMutation(() => resolveSessionReset(currentSlot.slotIndex, true, gym, sessionUnit))}
-                      >
-                        Apply reset
-                      </Button>
-                      <Button
-                        variant="small"
-                        disabled={busy}
-                        onClick={() => void runMutation(() => resolveSessionReset(currentSlot.slotIndex, false, gym, sessionUnit))}
-                      >
-                        Keep weight
-                      </Button>
+                            <LiftDemo
+                              key={currentExercise.id}
+                              src={currentDemo}
+                              liftName={currentExercise.name}
+                              describedById={muscleCueId}
+                              active={open && !cuesOpen && stageView === 'form'}
+                              cacheFirst
+                              onLoadError={() => markClipFailed(currentExercise.id)}
+                            />
+                          </Suspense>
+                        </div>
+                      ) : (
+                        <LoadedBarbell
+                          exercise={currentExercise}
+                          weight={heroWeight}
+                          unit={sessionUnit}
+                          gym={gym}
+                          onSnapWeight={activeSet ? (w) => handleUpdateSet(activeSet.id, { weight: w }) : undefined}
+                        />
+                      )}
                     </div>
-                  </div>
-                )}
 
-                {/* Vertical set timeline */}
+                    {/* Numbered cues from the lift's setup, execution and mistake lines */}
+                    {cueLines.length > 0 && (
+                      <ol className="lv-cues" aria-label="Key cues" data-testid="live-cues">
+                        {cueLines.map((cue, i) => (
+                          <li key={i}>
+                            <span aria-hidden="true" className="lv-cue-n">
+                              {String(i + 1).padStart(2, '0')}
+                            </span>
+                            <span className="min-w-0">{cue}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
                   </div>
+
                   <div className="min-w-0">
-                <SetTimeline
-                  slot={currentSlot}
-                  exercise={currentExercise}
-                  gym={gym}
-                  unit={sessionUnit}
-                  sets={currentSlotSets}
-                  activeSetId={activeSet?.id ?? null}
-                  busy={busy}
-                  weightError={weightError}
-                  onUpdateSet={handleUpdateSet}
-                  onCompleteSet={handleLogSetById}
-                  onVoiceConfirmSet={__NATIVE_SHELL__ ? handleVoiceConfirmSet : undefined}
-                  onAddSet={() => void runMutation(() => addDraftSet(currentSlot.slotIndex))}
-                />
-
-                {/* Quick actions below sets so active set stays above the fold on 390 x 760 */}
-                <div role="group" aria-label="Exercise options" className="mt-3 flex gap-2 overflow-x-auto pb-0.5">
-                  {currentSlot.restSeconds > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleStartManualRest}
-                      className="press hover-surface min-h-12 shrink-0 rounded-xl border border-line bg-surface px-3.5 t-small font-semibold"
-                    >
-                      Rest {Math.floor(currentSlot.restSeconds / 60)}:{String(currentSlot.restSeconds % 60).padStart(2, '0')}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setHistoryOpen(true)}
-                    className="press hover-surface min-h-12 shrink-0 rounded-xl border border-line bg-surface px-3.5 t-small font-semibold"
-                  >
-                    History
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReplaceOpen(true)}
-                    className="press hover-surface min-h-12 shrink-0 rounded-xl border border-line bg-surface px-3.5 t-small font-semibold"
-                  >
-                    Replace
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={offDayActive}
-                    onClick={() => void runMutation(() => toggleSessionOffDay(currentSlot.slotIndex))}
-                    className={`press min-h-12 shrink-0 rounded-xl border px-3.5 t-small font-semibold ${
-                      offDayActive
-                        ? 'border-ink bg-ink text-on-ink'
-                        : 'hover-surface border-line bg-surface text-ink'
-                    }`}
-                  >
-                    Off day
-                  </button>
-                </div>
-
-                {/* Transparent "Why this weight?" rationale */}
-                <section className="mt-4 rounded-xl border border-line bg-surface p-3.5" aria-labelledby="why-weight-heading">
-                  <h4 id="why-weight-heading" className="t-strong">
-                    Why this weight?
-                  </h4>
-                  <p className="mt-1 t-small text-muted">{currentSlot.reasonSummary}</p>
-                </section>
-
-                <p className="mt-4 t-small text-muted">Stop immediately if you feel sharp joint or spine pain.</p>
-
-                {/* Quiet finish-early / discard controls away from the primary thumb CTA */}
-                <div className="mt-5 flex items-center justify-between gap-2 border-t border-line pt-4">
-                  {allCompletedCount > 0 && (
-                    <Button variant="secondary" disabled={busy} onClick={handleFinish}>
-                      Finish early ({allCompletedCount} logged)
-                    </Button>
-                  )}
-                  {!confirmDiscard ? (
-                    <Button variant="quiet" disabled={busy} onClick={() => setConfirmDiscard(true)}>
-                      Discard workout
-                    </Button>
-                  ) : (
-                    <div className="flex w-full flex-col gap-2 rounded-xl border border-line-strong bg-surface p-3">
-                      <p className="t-strong">Discard this workout? Logged sets in this session will not be saved.</p>
-                      <div className="flex gap-2">
-                        <Button variant="small" disabled={busy} onClick={handleDiscard}>
-                          Discard
-                        </Button>
-                        <Button variant="quiet" onClick={() => setConfirmDiscard(false)}>
-                          Keep training
-                        </Button>
+                    {/* User-confirmed -10% stall reset card */}
+                    {currentSlot.pendingResetWeight !== null && gym && (
+                      <div role="region" aria-label="Weight reset suggestion" className="mt-3 rounded-[14px] border-[1.5px] border-line-strong bg-surface p-3.5">
+                        <p className="t-strong">
+                          Missed target {isTimedLift(currentExercise) ? 'time' : 'reps'} twice. Reset to {currentSlot.pendingResetWeight} {sessionUnit}?
+                        </p>
+                        <p className="mt-1 t-small text-muted">{currentSlot.reasonSummary}</p>
+                        <div className="mt-3 flex gap-2">
+                          <Button
+                            variant="small"
+                            disabled={busy}
+                            onClick={() => void runMutation(() => resolveSessionReset(currentSlot.slotIndex, true, gym, sessionUnit))}
+                          >
+                            Apply reset
+                          </Button>
+                          <Button
+                            variant="small"
+                            disabled={busy}
+                            onClick={() => void runMutation(() => resolveSessionReset(currentSlot.slotIndex, false, gym, sessionUnit))}
+                          >
+                            Keep weight
+                          </Button>
+                        </div>
                       </div>
+                    )}
+
+                    {/* Set timeline: the active set renders as the Total and Reps input cards */}
+                    <SetTimeline
+                      slot={currentSlot}
+                      exercise={currentExercise}
+                      gym={gym}
+                      unit={sessionUnit}
+                      sets={currentSlotSets}
+                      activeSetId={activeSet?.id ?? null}
+                      busy={busy}
+                      weightError={weightError}
+                      onUpdateSet={handleUpdateSet}
+                      onCompleteSet={handleLogSetById}
+                      onAddSet={() => void runMutation(() => addDraftSet(currentSlot.slotIndex))}
+                    />
+
+                    {/* Quick actions below sets so the active set stays above the fold */}
+                    <div role="group" aria-label="Exercise options" className="mt-3 flex gap-2 overflow-x-auto pb-0.5">
+                      {currentSlot.restSeconds > 0 && (
+                        <button type="button" onClick={handleStartManualRest} className="press lv-key shrink-0 px-3.5 t-small font-semibold">
+                          Rest {Math.floor(currentSlot.restSeconds / 60)}:{String(currentSlot.restSeconds % 60).padStart(2, '0')}
+                        </button>
+                      )}
+                      <button type="button" onClick={() => setHistoryOpen(true)} className="press lv-key shrink-0 px-3.5 t-small font-semibold">
+                        History
+                      </button>
+                      <button type="button" onClick={() => setReplaceOpen(true)} className="press lv-key shrink-0 px-3.5 t-small font-semibold">
+                        Replace
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={offDayActive}
+                        onClick={() => void runMutation(() => toggleSessionOffDay(currentSlot.slotIndex))}
+                        className={`press lv-key shrink-0 px-3.5 t-small font-semibold ${offDayActive ? 'track-pill-active' : ''}`}
+                      >
+                        Off day
+                      </button>
                     </div>
-                  )}
-                </div>
+
+                    {/* Target-muscle anatomy card (compact on Form, full on Load; swaps setup -> execution cue during rest) */}
+                    {muscleLabels && muscleLabels.summary && (() => {
+                      const compact = stageView === 'form'
+                      const cueText = restActive
+                        ? (currentExercise.cues?.execution ?? currentExercise.cues?.setup ?? 'Tap for form cues and setup.')
+                        : liftNote
+                          ? `Note: ${liftNote}`
+                          : (currentExercise.cues?.setup ?? 'Tap for form cues and setup.')
+                      return (
+                        <button
+                          type="button"
+                          data-testid="live-muscle-card"
+                          data-compact={compact ? 'true' : 'false'}
+                          onClick={() => setCuesOpen(true)}
+                          aria-label={`Target muscles: ${muscleLabels.summary}.${liftNote ? ` Your note: ${liftNote}.` : ''} Open form cues`}
+                          className={`press hover-surface mt-3 flex min-h-12 w-full items-center gap-3 rounded-[14px] border border-line bg-surface text-left ${
+                            compact ? 'px-2.5 py-1.5' : 'px-2.5 py-2'
+                          }`}
+                        >
+                          <span
+                            className={`flex shrink-0 items-center gap-1 rounded-lg bg-canvas ${compact ? 'px-1.5 py-1' : 'px-2 py-1'}`}
+                            aria-hidden="true"
+                          >
+                            <BodyMap figure={frontFigure} view="front" levels={muscleLevels} className={compact ? 'h-[52px] w-[26px]' : 'h-[88px] w-[44px]'} />
+                            <BodyMap figure={backFigure} view="back" levels={muscleLevels} className={compact ? 'h-[52px] w-[26px]' : 'h-[88px] w-[44px]'} />
+                          </span>
+                          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="flex items-center justify-between gap-2">
+                              <span className="truncate t-strong text-ink">{muscleLabels.primary || muscleLabels.secondary}</span>
+                              <svg
+                                width="15"
+                                height="15"
+                                viewBox="0 0 16 16"
+                                className="shrink-0 text-muted"
+                                aria-hidden="true"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <path d="M6 3.5L10.5 8L6 12.5" />
+                              </svg>
+                            </span>
+                            {!compact && muscleLabels.primary && muscleLabels.secondary && (
+                              <span className="t-small leading-[17px] text-muted">Secondary: {muscleLabels.secondary}</span>
+                            )}
+                            <span
+                              id={muscleCueId}
+                              data-testid="live-muscle-cue"
+                              className={`mt-0.5 break-words t-small text-muted ${compact ? 'line-clamp-1' : 'line-clamp-2'}`}
+                            >
+                              {cueText}
+                            </span>
+                          </span>
+                        </button>
+                      )
+                    })()}
+
+                    {/* Transparent "Why this weight?" rationale */}
+                    <section className="mt-4 rounded-[14px] border border-line bg-surface p-3.5" aria-labelledby="why-weight-heading">
+                      <h4 id="why-weight-heading" className="t-strong">
+                        Why this weight?
+                      </h4>
+                      <p className="mt-1 t-small text-muted">{currentSlot.reasonSummary}</p>
+                    </section>
+
+                    <p className="mt-4 t-small text-muted">Stop immediately if you feel sharp joint or spine pain.</p>
+
+                    {/* Quiet finish-early / discard controls away from the primary thumb CTA */}
+                    <div className="mt-5 flex items-center justify-between gap-2 border-t border-line pt-4">
+                      {allCompletedCount > 0 && (
+                        <Button variant="secondary" disabled={busy} onClick={handleFinish}>
+                          Finish early ({allCompletedCount} logged)
+                        </Button>
+                      )}
+                      {!confirmDiscard ? (
+                        <Button variant="quiet" disabled={busy} onClick={() => setConfirmDiscard(true)}>
+                          Discard workout
+                        </Button>
+                      ) : (
+                        <div className="flex w-full flex-col gap-2 rounded-xl border border-line-strong bg-surface p-3">
+                          <p className="t-strong">Discard this workout? Logged sets in this session will not be saved.</p>
+                          <div className="flex gap-2">
+                            <Button variant="small" disabled={busy} onClick={handleDiscard}>
+                              Discard
+                            </Button>
+                            <Button variant="quiet" onClick={() => setConfirmDiscard(false)}>
+                              Keep training
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </>
@@ -1141,9 +1129,30 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                   effortValue={rateableSet?.repsLeft ?? null}
                   onRateEffort={rateableSet ? (val) => handleRateEffort(rateableSet.id, val) : undefined}
                 />
-                <Button disabled={busy || (allDone && finishHold)} onClick={allDone || !activeSet ? handleFinish : handleLogActiveSet}>
-                  {ctaLabel}
-                </Button>
+                <div className="lv-cta-row">
+                  <button
+                    type="button"
+                    disabled={busy || (allDone && finishHold)}
+                    onClick={allDone || !activeSet ? handleFinish : handleLogActiveSet}
+                    className="press btn-primary lv-log"
+                  >
+                    <span className="min-w-0 truncate">{ctaLabel}</span>
+                    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                      <path d="M4 11H18M12.5 5.5L18 11L12.5 16.5" />
+                    </svg>
+                  </button>
+                  {NativeVoiceSetControl && activeSet && !allDone && currentExercise && (
+                    <Suspense fallback={null}>
+                      <NativeVoiceSetControl
+                        set={activeSet}
+                        exercise={currentExercise}
+                        unit={sessionUnit}
+                        busy={busy}
+                        onConfirm={(patch) => handleVoiceConfirmSet(activeSet.id, patch)}
+                      />
+                    </Suspense>
+                  )}
+                </div>
               </div>
             </div>
           )}

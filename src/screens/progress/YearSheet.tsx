@@ -29,11 +29,11 @@ function MonthBars({ months, year }: { months: readonly number[]; year: number }
           <g key={m} aria-hidden="true">
             {n > 0 && <rect x={cx - barW / 2} y={base - h} width={barW} height={h} rx="2" className="fill-ink" />}
             {n > 0 && (
-              <text x={cx} y={base - h - 5} textAnchor="middle" className="fill-muted" fontSize="11" style={{ fontVariantNumeric: 'tabular-nums' }}>
+              <text x={cx} y={base - h - 5} textAnchor="middle" className="fill-muted" fontSize="12" style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
                 {n}
               </text>
             )}
-            <text x={cx} y={H - 8} textAnchor="middle" className="fill-muted" fontSize="11">
+            <text x={cx} y={H - 8} textAnchor="middle" className="fill-muted" fontSize="12" style={{ fontFamily: 'var(--font-mono)' }}>
               {INITIALS[m]}
             </text>
           </g>
@@ -73,7 +73,7 @@ export function YearSheet({ open, onClose, years, dates, lifts, routines, unit }
             <p key={line}>{line}</p>
           ))}
           <div className="pt-2">
-            <p className="t-small text-muted">Workouts per month</p>
+            <p className="v32-meta">Workouts per month</p>
             <MonthBars months={facts.months} year={year} />
           </div>
         </div>
