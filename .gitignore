@@ -32,3 +32,8 @@ public/demos/
 
 # Cloudflare wrangler local state
 .wrangler/
+
+# Local environment files: secrets never go in git (the example template stays tracked)
+.env
+.env.*
+!.env.example

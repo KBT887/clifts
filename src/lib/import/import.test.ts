@@ -210,6 +210,73 @@ describe('exercise matching', () => {
   })
 })
 
+describe('hostile rows', () => {
+  it('skips Hevy set types that name Object prototype members without dropping the good sets', async () => {
+    const head = 'title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps'
+    const row = (type: string, weight = '60', reps = '8') => `"Push","23 Mar 2026, 13:54","23 Mar 2026, 14:42","","Bench Press (Barbell)",,"",0,"${type}",${weight},${reps}`
+    const csv = [head, row('normal'), row('constructor'), row('__proto__'), row('tostring'), row('valueof'), row('hasownproperty'), row('normal', '70', '6')].join('\n')
+    const r = await parseImportCsv(csv)
+    if (!r.ok) throw new Error(r.error)
+    expect(r.workouts).toHaveLength(1)
+    expect(r.workouts[0].sets.map((s) => [s.setType, s.weight, s.reps])).toEqual([
+      ['working', 60, 8],
+      ['working', 70, 6],
+    ])
+    expect(r.skipped.unreadable).toBe(5)
+  })
+
+  it('skips Strong set orders that name Object prototype members, and unknown Hevy months', async () => {
+    const csv = [
+      'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps',
+      '2024-01-02 18:00:00,"Upper",45m,"Bench Press (Barbell)",1,100,5',
+      '2024-01-02 18:00:00,"Upper",45m,"Bench Press (Barbell)",constructor,100,5',
+      '2024-01-02 18:00:00,"Upper",45m,"Bench Press (Barbell)",toString,100,5',
+      '2024-01-02 18:00:00,"Upper",45m,"Bench Press (Barbell)",__proto__,100,5',
+      '2024-01-02 18:00:00,"Upper",45m,"Bench Press (Barbell)",2,100,5',
+    ].join('\n')
+    const r = await parseImportCsv(csv)
+    if (!r.ok) throw new Error(r.error)
+    expect(r.workouts[0].sets.map((s) => s.setType)).toEqual(['working', 'working'])
+    expect(r.skipped.unreadable).toBe(3)
+    expect(parseExportDate('26 Con 2024, 18:30')).toBeNull()
+    expect(parseExportDate('26 Nov 2024, 18:30')).toBe(new Date(2024, 10, 26, 18, 30).toISOString())
+  })
+
+  it('skips absurd or infinite reps and weights as unreadable', async () => {
+    const csv = [
+      'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps',
+      '2024-01-02 18:00:00,"Upper",45m,"Bench Press (Barbell)",1,100,5',
+      '2024-01-02 18:00:00,"Upper",45m,"Bench Press (Barbell)",2,100,999999',
+      '2024-01-02 18:00:00,"Upper",45m,"Bench Press (Barbell)",3,100,Infinity',
+      `2024-01-02 18:00:00,"Upper",45m,"Bench Press (Barbell)",4,100,${'9'.repeat(400)}`,
+      '2024-01-02 18:00:00,"Upper",45m,"Bench Press (Barbell)",5,10001,5',
+      `2024-01-02 18:00:00,"Upper",45m,"Bench Press (Barbell)",6,${'9'.repeat(400)},5`,
+      '2024-01-02 18:00:00,"Upper",45m,"Bench Press (Barbell)",7,10000,10000',
+    ].join('\n')
+    const r = await parseImportCsv(csv)
+    if (!r.ok) throw new Error(r.error)
+    expect(r.workouts[0].sets.map((s) => [s.weight, s.reps])).toEqual([
+      [100, 5],
+      [10000, 10000],
+    ])
+    expect(r.skipped.unreadable).toBe(5)
+  })
+
+  it('caps huge durations at one day instead of failing the whole file', async () => {
+    const csv = [
+      'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps',
+      '2024-01-02 18:00:00,"Upper",99999999999999h,"Bench Press (Barbell)",1,100,5',
+      `2024-01-03 18:00:00,"Lower",${'9'.repeat(400)}m,"Squat (Barbell)",1,140,5`,
+      '2024-01-04 18:00:00,"Pull",99999999:00,"Deadlift (Barbell)",1,180,5',
+      '2024-01-05 18:00:00,"Push",1h 5m,"Bench Press (Barbell)",1,100,5',
+    ].join('\n')
+    const r = await parseImportCsv(csv)
+    if (!r.ok) throw new Error(r.error)
+    const day = 86_400_000
+    expect(r.workouts.map((w) => Date.parse(w.completedAt) - Date.parse(w.startedAt))).toEqual([day, day, day, 65 * 60_000])
+  })
+})
+
 describe('fuzz', () => {
   it('1,000 seeded garbled inputs never throw', async () => {
     let seed = 42

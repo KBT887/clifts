@@ -1,9 +1,11 @@
 // iOS WKWebView / Android native storage durability mirror.
 // Mirrors all Dexie tables + progress photos atomically into Library/Application Support/clifts-vault
 // (which iOS never purges under low-disk cache eviction) with SHA-256 integrity checks and automatic
-// cold-boot recovery if WKWebView IndexedDB is ever evicted.
+// cold-boot recovery if WKWebView IndexedDB is ever evicted. The privacy lock config (scope, PIN hash +
+// salt, biometric credential id) is mirrored as `appLock` so an eviction can never silently drop the lock.
 
 import { db, TABLE_NAMES, type PhotoMetaRow, type ProgressPhoto, type TableName } from '../../db/schema'
+import type { AppLockConfig } from '../appLock'
 
 export const VAULT_DIR = 'Application Support/clifts-vault'
 export const VAULT_PHOTOS_DIR = `${VAULT_DIR}/photos`
@@ -11,6 +13,7 @@ export const VAULT_FILE = `${VAULT_DIR}/vault.json`
 export const VAULT_PREV_FILE = `${VAULT_DIR}/vault.json.prev`
 export const VAULT_TMP_FILE = `${VAULT_DIR}/vault.json.tmp`
 const LIFT_CATALOG_STAMP_KEY = 'clifts.liftCatalog'
+const APP_LOCK_SETTINGS_KEY = 'appLockConfig'
 
 export interface VaultPhotoEntry {
   id: string
@@ -32,6 +35,8 @@ export interface VaultEnvelope {
   sha256: string
   tables: Record<TableName, unknown[]>
   photos: VaultPhotoEntry[]
+  /** Absent in envelopes written before the lock was mirrored; null when no lock is set. */
+  appLock?: AppLockConfig | null
 }
 
 export interface VaultFileDriver {
@@ -59,6 +64,7 @@ export interface VaultRecoveryResult {
   source?: 'primary' | 'backup'
   tableRows: number
   photoCount: number
+  appLockRestored?: boolean
 }
 
 let activeDriver: VaultFileDriver | null = null
@@ -88,6 +94,20 @@ export async function sha256Hex(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('')
+}
+
+/**
+ * SHA-256 over tables + photos, plus appLock only when the envelope carries it, so v1 envelopes written
+ * before the lock was mirrored still verify unchanged.
+ */
+export async function envelopeDigest(envelope: Pick<VaultEnvelope, 'tables' | 'photos' | 'appLock'>): Promise<string> {
+  return sha256Hex(
+    JSON.stringify({
+      tables: envelope.tables,
+      photos: envelope.photos,
+      ...(envelope.appLock !== undefined ? { appLock: envelope.appLock } : {}),
+    }),
+  )
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -150,12 +170,24 @@ async function parseAndVerifyEnvelope(raw: string): Promise<VaultEnvelope | null
   for (const name of TABLE_NAMES) {
     if (!Array.isArray(parsed.tables[name])) return null
   }
-  const expected = await sha256Hex(JSON.stringify({ tables: parsed.tables, photos: parsed.photos }))
+  if (parsed.appLock !== undefined && parsed.appLock !== null && !isObject(parsed.appLock)) return null
+  const expected = await envelopeDigest({
+    tables: parsed.tables as Record<TableName, unknown[]>,
+    photos: parsed.photos as VaultPhotoEntry[],
+    appLock: parsed.appLock as AppLockConfig | null | undefined,
+  })
   if (expected !== parsed.sha256) return null
   return parsed as unknown as VaultEnvelope
 }
 
+function isActiveLock(value: unknown): boolean {
+  if (!isObject(value)) return false
+  const hasFactor = (typeof value.credentialId === 'string' && value.credentialId.length > 0) || (typeof value.pinHash === 'string' && value.pinHash.length > 0 && typeof value.pinSalt === 'string' && value.pinSalt.length > 0)
+  return hasFactor && (value.scope === 'body' || value.scope === 'app')
+}
+
 function envelopeHasUserData(env: VaultEnvelope): boolean {
+  if (isActiveLock(env.appLock)) return true
   if ((env.tables.sessions?.length ?? 0) > 0) return true
   if ((env.tables.loggedSets?.length ?? 0) > 0) return true
   if ((env.tables.routines?.length ?? 0) > 0) return true
@@ -168,7 +200,7 @@ function envelopeHasUserData(env: VaultEnvelope): boolean {
 }
 
 async function isDexieEvicted(): Promise<boolean> {
-  const [sessions, loggedSets, routines, bodyLog, photos, active, legalRow, builderRow] = await Promise.all([
+  const [sessions, loggedSets, routines, bodyLog, photos, active, legalRow, builderRow, lockRow] = await Promise.all([
     db.sessions.count(),
     db.loggedSets.count(),
     db.routines.count(),
@@ -177,6 +209,7 @@ async function isDexieEvicted(): Promise<boolean> {
     db.activeSession.count(),
     db.settings.get('legalAcceptedAt'),
     db.settings.get('firstBuilderDoneAt'),
+    db.settings.get(APP_LOCK_SETTINGS_KEY),
   ])
   return (
     sessions === 0 &&
@@ -186,7 +219,8 @@ async function isDexieEvicted(): Promise<boolean> {
     photos === 0 &&
     active === 0 &&
     !legalRow?.value &&
-    !builderRow?.value
+    !builderRow?.value &&
+    !isActiveLock(lockRow?.value)
   )
 }
 
@@ -246,8 +280,11 @@ async function runMirrorOnce(driver: VaultFileDriver, reason: string): Promise<V
     }
   }
 
+  const lockRow = (tables.settings as { key?: unknown; value?: unknown }[]).find((row) => row.key === APP_LOCK_SETTINGS_KEY)
+  const appLock = isActiveLock(lockRow?.value) ? (lockRow!.value as AppLockConfig) : null
+
   const mirroredAt = new Date().toISOString()
-  const sha256 = await sha256Hex(JSON.stringify({ tables, photos: photoManifest }))
+  const sha256 = await envelopeDigest({ tables, photos: photoManifest, appLock })
   const envelope: VaultEnvelope = {
     app: 'clifts',
     vaultVersion: 1,
@@ -257,6 +294,7 @@ async function runMirrorOnce(driver: VaultFileDriver, reason: string): Promise<V
     sha256,
     tables,
     photos: photoManifest,
+    appLock,
   }
 
   await writeTextAtomically(driver, VAULT_FILE, VAULT_TMP_FILE, VAULT_PREV_FILE, JSON.stringify(envelope))
@@ -378,7 +416,19 @@ export async function recoverVaultIfEvicted(): Promise<VaultRecoveryResult> {
     // Non-fatal.
   }
 
-  return { recovered: true, source, tableRows, photoCount: restoredPhotos.length }
+  // Put the privacy lock back into db.settings + localStorage and notify open gates, so recovery can
+  // never hand back an unlocked app.
+  let appLockRestored = false
+  if (isActiveLock(envelope.appLock)) {
+    try {
+      const { restoreAppLockConfigFromVault } = await import('../appLock')
+      appLockRestored = (await restoreAppLockConfigFromVault(envelope.appLock)) !== null
+    } catch {
+      appLockRestored = false
+    }
+  }
+
+  return { recovered: true, source, tableRows, photoCount: restoredPhotos.length, appLockRestored }
 }
 
 /** Erases every file in the native durability vault (called by wipeAllData so Delete All leaves zero traces). */

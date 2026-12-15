@@ -277,7 +277,7 @@ export function SettingsSheet({
           <PhotoLockGuard open={open}>
             {(guardPhotos, photoLockPrompt) => (
               <>
-                <p className={MUTED}>Everything stays on this device. ZIP backups include your log and compressed progress photos.</p>
+                <p className={MUTED}>Everything stays on this device. ZIP backups include your log and compressed progress photos. Backup files are not encrypted, so keep them in a private folder only you can open.</p>
                 {photoLockPrompt}
                 <div className={ROW}>
                   <span id="settings-backup-photos-label" className="t-strong">
@@ -355,7 +355,7 @@ export function SettingsSheet({
                       </>
                     ) : (
                       <>
-                        <p className={MUTED}>Link a file in iCloud Drive, Google Drive, or OneDrive to auto-sync after workouts.</p>
+                        <p className={MUTED}>Link a file in iCloud Drive, Google Drive, or OneDrive to auto sync after workouts. The file is not encrypted, so pick a private folder.</p>
                         <Button
                           variant={SEC}
                           className="mt-3"
@@ -368,7 +368,7 @@ export function SettingsSheet({
                     )
                   ) : (
                     <>
-                      <p className={MUTED}>Save a ZIP straight to iCloud Drive, Files, or Google Drive.</p>
+                      <p className={MUTED}>Save a ZIP straight to iCloud Drive, Files, or Google Drive. The file is not encrypted, so pick a private folder.</p>
                       <Segmented label="Backup reminder" value={syncPref.reminder} options={REMINDER_OPTIONS} onChange={(reminder) => patchSyncPref({ reminder })} className="mt-3" />
                       <Button variant={SEC} className="mt-3" onClick={() => guardPhotos(syncPref.includePhotos, doExportBackup)}>Save to iCloud / Drive</Button>
                     </>

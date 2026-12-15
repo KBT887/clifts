@@ -248,3 +248,64 @@ describe('PR #6 adaptive i18n, Dynamic Type, privacy manifests & store-packaging
     expect(legal).toContain('Competition Act')
   })
 })
+
+describe('Prelaunch security hardening contracts', () => {
+  it('splits the preview FEEDBACK_KV namespace from production in wrangler.toml', () => {
+    const wrangler = readFileSync(resolve(ROOT, 'wrangler.toml'), 'utf8')
+    const idAfter = (header) => {
+      const start = wrangler.indexOf(header)
+      expect(start).toBeGreaterThanOrEqual(0)
+      const block = wrangler.slice(start + header.length).split(/\n\s*\[/)[0]
+      expect(block).toMatch(/binding\s*=\s*"FEEDBACK_KV"/)
+      return block.match(/id\s*=\s*"([0-9a-f]{32})"/)?.[1]
+    }
+    const production = idAfter('\n[[kv_namespaces]]')
+    const preview = idAfter('[[env.preview.kv_namespaces]]')
+    expect(production).toBe('2f776c9686d6459d85246eda3ed74b0e')
+    expect(preview).toBe('0598e2a543d14d549608c5f1bc4271bc')
+    expect(preview).not.toBe(production)
+  })
+
+  it('keeps local .env files out of git', () => {
+    const lines = readFileSync(resolve(ROOT, '.gitignore'), 'utf8').split(/\r?\n/).map((l) => l.trim())
+    expect(lines).toContain('.env')
+    expect(lines).toContain('.env.*')
+    expect(lines).toContain('!.env.example')
+  })
+
+  it('does not ship Capacitor debug logging unconditionally', () => {
+    const cap = readFileSync(resolve(ROOT, 'capacitor.config.ts'), 'utf8')
+    expect(cap).not.toMatch(/loggingBehavior:\s*'debug'\s*,/)
+    expect(cap).toContain("process.env.CAPACITOR_DEBUG === '1' ? 'debug' : 'none'")
+  })
+
+  it('excludes private app data from iCloud device backups at launch', () => {
+    const delegate = readFileSync(resolve(ROOT, 'ios/App/App/AppDelegate.swift'), 'utf8')
+    expect(delegate).toContain('excludePrivateDataFromICloudBackup()')
+    expect(delegate).toContain('isExcludedFromBackup = true')
+    expect(delegate).toContain('.applicationSupportDirectory')
+    expect(delegate).toContain('.documentDirectory')
+    expect(delegate).toContain('"WebKit"')
+  })
+
+  it('pins @trapezedev/configure@7.1.13 in every CI invocation', () => {
+    for (const rel of ['.github/workflows/native-build.yml', 'codemagic.yaml']) {
+      const text = readFileSync(resolve(ROOT, rel), 'utf8')
+      const uses = text.match(/@trapezedev\/configure\S*/g) ?? []
+      expect(uses.length).toBeGreaterThan(0)
+      for (const use of uses) expect(use).toBe('@trapezedev/configure@7.1.13')
+    }
+  })
+
+  it('never claims exported ZIP backups are encrypted in store submission docs', () => {
+    const dir = resolve(ROOT, 'docs/store-submission')
+    for (const name of readdirSync(dir).filter((n) => n.endsWith('.md'))) {
+      const text = readFileSync(join(dir, name), 'utf8')
+      for (const line of text.split(/\r?\n/)) {
+        if (/\bZIP\b/i.test(line) && /backup/i.test(line)) {
+          expect(line, `${name}: ${line}`).not.toMatch(/(?<!un)encrypted/i)
+        }
+      }
+    }
+  })
+})

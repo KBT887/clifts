@@ -1,11 +1,11 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getSettings, updateSettings } from './index'
+import { exportBackupJson, getSettings, importBackupJson, updateSettings, wipeAllData } from './index'
 import { createCustomLift, seedBuiltInLifts, type CustomLiftInput } from './lifts'
 import { saveLiftNote } from './liftNotes'
 import { assignDay, saveRoutine } from './routines'
 import { db, type LoggedSet, type Routine, type Session } from './schema'
-import { deleteCustomLiftUndoable, deleteLoggedSetUndoable, deleteRoutineUndoable, deleteSessionUndoable } from './undoDelete'
+import { deleteCustomLiftUndoable, deleteLoggedSetUndoable, deleteRoutineUndoable, deleteSessionUndoable, invalidatePendingUndo } from './undoDelete'
 
 beforeEach(async () => {
   await db.delete()
@@ -275,6 +275,46 @@ describe('undo after a delete', () => {
     expect(await db.routines.get('tpl_1')).toEqual(tpl)
     expect(await active?.undo()).toBe(true)
     expect(await db.sessions.get('b')).toBeDefined()
+  })
+
+  it('retires a pending undo after a backup restore so the deleted row cannot come back', async () => {
+    await seed()
+    const u = await deleteLoggedSetUndoable('a2')
+    const backup = await exportBackupJson() // taken after the delete: a2 is not in it
+    await importBackupJson(backup)
+    const restored = await dump()
+    expect(await u?.undo()).toBe(false)
+    expect(await db.loggedSets.get('a2')).toBeUndefined()
+    expect(await dump()).toEqual(restored)
+  })
+
+  it('keeps the pending undo when a damaged backup is rejected', async () => {
+    await seed()
+    const u = await deleteLoggedSetUndoable('a2')
+    const bad = JSON.parse(await (await exportBackupJson()).text())
+    bad.tables.loggedSets[0].weightKg = 'abc'
+    await expect(importBackupJson(new Blob([JSON.stringify(bad)]))).rejects.toThrow(/damaged/)
+    expect(await u?.undo()).toBe(true)
+    expect(await db.loggedSets.get('a2')).toBeDefined()
+  })
+
+  it('retires a pending undo after wiping all data', async () => {
+    await seed()
+    const uSet = await deleteLoggedSetUndoable('a2')
+    const uSession = await deleteSessionUndoable('b')
+    await wipeAllData()
+    expect(await uSet?.undo()).toBe(false)
+    expect(await uSession?.undo()).toBe(false)
+    expect(await db.loggedSets.count()).toBe(0)
+    expect(await db.sessions.count()).toBe(0)
+  })
+
+  it('invalidatePendingUndo retires the latest token directly', async () => {
+    await seed()
+    const u = await deleteLoggedSetUndoable('a1')
+    invalidatePendingUndo()
+    expect(await u?.undo()).toBe(false)
+    expect(await db.loggedSets.get('a1')).toBeUndefined()
   })
 
   it('rolls back conflicting day changes atomically when routine restore fails', async () => {
