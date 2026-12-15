@@ -123,6 +123,25 @@ describe('backup', () => {
     expect((await getSettings()).progressionRules).toEqual({})
   })
 
+  it("reads an invalid stored bodyFigure as 'mixed', and sanitizes a hostile bodyFigure on backup import", async () => {
+    await db.settings.put({ key: 'bodyFigure', value: 'not-a-figure' })
+    expect((await getSettings()).bodyFigure).toBe('mixed')
+    await db.settings.put({ key: 'unitSystem', value: 'stone' })
+    expect((await getSettings()).unitSystem).toBe('lb')
+
+    const blob = await exportBackupJson()
+    const dirty = JSON.parse(await text(blob))
+    dirty.tables.settings = [
+      { key: 'bodyFigure', value: 'x"><img src=x onerror=1>' },
+      { key: 'unitSystem', value: 'stone' },
+      { key: 'nudgePref', value: 'loud' },
+    ]
+    await importBackupJson(file(dirty))
+    expect((await db.settings.get('bodyFigure'))?.value).toBe('mixed')
+    expect((await db.settings.get('unitSystem'))?.value).toBe('lb')
+    expect((await db.settings.get('nudgePref'))?.value).toBe('balanced')
+  })
+
   it('round trips coachStyle through backup and restores older backups without it', async () => {
     await updateSettings({ coachStyle: 'straight' })
     expect((await getSettings()).coachStyle).toBe('straight')

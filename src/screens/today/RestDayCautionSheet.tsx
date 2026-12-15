@@ -12,6 +12,7 @@ import { buildRestDayCaution } from '../../lib/freshness'
 import { cleanHidden } from '../live/hiddenSwaps'
 import { formatScheme } from './helpers'
 import './restDayCaution.css'
+import { cleanBodyFigure } from '../../lib/bodyFigure'
 
 export interface RestDayCautionSheetProps {
   open: boolean
@@ -58,7 +59,7 @@ export function RestDayCautionSheet({
   onStartAnyway,
 }: RestDayCautionSheetProps) {
   const restAsset = coachAssetFor(coachChoice, 'rest', now)
-  const [frontFigure, backFigure] = FIGURE_PAIR[figure ?? 'mixed']
+  const [frontFigure, backFigure] = FIGURE_PAIR[cleanBodyFigure(figure)]
   const liftById = useMemo(() => new Map(lifts.map((l) => [l.id, l])), [lifts])
   const hiddenSwapLifts = useLive(
     () => (hiddenIds ? Promise.resolve([]) : getSettings().then((s) => cleanHidden(s.hiddenSwapLifts)).catch(() => [] as string[])),

@@ -157,8 +157,8 @@ async function writeToHandle(handle: SyncFileHandleLike, fileName: string, inclu
     await w.close()
     writeBackupSyncPref({ lastSyncAt: exportedAt })
     return { ok: true, fileName, exportedAt, photoCount, bytes: blob.size }
-  } catch {
-    return { ok: false, fileName, message: `Could not write to ${fileName}.` }
+  } catch (e) {
+    return { ok: false, fileName, message: e instanceof Error && e.message ? e.message : `Could not write to ${fileName}.` }
   }
 }
 

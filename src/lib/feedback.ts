@@ -1,5 +1,8 @@
 // Anonymous feedback (spec §11) and which post-workout sheet to show. This POST is the only network call the app makes.
 
+import { FEEDBACK_URL } from '../config/links'
+import { isNativeApp } from './native/bridge'
+
 export type FeedbackCategory = 'bug' | 'feature' | 'lift-request'
 export const MESSAGE_MIN = 10
 export const MESSAGE_MAX = 1500
@@ -19,12 +22,16 @@ export interface FeedbackResult {
 
 const OFFLINE = 'You are offline, so nothing was sent. Your message is still here: send it when you have a connection.'
 
-/** POST to the same-origin relay and turn every outcome into one plain sentence. Never throws. */
+/**
+ * POST to the relay and turn every outcome into one plain sentence. Never throws.
+ * Web builds post to the relative `/api/feedback`; native builds are served from capacitor://localhost or
+ * http://localhost, where a relative URL is a 404, so they post to the production relay and rely on its CORS headers.
+ */
 export async function sendFeedback(input: FeedbackInput, timeoutMs = 10_000): Promise<FeedbackResult> {
   if (globalThis.navigator?.onLine === false) return { ok: false, text: OFFLINE }
   let res: Response
   try {
-    res = await fetch('/api/feedback', {
+    res = await fetch(isNativeApp() ? FEEDBACK_URL : '/api/feedback', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
@@ -38,7 +45,8 @@ export async function sendFeedback(input: FeedbackInput, timeoutMs = 10_000): Pr
     const minutes = Math.max(1, Math.ceil(Number(res.headers.get('Retry-After') || 600) / 60))
     return { ok: false, text: `You have sent a few messages already. Try again in about ${minutes} minute${minutes === 1 ? '' : 's'}.` }
   }
-  if (res.status < 500) return { ok: false, text: `This message was not accepted. Keep it between ${MESSAGE_MIN} and ${MESSAGE_MAX} characters and try again.` }
+  if (res.status === 400) return { ok: false, text: `This message was not accepted. Keep it between ${MESSAGE_MIN} and ${MESSAGE_MAX} characters and try again.` }
+  if (res.status < 500) return { ok: false, text: 'Feedback could not be sent. Your message is still here: try again later.' }
   return { ok: false, text: 'Feedback is not reaching the developer right now. Your message is still here: try again later.' }
 }
 

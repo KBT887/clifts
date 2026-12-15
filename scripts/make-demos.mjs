@@ -131,12 +131,29 @@ export function encodeClipToDir(inputPath, outDir, liftId, { ffmpegBin = 'ffmpeg
  * and returns the build-time manifest `{ [liftId]: { coach, hash } }`.
  * Missing source folder or missing ffmpeg returns `{}` cleanly so builds still succeed.
  */
+/** Rebuilds the build-time manifest from `.stamp.json` for clips already present in outDir. */
+function manifestFromStamp(outDir) {
+  const stamp = readJson(join(outDir, STAMP_FILE)) ?? {}
+  const manifest = {}
+  for (const entry of Object.values(stamp)) {
+    if (!entry?.liftId || typeof entry.hash !== 'string') continue
+    if (!existsSync(join(outDir, `${entry.liftId}.${entry.hash}.mp4`))) continue
+    if (!existsSync(join(outDir, `${entry.liftId}.${entry.hash}.webp`))) continue
+    manifest[entry.liftId] = { coach: entry.coach, hash: entry.hash }
+  }
+  return manifest
+}
+
 export function syncDemos(root, options = {}) {
   const sourceDir = options.sourceDir ?? process.env.CLIFTS_DEMOS_DIR ?? DEFAULT_SOURCE_DIR
   const ffmpegBin = options.ffmpegBin ?? 'ffmpeg'
   const encode = options.encode ?? encodeClipToDir
   const outDir = join(root, 'public', 'demos')
   const stampPath = join(outDir, STAMP_FILE)
+
+  // No source folder on this machine (e.g. any machine other than the Windows box that holds the Seedance
+  // clips): keep whatever is already in public/demos and rebuild the manifest from its stamp. Never wipe.
+  if (!sourceDir || !existsSync(sourceDir)) return manifestFromStamp(outDir)
 
   const plan = planSeedanceDemos(sourceDir)
   if (plan.length === 0) {
@@ -165,10 +182,8 @@ export function syncDemos(root, options = {}) {
 
   const needsEncode = items.some((i) => !i.cachedHash)
   if (needsEncode && !options.encode && !hasFfmpeg(ffmpegBin)) {
-    if (existsSync(outDir)) {
-      for (const name of readdirSync(outDir)) rmSync(join(outDir, name), { recursive: true, force: true })
-    }
-    return {}
+    // ffmpeg missing: skip encoding but keep existing encoded demos rather than deleting them.
+    return manifestFromStamp(outDir)
   }
 
   mkdirSync(outDir, { recursive: true })
@@ -198,7 +213,14 @@ export function syncDemos(root, options = {}) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const manifest = syncDemos(process.cwd())
+  const sourceFlag = process.argv.indexOf('--source')
+  const sourceArg = sourceFlag !== -1 ? process.argv[sourceFlag + 1] : undefined
+  const requested = sourceArg ?? process.env.CLIFTS_DEMOS_DIR ?? DEFAULT_SOURCE_DIR
+  const manifest = syncDemos(process.cwd(), sourceArg ? { sourceDir: resolve(sourceArg) } : {})
   const ids = Object.keys(manifest)
-  console.log(`Lift demos: ${ids.length} clips (${ids.length ? ids.join(', ') : 'none'})`)
+  if (!requested || !existsSync(requested)) {
+    console.log(`Lift demos: source dir not found (${requested || 'unset'}) — skipped, kept ${ids.length} existing clip(s)`)
+  } else {
+    console.log(`Lift demos: ${ids.length} clips (${ids.length ? ids.join(', ') : 'none'})`)
+  }
 }

@@ -25,6 +25,10 @@ export interface ImportResult {
   workoutsAdded: number
   duplicates: number
   setsAdded: number
+  /** Sets dropped because the weight exceeded the same cap the live logger enforces. */
+  setsSkipped: number
+  /** Workouts with at least one row in the file that ended up with no importable sets. */
+  workoutsSkipped: number
   liftsCreated: number
   targetsSeeded: number
 }
@@ -102,6 +106,8 @@ export async function importWorkouts(opts: ImportOptions): Promise<ImportResult>
       const sets: LoggedSet[] = []
       const importedNotes = new Map<string, string>()
       let duplicates = 0
+      let setsSkipped = 0
+      let workoutsSkipped = 0
       for (const w of opts.workouts) {
         const key = `${w.startedAt}|${w.name}`
         if (seen.has(key)) {
@@ -120,7 +126,10 @@ export async function importWorkouts(opts: ImportOptions): Promise<ImportResult>
           if (!ex) continue
           const unit: Unit = s.unit === 'unknown' ? opts.unknownUnit : s.unit
           const weight = Math.round((opts.halveDumbbells && ex.equipment === 'dumbbell' ? s.weight / 2 : s.weight) * 100) / 100
-          if (weight > MAX_LOGGABLE_WEIGHT[unit]) continue // shortcut: silently drops impossible loads, same cap as live entry
+          if (weight > MAX_LOGGABLE_WEIGHT[unit]) {
+            setsSkipped++
+            continue // same cap as live entry
+          }
           if (s.note) {
             const cleaned = s.note.trim().slice(0, MAX_NOTE).trim()
             if (cleaned) importedNotes.set(ex.id, cleaned)
@@ -153,7 +162,10 @@ export async function importWorkouts(opts: ImportOptions): Promise<ImportResult>
             completedAt: w.completedAt,
           })
         }
-        if (sessionSets.length === 0) continue
+        if (sessionSets.length === 0) {
+          if (w.sets.length > 0) workoutsSkipped++
+          continue
+        }
         if (opts.format === 'hevy' && exSupersetRaw.size > 0) {
           const byRaw = new Map<string, number[]>()
           exOrder.forEach((exId, idx) => {
@@ -204,7 +216,7 @@ export async function importWorkouts(opts: ImportOptions): Promise<ImportResult>
       await db.loggedSets.bulkAdd(sets)
       if (notesToWrite.length > 0) await db.liftNotes.bulkPut(notesToWrite)
       const targetsSeeded = await seedTargets(sessions, sets, exById, rangeOf)
-      return { workoutsAdded: sessions.length, duplicates, setsAdded: sets.length, liftsCreated, targetsSeeded }
+      return { workoutsAdded: sessions.length, duplicates, setsAdded: sets.length, setsSkipped, workoutsSkipped, liftsCreated, targetsSeeded }
     },
   )
 }

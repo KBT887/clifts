@@ -61,6 +61,23 @@ describe('importWorkouts', () => {
     expect(await db.exercises.filter((e) => e.isCustom).count()).toBe(3)
   })
 
+  it('counts weights over the 1,500 lb entry cap instead of silently dropping sets and workouts', async () => {
+    const csv = [
+      STRONG_HEAD,
+      // 1,600 lb > MAX_LOGGABLE_WEIGHT.lb (1,500): this whole workout disappears.
+      strongRow('2024-01-01 18:00:00', 'Bench Press (Barbell)', '1', 1600, 5),
+      strongRow('2024-01-01 18:00:00', 'Bench Press (Barbell)', '2', 1550, 5),
+      // One good set + one too-heavy set: workout kept, one set dropped.
+      strongRow('2024-01-08 18:00:00', 'Bench Press (Barbell)', '1', 225, 5),
+      strongRow('2024-01-08 18:00:00', 'Bench Press (Barbell)', '2', 1600, 5),
+    ].join('\n')
+    const r = await parse(csv)
+    const res = await importWorkouts({ format: r.format, workouts: r.workouts, unknownUnit: 'lb', halveDumbbells: false, choices: {} })
+    expect(res).toMatchObject({ workoutsAdded: 1, setsAdded: 1, setsSkipped: 3, workoutsSkipped: 1 })
+    expect(await db.sessions.count()).toBe(1)
+    expect(await db.loggedSets.count()).toBe(1)
+  })
+
   it('skips unmatched lifts left unmapped or skipped, and maps to an existing lift', async () => {
     const r = await parse(fixture('strong-semicolon-kg.csv'))
     const [zercher, landmine] = manifest.custom

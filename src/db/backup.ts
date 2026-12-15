@@ -1,8 +1,9 @@
-import { createZipWriter, isZipHeader, openZip } from '../lib/zip'
+import { createZipWriter, isZipHeader, MAX_PHOTOS, MAX_ZIP_FILE_BYTES, openZip } from '../lib/zip'
+import { cleanBodyFigure, cleanNudgePref, cleanUnitSystem } from '../lib/bodyFigure'
+import { newUndoEpoch, UNDO_EPOCH_KEY } from './undoEpoch'
 import { db, PRIMARY_KEYS, TABLE_NAMES, type LoggedSet, type PhotoMetaRow, type ProgressPhoto, type TableName } from './schema'
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024
-const MAX_ZIP_IMPORT_BYTES = 250 * 1024 * 1024
 const EXPORT_PAGE_SIZE = 2000
 const IMPORT_BATCH_SIZE = 5000
 
@@ -45,7 +46,7 @@ const TOO_LARGE_50 = 'This backup file is too large (the limit is 50 MB).'
 const enc = new TextEncoder()
 
 /** Device-only settings: the app lock never leaves this device in a backup, and a restore never replaces it. */
-const DEVICE_ONLY_KEYS: ReadonlySet<unknown> = new Set(['appLockConfig', 'appLockAttempts'])
+const DEVICE_ONLY_KEYS: ReadonlySet<unknown> = new Set(['appLockConfig', 'appLockAttempts', UNDO_EPOCH_KEY])
 const isDeviceOnly = (row: unknown) => isObj(row) && DEVICE_ONLY_KEYS.has(row.key)
 
 // ---- Per-table row validation (kept in this lazy module so it never reaches the entry chunk) ----
@@ -128,7 +129,14 @@ const firstBad = (list: unknown, check: (v: unknown) => string | null, name: str
 }
 
 const CHECKS: Record<Exclude<TableName, 'bodyLog' | 'liftNotes'>, Check> = {
-  settings: (r) => (deepBadKey(r.value) ? 'value' : null),
+  settings: (r) => {
+    if (deepBadKey(r.value)) return 'value'
+    // Settings values are free-form from a backup; normalize the ones that are indexed into fixed tables.
+    if (r.key === 'bodyFigure') r.value = cleanBodyFigure(r.value)
+    else if (r.key === 'unitSystem') r.value = cleanUnitSystem(r.value)
+    else if (r.key === 'nudgePref') r.value = cleanNudgePref(r.value)
+    return null
+  },
   gymProfiles: (r) => {
     if (!nonEmpty(r.name)) return 'name'
     if (!strArr(r.equipmentIds)) return 'equipmentIds'
@@ -248,7 +256,11 @@ async function exportBackupJsonInternal(): Promise<{ blob: Blob; exportedAt: str
 
 /** Full backup of every table as a JSON file (application/json). */
 export async function exportBackupJson(): Promise<Blob> {
-  return (await exportBackupJsonInternal()).blob
+  const { blob } = await exportBackupJsonInternal()
+  if (blob.size > MAX_IMPORT_BYTES) {
+    throw new Error(`This backup is ${(blob.size / (1024 * 1024)).toFixed(0)} MB; a JSON backup holds up to 50 MB. Export a ZIP backup instead.`)
+  }
+  return blob
 }
 
 async function parseBackupText(rawText: string): Promise<{ exportedAt: string | null; tables: Record<TableName, unknown[]> }> {
@@ -313,6 +325,8 @@ async function writeRestoredData(tables: Record<TableName, unknown[]>, photos?: 
         }
       }
       if (deviceRows.length) await db.settings.bulkPut(deviceRows)
+      // New generation: any undo token that was stamped before this restore (in this tab or another) is now stale.
+      await db.settings.put({ key: UNDO_EPOCH_KEY, value: newUndoEpoch() })
       if (photos) {
         await db.progressPhotos.clear()
         await db.progressPhotoMeta.clear()
@@ -347,6 +361,11 @@ export async function exportBackupZip(options: { includePhotos?: boolean } = {})
 
   if (includePhotos) {
     const photoIds = (await db.progressPhotos.toCollection().primaryKeys()) as string[]
+    if (photoIds.length > MAX_PHOTOS) {
+      throw new Error(
+        `This backup has ${photoIds.length.toLocaleString()} photos; a ZIP backup holds up to ${MAX_PHOTOS.toLocaleString()}. Turn off progress photos or export as JSON.`,
+      )
+    }
     let idx = 0
     for (const id of photoIds) {
       const row = await db.progressPhotos.get(id)
@@ -363,7 +382,13 @@ export async function exportBackupZip(options: { includePhotos?: boolean } = {})
     await w.add({ name: 'photos/manifest.json', data: enc.encode(JSON.stringify({ version: 1, photos: manifest })), compress: true })
   }
 
-  return { blob: w.finish(), photoCount: manifest.length, exportedAt }
+  const blob = w.finish()
+  if (blob.size > MAX_ZIP_FILE_BYTES) {
+    throw new Error(
+      `This backup is ${(blob.size / (1024 * 1024)).toFixed(0)} MB; a ZIP backup holds up to ${MAX_ZIP_FILE_BYTES / (1024 * 1024)} MB. Turn off progress photos or export as JSON.`,
+    )
+  }
+  return { blob, photoCount: manifest.length, exportedAt }
 }
 
 async function readBackupSource(file: Blob, expectZip = false): Promise<{
@@ -376,7 +401,7 @@ async function readBackupSource(file: Blob, expectZip = false): Promise<{
   const isZip = isZipHeader(new Uint8Array(await file.slice(0, 4).arrayBuffer()))
   if (expectZip && !isZip) throw new Error("This file is not a valid C' Lifts ZIP backup.")
   if (isZip) {
-    if (file.size > MAX_ZIP_IMPORT_BYTES) throw new Error('This backup archive is too large (the limit is 250 MB).')
+    if (file.size > MAX_ZIP_FILE_BYTES) throw new Error('This backup archive is too large (the limit is 250 MB).')
     const archive = await openZip(file)
     const jsonText = await archive.getText('backup.json')
     if (jsonText === null) throw new Error("This ZIP archive is not a valid C' Lifts backup (backup.json is missing).")
@@ -479,20 +504,75 @@ export async function exportCsv(): Promise<Blob> {
   return new Blob(parts, { type: 'text/csv' })
 }
 
+/** Delete the main database, failing with a readable message if another tab keeps it blocked past the timeout. */
+const WIPE_BLOCKED_TIMEOUT_MS = 8000
+
+async function deleteMainDb(): Promise<void> {
+  let blocked = false
+  const onBlocked = () => {
+    blocked = true
+  }
+  db.on('blocked', onBlocked)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      db.delete({ disableAutoOpen: false }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(
+              new Error(
+                blocked
+                  ? "Another C' Lifts tab is still open. Close the other tab and try again."
+                  : "Could not erase data. Close other C' Lifts tabs and try again.",
+              ),
+            ),
+          WIPE_BLOCKED_TIMEOUT_MS,
+        )
+      }),
+    ])
+  } finally {
+    if (timer) clearTimeout(timer)
+    db.on('blocked').unsubscribe(onBlocked)
+  }
+}
+
 /** Delete IndexedDB (including device sync handles), localStorage, Cache Storage and unregister service workers. */
 export async function wipeAllData(): Promise<void> {
   await invalidateUndo()
   const steps: (() => Promise<unknown> | unknown)[] = [
     async () => {
       db.close()
-      await db.delete({ disableAutoOpen: false })
+      await deleteMainDb()
+      // Fresh generation so a stale Undo in another tab cannot re-insert into the wiped database.
+      try {
+        await db.open()
+        await db.settings.put({ key: UNDO_EPOCH_KEY, value: newUndoEpoch() })
+      } catch {
+        // Best effort: a failed epoch write must not turn a completed wipe into an error.
+      }
     },
     () =>
       typeof indexedDB === 'undefined'
         ? undefined
-        : new Promise<void>((r) => {
+        : new Promise<void>((resolve, reject) => {
             const req = indexedDB.deleteDatabase(SYNC_HANDLE_DB_NAME)
-            req.onsuccess = req.onerror = req.onblocked = () => r()
+            let timer: ReturnType<typeof setTimeout> | undefined
+            req.onsuccess = () => {
+              if (timer) clearTimeout(timer)
+              resolve()
+            }
+            req.onerror = () => {
+              if (timer) clearTimeout(timer)
+              reject(req.error ?? new Error("Could not delete C' Lifts sync handles."))
+            }
+            // Never resolve on blocked: the delete only counts once it actually happened.
+            req.onblocked = () => {
+              timer ??= setTimeout(
+                () => reject(new Error("Another C' Lifts tab is still open. Close the other tab and try again.")),
+                WIPE_BLOCKED_TIMEOUT_MS,
+              )
+            }
           }),
     () => globalThis.localStorage?.clear(),
     () => globalThis.sessionStorage?.clear(),

@@ -6,6 +6,7 @@
 
 import { db, TABLE_NAMES, type PhotoMetaRow, type ProgressPhoto, type TableName } from '../../db/schema'
 import type { AppLockConfig } from '../appLock'
+import { newUndoEpoch, UNDO_EPOCH_KEY } from '../../db/undoEpoch'
 
 export const VAULT_DIR = 'Application Support/clifts-vault'
 export const VAULT_PHOTOS_DIR = `${VAULT_DIR}/photos`
@@ -408,6 +409,8 @@ export async function recoverVaultIfEvicted(): Promise<VaultRecoveryResult> {
       await db.progressPhotos.put(p)
       await db.progressPhotoMeta.put(meta as PhotoMetaRow)
     }
+    // New database generation: a stale Undo from before the eviction cannot re-insert into the recovered log.
+    await db.settings.put({ key: UNDO_EPOCH_KEY, value: newUndoEpoch() })
   })
 
   try {
