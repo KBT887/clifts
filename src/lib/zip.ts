@@ -5,7 +5,8 @@ const SIG_LOCAL = 0x04034b50
 const SIG_CENTRAL = 0x02014b50
 const SIG_EOCD = 0x06054b50
 const MAX_ENTRIES = 20_000
-const MAX_ENTRY_BYTES = 50 * 1024 * 1024
+// Must stay above backup.ts's JSON-file cap so a ZIP can always wrap any database a JSON export can hold.
+const MAX_ENTRY_BYTES = 128 * 1024 * 1024
 const MAX_TOTAL_BYTES = 300 * 1024 * 1024
 /** Compressed archive size cap, shared by the exporter and the importer so a backup is never bigger than what restores. */
 export const MAX_ZIP_FILE_BYTES = 250 * 1024 * 1024
@@ -14,6 +15,7 @@ export const MAX_PHOTOS = Math.floor((MAX_ENTRIES - 2) / 2)
 const BAD_ZIP = "This file is not a valid C' Lifts ZIP backup."
 const DAMAGED = 'This backup archive is damaged.'
 const LIMIT_ERR = 'This backup archive exceeds the safety size limit.'
+export const ZIP_ENTRY_LIMIT = MAX_ENTRY_BYTES
 
 const enc = new TextEncoder()
 const dec = new TextDecoder('utf-8', { fatal: false })

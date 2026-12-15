@@ -1,9 +1,9 @@
-import { createZipWriter, isZipHeader, MAX_PHOTOS, MAX_ZIP_FILE_BYTES, openZip } from '../lib/zip'
+import { createZipWriter, isZipHeader, MAX_PHOTOS, MAX_ZIP_FILE_BYTES, openZip, ZIP_ENTRY_LIMIT } from '../lib/zip'
 import { cleanBodyFigure, cleanNudgePref, cleanUnitSystem } from '../lib/bodyFigure'
 import { newUndoEpoch, UNDO_EPOCH_KEY } from './undoEpoch'
 import { db, PRIMARY_KEYS, TABLE_NAMES, type LoggedSet, type PhotoMetaRow, type ProgressPhoto, type TableName } from './schema'
 
-const MAX_IMPORT_BYTES = 50 * 1024 * 1024
+const MAX_JSON_BYTES = 100 * 1024 * 1024
 const EXPORT_PAGE_SIZE = 2000
 const IMPORT_BATCH_SIZE = 5000
 
@@ -42,7 +42,7 @@ export interface BackupMeta {
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const DAMAGED = 'This backup is damaged:'
-const TOO_LARGE_50 = 'This backup file is too large (the limit is 50 MB).'
+const TOO_LARGE_JSON = 'This backup file is too large (the limit is 100 MB).'
 const enc = new TextEncoder()
 
 /** Device-only settings: the app lock never leaves this device in a backup, and a restore never replaces it. */
@@ -257,8 +257,8 @@ async function exportBackupJsonInternal(): Promise<{ blob: Blob; exportedAt: str
 /** Full backup of every table as a JSON file (application/json). */
 export async function exportBackupJson(): Promise<Blob> {
   const { blob } = await exportBackupJsonInternal()
-  if (blob.size > MAX_IMPORT_BYTES) {
-    throw new Error(`This backup is ${(blob.size / (1024 * 1024)).toFixed(0)} MB; a JSON backup holds up to 50 MB. Export a ZIP backup instead.`)
+  if (blob.size > MAX_JSON_BYTES) {
+    throw new Error(`This backup is ${(blob.size / (1024 * 1024)).toFixed(0)} MB; a JSON backup holds up to 100 MB. Export a ZIP backup instead.`)
   }
   return blob
 }
@@ -356,7 +356,16 @@ export async function exportBackupZip(options: { includePhotos?: boolean } = {})
   const includePhotos = options.includePhotos ?? true
   const { blob: jsonBlob, exportedAt } = await exportBackupJsonInternal()
   const w = createZipWriter()
-  await w.add({ name: 'backup.json', data: jsonBlob, compress: true })
+  try {
+    await w.add({ name: 'backup.json', data: jsonBlob, compress: true })
+  } catch (e) {
+    if (e instanceof Error && /entry is too large/i.test(e.message)) {
+      throw new Error(
+        `This backup's data file is ${(jsonBlob.size / (1024 * 1024)).toFixed(0)} MB; a ZIP backup holds a data file up to ${ZIP_ENTRY_LIMIT / (1024 * 1024)} MB. Export JSON instead if it is under 100 MB.`,
+      )
+    }
+    throw e
+  }
   const manifest: BackupPhotoManifestEntry[] = []
 
   if (includePhotos) {
@@ -407,13 +416,13 @@ async function readBackupSource(file: Blob, expectZip = false): Promise<{
     if (jsonText === null) throw new Error("This ZIP archive is not a valid C' Lifts backup (backup.json is missing).")
     return { format: 'zip', ...(await parseBackupText(jsonText)), manifestText: await archive.getText('photos/manifest.json'), archive }
   }
-  if (file.size > MAX_IMPORT_BYTES) throw new Error(TOO_LARGE_50)
+  if (file.size > MAX_JSON_BYTES) throw new Error(TOO_LARGE_JSON)
   return { format: 'json', ...(await parseBackupText(await file.text())), manifestText: null, archive: null }
 }
 
 /** Replace all data with a JSON backup file, atomically (leaves progress photos untouched). */
 export async function importBackupJson(file: Blob): Promise<void> {
-  if (file.size > MAX_IMPORT_BYTES) throw new Error(TOO_LARGE_50)
+  if (file.size > MAX_JSON_BYTES) throw new Error(TOO_LARGE_JSON)
   await writeRestoredData((await parseBackupText(await file.text())).tables)
 }
 
@@ -463,7 +472,8 @@ export async function peekBackupMeta(file: Blob): Promise<BackupMeta> {
   return { format, exportedAt, sessionsCount: tables.sessions.length, photoCount: Array.isArray(photos) ? photos.length : 0 }
 }
 
-const FORMULA_START = /^[=+\-@\t\r]/
+// Leading spaces/tabs/CRs are trimmed by spreadsheets before they evaluate a cell, so guard those too.
+const FORMULA_START = /^[ \t\r]*[=+\-@]|^[\t\r]/
 function csvCell(v: string | number): string {
   if (typeof v === 'number') return String(v)
   const s = FORMULA_START.test(v) ? `'${v}` : v
