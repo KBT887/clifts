@@ -34,7 +34,7 @@
 - [ ] **Quebec Law 25 decision (owner check before Canada-wide store launch):**
   - Offline v2.0 stores all workout/body/photo data solely on the user's device; only optional user-submitted feedback crosses Cloudflare Pages Functions -> Discord webhook (US infrastructure).
   - Before promoting heavily in Quebec or launching Milestone 6 accounts/cloud sync: confirm named Privacy Officer details in Privacy Policy, provide a French-language policy if targeting Quebec consumers, and complete a Privacy Impact Assessment (PIA) for any cross-border cloud storage (Clerk / Cloudflare D1 / R2) with lawyer review.
-- [x] **Data location & processors listed in Privacy Policy:** `src/config/legal.ts` discloses Cloudflare Pages hosting, the `/api/feedback` relay (salted daily IP hash in KV with 10-minute TTL, Discord delivery), and local-only storage for workouts, photos, Health write-back, and on-device voice.
+- [x] **Data location & processors listed in Privacy Policy:** `src/config/legal.ts` discloses Cloudflare Pages hosting, the `/api/feedback` relay (salted daily IP hash in KV with 10-minute TTL, Discord delivery), and local-only storage for workouts, photos, and Health write-back, plus voice parsing that uses on-device speech recognition whenever available (cloud speech fallback noted in policy).
 
 ---
 
