@@ -151,10 +151,12 @@ export default defineConfig({
             },
           },
           {
+            // Unhashed URLs: serve the cached copy for offline use, then refresh it in the background so
+            // updated art actually reaches people who already opened the app once.
             urlPattern: /\/coach\/([fm]-kit\d+|[fm]-(pr|form))\.webp$/,
-            handler: 'CacheFirst',
+            handler: 'StaleWhileRevalidate',
             options: {
-              cacheName: 'coach-art',
+              cacheName: 'coach-art-v2',
               cacheableResponse: { statuses: [200] },
               expiration: { maxEntries: 40, maxAgeSeconds: 365 * 86_400, purgeOnQuotaError: true },
             },

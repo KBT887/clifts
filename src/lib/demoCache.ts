@@ -5,7 +5,7 @@ import { coachArtUrl, FEMALE_KIT_COUNT, MALE_KIT_COUNT } from './coach'
 export { demoDisclosureText }
 
 export const DEMO_CACHE_NAME = 'lift-demos'
-export const COACH_ART_CACHE_NAME = 'coach-art'
+export const COACH_ART_CACHE_NAME = 'coach-art-v2'
 export const MAX_DEMO_REPS = 3
 /** Maximum distinct lifts retained in `lift-demos` (24 lifts = 48 files, safely under Workbox's 60-entry backstop). */
 export const MAX_CACHED_DEMO_LIFTS = 24

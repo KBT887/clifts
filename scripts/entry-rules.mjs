@@ -8,7 +8,9 @@ export const BUDGETS = {
   entryJsGzipKb: 121,
   entryCssGzipKb: 16,
   lazyChunkGzipKb: 32,
-  precacheKb: 1650,
+  // 1660 (was 1650): was 1650.15 kB before this PR. Cleaning untrusted backup/settings values on read
+  // (bodyFigure), the undo epoch and the legal disclosure added ~1-2 kB across precached chunks.
+  precacheKb: 1660,
   precacheEntries: 86,
 }
 

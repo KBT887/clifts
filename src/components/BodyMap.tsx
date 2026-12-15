@@ -70,9 +70,10 @@ function useSharedView(id: string, view: ViewArt | undefined) {
       el.setAttribute('height', '0')
       el.style.position = 'absolute'
       const paths = (list: readonly string[]) => list.map((d) => `<path d="${d}"/>`).join('')
-      // Paths are our own generated data (src/data/bodyart), never user input.
+      const escapeAttr = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+      // Paths are our own generated data (src/data/bodyart), never user input. The id can come from settings.
       el.innerHTML =
-        `<g id="${id}"><g fill="var(--body-base)"><path d="${view.silhouette}"/>${paths(view.detail)}</g>` +
+        `<g id="${escapeAttr(id)}"><g fill="var(--body-base)"><path d="${view.silhouette}"/>${paths(view.detail)}</g>` +
         `<g fill="var(--text-ink)" fill-opacity="${REST}">${paths(Object.values(view.muscles).flat())}${paths(view.detail)}</g></g>`
       document.body.append(el)
       entry = { count: 0, el }

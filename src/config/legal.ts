@@ -40,7 +40,10 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       },
       {
         heading: 'Your data',
-        body: ['Everything you log stays on your device. You are responsible for keeping backups. Clearing your browser data or deleting the app can erase your log.'],
+        body: [
+          "Everything you log stays on your device. In the native app, if you turn on health sync or voice set logging, the Privacy Policy explains what your phone's speech and health services receive.",
+          'You are responsible for keeping backups. Clearing your browser data or deleting the app can erase your log.',
+        ],
       },
       {
         heading: 'Feedback you send',
@@ -71,12 +74,17 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         body: [
           "C' Lifts has no accounts, no analytics, no ads, no trackers and no cookies. Your training log stays on your device.",
           'The only thing that ever leaves your device is a feedback message, and only when you choose to send one.',
+          ...(typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__
+            ? [
+                "In the iOS and Android app, two optional features you turn on can also reach your phone's own services: voice set logging may send your spoken words to Apple or Google speech recognition when on-device recognition is not available, and a workout you sync may be copied to your Apple or Google account if your phone's health app syncs there. C' Lifts itself does not save or store your audio.",
+              ]
+            : []),
         ],
       },
       {
         heading: 'What is stored, and where',
         body: [
-          'Your settings, gym profiles, routines, logged sets, body weight, height, measurements and progress photos are stored in your browser on this device (IndexedDB). Nothing in it is sent to a server.',
+          'Your settings, gym profiles, routines, logged sets, body weight, height, measurements and progress photos are stored in your browser on this device (IndexedDB). Nothing in it is sent to a server by C\' Lifts.',
           'Progress photos stay on this device unless you choose to include them in a full ZIP backup or synced folder you save yourself.',
           "If you turn on App Lock, biometric checks run on-device through your operating system. C' Lifts stores only a local passkey ID or salted passcode hash on this device and never reads or transmits biometric data.",
           'App Lock hides the app when you hand over your phone. It does not encrypt the log already stored on the device, so anyone with full access to this device or its backups can still read that log.',
@@ -94,9 +102,9 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
             {
               heading: 'Apple Health, Health Connect, camera, and voice (native app)',
               body: [
-                "Apple Health (iOS) and Health Connect (Android) sync are off by default. If you turn sync on in Settings, C' Lifts writes only completed strength workouts (start time, end time, duration, routine title, and set count) to the health store on this device. C' Lifts never reads health data, never invents calories or heart rate, and never sends health data to any server.",
+                "Apple Health (iOS) and Health Connect (Android) sync are off by default. If you turn sync on in Settings, C' Lifts writes only completed strength workouts (start time, end time, duration, routine title, set count, and your workout notes if you added any) to the health store on this device. C' Lifts never reads health data, never invents calories or heart rate, and never sends health data to any server. A workout you already saved stays in your health app until you delete it there, even if you delete your C' Lifts data.",
                 "When you take or pick a progress photo with the native camera, C' Lifts re-encodes the image locally on this device to remove EXIF metadata (including GPS location) before saving it in your device log and local durability vault. Photos are not saved to your system gallery unless you tap Save to phone.",
-                "Voice set logging is off by default and listens only after you tap the microphone on an active set. C' Lifts requests on-device speech recognition whenever your phone supports it, parses weight and reps locally, never records or stores audio, and always asks for your tap to confirm before logging.",
+                "Voice set logging is off by default and listens only after you tap the microphone on an active set. C' Lifts asks your phone to use on-device speech recognition when it is available; when it is not, your spoken words are sent to Apple or Google speech recognition to be turned into text. C' Lifts does not save or store the audio itself, parses weight and reps locally, and always asks for your tap to confirm before logging.",
               ],
             },
           ]
@@ -113,7 +121,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         heading: 'Deleting your data',
         body: [
           "Settings > Delete all data erases everything C' Lifts stored on this device. It cannot be undone, so export a backup first if you want one.",
-          'Because the developer holds no copy of your log, there is nothing else to delete.',
+          'Because the developer holds no copy of your log, there is nothing else to delete. Workouts you already saved to Apple Health or Health Connect stay in your health app until you delete them there.',
         ],
       },
       {

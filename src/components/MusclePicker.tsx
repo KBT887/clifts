@@ -1,6 +1,7 @@
 import type { BodyFigure } from '../db'
 import { MIXED_FIGURE } from '../data/bodyart'
 import { MUSCLES, type MuscleId } from '../data/muscles'
+import { cleanBodyFigure } from '../lib/bodyFigure'
 import type { MuscleVolume } from '../lib/volume'
 import { BodyMap, type Figure } from './BodyMap'
 
@@ -15,8 +16,11 @@ export interface MusclePickerProps {
 
 const sets = (n: number) => String(Math.round(n * 10) / 10)
 
-const tileFigure = (figure: BodyFigure | undefined, muscle: MuscleId): Figure | undefined =>
-  figure === 'mixed' ? MIXED_FIGURE[muscle] : figure
+const tileFigure = (figure: BodyFigure | undefined, muscle: MuscleId): Figure | undefined => {
+  if (figure === undefined) return undefined
+  const clean = cleanBodyFigure(figure)
+  return clean === 'mixed' ? MIXED_FIGURE[muscle] : clean
+}
 
 /** 3-column grid of muscle tiles (anatomical crop, name, sets). Each tile is a toggle button of at least 48 x 48 px. */
 export function MusclePicker({ selected, onToggle, volume, figure }: MusclePickerProps) {

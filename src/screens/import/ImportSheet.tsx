@@ -254,6 +254,16 @@ function ImportContent({
               Imported {count(result.workoutsAdded, 'workout')} and {count(result.setsAdded, 'set')}.
             </p>
             {result.duplicates > 0 && <p className="text-muted">{count(result.duplicates, 'workout')} already here, left as they are.</p>}
+            {result.setsSkipped > 0 && (
+              <p className="text-muted">
+                {count(result.setsSkipped, 'set')} left out because the weight was too heavy to log.
+              </p>
+            )}
+            {result.workoutsSkipped > 0 && (
+              <p className="text-muted">
+                {count(result.workoutsSkipped, 'workout')} had no sets left and {result.workoutsSkipped === 1 ? 'was' : 'were'} not imported.
+              </p>
+            )}
             {result.liftsCreated > 0 && <p className="text-muted">Added {count(result.liftsCreated, 'new lift')}.</p>}
             {result.targetsSeeded > 0 && <p className="text-muted">Next weights set for {count(result.targetsSeeded, 'lift')}, from the last 2 workouts of each.</p>}
           </div>

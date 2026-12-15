@@ -393,12 +393,13 @@ describe('5-year multi-thousand-row local scaling proof', () => {
     expect(injected).toBe(true)
     expect(await db.loggedSets.count()).toBe(beforeCount)
 
-    // Clean round-trip leaves photos untouched and every backup table identical.
+    // Clean round-trip leaves photos untouched and every backup table identical. `settings` gains one
+    // device-only row (the undo epoch) that a backup never carries.
     await importBackupJson(exportedBlob)
     for (const name of TABLE_NAMES) {
       const pk = PRIMARY_KEYS[name]
       const count = await db.table(name).count()
-      expect(count).toBe((exportedObj.tables[name] ?? []).length)
+      expect(count).toBe((exportedObj.tables[name] ?? []).length + (name === 'settings' ? 1 : 0))
       expect(pk).toBeTruthy()
     }
     expect(await db.progressPhotos.count()).toBe(PHOTO_COUNT)

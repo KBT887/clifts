@@ -298,6 +298,60 @@ describe('POST /api/feedback', () => {
     expect((await onRequestPost({ request, env: makeEnv() })).status).toBe(204)
   })
 
+  it.each(['capacitor://localhost', 'http://localhost', 'https://localhost'])(
+    'accepts the Capacitor native Origin %s, skips the web Sec-Fetch-Site rule, and echoes CORS headers',
+    async (origin) => {
+      const fetch = stubFetch()
+      const request = new Request('https://clifts.example/api/feedback', {
+        method: 'POST',
+        headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.7', 'Sec-Fetch-Site': 'cross-site' },
+        body: JSON.stringify(valid),
+      })
+      const res = await onRequestPost({ request, env: makeEnv() })
+      expect(res.status).toBe(204)
+      expect(res.headers.get('Access-Control-Allow-Origin')).toBe(origin)
+      expect(res.headers.get('Vary')).toBe('Origin')
+      expect(fetch).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('adds CORS headers only for allowlisted origins, and still rejects a foreign Origin', async () => {
+    stubFetch()
+    const own = await onRequestPost({ request: req(valid), env: makeEnv() })
+    expect(own.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN)
+    expect(own.headers.get('Vary')).toBe('Origin')
+
+    const foreign = await onRequestPost({ request: req(valid, { origin: 'https://evil.example' }), env: makeEnv() })
+    expect(foreign.status).toBe(403)
+    expect(foreign.headers.get('Access-Control-Allow-Origin')).toBeNull()
+    expect(foreign.headers.get('Vary')).toBe('Origin')
+  })
+
+  it.each(['capacitor://localhost', 'http://localhost', 'https://localhost', ORIGIN])(
+    'answers an OPTIONS preflight from %s with 204 and CORS headers',
+    (origin) => {
+      const request = new Request('https://clifts.example/api/feedback', {
+        method: 'OPTIONS',
+        headers: { Origin: origin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' },
+      })
+      const res = onRequest({ request, env: makeEnv() }) as Response
+      expect(res.status).toBe(204)
+      expect(res.headers.get('Access-Control-Allow-Origin')).toBe(origin)
+      expect(res.headers.get('Access-Control-Allow-Methods')).toBe('POST')
+      expect(res.headers.get('Access-Control-Allow-Headers')).toBe('content-type')
+      expect(res.headers.get('Access-Control-Max-Age')).toBe('86400')
+      expect(res.headers.get('Vary')).toBe('Origin')
+    },
+  )
+
+  it('answers an OPTIONS preflight from a foreign origin with 204 but no Allow-Origin', () => {
+    const request = new Request('https://clifts.example/api/feedback', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } })
+    const res = onRequest({ request, env: makeEnv() }) as Response
+    expect(res.status).toBe(204)
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull()
+    expect(res.headers.get('Vary')).toBe('Origin')
+  })
+
   it('caps rotating spoofed IPs at 20 per 10 minutes isolate-wide with 429 + Retry-After before touching KV', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const start = Date.parse('2026-12-11T12:00:00Z')
