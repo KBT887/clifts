@@ -1,5 +1,9 @@
 @import "tailwindcss";
 @import "@fontsource-variable/archivo/wdth.css";
+@import "./styles/v32-today.css";
+@import "./styles/v32-live.css";
+@import "./styles/v32-progress.css";
+@import "./styles/v32-onboarding.css";
 
 /* Direction E tokens. Names follow the Figma "Casper" variable collection (slash becomes dash). */
 :root,
@@ -166,6 +170,7 @@
   --color-plate-white: var(--plate-white);
   --color-plate-change: var(--plate-change);
   --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 }
 
 /* Type scale from Figma in rem (100% identical at default 16px root; body/title/controls scale 200% for WCAG 1.4.4,
