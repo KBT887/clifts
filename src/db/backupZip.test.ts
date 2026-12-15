@@ -131,6 +131,39 @@ describe('photo-inclusive ZIP backup', () => {
     expect((await listPhotos()).map((p) => p.id)).toEqual([kept.id])
   })
 
+  it('leaves the device lock out of ZIP backups and keeps it across a ZIP restore', async () => {
+    await updateSettings({ theme: 'light' })
+    await db.settings.bulkPut([
+      { key: 'appLockConfig', value: { pinHash: 'device-hash' } },
+      { key: 'appLockAttempts', value: { count: 3 } },
+    ])
+    const { blob } = await exportBackupZip({ includePhotos: false })
+    const json = JSON.parse((await (await openZip(blob)).getText('backup.json')) ?? '{}')
+    const keys = json.tables.settings.map((r: { key: string }) => r.key)
+    expect(keys).toContain('theme')
+    expect(keys).not.toContain('appLockConfig')
+    expect(keys).not.toContain('appLockAttempts')
+
+    await updateSettings({ theme: 'dark' })
+    await db.settings.put({ key: 'appLockAttempts', value: { count: 4 } })
+    await importBackupZip(blob)
+    expect((await getSettings()).theme).toBe('light')
+    expect((await db.settings.get('appLockConfig'))?.value).toEqual({ pinHash: 'device-hash' })
+    expect((await db.settings.get('appLockAttempts'))?.value).toEqual({ count: 4 })
+  })
+
+  it('rejects a ZIP whose backup.json has invalid rows, leaving data and photos untouched', async () => {
+    await updateSettings({ theme: 'light' })
+    const kept = await addPhoto(photo('2026-12-01', 'safe'))
+    const good = JSON.parse(await (await exportBackupJson()).text())
+    good.tables.sessions = [{ id: 's1', startedAt: 'not a date', completedAt: null, routineId: null, routineSnapshotName: '', isOffDayFrozen: false, notes: '', source: 'live' }]
+    const zip = await buildZip([{ name: 'backup.json', data: new TextEncoder().encode(JSON.stringify(good)) }])
+    await expect(importBackupFile(zip)).rejects.toThrow(/damaged: a row in "sessions" has no valid startedAt/)
+    expect((await getSettings()).theme).toBe('light')
+    expect(await db.sessions.count()).toBe(0)
+    expect((await listPhotos()).map((p) => p.id)).toEqual([kept.id])
+  })
+
   it('wipes auxiliary device sync-handle IndexedDB on wipeAllData', async () => {
     await new Promise<void>((resolve, reject) => {
       const req = indexedDB.open(SYNC_HANDLE_DB_NAME, 1)

@@ -256,6 +256,115 @@ describe('POST /api/feedback', () => {
     expect((await onRequestPost({ request: req(valid), env: makeEnv() })).status).toBe(502)
   })
 
+  it.each([
+    ['missing', undefined],
+    ['empty', ''],
+    ['blank', '   '],
+  ])('rejects a %s CF-Connecting-IP with 403 before any KV call', async (_name, ip) => {
+    const fetch = stubFetch()
+    const get = vi.fn(async () => null)
+    const put = vi.fn(async () => {})
+    const headers: Record<string, string> = { Origin: ORIGIN, 'Content-Type': 'application/json' }
+    if (ip !== undefined) headers['CF-Connecting-IP'] = ip
+    const request = new Request('https://clifts.example/api/feedback', { method: 'POST', headers, body: JSON.stringify(valid) })
+    expect((await onRequestPost({ request, env: makeEnv({ FEEDBACK_KV: { get, put } }) })).status).toBe(403)
+    expect(get).not.toHaveBeenCalled()
+    expect(put).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each(['cross-site', 'same-site', 'none'])('rejects Sec-Fetch-Site: %s with 403 before any KV call', async (site) => {
+    const fetch = stubFetch()
+    const get = vi.fn(async () => null)
+    const put = vi.fn(async () => {})
+    const request = new Request('https://clifts.example/api/feedback', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.7', 'Sec-Fetch-Site': site },
+      body: JSON.stringify(valid),
+    })
+    expect((await onRequestPost({ request, env: makeEnv({ FEEDBACK_KV: { get, put } }) })).status).toBe(403)
+    expect(get).not.toHaveBeenCalled()
+    expect(put).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('accepts Sec-Fetch-Site: same-origin', async () => {
+    stubFetch()
+    const request = new Request('https://clifts.example/api/feedback', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.7', 'Sec-Fetch-Site': 'same-origin' },
+      body: JSON.stringify(valid),
+    })
+    expect((await onRequestPost({ request, env: makeEnv() })).status).toBe(204)
+  })
+
+  it('caps rotating spoofed IPs at 20 per 10 minutes isolate-wide with 429 + Retry-After before touching KV', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const start = Date.parse('2026-12-11T12:00:00Z')
+    vi.setSystemTime(start)
+    const fetch = stubFetch()
+    const get = vi.fn(async () => null)
+    const put = vi.fn(async () => {})
+    const env = makeEnv({ FEEDBACK_KV: { get, put } })
+    for (let i = 0; i < 20; i++) {
+      const res = await onRequestPost({ request: req({ ...valid, message: `${valid.message} #${i}` }, { ip: `198.51.100.${i + 1}` }), env })
+      expect(res.status).toBe(204)
+    }
+    vi.setSystemTime(start + 60_000)
+    const blocked = await onRequestPost({ request: req({ ...valid, message: `${valid.message} #20` }, { ip: '198.51.100.200' }), env })
+    expect(blocked.status).toBe(429)
+    expect(Number(blocked.headers.get('Retry-After'))).toBe(540)
+    expect(get).toHaveBeenCalledTimes(20)
+    expect(put).toHaveBeenCalledTimes(20)
+    expect(fetch).toHaveBeenCalledTimes(20)
+    // The aggregate window slides: once the first burst ages out, new senders get through again.
+    vi.setSystemTime(start + 10 * 60_000 + 1)
+    expect((await onRequestPost({ request: req({ ...valid, message: `${valid.message} #21` }, { ip: '198.51.100.201' }), env })).status).toBe(204)
+  })
+
+  it('does not let one sender\'s per-IP 429s consume the shared aggregate budget', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const start = Date.parse('2026-12-11T12:00:00Z')
+    stubFetch()
+    const env = makeEnv()
+    for (let i = 0; i < 30; i++) {
+      vi.setSystemTime(start + i * 2000)
+      await onRequestPost({ request: req({ ...valid, message: `${valid.message} #${i}` }), env })
+    }
+    // 3 accepted from 203.0.113.7, 27 refused by its own per-IP limit: 17 aggregate slots remain for everyone else.
+    for (let i = 0; i < 17; i++) {
+      vi.setSystemTime(start + 60_000 + i * 2000)
+      const res = await onRequestPost({ request: req({ ...valid, message: `Other sender ${i}.` }, { ip: `192.0.2.${i + 1}` }), env })
+      expect(res.status).toBe(204)
+    }
+    expect((await onRequestPost({ request: req({ ...valid, message: 'One too many.' }, { ip: '192.0.2.99' }), env })).status).toBe(429)
+  })
+
+  it('stops at 250 KV-reaching submissions per UTC day in one isolate, with Retry-After until midnight', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const start = Date.parse('2026-12-11T12:00:00Z')
+    stubFetch()
+    const get = vi.fn(async () => null)
+    const put = vi.fn(async () => {})
+    const env = makeEnv({ FEEDBACK_KV: { get, put } })
+    // 31 s apart keeps every 10-minute window under the aggregate cap, so only the daily ceiling applies.
+    for (let i = 0; i < 250; i++) {
+      vi.setSystemTime(start + i * 31_000)
+      const res = await onRequestPost({ request: req({ ...valid, message: `${valid.message} #${i}` }, { ip: `10.0.${i >> 8}.${i & 255}` }), env })
+      expect(res.status).toBe(204)
+    }
+    const at = start + 250 * 31_000
+    vi.setSystemTime(at)
+    const blocked = await onRequestPost({ request: req({ ...valid, message: 'Past the daily ceiling.' }, { ip: '10.9.9.9' }), env })
+    expect(blocked.status).toBe(429)
+    expect(Number(blocked.headers.get('Retry-After'))).toBe(Math.ceil((Date.parse('2026-12-12T00:00:00Z') - at) / 1000))
+    expect(get).toHaveBeenCalledTimes(250)
+    expect(put).toHaveBeenCalledTimes(250)
+    // A new UTC day resets the ceiling.
+    vi.setSystemTime(Date.parse('2026-12-12T00:00:01Z'))
+    expect((await onRequestPost({ request: req({ ...valid, message: 'A brand new day.' }, { ip: '10.9.9.9' }), env })).status).toBe(204)
+  })
+
   it('answers other methods with 405 and routes POST through', async () => {
     stubFetch()
     const get = onRequest({ request: req(null, { method: 'GET' }), env: makeEnv() }) as Response

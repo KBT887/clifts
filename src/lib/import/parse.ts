@@ -35,8 +35,12 @@ export type ParseResult =
   | { ok: true; format: ImportFormat; unitUnknown: boolean; rows: number; workouts: ImportWorkout[]; skipped: SkippedRows }
   | { ok: false; error: string }
 
-const MONTHS: Record<string, number> = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 }
+// Maps, not object literals: a cell such as "constructor" or "__proto__" must never match through the prototype chain.
+const MONTHS = new Map<string, number>(['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].map((m, i) => [m, i]))
 const YIELD_EVERY = 1000
+const MAX_WEIGHT = 10_000
+const MAX_REPS = 10_000
+const MAX_DURATION_S = 24 * 3600
 
 function localIso(y: number, mo: number, d: number, h = 0, mi = 0, s = 0): string | null {
   const t = new Date(y, mo, d, h, mi, s)
@@ -52,18 +56,19 @@ export function parseExportDate(raw: string): string | null {
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:,? (\d{1,2}):(\d{2})(?::(\d{2}))?)?$/) // older Strong: MM/DD/YYYY
   if (m) return localIso(+m[3], +m[1] - 1, +m[2], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0))
   m = s.match(/^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4}),? (\d{1,2}):(\d{2})$/) // Hevy: 26 Nov 2024, 18:30
-  if (m && m[2].toLowerCase() in MONTHS) return localIso(+m[3], MONTHS[m[2].toLowerCase()], +m[1], +m[4], +m[5])
+  const month = m ? MONTHS.get(m[2].toLowerCase()) : undefined
+  if (m && month !== undefined) return localIso(+m[3], month, +m[1], +m[4], +m[5])
   return null
 }
 
-/** Strong durations: "1h 5m", "45m", "30s", or "HH:MM". Seconds; 0 when unreadable. */
+/** Strong durations: "1h 5m", "45m", "30s", or "HH:MM". Seconds, capped at one day; 0 when unreadable. */
 function durationSeconds(raw: string): number {
   const s = raw.trim()
   const hm = s.match(/^(\d+):(\d{2})$/)
-  if (hm) return +hm[1] * 3600 + +hm[2] * 60
   let total = 0
-  for (const [, n, u] of s.matchAll(/(\d+)\s*([hms])/g)) total += +n * (u === 'h' ? 3600 : u === 'm' ? 60 : 1)
-  return total
+  if (hm) total = +hm[1] * 3600 + +hm[2] * 60
+  else for (const [, n, u] of s.matchAll(/(\d+)\s*([hms])/g)) total += +n * (u === 'h' ? 3600 : u === 'm' ? 60 : 1)
+  return Number.isNaN(total) ? 0 : Math.min(total, MAX_DURATION_S)
 }
 
 function unitOf(raw: string): ImportUnit {
@@ -71,8 +76,8 @@ function unitOf(raw: string): ImportUnit {
   return u === 'kg' || u === 'kgs' ? 'kg' : u === 'lb' || u === 'lbs' ? 'lb' : 'unknown'
 }
 
-const HEVY_TYPES: Record<string, SetType> = { normal: 'working', warmup: 'warmup', drop_set: 'drop', dropset: 'drop', failure: 'failure' }
-const STRONG_TYPES: Record<string, SetType> = { w: 'warmup', d: 'drop', f: 'failure' }
+const HEVY_TYPES = new Map<string, SetType>([['normal', 'working'], ['warmup', 'warmup'], ['drop_set', 'drop'], ['dropset', 'drop'], ['failure', 'failure']])
+const STRONG_TYPES = new Map<string, SetType>([['w', 'warmup'], ['d', 'drop'], ['f', 'failure']])
 
 const NOT_EXPORT = 'This file is not a Strong or Hevy export. In Strong or Hevy, export your data as CSV and pick that file.'
 
@@ -140,10 +145,12 @@ async function parse(text: string): Promise<ParseResult> {
     const exerciseName = get(r, c.exercise).trim()
     const startedAt = parseExportDate(get(r, c.date))
     const setType: SetType | undefined =
-      format === 'hevy' ? (order === '' ? 'working' : HEVY_TYPES[order]) : /^\d+$/.test(order) ? 'working' : STRONG_TYPES[order]
+      format === 'hevy' ? (order === '' ? 'working' : HEVY_TYPES.get(order)) : /^\d+$/.test(order) ? 'working' : STRONG_TYPES.get(order)
     const weight = parseNumber(get(r, c.weight))
     const reps = parseNumber(get(r, c.reps))
-    if (!exerciseName || !startedAt || !setType || !Number.isFinite(weight) || weight < 0 || Number.isNaN(reps)) {
+    // Unreadable, infinite or absurd rep counts are skipped, never stored. Zero or negative reps go to the no-reps check below.
+    const badReps = Number.isNaN(reps) || reps > MAX_REPS
+    if (!exerciseName || !startedAt || !setType || !Number.isFinite(weight) || weight < 0 || weight > MAX_WEIGHT || badReps) {
       skipped.unreadable++
       continue
     }
@@ -162,7 +169,8 @@ async function parse(text: string): Promise<ParseResult> {
     if (!w) {
       const endIso = c.end >= 0 ? parseExportDate(get(r, c.end)) : null
       const secs = c.duration >= 0 ? durationSeconds(get(r, c.duration)) : 0
-      const completedAt = endIso && endIso >= startedAt ? endIso : new Date(Date.parse(startedAt) + secs * 1000).toISOString()
+      const endMs = Date.parse(startedAt) + Math.min(secs, MAX_DURATION_S) * 1000
+      const completedAt = endIso && endIso >= startedAt ? endIso : Number.isFinite(endMs) ? new Date(endMs).toISOString() : startedAt
       w = { startedAt, completedAt, name, notes: get(r, c.notes).trim(), sets: [] }
       byKey.set(key, w)
     }

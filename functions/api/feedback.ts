@@ -27,6 +27,9 @@ const DEDUP_TTL_MS = 30_000
 const MAX_MAP_ENTRIES = 1024
 const WEBHOOK_TIMEOUT_MS = 4000
 const DEFAULT_RETRY_SECONDS = 60
+// Aggregate caps across ALL senders, so rotating or spoofed IPs cannot drain the KV free tier (1,000 writes/day).
+const GLOBAL_MAX_PER_WINDOW = 20
+const MAX_ISOLATE_KV_WRITES_PER_DAY = 250
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const
 
@@ -41,12 +44,48 @@ interface BurstSlot {
 const burstMap = new Map<string, BurstSlot>()
 const successDedup = new Map<string, number>()
 let cooldownUntil = 0
+// Timestamps of KV-reaching submissions in the last WINDOW_MS (never longer than GLOBAL_MAX_PER_WINDOW).
+let globalHits: number[] = []
+// KV-reaching submissions this UTC day in this isolate.
+let isolateKvWrites = { day: '', count: 0 }
 
-/** Clears isolate-local burst/dedup/cooldown state (for deterministic unit tests). */
+/** Clears isolate-local burst/dedup/cooldown/aggregate state (for deterministic unit tests). */
 export function resetRelayState(): void {
   burstMap.clear()
   successDedup.clear()
   cooldownUntil = 0
+  globalHits = []
+  isolateKvWrites = { day: '', count: 0 }
+}
+
+/** Seconds until the next UTC midnight, when the daily KV write ceiling resets. */
+function secondsUntilUtcMidnight(now: number): number {
+  const next = new Date(now)
+  next.setUTCHours(24, 0, 0, 0)
+  return Math.max(1, Math.ceil((next.getTime() - now) / 1000))
+}
+
+/**
+ * Reserves one aggregate slot before any KV call, or returns the Retry-After seconds when the isolate-wide
+ * window or the UTC-day write ceiling is full. Reservation is synchronous, so concurrent requests cannot overshoot.
+ */
+function reserveAggregateSlot(now: number, day: string): number | null {
+  globalHits = globalHits.filter((t) => t <= now && now - t < WINDOW_MS)
+  if (isolateKvWrites.day !== day) isolateKvWrites = { day, count: 0 }
+  if (isolateKvWrites.count >= MAX_ISOLATE_KV_WRITES_PER_DAY) return secondsUntilUtcMidnight(now)
+  if (globalHits.length >= GLOBAL_MAX_PER_WINDOW) {
+    return Math.max(1, Math.ceil((Math.min(...globalHits) + WINDOW_MS - now) / 1000))
+  }
+  globalHits.push(now)
+  isolateKvWrites.count += 1
+  return null
+}
+
+/** Gives a reserved slot back when the request ended without writing to KV. */
+function releaseAggregateSlot(reservedAt: number, day: string): void {
+  const i = globalHits.lastIndexOf(reservedAt)
+  if (i !== -1) globalHits.splice(i, 1)
+  if (isolateKvWrites.day === day && isolateKvWrites.count > 0) isolateKvWrites.count -= 1
 }
 
 function pruneMap<V>(map: Map<string, V>, isExpired: (v: V) => boolean, isEvictable: (v: V) => boolean): boolean {
@@ -124,6 +163,12 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
   if (!webhook || !salt || !origin || !kv) return empty(503)
   if (request.headers.get('Origin') !== origin) return empty(403)
   if (!requestMatchesOrigin(request.url, origin)) return empty(403)
+  // Modern browsers send Sec-Fetch-Site; when present it must be same-origin (the app posts to a relative URL).
+  const secFetchSite = request.headers.get('Sec-Fetch-Site')
+  if (secFetchSite !== null && secFetchSite !== 'same-origin') return empty(403)
+  // Cloudflare always sets CF-Connecting-IP. Without it the request did not come through the edge: refuse before KV.
+  const ip = request.headers.get('CF-Connecting-IP')?.trim()
+  if (!ip) return empty(403)
   if (!isJsonContentType(request.headers.get('Content-Type'))) return empty(400)
 
   const text = await readCapped(request, MAX_BODY_BYTES)
@@ -146,7 +191,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
   const now = Date.now()
   // Daily salt: the same IP maps to a new key every UTC day, so no long-lived identifier is stored.
   const day = new Date(now).toISOString().slice(0, 10)
-  const key = `rl:${await sha256Hex(`${salt}:${day}:${request.headers.get('CF-Connecting-IP') ?? ''}`)}`
+  const key = `rl:${await sha256Hex(`${salt}:${day}:${ip}`)}`
   const dedupKey = await sha256Hex(`${key}:${category}:${appVersion}:${message.trim()}`)
 
   // Confirmed duplicate delivery within 30 s: return 204 without consuming KV writes or re-posting.
@@ -171,6 +216,10 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
   if (!pruneMap(burstMap, (v) => !v.inFlight && v.until <= now, (v) => !v.inFlight)) {
     return empty(503, { 'Retry-After': String(DEFAULT_RETRY_SECONDS) })
   }
+  // Isolate-wide aggregate guard across every IP, checked before any KV read or write.
+  const aggregateRetry = reserveAggregateSlot(now, day)
+  if (aggregateRetry !== null) return empty(429, { 'Retry-After': String(aggregateRetry) })
+
   const burstSlot: BurstSlot = { inFlight: true, until: now + BURST_RESERVE_MS }
   burstMap.set(key, burstSlot)
 
@@ -179,6 +228,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     try {
       rawCounter = await kv.get(key)
     } catch {
+      releaseAggregateSlot(now, day)
       return empty(503, { 'Retry-After': String(DEFAULT_RETRY_SECONDS) })
     }
 
@@ -195,6 +245,8 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     }
 
     if (hits.length >= MAX_PER_WINDOW) {
+      // No KV write happened, so one sender's own limit cannot eat the shared aggregate budget.
+      releaseAggregateSlot(now, day)
       const retryAfter = Math.max(1, Math.ceil((Math.min(...hits) + WINDOW_MS - now) / 1000))
       return empty(429, { 'Retry-After': String(retryAfter) })
     }

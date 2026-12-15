@@ -13,6 +13,11 @@ export interface Undoable {
 // Only the latest delete can be undone; a newer one makes older tokens stale.
 let latest: object | null = null
 
+/** Retires the pending undo, if any. Called after a backup restore or a full wipe, so a deleted row cannot come back afterwards. */
+export function invalidatePendingUndo(): void {
+  latest = null
+}
+
 // Called only after the delete has committed, so a failed delete never retires an older undo.
 function make(restore: () => Promise<void>): Undoable {
   const token = {}

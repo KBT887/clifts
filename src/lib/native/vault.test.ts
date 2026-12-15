@@ -1,14 +1,28 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { db } from '../../db/schema'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db, TABLE_NAMES, type TableName } from '../../db/schema'
+import {
+  APP_LOCK_DB_KEY,
+  APP_LOCK_KEY,
+  LOCK_CHANGE_EVENT,
+  flushLockPersistence,
+  isScopeLocked,
+  readAppLockConfig,
+  resetLockMemoryState,
+  setPinLock,
+  verifyPin,
+} from '../appLock'
 import {
   VAULT_FILE,
   VAULT_PHOTOS_DIR,
   VAULT_PREV_FILE,
   clearNativeVault,
   createMemoryVaultDriver,
+  envelopeDigest,
   mirrorVaultNow,
   recoverVaultIfEvicted,
   setVaultDriver,
+  sha256Hex,
+  type VaultEnvelope,
 } from './vault'
 
 async function resetDb(): Promise<void> {
@@ -215,5 +229,149 @@ describe('iOS WKWebView durability vault', () => {
 
     await clearNativeVault()
     expect(driver.files.size).toBe(0)
+  })
+})
+
+function makeMemoryStorage() {
+  const map = new Map<string, string>()
+  return {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => void map.set(k, v),
+    removeItem: (k: string) => void map.delete(k),
+    clear: () => map.clear(),
+  }
+}
+
+describe('native vault: privacy lock mirroring', () => {
+  let lockEvents = 0
+
+  beforeEach(async () => {
+    vi.stubGlobal('localStorage', makeMemoryStorage())
+    const win = new EventTarget()
+    lockEvents = 0
+    win.addEventListener(LOCK_CHANGE_EVENT, () => {
+      lockEvents += 1
+    })
+    vi.stubGlobal('window', win)
+    resetLockMemoryState()
+    await flushLockPersistence()
+    await resetDb()
+    setVaultDriver(null)
+  })
+
+  afterEach(async () => {
+    await flushLockPersistence()
+    setVaultDriver(null)
+    await resetDb()
+    vi.unstubAllGlobals()
+  })
+
+  it('mirrors appLock with a SHA-256 that covers it and restores it after a full DB + localStorage wipe', async () => {
+    const driver = createMemoryVaultDriver()
+    setVaultDriver(driver)
+
+    const cfg = await setPinLock('2580', 'app')
+    await flushLockPersistence()
+    const mirrored = await mirrorVaultNow('app-lock-changed')
+    expect(mirrored.mirrored).toBe(true)
+
+    const envelope = JSON.parse(driver.files.get(VAULT_FILE)!) as VaultEnvelope
+    expect(envelope.appLock?.scope).toBe('app')
+    expect(envelope.appLock?.pinHash).toBe(cfg.pinHash)
+    expect(envelope.appLock?.pinSalt).toBe(cfg.pinSalt)
+    expect(envelope.sha256).toBe(await envelopeDigest(envelope))
+    // The lock is part of the digest, not just stored next to it.
+    expect(envelope.sha256).not.toBe(await sha256Hex(JSON.stringify({ tables: envelope.tables, photos: envelope.photos })))
+
+    // A Dexie that only holds the lock is not "evicted": recovery must not touch it.
+    expect((await recoverVaultIfEvicted()).recovered).toBe(false)
+
+    // WKWebView evicts IndexedDB and localStorage together, then the app cold launches.
+    await flushLockPersistence()
+    await resetDb()
+    localStorage.clear()
+    resetLockMemoryState()
+    await flushLockPersistence()
+    expect(readAppLockConfig().scope).toBe('off')
+
+    const eventsBefore = lockEvents
+    const recovered = await recoverVaultIfEvicted()
+    expect(recovered.recovered).toBe(true)
+    expect(recovered.appLockRestored).toBe(true)
+    expect(lockEvents).toBeGreaterThan(eventsBefore)
+
+    await flushLockPersistence()
+    expect((((await db.settings.get(APP_LOCK_DB_KEY))?.value ?? {}) as { pinHash?: string }).pinHash).toBe(cfg.pinHash)
+    expect(JSON.parse(localStorage.getItem(APP_LOCK_KEY)!).scope).toBe('app')
+    expect(readAppLockConfig().scope).toBe('app')
+    expect(isScopeLocked('app')).toBe(true)
+    expect(isScopeLocked('body')).toBe(true)
+    expect((await verifyPin('2580', readAppLockConfig(), 1_000)).ok).toBe(true)
+  })
+
+  it('rejects a vault whose appLock was tampered with, stripped, or nulled', async () => {
+    const driver = createMemoryVaultDriver()
+    setVaultDriver(driver)
+    await setPinLock('2580', 'app')
+    await flushLockPersistence()
+    await mirrorVaultNow('app-lock-changed')
+    const original = JSON.parse(driver.files.get(VAULT_FILE)!) as VaultEnvelope
+
+    const variants: VaultEnvelope[] = [
+      { ...original, appLock: { ...original.appLock!, scope: 'body' } },
+      { ...original, appLock: null },
+      (() => {
+        const { appLock: _drop, ...rest } = original
+        return rest as VaultEnvelope
+      })(),
+    ]
+    for (const tampered of variants) {
+      driver.files.set(VAULT_FILE, JSON.stringify(tampered))
+      await flushLockPersistence()
+      await resetDb()
+      localStorage.clear()
+      resetLockMemoryState()
+      const res = await recoverVaultIfEvicted()
+      expect(res.recovered).toBe(false)
+      expect(readAppLockConfig().scope).toBe('off')
+    }
+  })
+
+  it('still verifies and recovers an older v1 envelope written before appLock was mirrored', async () => {
+    const driver = createMemoryVaultDriver()
+    setVaultDriver(driver)
+
+    const tables = Object.fromEntries(TABLE_NAMES.map((name) => [name, [] as unknown[]])) as Record<TableName, unknown[]>
+    tables.settings = [{ key: 'legalAcceptedAt', value: '2026-12-01T10:00:00.000Z' }]
+    tables.sessions = [
+      {
+        id: 'sess_legacy',
+        startedAt: '2026-12-01T10:00:00.000Z',
+        completedAt: '2026-12-01T10:40:00.000Z',
+        routineId: null,
+        routineSnapshotName: 'Legacy Push',
+        isOffDayFrozen: false,
+        notes: '',
+        source: 'live',
+      },
+    ]
+    const legacy = {
+      app: 'clifts',
+      vaultVersion: 1,
+      schemaVersion: 1,
+      mirroredAt: '2026-12-01T10:41:00.000Z',
+      reason: 'workout-finished',
+      sha256: await sha256Hex(JSON.stringify({ tables, photos: [] })),
+      tables,
+      photos: [],
+    }
+    driver.files.set(VAULT_FILE, JSON.stringify(legacy))
+
+    const res = await recoverVaultIfEvicted()
+    expect(res.recovered).toBe(true)
+    expect(res.appLockRestored).toBe(false)
+    expect((await db.sessions.get('sess_legacy'))?.routineSnapshotName).toBe('Legacy Push')
+    expect(localStorage.getItem(APP_LOCK_KEY)).toBeNull()
+    expect(readAppLockConfig().scope).toBe('off')
   })
 })
