@@ -370,6 +370,10 @@ describe('POST /api/feedback', () => {
     const get = onRequest({ request: req(null, { method: 'GET' }), env: makeEnv() }) as Response
     expect(get.status).toBe(405)
     expect(get.headers.get('Allow')).toBe('POST')
+    // Function responses bypass public/_headers, so they must carry the site's security headers themselves.
+    expect(get.headers.get('Strict-Transport-Security')).toContain('max-age=')
+    expect(get.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'")
+    expect(get.headers.get('X-Content-Type-Options')).toBe('nosniff')
     expect((await onRequest({ request: req(valid), env: makeEnv() })).status).toBe(204)
   })
 })

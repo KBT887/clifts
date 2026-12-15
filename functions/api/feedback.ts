@@ -1,6 +1,10 @@
 // Cloudflare Pages Function: POST /api/feedback. Anonymous feedback relayed to a private Discord-compatible webhook.
 // Framework-free: only the bits of the Workers runtime it uses are typed here. Never log the body, IP or hash.
 
+// Cloudflare Pages Functions responses bypass `public/_headers`, so every reply carries the site's security
+// headers itself (see _shared/headers.ts).
+import { SECURITY_HEADERS } from '../_shared/headers'
+
 interface KV {
   get(key: string): Promise<string | null>
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>
@@ -31,7 +35,7 @@ const DEFAULT_RETRY_SECONDS = 60
 const GLOBAL_MAX_PER_WINDOW = 20
 const MAX_ISOLATE_KV_WRITES_PER_DAY = 250
 
-const NO_STORE = { 'Cache-Control': 'no-store' } as const
+const NO_STORE = { 'Cache-Control': 'no-store', ...SECURITY_HEADERS } as const
 
 const empty = (status: number, headers?: Record<string, string>) =>
   new Response(null, { status, headers: { ...NO_STORE, ...headers } })

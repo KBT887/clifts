@@ -466,7 +466,12 @@ async function hydrateOnce(): Promise<AppLockHydration> {
 
   if (untouched) {
     const localMissing = !localRaw || local.corrupted
-    if (localMissing && dbConfig.scope !== 'off') {
+    // A real lock in Dexie with an explicit "off" in localStorage is a tamper signal (one devtools line used to
+    // disable the lock for good). Dexie is written in the same operation as localStorage by writeAppLockConfig,
+    // so a genuine disable moves both; only a forged/stale localStorage value looks like this. Fail closed.
+    const dbHasFactor = Boolean(dbConfig.credentialId) || Boolean(dbConfig.pinHash && dbConfig.pinSalt)
+    const tamperedOff = !localMissing && local.config.scope === 'off' && dbConfig.scope !== 'off' && dbHasFactor
+    if ((localMissing || tamperedOff) && dbConfig.scope !== 'off') {
       // localStorage was evicted, emptied or corrupted while Dexie still holds an active lock.
       const restoredToStorage = storageAvailable && storeConfigLocally(dbConfig)
       if (!restoredToStorage) fallbackConfigRaw = JSON.stringify(dbConfig)
@@ -493,6 +498,16 @@ export function hydrateAppLockConfig(): Promise<AppLockHydration> {
   })
   hydrateInFlight = run
   return run
+}
+
+/** Boot check for App.tsx: true when the whole app must stay locked. Never throws. */
+export async function resolveAppLockAtBoot(): Promise<boolean> {
+  try {
+    const res = await hydrateAppLockConfig()
+    return isScopeLocked('app', res.config)
+  } catch {
+    return false
+  }
 }
 
 /** Probes whether localStorage and IndexedDB (Dexie db.settings) both accept writes on this browser. */

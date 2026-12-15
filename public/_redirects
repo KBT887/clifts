@@ -1,0 +1,3 @@
+# Canonical host is the apex-style app host. Cloudflare Pages applies this file before the SPA fallback,
+# so www (if it is ever pointed at Pages) lands on the same origin as the manifest, SW and canonical URL.
+https://www.clifts.ghostaistudio.dev/* https://clifts.ghostaistudio.dev/:splat 301!

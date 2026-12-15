@@ -2,6 +2,8 @@
 // Cloudflare Pages static asset serving can answer Range requests with 200 OK instead of 206 Partial Content,
 // which stops first-visit iOS Safari <video> playback before the Service Worker takes control.
 // This handler serves spec-compliant 206 Partial Content (RFC 9110) and immutable cache headers for /demos/*.
+// Function responses bypass `public/_headers`, so the site's security headers are attached here too.
+import { SECURITY_HEADERS } from '../_shared/headers'
 
 interface AssetsBinding {
   fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
@@ -17,7 +19,7 @@ interface Context {
 }
 
 const IMMUTABLE_CACHE = 'public, max-age=31536000, immutable'
-const NO_STORE = { 'Cache-Control': 'no-store' } as const
+const NO_STORE = { 'Cache-Control': 'no-store', ...SECURITY_HEADERS } as const
 const DEMO_FILE_RE = /^\/demos\/[a-z0-9_-]+\.[a-f0-9]+\.(mp4|webp)$/i
 
 export interface ByteRange {
@@ -64,6 +66,8 @@ function baseHeaders(pathname: string, asset: Response): Headers {
   headers.set('Cache-Control', IMMUTABLE_CACHE)
   headers.set('X-Content-Type-Options', 'nosniff')
   headers.set('Referrer-Policy', 'no-referrer')
+  // Same CSP / HSTS / Permissions-Policy every static route gets from public/_headers.
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value)
   const etag = asset.headers.get('ETag')
   if (etag) headers.set('ETag', etag)
   return headers

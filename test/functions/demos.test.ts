@@ -88,6 +88,9 @@ describe('GET/HEAD /demos/:file', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('Accept-Ranges')).toBe('bytes')
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable')
+    // Function responses bypass public/_headers, so the security headers must be attached here.
+    expect(res.headers.get('Strict-Transport-Security')).toContain('max-age=')
+    expect(res.headers.get('Content-Security-Policy')).toContain("default-src 'self'")
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(SAMPLE_BYTES)
   })
 

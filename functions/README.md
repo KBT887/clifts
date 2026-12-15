@@ -52,3 +52,7 @@ Request: `POST`, `Content-Type: application/json`, `Origin` equal to `SITE_ORIGI
 The forwarded message sits inside a code block with `@` neutralised and `allowed_mentions: { parse: [] }`, so it cannot ping anyone or render a link. No IP, hash or header is forwarded or logged.
 
 Only files that export `onRequest*` become routes, so `api/feedback.test.ts` is not deployed as one. Check this on the first deploy.
+
+## Security headers
+
+Responses built in `functions/` bypass `public/_headers`, so both functions attach the site's security headers themselves from `functions/_shared/headers.ts` (CSP, HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP). That helper is not a route: it exports no `onRequest*`. Keep it in sync with `public/_headers` when either changes; `test/functions/*.test.ts` asserts the headers are present on `/api/feedback` and `/demos/*` replies.
