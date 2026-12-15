@@ -219,4 +219,18 @@ describe('GitHub workflows', () => {
       expect(read(path)).not.toMatch(TELEMETRY)
     }
   })
+
+  it('pins every GitHub Action to a full 40-character commit SHA and pins XcodeGen 2.43.0', () => {
+    for (const path of [ciPath, '.github/workflows/native-build.yml', uptimePath]) {
+      const lines = read(path).split(/\r?\n/)
+      for (const line of lines) {
+        if (/^\s*-?\s*uses:\s*/.test(line)) {
+          expect(line, `${path}: ${line}`).toMatch(/@[0-9a-f]{40}(\s+#.*)?$/)
+        }
+      }
+    }
+    const nativeCi = read('.github/workflows/native-build.yml')
+    expect(nativeCi).toContain('XcodeGen/releases/download/2.43.0/xcodegen.zip')
+    expect(nativeCi).not.toContain('brew install xcodegen')
+  })
 })

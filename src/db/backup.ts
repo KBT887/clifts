@@ -361,7 +361,7 @@ export async function exportBackupZip(options: { includePhotos?: boolean } = {})
   } catch (e) {
     if (e instanceof Error && /entry is too large/i.test(e.message)) {
       throw new Error(
-        `This backup's data file is ${(jsonBlob.size / (1024 * 1024)).toFixed(0)} MB; a ZIP backup holds a data file up to ${ZIP_ENTRY_LIMIT / (1024 * 1024)} MB. Export JSON instead if it is under 100 MB.`,
+        `This backup's data file is ${(jsonBlob.size / (1024 * 1024)).toFixed(0)} MB; a ZIP backup holds a data file up to ${ZIP_ENTRY_LIMIT / (1024 * 1024)} MB. Export CSV or clear old logs before backing up.`,
       )
     }
     throw e

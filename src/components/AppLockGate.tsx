@@ -146,19 +146,6 @@ function LockVerifyPanel({
     }
   }
 
-  const removeLockOnly = async () => {
-    setBusy(true)
-    setError(null)
-    try {
-      clearAppLockConfig()
-      await awaitLastLockWrite()
-      onVerified()
-    } catch {
-      setError('Could not remove the lock. Clear browser storage for this site to reset.')
-      setBusy(false)
-    }
-  }
-
   const cooldownSecs = Math.ceil(getPinCooldownMs() / 1000)
   const coolingDown = cooldownSecs > 0
 
@@ -239,36 +226,14 @@ function LockVerifyPanel({
               className="press hover-dim mt-2 min-h-12 t-small text-muted underline"
               data-testid="lock-recovery-open"
             >
-              Locked out? Remove lock or erase data
+              Locked out? Erase device data
             </button>
           )}
         </div>
       ) : (
         <div className="mt-4 rounded-xl border border-line-strong bg-canvas p-3 text-left">
-          <p className="t-small font-semibold text-ink">Forgot your passcode?</p>
-          <p className="mt-1 t-small text-muted">
-            Remove the lock and keep your workouts and photos. The app opens without a lock on this device until you turn one on again.
-          </p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Button disabled={busy} onClick={() => void removeLockOnly()} data-testid="lock-recovery-keep">
-              Remove lock
-            </Button>
-            <Button
-              variant="quiet"
-              disabled={busy}
-              onClick={() => {
-                setRecovering(false)
-                setConfirmText('')
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
-
-          <hr className="my-4 border-line" />
-
           <label htmlFor={`${id}-wipe`} className="t-small font-semibold text-ink">
-            Or type DELETE to erase every workout, photo, and lock on this device. This cannot be undone.
+            Type DELETE to erase every workout, photo, and lock on this device. This cannot be undone.
           </label>
           <input
             id={`${id}-wipe`}
@@ -280,9 +245,19 @@ function LockVerifyPanel({
             data-testid="lock-recovery-input"
             className="mt-2 h-12 w-full rounded-xl border-[1.5px] border-line-strong bg-surface px-3 t-body text-ink"
           />
-          <div className="mt-3">
+          <div className="mt-3 grid grid-cols-2 gap-2">
             <Button disabled={busy || confirmText !== 'DELETE'} onClick={() => void wipeLocked()} data-testid="lock-recovery-confirm">
               Erase data
+            </Button>
+            <Button
+              variant="quiet"
+              disabled={busy}
+              onClick={() => {
+                setRecovering(false)
+                setConfirmText('')
+              }}
+            >
+              Cancel
             </Button>
           </div>
         </div>

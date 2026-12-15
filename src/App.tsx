@@ -174,7 +174,7 @@ export default function App() {
       // or cleared localStorage value cannot flash the log (or keep the lock off) on the next launch.
       import('./lib/appLock')
         .then((m) => m.resolveAppLockAtBoot())
-        .catch(() => false),
+        .catch(isAppLockOn),
     ]).then(([s, rs, active, locked]) => {
       if (cancelled) return
       setSettings(s)
