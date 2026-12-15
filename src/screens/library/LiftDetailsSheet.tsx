@@ -19,6 +19,7 @@ import { PROGRESSION_RULE_OPTIONS, PROGRESSION_RULES, ruleForLift, withLiftRule 
 import { DemoFrame } from './DemoFrame'
 import { equipmentName, formatGuidance, muscleName } from './filter'
 import { LiftNoteBlock } from './LiftNoteBlock'
+import { cleanBodyFigure } from '../../lib/bodyFigure'
 
 const LiftDemo = lazy(() => import('./LiftDemo'))
 
@@ -182,7 +183,7 @@ export function LiftDetailsSheet({
   onChangeCoachStyle,
   onDeleted,
 }: LiftDetailsSheetProps) {
-  const [frontFigure, backFigure] = figure ? FIGURE_PAIR[figure] : []
+  const [frontFigure, backFigure] = figure ? FIGURE_PAIR[cleanBodyFigure(figure)] : []
   const cuesId = useId()
   const storedCoach = useLive(
     () =>

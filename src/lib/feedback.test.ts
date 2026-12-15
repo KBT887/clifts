@@ -23,6 +23,18 @@ describe('sendFeedback', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal)
   })
 
+  it.each(['ios', 'android'])(
+    'POSTs to the absolute production relay in native %s builds (no origin to resolve a relative URL against)',
+    async (platform) => {
+      // Capacitor serves the bundle from capacitor://localhost (iOS) or http://localhost (Android).
+      vi.stubGlobal('Capacitor', { isNativePlatform: () => true, getPlatform: () => platform })
+      const fetch = stubFetch(async () => new Response(null, { status: 204 }))
+      const r = await sendFeedback(input)
+      expect(r.ok).toBe(true)
+      expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe('https://clifts.ghostaistudio.dev/api/feedback')
+    },
+  )
+
   it('turns 429 into a wait in minutes from Retry-After', async () => {
     stubFetch(async () => new Response(null, { status: 429, headers: { 'Retry-After': '61' } }))
     expect((await sendFeedback(input)).text).toBe('You have sent a few messages already. Try again in about 2 minutes.')
@@ -30,7 +42,8 @@ describe('sendFeedback', () => {
 
   it.each([
     [400, 'This message was not accepted.'],
-    [403, 'This message was not accepted.'],
+    [403, 'Feedback could not be sent.'],
+    [404, 'Feedback could not be sent.'],
     [502, 'Feedback is not reaching the developer right now.'],
     [503, 'Feedback is not reaching the developer right now.'],
   ])('maps %i to a plain sentence', async (status, start) => {

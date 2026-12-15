@@ -66,6 +66,7 @@ import { ReplaceSheet } from './live/ReplaceSheet'
 import { RestTimerDock } from './live/RestTimerDock'
 import { SessionClock } from './live/SessionClock'
 import { SetTimeline } from './live/SetTimeline'
+import { cleanBodyFigure } from '../lib/bodyFigure'
 
 const StarSheet = lazy(() => import('../components/PostWorkout').then((m) => ({ default: m.StarSheet })))
 const LiftLibrary = lazy(() => import('./LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
@@ -184,7 +185,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   const currentExercise = currentSlot ? liftById.get(currentSlot.exerciseId) : undefined
   const currentLiftId = currentExercise?.id
   const liftNote = useLive(() => (currentLiftId ? getLiftNote(currentLiftId) : Promise.resolve(undefined)), [currentLiftId])
-  const [frontFigure, backFigure] = figure ? FIGURE_PAIR[figure] : []
+  const [frontFigure, backFigure] = figure ? FIGURE_PAIR[cleanBodyFigure(figure)] : []
   const muscleLevels = useMemo(() => {
     const m: Partial<Record<MuscleId, number>> = {}
     for (const id of currentExercise?.secondaryMuscles ?? []) m[id] = 0.45

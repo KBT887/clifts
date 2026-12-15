@@ -28,6 +28,8 @@ export interface SwUpdateMonitorOptions {
   now?: () => number
   reload?: () => void
   checkIntervalMs?: number
+  /** How often to poll for a new build while the app stays open and visible. 0 disables the timer. */
+  periodicCheckMs?: number
   reloadFallbackMs?: number
   onUpdateReady: (ready: boolean) => void
 }
@@ -40,6 +42,8 @@ export interface SwUpdateController {
 }
 
 export const UPDATE_CHECK_INTERVAL_MS = 30_000
+/** A gym app can stay open for a whole session, so waiting for a visibility change is not enough. */
+export const PERIODIC_UPDATE_CHECK_MS = 15 * 60_000
 export const RELOAD_FALLBACK_MS = 2_500
 export const PULL_MIN_SPINNER_MS = 420
 export const PULL_UPDATE_CHECK_TIMEOUT_MS = 1_200
@@ -214,6 +218,7 @@ export function createSwUpdateMonitor(options: SwUpdateMonitorOptions): SwUpdate
   const now = options.now ?? (() => Date.now())
   const reload = options.reload ?? (() => window.location.reload())
   const checkIntervalMs = options.checkIntervalMs ?? UPDATE_CHECK_INTERVAL_MS
+  const periodicCheckMs = options.periodicCheckMs ?? PERIODIC_UPDATE_CHECK_MS
   const reloadFallbackMs = options.reloadFallbackMs ?? RELOAD_FALLBACK_MS
 
   if (!sw) {
@@ -227,6 +232,7 @@ export function createSwUpdateMonitor(options: SwUpdateMonitorOptions): SwUpdate
   let reloaded = false
   let lastCheckAt = now()
   let fallbackTimer: ReturnType<typeof setTimeout> | null = null
+  let periodicTimer: ReturnType<typeof setInterval> | null = null
   let trackedInstalling: SwWorkerLike | null = null
 
   const notifyReady = () => {
@@ -279,9 +285,9 @@ export function createSwUpdateMonitor(options: SwUpdateMonitorOptions): SwUpdate
     watchInstalling(registration.installing)
   }
 
-  const onVisibilityChange = () => {
-    if (disposed || !registration || !doc || doc.visibilityState !== 'visible') return
-    if (updateReady || !isOnline()) return
+  const checkForUpdate = () => {
+    if (disposed || !registration || updateReady || !isOnline()) return
+    if (doc && doc.visibilityState !== 'visible') return
     if (registration.waiting && sw.controller) {
       notifyReady()
       return
@@ -292,8 +298,20 @@ export function createSwUpdateMonitor(options: SwUpdateMonitorOptions): SwUpdate
     void Promise.resolve(registration.update()).catch(() => {})
   }
 
+  const onVisibilityChange = () => {
+    if (disposed || !doc || doc.visibilityState !== 'visible') return
+    checkForUpdate()
+  }
+
   sw.addEventListener('controllerchange', onControllerChange)
   doc?.addEventListener('visibilitychange', onVisibilityChange)
+  // Keep checking while the app stays open (the banner itself is still suppressed during a live session,
+  // and appears as soon as the session ends).
+  if (periodicCheckMs > 0) {
+    periodicTimer = setInterval(() => {
+      if (!disposed) checkForUpdate()
+    }, periodicCheckMs)
+  }
 
   const attach = (reg: SwRegistrationLike | undefined) => {
     if (disposed || !reg) return
@@ -334,6 +352,10 @@ export function createSwUpdateMonitor(options: SwUpdateMonitorOptions): SwUpdate
       if (fallbackTimer !== null) {
         clearTimeout(fallbackTimer)
         fallbackTimer = null
+      }
+      if (periodicTimer !== null) {
+        clearInterval(periodicTimer)
+        periodicTimer = null
       }
       detachInstalling()
       registration?.removeEventListener('updatefound', onUpdateFound)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildZip, crc32, isZipHeader, openZip } from './zip'
+import { buildZip, crc32, isZipHeader, MAX_PHOTOS, openZip } from './zip'
 
 const enc = new TextEncoder()
 
@@ -56,6 +56,25 @@ describe('zip archive', () => {
     const zip = await buildZip([{ name: 'backup.json', data: payload, compress: true }])
     await expect(openZip(zip, { maxEntryBytes: 1024 })).rejects.toThrow(/too large/)
     await expect(openZip(zip, { maxTotalBytes: 1024 })).rejects.toThrow(/safety size limit/)
+  })
+
+  it('reads a 1,000+ photo backup (2,002 entries, past the old 2,000 cap)', async () => {
+    expect(MAX_PHOTOS).toBeGreaterThanOrEqual(1000)
+    const entries: { name: string; data: Uint8Array; compress: boolean }[] = [
+      { name: 'backup.json', data: enc.encode('{"app":"clifts"}'), compress: true },
+      { name: 'manifest.json', data: enc.encode('{}'), compress: false },
+    ]
+    for (let i = 0; i < 1000; i++) {
+      const stem = String(i).padStart(4, '0')
+      entries.push({ name: `photos/${stem}.jpg`, data: enc.encode(`jpeg-${i}`), compress: false })
+      entries.push({ name: `photos/thumbs/${stem}.jpg`, data: enc.encode(`thumb-${i}`), compress: false })
+    }
+    const zip = await buildZip(entries)
+    const archive = await openZip(zip)
+    expect(archive.names).toHaveLength(2002)
+    expect(await archive.getText('backup.json')).toBe('{"app":"clifts"}')
+    expect(await archive.getText('photos/0999.jpg')).toBe('jpeg-999')
+    expect(await archive.getText('photos/thumbs/0999.jpg')).toBe('thumb-999')
   })
 
   it('rejects non-ZIP input cleanly', async () => {

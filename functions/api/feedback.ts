@@ -1,6 +1,10 @@
 // Cloudflare Pages Function: POST /api/feedback. Anonymous feedback relayed to a private Discord-compatible webhook.
 // Framework-free: only the bits of the Workers runtime it uses are typed here. Never log the body, IP or hash.
 
+// Cloudflare Pages Functions responses bypass `public/_headers`, so every reply carries the site's security
+// headers itself (see _shared/headers.ts).
+import { SECURITY_HEADERS } from '../_shared/headers'
+
 interface KV {
   get(key: string): Promise<string | null>
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>
@@ -31,7 +35,7 @@ const DEFAULT_RETRY_SECONDS = 60
 const GLOBAL_MAX_PER_WINDOW = 20
 const MAX_ISOLATE_KV_WRITES_PER_DAY = 250
 
-const NO_STORE = { 'Cache-Control': 'no-store' } as const
+const NO_STORE = { 'Cache-Control': 'no-store', ...SECURITY_HEADERS } as const
 
 const empty = (status: number, headers?: Record<string, string>) =>
   new Response(null, { status, headers: { ...NO_STORE, ...headers } })
@@ -158,14 +162,52 @@ function requestMatchesOrigin(requestUrl: string, configuredOrigin: string): boo
   }
 }
 
+// Capacitor native apps serve the bundle from capacitor://localhost (iOS) or http(s)://localhost (Android)
+// and post to production, so those origins are accepted alongside SITE_ORIGIN in every environment.
+const NATIVE_ORIGINS: readonly string[] = ['capacitor://localhost', 'http://localhost', 'https://localhost']
+const isNativeOrigin = (origin: string | null): boolean => origin !== null && NATIVE_ORIGINS.includes(origin)
+
+function allowedOrigin(requestOrigin: string | null, siteOrigin: string | undefined): string | null {
+  if (!requestOrigin) return null
+  return requestOrigin === siteOrigin || isNativeOrigin(requestOrigin) ? requestOrigin : null
+}
+
+function corsHeaders(requestOrigin: string | null, siteOrigin: string | undefined): Record<string, string> {
+  const origin = allowedOrigin(requestOrigin, siteOrigin)
+  return { Vary: 'Origin', ...(origin ? { 'Access-Control-Allow-Origin': origin } : {}) }
+}
+
+function withHeaders(res: Response, extra: Record<string, string>): Response {
+  const headers = new Headers(res.headers)
+  for (const [key, value] of Object.entries(extra)) headers.set(key, value)
+  return new Response(res.body, { status: res.status, headers })
+}
+
 export async function onRequestPost({ request, env }: Context): Promise<Response> {
+  const res = await handlePost(request, env)
+  return withHeaders(res, corsHeaders(request.headers.get('Origin'), env.SITE_ORIGIN))
+}
+
+/** CORS preflight for the native apps (a JSON POST from capacitor://localhost always preflights). */
+export function onRequestOptions({ request, env }: Context): Response {
+  return empty(204, {
+    ...corsHeaders(request.headers.get('Origin'), env.SITE_ORIGIN),
+    'Access-Control-Allow-Methods': 'POST',
+    'Access-Control-Allow-Headers': 'content-type',
+    'Access-Control-Max-Age': '86400',
+  })
+}
+
+async function handlePost(request: Request, env: Env): Promise<Response> {
   const { FEEDBACK_WEBHOOK_URL: webhook, IP_SALT: salt, SITE_ORIGIN: origin, FEEDBACK_KV: kv } = env
   if (!webhook || !salt || !origin || !kv) return empty(503)
-  if (request.headers.get('Origin') !== origin) return empty(403)
+  const requestOrigin = request.headers.get('Origin')
+  if (allowedOrigin(requestOrigin, origin) === null) return empty(403)
   if (!requestMatchesOrigin(request.url, origin)) return empty(403)
-  // Modern browsers send Sec-Fetch-Site; when present it must be same-origin (the app posts to a relative URL).
+  // Modern web browsers send Sec-Fetch-Site; when present it must be same-origin (the web app posts to a
+  // relative URL). A native WebView posts cross-origin, so its allowlisted Origin is the boundary there.
   const secFetchSite = request.headers.get('Sec-Fetch-Site')
-  if (secFetchSite !== null && secFetchSite !== 'same-origin') return empty(403)
+  if (!isNativeOrigin(requestOrigin) && secFetchSite !== null && secFetchSite !== 'same-origin') return empty(403)
   // Cloudflare always sets CF-Connecting-IP. Without it the request did not come through the edge: refuse before KV.
   const ip = request.headers.get('CF-Connecting-IP')?.trim()
   if (!ip) return empty(403)
@@ -301,6 +343,9 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
   }
 }
 
-/** Every other method. */
-export const onRequest = ({ request, env }: Context): Promise<Response> | Response =>
-  request.method === 'POST' ? onRequestPost({ request, env }) : empty(405, { Allow: 'POST' })
+/** Every method: preflight OPTIONS, POST feedback, otherwise 405. */
+export const onRequest = ({ request, env }: Context): Promise<Response> | Response => {
+  if (request.method === 'OPTIONS') return onRequestOptions({ request, env })
+  if (request.method === 'POST') return onRequestPost({ request, env })
+  return withHeaders(empty(405, { Allow: 'POST' }), corsHeaders(request.headers.get('Origin'), env.SITE_ORIGIN))
+}

@@ -82,10 +82,10 @@ test('Full ZIP backup exports compressed progress photos, survives a full wipe, 
     page.waitForEvent('filechooser'),
     gate.getByRole('button', { name: 'Accept and continue' }).click(),
   ])
-  await Promise.all([
-    page.waitForEvent('load'),
-    chooser.setFiles({ name: dl.suggestedFilename(), mimeType: 'application/zip', buffer: zipBytes }),
-  ])
+  await chooser.setFiles({ name: dl.suggestedFilename(), mimeType: 'application/zip', buffer: zipBytes })
+  // Restoring replaces everything, so the confirmation appears before any data is touched.
+  await page.getByTestId('import-confirm').getByRole('button', { name: 'Replace everything' }).click()
+  await page.waitForEvent('load')
 
   // Verify theme AND progress photo both came back intact!
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')

@@ -326,6 +326,28 @@ describe('appLock durability: Dexie mirror, eviction recovery, persisted PIN att
     expect(isScopeLocked('app')).toBe(false)
   })
 
+  it('treats an explicit "off" in localStorage as tampering when Dexie still holds the lock', async () => {
+    const cfg = await setPinLock('2580', 'app')
+    await flushLockPersistence()
+    // One devtools line used to disable the lock for good. The sealed Dexie copy now wins.
+    localStorage.setItem(APP_LOCK_KEY, JSON.stringify({ ...cfg, scope: 'off' }))
+    resetLockMemoryState()
+    expect(readAppLockConfig().scope).toBe('off')
+
+    const res = await hydrateAppLockConfig()
+    expect(res.recovered).toBe(true)
+    expect(res.config.scope).toBe('app')
+    expect(isScopeLocked('app')).toBe(true)
+    expect(JSON.parse(localStorage.getItem(APP_LOCK_KEY)!).scope).toBe('app')
+    expect((await verifyPin('2580', readAppLockConfig(), 5_000)).ok).toBe(true)
+
+    // A genuine disable writes both stores, so it must still stick across a hydrate.
+    clearAppLockConfig()
+    await flushLockPersistence()
+    resetLockMemoryState()
+    expect((await hydrateAppLockConfig()).config.scope).toBe('off')
+  })
+
   it('leaves corrupted JSON as off when Dexie holds no lock, and turning off erases every copy', async () => {
     localStorage.setItem(APP_LOCK_KEY, '"not an object"')
     const none = await hydrateAppLockConfig()

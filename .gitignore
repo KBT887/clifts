@@ -37,3 +37,21 @@ public/demos/
 .env
 .env.*
 !.env.example
+# Wrangler's local secret file for `wrangler pages dev` (FEEDBACK_WEBHOOK_URL, IP_SALT)
+.dev.vars
+.dev.vars.*
+
+# Signing material and store credentials. One `git add -A` must never publish these.
+*.keystore
+*.jks
+*.p12
+*.p8
+*.pem
+*.key
+*.cer
+*.mobileprovision
+*.provisionprofile
+google-services.json
+GoogleService-Info.plist
+*.ipa
+*.aab

@@ -18,6 +18,7 @@ import { BodyMap } from '../../components/BodyMap'
 import { Button } from '../../components/Button'
 import { CoachAvatar } from '../../components/CoachAvatar'
 import { CoachVoiceCard } from '../../components/CoachVoiceCard'
+import { cleanBodyFigure } from '../../lib/bodyFigure'
 
 export interface RestDayBriefingProps {
   coachChoice: CoachChoice
@@ -62,7 +63,7 @@ export function RestDayBriefing({
   onOpenPlan,
 }: RestDayBriefingProps) {
   const restAsset = coachAssetFor(coachChoice, 'rest', now)
-  const [frontFigure, backFigure] = FIGURE_PAIR[figure ?? 'mixed']
+  const [frontFigure, backFigure] = FIGURE_PAIR[cleanBodyFigure(figure)]
   const weekIso = useMemo(() => weekStart(now).toISOString(), [now])
 
   // Read optional logged bodyweight inside this lazy chunk (zero entry JS impact) for Morton (2018) protein benchmarks.

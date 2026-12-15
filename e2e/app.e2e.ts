@@ -111,6 +111,8 @@ test('Import backup also opens the clickwrap first', async ({ page }) => {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), gate.getByRole('button', { name: 'Accept and continue' }).click()])
   // A bad file comes back as a readable message, not a crash.
   await chooser.setFiles({ name: 'not-a-backup.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') })
+  // Restoring replaces everything, so it now asks for one explicit confirmation first.
+  await page.getByTestId('import-confirm').getByRole('button', { name: 'Replace everything' }).click()
   await expect(page.getByRole('status').filter({ hasText: /\w/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Upper A' })).toBeVisible()
 })

@@ -170,9 +170,15 @@ export default function App() {
       safeRead(() => getSettings(), DEFAULT_SETTINGS),
       safeRead(() => listRoutines(), [] as Routine[]),
       safeRead<ActiveSession | undefined>(() => getActiveSession(), undefined),
-    ]).then(([s, rs, active]) => {
+      // Fail closed: the lock is reconciled with its IndexedDB copy before anything is painted, so a tampered
+      // or cleared localStorage value cannot flash the log (or keep the lock off) on the next launch.
+      import('./lib/appLock')
+        .then((m) => m.resolveAppLockAtBoot())
+        .catch(() => false),
+    ]).then(([s, rs, active, locked]) => {
       if (cancelled) return
       setSettings(s)
+      setAppLocked(locked)
       setLoaded(true)
       const hasDeepLink = Boolean(panelFromHash() || legalFromHash())
       // First open only: no plan, builder never left, not a returning user. Opens on the welcome intro.
@@ -313,7 +319,8 @@ export default function App() {
     setLegal(null)
   }
 
-  // Hold the canvas blank until stored settings load so Today never flashes ahead of the first-open intro.
+  // Hold the canvas blank until stored settings and the lock state load, so Today never flashes ahead of the
+  // first-open intro and a cleared lock value never flashes unlocked data.
   if (!loaded) return BLANK
 
   if (appLocked) {
