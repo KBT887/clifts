@@ -395,9 +395,9 @@ describe('backup', () => {
     expect(exported.tables.settings).toEqual(many)
   })
 
-  it('rejects files over 50 MB', async () => {
-    const big = { size: 51 * 1024 * 1024, text: async () => '' } as unknown as Blob
-    await expect(importBackupJson(big)).rejects.toThrow(/50 MB/)
+  it('rejects JSON files over 100 MB', async () => {
+    const big = { size: 101 * 1024 * 1024, text: async () => '' } as unknown as Blob
+    await expect(importBackupJson(big)).rejects.toThrow(/100 MB/)
   })
 })
 
@@ -407,17 +407,20 @@ describe('csv', () => {
       { id: 'e1', name: 'Curl, "EZ"\nbar', ...stub },
       { id: 'e2', name: '=SUM(A1)', ...stub },
       { id: 'e3', name: '-2+3', ...stub },
+      { id: 'e4', name: ' =SUM(A1)', ...stub },
     ])
     await db.loggedSets.bulkAdd([
       set('1', { exerciseId: 'e1' }),
       set('2', { exerciseId: 'e2', setOrder: 2, completedAt: '2026-01-02T10:05:00.000Z' }),
       set('3', { exerciseId: 'e3', setOrder: 3, completedAt: '2026-01-02T10:06:00.000Z', displayWeight: -5 }),
+      set('4', { exerciseId: 'e4', setOrder: 4, completedAt: '2026-01-02T10:07:00.000Z' }),
     ])
     const lines = (await text(await exportCsv())).split('\r\n')
     expect(lines[0]).toBe('date,exercise,set,type,weight,unit,reps')
     expect(lines[1]).toBe('2026-01-02,"Curl, ""EZ""\nbar",1,working,135,lb,5')
     expect(lines[2]).toBe("2026-01-02,'=SUM(A1),2,working,135,lb,5")
     expect(lines[3]).toBe("2026-01-02,'-2+3,3,working,-5,lb,5") // number column left alone
+    expect(lines[4]).toBe("2026-01-02,' =SUM(A1),4,working,135,lb,5") // leading space still guarded
   })
 })
 

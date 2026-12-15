@@ -24,6 +24,7 @@ import {
   markScopeUnlocked,
   readAppLockConfig,
   recordAppHidden,
+  resolveAppLockAtBoot,
   resetLockMemoryState,
   setAppLockAdapter,
   setPinLock,
@@ -346,6 +347,45 @@ describe('appLock durability: Dexie mirror, eviction recovery, persisted PIN att
     await flushLockPersistence()
     resetLockMemoryState()
     expect((await hydrateAppLockConfig()).config.scope).toBe('off')
+  })
+
+  it('fails closed at boot when hydration errors unless localStorage proves there is no app lock', async () => {
+    resetLockMemoryState()
+    const get = vi.spyOn(db.settings, 'get').mockImplementation(() => {
+      throw new Error('db unavailable')
+    })
+
+    // Clean "off" is the only state that opens when hydration cannot run.
+    localStorage.setItem(APP_LOCK_KEY, JSON.stringify({ version: 1, scope: 'off', graceMs: 0, credentialId: null, pinHash: null, pinSalt: null, pinIterations: 150000, updatedAt: '' }))
+    expect(await resolveAppLockAtBoot()).toBe(false)
+
+    // Stored app lock stays locked.
+    localStorage.setItem(APP_LOCK_KEY, JSON.stringify({ version: 1, scope: 'app', graceMs: 0, credentialId: null, pinHash: 'h', pinSalt: 's', pinIterations: 150000, updatedAt: '' }))
+    expect(await resolveAppLockAtBoot()).toBe(true)
+
+    // Body-only lock does not lock the whole app.
+    localStorage.setItem(APP_LOCK_KEY, JSON.stringify({ version: 1, scope: 'body', graceMs: 0, credentialId: null, pinHash: 'h', pinSalt: 's', pinIterations: 150000, updatedAt: '' }))
+    expect(await resolveAppLockAtBoot()).toBe(false)
+
+    // Corrupted storage fails closed.
+    localStorage.setItem(APP_LOCK_KEY, '{broken json')
+    expect(await resolveAppLockAtBoot()).toBe(true)
+
+    // Blocked localStorage fails closed.
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('blocked')
+      },
+      setItem: () => {
+        throw new Error('blocked')
+      },
+      removeItem: () => {
+        throw new Error('blocked')
+      },
+      clear: () => {},
+    })
+    expect(await resolveAppLockAtBoot()).toBe(true)
+    get.mockRestore()
   })
 
   it('leaves corrupted JSON as off when Dexie holds no lock, and turning off erases every copy', async () => {
