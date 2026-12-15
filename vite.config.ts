@@ -136,6 +136,8 @@ export default defineConfig({
           'grain.png',
           ...(coachArt.length > 0 ? ['coach/*-{ready,rest}.webp'] : []),
         ],
+        // The static 404 page is served by Cloudflare Pages for missing paths only; never precache it.
+        globIgnores: ['404.html'],
         manifestTransforms: [recordPrecache],
         runtimeCaching: [
           {
@@ -168,7 +170,7 @@ export default defineConfig({
           },
         ],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/404\.html$/],
         cleanupOutdatedCaches: true,
       },
     }),

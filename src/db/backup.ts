@@ -44,6 +44,178 @@ const DAMAGED = 'This backup is damaged:'
 const TOO_LARGE_50 = 'This backup file is too large (the limit is 50 MB).'
 const enc = new TextEncoder()
 
+/** Device-only settings: the app lock never leaves this device in a backup, and a restore never replaces it. */
+const DEVICE_ONLY_KEYS: ReadonlySet<unknown> = new Set(['appLockConfig', 'appLockAttempts'])
+const isDeviceOnly = (row: unknown) => isObj(row) && DEVICE_ONLY_KEYS.has(row.key)
+
+// ---- Per-table row validation (kept in this lazy module so it never reaches the entry chunk) ----
+type Row = Record<string, unknown>
+type Check = (r: Row) => string | null
+
+const hasBadKey = (o: object) => Object.hasOwn(o, '__proto__') || Object.hasOwn(o, 'constructor') || Object.hasOwn(o, 'prototype')
+/** Deep scan for free-form values (settings), bounded so a hostile nesting cannot blow the stack. */
+function deepBadKey(v: unknown, depth = 0): boolean {
+  if (typeof v !== 'object' || v === null) return false
+  if (depth > 32) return true
+  if (Array.isArray(v)) return v.some((x) => deepBadKey(x, depth + 1))
+  if (hasBadKey(v)) return true
+  for (const k of Object.keys(v)) if (deepBadKey((v as Row)[k], depth + 1)) return true
+  return false
+}
+const isStr = (v: unknown): v is string => typeof v === 'string'
+const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v !== ''
+const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const finMin = (v: unknown, min: number): v is number => fin(v) && v >= min
+const intMin = (v: unknown, min: number): v is number => Number.isInteger(v) && (v as number) >= min
+const isBool = (v: unknown): v is boolean => typeof v === 'boolean'
+const optStr = (v: unknown) => v === undefined || typeof v === 'string'
+const strOrNull = (v: unknown) => v === null || typeof v === 'string'
+const isDateStr = (v: unknown) => typeof v === 'string' && v !== '' && Number.isFinite(Date.parse(v))
+const strArr = (v: unknown) => Array.isArray(v) && v.every(isStr)
+const posArr = (v: unknown) => Array.isArray(v) && v.every((x) => fin(x) && x > 0)
+const cleanObj = (v: unknown): v is Row => isObj(v) && !hasBadKey(v)
+
+const UNITS: ReadonlySet<unknown> = new Set(['lb', 'kg'])
+const SET_TYPES: ReadonlySet<unknown> = new Set(['warmup', 'working', 'drop', 'failure'])
+const EQUIPMENT_KINDS: ReadonlySet<unknown> = new Set(['barbell', 'dumbbell', 'cable', 'machine', 'bodyweight'])
+const LOAD_MODES: ReadonlySet<unknown> = new Set(['external', 'bodyweight_plus_extra', 'assisted'])
+const CATEGORIES: ReadonlySet<unknown> = new Set(['lower_compound', 'upper_compound', 'isolation'])
+const TRACKING: ReadonlySet<unknown> = new Set(['reps', 'seconds'])
+const SOURCES: ReadonlySet<unknown> = new Set(['live', 'strong_csv', 'hevy_csv'])
+/** Rep-range ceiling. Timed (seconds) lifts allow up to 600 s in the lift editor, so the shared ceiling is 600. */
+const MAX_RANGE = 600
+const MAX_REPS = 10_000
+const MAX_BAR = 5000
+
+const badRange = (min: unknown, max: unknown, int: boolean) =>
+  !(int ? Number.isInteger(min) && Number.isInteger(max) : fin(min) && fin(max)) || (min as number) < 1 || (min as number) > (max as number) || (max as number) > MAX_RANGE
+
+function badSlot(s: unknown): string | null {
+  if (!cleanObj(s)) return 'slot'
+  if (!isStr(s.exerciseId)) return 'slot exerciseId'
+  if (!finMin(s.order, 0)) return 'slot order'
+  if (!fin(s.targetSets) || s.targetSets <= 0) return 'slot targetSets'
+  if (badRange(s.repMin, s.repMax, false)) return 'slot rep range'
+  if (!finMin(s.restSeconds, 0)) return 'slot restSeconds'
+  if (s.incrementOverrideKg !== undefined && !(fin(s.incrementOverrideKg) && s.incrementOverrideKg > 0)) return 'slot incrementOverrideKg'
+  if (!optStr(s.supersetGroup)) return 'slot supersetGroup'
+  return null
+}
+
+function badDraft(d: unknown): string | null {
+  if (!cleanObj(d)) return 'draft set'
+  if (!SET_TYPES.has(d.setType)) return 'draft set setType'
+  if (!UNITS.has(d.unit)) return 'draft set unit'
+  if (d.weight != null && !finMin(d.weight, 0)) return 'draft set weight'
+  if (d.reps !== undefined && !(finMin(d.reps, 0) && d.reps <= MAX_REPS)) return 'draft set reps'
+  return null
+}
+
+function badSwap(s: unknown): string | null {
+  if (!cleanObj(s)) return 'swapped slot'
+  if (s.slotIndex !== undefined && !finMin(s.slotIndex, 0)) return 'swapped slot index'
+  if (!optStr(s.fromExerciseId) || !optStr(s.toExerciseId)) return 'swapped slot lift'
+  return null
+}
+
+const firstBad = (list: unknown, check: (v: unknown) => string | null, name: string): string | null => {
+  if (!Array.isArray(list)) return name
+  for (const v of list) {
+    const bad = check(v)
+    if (bad) return bad
+  }
+  return null
+}
+
+const CHECKS: Record<Exclude<TableName, 'bodyLog' | 'liftNotes'>, Check> = {
+  settings: (r) => (deepBadKey(r.value) ? 'value' : null),
+  gymProfiles: (r) => {
+    if (!nonEmpty(r.name)) return 'name'
+    if (!strArr(r.equipmentIds)) return 'equipmentIds'
+    for (const k of ['barWeightLb', 'barWeightKg'] as const) {
+      const v = r[k]
+      if (!fin(v) || v <= 0 || v >= MAX_BAR) return k
+    }
+    for (const k of ['platesLb', 'platesKg', 'dumbbellWeightsLb', 'dumbbellWeightsKg'] as const) if (!posArr(r[k])) return k
+    if (!isBool(r.autoWarmupSets)) return 'autoWarmupSets'
+    return null
+  },
+  exercises: (r) => {
+    if (!nonEmpty(r.name)) return 'name'
+    if (!strArr(r.aliases)) return 'aliases'
+    if (!EQUIPMENT_KINDS.has(r.equipment)) return 'equipment'
+    if (!strArr(r.requiredEquipment)) return 'requiredEquipment'
+    if (!LOAD_MODES.has(r.loadMode)) return 'loadMode'
+    if (!CATEGORIES.has(r.progressionCategory)) return 'progressionCategory'
+    if (!strArr(r.primaryMuscles)) return 'primaryMuscles'
+    if (!strArr(r.secondaryMuscles)) return 'secondaryMuscles'
+    const range = r.defaultRepRange
+    if (!cleanObj(range) || badRange(range.min, range.max, true)) return 'defaultRepRange'
+    if (!finMin(r.defaultRestSeconds, 0)) return 'defaultRestSeconds'
+    if (r.trackingMode !== undefined && !TRACKING.has(r.trackingMode)) return 'trackingMode'
+    const cues = r.cues
+    if (cues !== null && !(cleanObj(cues) && isStr(cues.setup) && isStr(cues.execution) && isStr(cues.mistake))) return 'cues'
+    if (!isBool(r.isCustom)) return 'isCustom'
+    return null
+  },
+  routines: (r) => {
+    if (!isStr(r.name)) return 'name'
+    if (!isBool(r.isTemplate)) return 'isTemplate'
+    if (!Array.isArray(r.scheduleDays) || !r.scheduleDays.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) return 'scheduleDays'
+    return firstBad(r.slots, badSlot, 'slots')
+  },
+  activeSession: (r) => {
+    if (r.routineId !== undefined && !strOrNull(r.routineId)) return 'routineId'
+    if (!isStr(r.routineSnapshotName)) return 'routineSnapshotName'
+    if (!isDateStr(r.startedAt)) return 'startedAt'
+    if (!isBool(r.isOffDayFrozen)) return 'isOffDayFrozen'
+    if (r.restTimerEndAt !== undefined && !strOrNull(r.restTimerEndAt)) return 'restTimerEndAt'
+    if (r.slots !== undefined && firstBad(r.slots, (s) => (cleanObj(s) ? null : 'slots'), 'slots')) return 'slots'
+    return firstBad(r.draftSets, badDraft, 'draftSets') ?? firstBad(r.swappedSlots, badSwap, 'swappedSlots')
+  },
+  sessions: (r) => {
+    if (!isDateStr(r.startedAt)) return 'startedAt'
+    if (r.completedAt !== null && !isDateStr(r.completedAt)) return 'completedAt'
+    if (!strOrNull(r.routineId)) return 'routineId'
+    if (!isStr(r.routineSnapshotName)) return 'routineSnapshotName'
+    if (!isBool(r.isOffDayFrozen)) return 'isOffDayFrozen'
+    if (r.isEasyWeek !== undefined && !isBool(r.isEasyWeek)) return 'isEasyWeek'
+    if (!isStr(r.notes)) return 'notes'
+    if (!SOURCES.has(r.source)) return 'source'
+    return null
+  },
+  loggedSets: (r) => {
+    if (!nonEmpty(r.sessionId)) return 'sessionId'
+    if (!nonEmpty(r.exerciseId)) return 'exerciseId'
+    if (!nonEmpty(r.repRangeKey)) return 'repRangeKey'
+    if (!intMin(r.setOrder, 1)) return 'setOrder'
+    if (!SET_TYPES.has(r.setType)) return 'setType'
+    if (!finMin(r.weightKg, 0)) return 'weightKg'
+    if (!finMin(r.displayWeight, 0)) return 'displayWeight'
+    if (!UNITS.has(r.loggedUnit)) return 'loggedUnit'
+    if (!finMin(r.reps, 0) || r.reps > MAX_REPS) return 'reps'
+    const left = r.repsLeft
+    if (left != null && !(Number.isInteger(left) && (left as number) >= 0 && (left as number) <= 3)) return 'repsLeft'
+    if (!isBool(r.isOffDayFrozen)) return 'isOffDayFrozen'
+    if (!isDateStr(r.completedAt)) return 'completedAt'
+    if (!optStr(r.supersetGroup)) return 'supersetGroup'
+    return null
+  },
+  progressionState: (r) => {
+    if (!nonEmpty(r.exerciseId)) return 'exerciseId'
+    if (!nonEmpty(r.repRangeKey)) return 'repRangeKey'
+    if (!finMin(r.currentTargetWeightKg, 0)) return 'currentTargetWeightKg'
+    if (!finMin(r.currentTargetDisplayWeight, 0)) return 'currentTargetDisplayWeight'
+    if (!UNITS.has(r.currentUnit)) return 'currentUnit'
+    if (!intMin(r.consecutiveMissCount, 0)) return 'consecutiveMissCount'
+    if (!isBool(r.pendingResetConfirm)) return 'pendingResetConfirm'
+    if (!intMin(r.tempRepMaxBonus, 0)) return 'tempRepMaxBonus'
+    if (!strOrNull(r.lastEvaluatedSessionId)) return 'lastEvaluatedSessionId'
+    if (!isStr(r.reasonSummary)) return 'reasonSummary'
+    return null
+  },
+}
+
 async function exportBackupJsonInternal(): Promise<{ blob: Blob; exportedAt: string }> {
   const exportedAt = new Date().toISOString()
   const parts: string[] = [`{"app":"clifts","schemaVersion":1,"exportedAt":${JSON.stringify(exportedAt)},"tables":{`]
@@ -58,8 +230,12 @@ async function exportBackupJsonInternal(): Promise<{ blob: Blob; exportedAt: str
       for (;;) {
         const rows = await (after === undefined ? table.orderBy(':id') : table.where(':id').above(after)).limit(EXPORT_PAGE_SIZE).toArray()
         if (rows.length === 0) break
-        parts.push((first ? '' : ',') + JSON.stringify(rows).slice(1, -1))
-        first = false
+        // Filter after paging: the cursor below still advances from the last row the page read.
+        const kept = name === 'settings' ? rows.filter((r) => !isDeviceOnly(r)) : rows
+        if (kept.length > 0) {
+          parts.push((first ? '' : ',') + JSON.stringify(kept).slice(1, -1))
+          first = false
+        }
         after = (rows[rows.length - 1] as Record<string, unknown>)[pk] as string
         if (rows.length < EXPORT_PAGE_SIZE) break
       }
@@ -93,13 +269,32 @@ async function parseBackupText(rawText: string): Promise<{ exportedAt: string | 
     const rows = tables[name]
     if (!Array.isArray(rows)) throw new Error(`${DAMAGED} the "${name}" table is missing.`)
     const pk = PRIMARY_KEYS[name]
+    const check: Check = name === 'bodyLog' ? (r) => badBodyField(r, 1) : name === 'liftNotes' ? badNoteField : CHECKS[name]
+    const seen = new Set<string>()
     for (const row of rows) {
       if (!isObj(row) || typeof row[pk] !== 'string' || !row[pk]) throw new Error(`${DAMAGED} a row in "${name}" has no valid ${pk}.`)
-      const bad = name === 'bodyLog' ? badBodyField(row, 1) : name === 'liftNotes' ? badNoteField(row) : null
+      if (hasBadKey(row)) throw new Error(`${DAMAGED} a row in "${name}" has a forbidden field name.`)
+      const id = row[pk] as string
+      if (seen.has(id)) throw new Error(`${DAMAGED} the "${name}" table lists the ${pk} "${id.slice(0, 64)}" twice.`)
+      seen.add(id)
+      const bad = check(row)
       if (bad) throw new Error(`${DAMAGED} a row in "${name}" has no valid ${bad}.`)
     }
   }
   return { exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : null, tables: tables as Record<TableName, unknown[]> }
+}
+
+/**
+ * Retires any pending "Undo" so a delete made before a restore or wipe cannot bring a row back afterwards.
+ * Dynamic import: boot.ts imports this module statically, and undoDelete pulls in the lift write engines.
+ * If the chunk cannot load, undoDelete was never loaded either, so no undo can be pending.
+ */
+async function invalidateUndo(): Promise<void> {
+  try {
+    ;(await import('./undoDelete')).invalidatePendingUndo()
+  } catch {
+    // Not loaded means nothing to retire.
+  }
 }
 
 async function writeRestoredData(tables: Record<TableName, unknown[]>, photos?: ProgressPhoto[]): Promise<void> {
@@ -107,14 +302,17 @@ async function writeRestoredData(tables: Record<TableName, unknown[]>, photos?: 
   const txTables = photos ? [...backupTables, db.progressPhotos, db.progressPhotoMeta] : backupTables
   try {
     await db.transaction('rw', txTables, async () => {
+      // The device lock and its attempt counter belong to this device: keep them, never take them from the file.
+      const deviceRows = (await db.settings.bulkGet([...DEVICE_ONLY_KEYS] as string[])).filter((r) => r !== undefined)
       for (const name of TABLE_NAMES) {
         const table = db.table(name)
-        const rows = tables[name]
+        const rows = name === 'settings' ? tables[name].filter((r) => !isDeviceOnly(r)) : tables[name]
         await table.clear()
         for (let i = 0; i < rows.length; i += IMPORT_BATCH_SIZE) {
           await table.bulkAdd(rows.slice(i, i + IMPORT_BATCH_SIZE))
         }
       }
+      if (deviceRows.length) await db.settings.bulkPut(deviceRows)
       if (photos) {
         await db.progressPhotos.clear()
         await db.progressPhotoMeta.clear()
@@ -128,6 +326,7 @@ async function writeRestoredData(tables: Record<TableName, unknown[]>, photos?: 
   } catch {
     throw new Error('The backup could not be restored. Your existing data was not changed.')
   }
+  await invalidateUndo()
   try {
     globalThis.localStorage?.removeItem(LIFT_CATALOG_STAMP_KEY)
   } catch {
@@ -282,6 +481,7 @@ export async function exportCsv(): Promise<Blob> {
 
 /** Delete IndexedDB (including device sync handles), localStorage, Cache Storage and unregister service workers. */
 export async function wipeAllData(): Promise<void> {
+  await invalidateUndo()
   const steps: (() => Promise<unknown> | unknown)[] = [
     async () => {
       db.close()

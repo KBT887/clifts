@@ -4,7 +4,16 @@ A Cloudflare Pages Function (`api/feedback.ts`). It takes the app's anonymous fe
 
 ## Configuration
 
-`wrangler.toml` at the repo root holds `SITE_ORIGIN` and the `FEEDBACK_KV` binding for production and preview (dashboard editing of these is off while that file exists). The two secrets are set per environment with `npx wrangler pages secret put <NAME> --project-name clifts` (add `--env preview` for previews). Names only here. Never commit a value.
+`wrangler.toml` at the repo root holds `SITE_ORIGIN` and the `FEEDBACK_KV` binding for production and preview (dashboard editing of these is off while that file exists).
+
+Production and preview use **separate KV namespaces** under the same `FEEDBACK_KV` binding name:
+
+| Environment | Section in `wrangler.toml` | KV namespace ID |
+| :--- | :--- | :--- |
+| Production (`main`) | `[[kv_namespaces]]` | `2f776c9686d6459d85246eda3ed74b0e` |
+| Preview / staging | `[[env.preview.kv_namespaces]]` | `0598e2a543d14d549608c5f1bc4271bc` |
+
+Staging traffic and load tests therefore never share counters or the daily free write quota with production. `scripts/native-contracts.test.mjs` fails if the two IDs ever match again. The two secrets are set per environment with `npx wrangler pages secret put <NAME> --project-name clifts` (add `--env preview` for previews). Names only here. Never commit a value.
 
 | Name | Kind | What it is |
 | :--- | :--- | :--- |
@@ -28,15 +37,16 @@ Request: `POST`, `Content-Type: application/json`, `Origin` equal to `SITE_ORIGI
 | :--- | :--- |
 | 204 | Forwarded (or identical confirmed delivery within 30 s deduplicated in isolate). Also returned, without forwarding, when the hidden `website` field is filled (honeypot). |
 | 400 | Not exact `application/json`, body over 4 KB, or a field out of range. |
-| 403 | `Origin` or request URL origin does not match `SITE_ORIGIN`. |
+| 403 | `Origin` or request URL origin does not match `SITE_ORIGIN`, `Sec-Fetch-Site` is present and not `same-origin`, or `CF-Connecting-IP` is missing or empty (checked before any KV call). |
 | 405 | Any method but POST (`Allow: POST`). |
-| 429 | 4th accepted message from the same IP within 10 minutes, per-key concurrent/1.1 s burst, or upstream Discord rate limit / cooldown. `Retry-After` in seconds (`Cache-Control: no-store`). |
+| 429 | 4th accepted message from the same IP within 10 minutes, per-key concurrent/1.1 s burst, isolate aggregate cap (20 per 10 minutes across all IPs, or 250 KV-reaching submissions per UTC day), or upstream Discord rate limit / cooldown. `Retry-After` in seconds (`Cache-Control: no-store`). |
 | 502 | The webhook refused (non-429), redirected, timed out (> 4 s), or could not be reached. |
 | 503 | A variable/binding above is missing, KV read/write failed (including free-tier 1,000 writes/day exhaustion), or isolate burst table is saturated (`Retry-After: 60`). |
 
 ## Scaling & staging isolation guardrails
 
 - **Isolate preview/staging KV before load testing:** Verify `wrangler.toml` preview/staging `FEEDBACK_KV` points to a separate namespace from production and uses a non-delivering staging sink before running k6 (`D:\Claude\clifts-scaling\load-tests\`).
+- **KV free write ceiling guard:** per-IP limits alone are not enough, because about 333 spoofed or rotating IPs at 3 writes each would spend the whole 1,000 writes/day free quota. Each isolate therefore also enforces an aggregate sliding window of 20 submissions per 10 minutes across all IPs and a ceiling of 250 KV-reaching submissions per UTC day. Both answer `429` with `Retry-After` **before** any `kv.get` or `kv.put`. A sender refused by its own per-IP limit gives its aggregate slot back, so one noisy IP cannot lock out everyone else. These counters are per isolate (Cloudflare may run several), so they cap damage rather than give an exact global count.
 - **KV free-tier trigger (800 writes/day):** Cloudflare KV Free allows 1,000 writes/day (1 write/s per key even on Paid). The isolate burst + 30 s confirmed-success dedup guards prevent accidental double-writes, and KV errors fail closed with `503` rather than hitting Discord. If daily writes cross 800/day or Discord 429s cross 1% in 5 minutes on two checks in a row, upgrade to Workers Paid + atomic D1/Durable Object limiter (and a Queue buffer if Discord bursts persist).
 
 The forwarded message sits inside a code block with `@` neutralised and `allowed_mentions: { parse: [] }`, so it cannot ping anyone or render a link. No IP, hash or header is forwarded or logged.

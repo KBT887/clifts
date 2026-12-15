@@ -2,6 +2,14 @@
 // PWA path uses local platform WebAuthn (Face ID / Touch ID / Windows Hello / Android Biometrics)
 // plus optional PBKDF2-SHA256 4–6 digit passcode fallback. Native shells (Capacitor) can plug in
 // via setAppLockAdapter() without changing any UI component.
+//
+// Durability: the lock config is written to localStorage (fast synchronous reads at launch) AND to Dexie
+// db.settings ('appLockConfig'), and native shells also mirror it into the Application Support vault.
+// If the browser evicts localStorage, hydrateAppLockConfig() restores the lock from Dexie so a cleared
+// key can never silently turn the lock off. PIN brute force state is persisted the same way so a reload
+// never resets the attempt counter or skips a cooldown.
+
+import { db } from '../db/schema'
 
 export type LockScope = 'off' | 'body' | 'app'
 export type LockGraceMs = 0 | 60_000 | 300_000
@@ -28,11 +36,48 @@ export interface AppLockAdapter {
   verify: (credentialId: string) => Promise<BiometricResult>
 }
 
+export interface LockAttemptState {
+  failedPinAttempts: number
+  pinCooldownUntil: number
+}
+
+export interface LockWriteResult {
+  localStorage: boolean
+  indexedDb: boolean
+  /** True when at least one durable store accepted the write. */
+  saved: boolean
+}
+
+export interface AppLockHydration {
+  config: AppLockConfig
+  /** True when this session restored the lock from Dexie after localStorage was evicted or emptied. */
+  recovered: boolean
+  /** False when localStorage cannot be written (blocked, private mode, quota). */
+  storageAvailable: boolean
+}
+
+export interface LockStorageHealth {
+  localStorage: boolean
+  indexedDb: boolean
+  /** Both stores writable: the lock is saved with a backup copy. */
+  storageAvailable: boolean
+  /** At least one store writable: the lock survives a restart. */
+  canPersist: boolean
+}
+
 export const APP_LOCK_KEY = 'clifts.appLock'
+export const APP_LOCK_ATTEMPTS_KEY = 'clifts.appLockAttempts'
+export const APP_LOCK_DB_KEY = 'appLockConfig'
+export const APP_LOCK_ATTEMPTS_DB_KEY = 'appLockAttempts'
 export const LOCK_CHANGE_EVENT = 'clifts:lock-change'
 export const PIN_ITERATIONS = 150_000
 const MAX_PIN_ATTEMPTS = 5
 const COOLDOWN_BASE_MS = 30_000
+const MAX_COOLDOWN_MS = COOLDOWN_BASE_MS * 2 ** 3
+const MAX_TRACKED_ATTEMPTS = 1000
+const DB_TIMEOUT_MS = 2000
+const LS_PROBE_KEY = 'clifts.lockStorageProbe'
+const DB_PROBE_KEY = 'lockStorageProbe'
 const SCOPES: readonly LockScope[] = ['off', 'body', 'app']
 const GRACES: readonly LockGraceMs[] = [0, 60_000, 300_000]
 
@@ -47,22 +92,188 @@ export const DEFAULT_APP_LOCK: AppLockConfig = {
   updatedAt: '',
 }
 
-// Session-only memory state: never persisted to storage, so cold launches always lock cleanly.
+// Unlock state is session only: never persisted, so cold launches always lock cleanly.
 let unlockedScopes = new Set<'app' | 'body'>()
 let hiddenSince: number | null = null
+// PIN attempt state lives in memory AND in localStorage + Dexie; reads always take the maximum.
 let failedPinAttempts = 0
 let pinCooldownUntil = 0
+let attemptsEpoch = 0
 let customAdapter: AppLockAdapter | null = null
+// In-memory copy used only when localStorage cannot hold the config (blocked or quota).
+let fallbackConfigRaw: string | null = null
+let recoveredThisSession = false
+let hydrateInFlight: Promise<AppLockHydration> | null = null
+// Serialises every Dexie lock write so a later clear can never be overtaken by an earlier put.
+let persistChain: Promise<unknown> = Promise.resolve()
+let lastLockWrite: Promise<LockWriteResult> = Promise.resolve({ localStorage: true, indexedDb: true, saved: true })
 
 export function setAppLockAdapter(adapter: AppLockAdapter | null): void {
   customAdapter = adapter
 }
 
+/** Resets session memory and erases persisted PIN attempt state (used by clearAppLockConfig and tests). */
 export function resetLockMemoryState(): void {
   unlockedScopes = new Set()
   hiddenSince = null
+  fallbackConfigRaw = null
+  recoveredThisSession = false
+  clearAttemptState()
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+function withTimeout<T>(p: Promise<T>, fallback: T, ms = DB_TIMEOUT_MS): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms)
+    p.then(
+      (v) => {
+        clearTimeout(timer)
+        resolve(v)
+      },
+      () => {
+        clearTimeout(timer)
+        resolve(fallback)
+      },
+    )
+  })
+}
+
+function enqueuePersist(task: () => Promise<unknown>): Promise<boolean> {
+  const run = persistChain
+    .catch(() => undefined)
+    .then(() => withTimeout(task().then(() => true), false))
+  persistChain = run
+  return run
+}
+
+function dbPut(key: string, value: unknown): Promise<boolean> {
+  return enqueuePersist(() => db.settings.put({ key, value }))
+}
+
+function dbDelete(key: string): Promise<boolean> {
+  return enqueuePersist(() => db.settings.delete(key))
+}
+
+async function dbGet(key: string): Promise<unknown> {
+  await persistChain.catch(() => undefined)
+  const row = await withTimeout(db.settings.get(key), undefined)
+  return row?.value
+}
+
+/** Resolves once every queued Dexie lock write has settled (tests and callers that need durability). */
+export async function flushLockPersistence(): Promise<void> {
+  await persistChain.catch(() => undefined)
+}
+
+/** Result of the most recent writeAppLockConfig/clearAppLockConfig across localStorage and Dexie. */
+export function awaitLastLockWrite(): Promise<LockWriteResult> {
+  return lastLockWrite
+}
+
+type LsRead = { ok: true; value: string | null } | { ok: false }
+
+function lsGet(key: string): LsRead {
+  try {
+    const store = globalThis.localStorage
+    if (!store) return { ok: false }
+    return { ok: true, value: store.getItem(key) }
+  } catch {
+    return { ok: false }
+  }
+}
+
+function lsSet(key: string, value: string): boolean {
+  try {
+    const store = globalThis.localStorage
+    if (!store) return false
+    store.setItem(key, value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function lsRemove(key: string): boolean {
+  try {
+    const store = globalThis.localStorage
+    if (!store) return false
+    store.removeItem(key)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function probeLocalStorage(): boolean {
+  if (!lsSet(LS_PROBE_KEY, '1')) return false
+  return lsRemove(LS_PROBE_KEY)
+}
+
+function scheduleNativeMirror(reason: string): void {
+  if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) {
+    void import('./native/vault').then((m) => m.scheduleVaultMirror(reason)).catch(() => {})
+  }
+}
+
+function sanitizeAttempts(v: unknown): LockAttemptState | null {
+  if (!isRecord(v)) return null
+  const a = Number(v.failedPinAttempts)
+  const u = Number(v.pinCooldownUntil)
+  return {
+    failedPinAttempts: Number.isFinite(a) && a > 0 ? Math.min(Math.floor(a), MAX_TRACKED_ATTEMPTS) : 0,
+    pinCooldownUntil: Number.isFinite(u) && u > 0 ? u : 0,
+  }
+}
+
+function readStoredAttempts(): LockAttemptState | null {
+  const r = lsGet(APP_LOCK_ATTEMPTS_KEY)
+  if (!r.ok || !r.value) return null
+  try {
+    return sanitizeAttempts(JSON.parse(r.value))
+  } catch {
+    return null
+  }
+}
+
+function mergeAttempts(src: LockAttemptState | null): void {
+  if (!src) return
+  failedPinAttempts = Math.max(failedPinAttempts, src.failedPinAttempts)
+  pinCooldownUntil = Math.max(pinCooldownUntil, src.pinCooldownUntil)
+}
+
+// A clock change can never stretch a persisted cooldown past the longest real step.
+function clampCooldown(now: number): void {
+  if (pinCooldownUntil > now + MAX_COOLDOWN_MS) pinCooldownUntil = now + MAX_COOLDOWN_MS
+}
+
+function persistAttemptState(): void {
+  if (failedPinAttempts === 0 && pinCooldownUntil === 0) return
+  const state: LockAttemptState = { failedPinAttempts, pinCooldownUntil }
+  lsSet(APP_LOCK_ATTEMPTS_KEY, JSON.stringify(state))
+  void dbPut(APP_LOCK_ATTEMPTS_DB_KEY, state)
+}
+
+function clearAttemptState(): void {
   failedPinAttempts = 0
   pinCooldownUntil = 0
+  attemptsEpoch += 1
+  lsRemove(APP_LOCK_ATTEMPTS_KEY)
+  void dbDelete(APP_LOCK_ATTEMPTS_DB_KEY)
+}
+
+/** Pulls PIN attempt state from localStorage and Dexie into memory (maximum wins) and re-persists it. */
+export async function hydrateLockAttempts(now = Date.now()): Promise<LockAttemptState> {
+  const epoch = attemptsEpoch
+  mergeAttempts(readStoredAttempts())
+  const fromDb = sanitizeAttempts(await dbGet(APP_LOCK_ATTEMPTS_DB_KEY))
+  // A successful unlock while Dexie was being read must not resurrect the old counter.
+  if (epoch === attemptsEpoch) mergeAttempts(fromDb)
+  clampCooldown(now)
+  persistAttemptState()
+  return { failedPinAttempts, pinCooldownUntil }
 }
 
 export function detectBiometricLabel(ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''): string {
@@ -114,10 +325,17 @@ export async function hashPin(pin: string, saltBytes?: Uint8Array<ArrayBuffer>, 
 }
 
 export function getPinCooldownMs(now = Date.now()): number {
+  mergeAttempts(readStoredAttempts())
+  clampCooldown(now)
   return Math.max(0, pinCooldownUntil - now)
 }
 
 export async function verifyPin(pin: string, config = readAppLockConfig(), now = Date.now()): Promise<{ ok: boolean; cooldownMs?: number; message?: string }> {
+  // Reconcile with localStorage and Dexie first so a reload or a second tab cannot reset the counter.
+  const epoch = attemptsEpoch
+  mergeAttempts(readStoredAttempts())
+  const fromDb = sanitizeAttempts(await dbGet(APP_LOCK_ATTEMPTS_DB_KEY))
+  if (epoch === attemptsEpoch) mergeAttempts(fromDb)
   const remaining = getPinCooldownMs(now)
   if (remaining > 0) {
     const secs = Math.ceil(remaining / 1000)
@@ -129,51 +347,73 @@ export async function verifyPin(pin: string, config = readAppLockConfig(), now =
   const { hash } = await hashPin(pin, fromBase64Url(config.pinSalt), config.pinIterations || PIN_ITERATIONS)
   const match = timingSafeEqual(fromBase64Url(hash), fromBase64Url(config.pinHash))
   if (match) {
-    failedPinAttempts = 0
-    pinCooldownUntil = 0
+    clearAttemptState()
     return { ok: true }
   }
-  failedPinAttempts += 1
+  failedPinAttempts = Math.min(failedPinAttempts + 1, MAX_TRACKED_ATTEMPTS)
   if (failedPinAttempts >= MAX_PIN_ATTEMPTS) {
     const step = Math.min(failedPinAttempts - MAX_PIN_ATTEMPTS, 3)
     const wait = COOLDOWN_BASE_MS * 2 ** step
     pinCooldownUntil = now + wait
+    persistAttemptState()
     return { ok: false, cooldownMs: wait, message: `Too many tries. Wait ${Math.ceil(wait / 1000)}s and try again.` }
   }
+  persistAttemptState()
   const left = MAX_PIN_ATTEMPTS - failedPinAttempts
   return { ok: false, message: `Wrong passcode. ${left} ${left === 1 ? 'try' : 'tries'} left.` }
 }
 
-export function readAppLockConfig(): AppLockConfig {
-  try {
-    const raw = globalThis.localStorage?.getItem(APP_LOCK_KEY)
-    if (!raw) return { ...DEFAULT_APP_LOCK }
-    const p = JSON.parse(raw) as Partial<AppLockConfig>
-    const credentialId = typeof p.credentialId === 'string' && p.credentialId.length > 0 ? p.credentialId : null
-    const pinHash = typeof p.pinHash === 'string' && p.pinHash.length > 0 ? p.pinHash : null
-    const pinSalt = typeof p.pinSalt === 'string' && p.pinSalt.length > 0 ? p.pinSalt : null
-    const hasFactor = Boolean(credentialId || (pinHash && pinSalt))
-    const scope = hasFactor && p.scope && SCOPES.includes(p.scope) ? p.scope : 'off'
-    const graceMs = typeof p.graceMs === 'number' && GRACES.includes(p.graceMs as LockGraceMs) ? (p.graceMs as LockGraceMs) : 0
-    return {
-      version: 1,
-      scope,
-      graceMs,
-      credentialId,
-      pinHash: pinHash && pinSalt ? pinHash : null,
-      pinSalt: pinHash && pinSalt ? pinSalt : null,
-      pinIterations: typeof p.pinIterations === 'number' && p.pinIterations >= 50_000 ? p.pinIterations : PIN_ITERATIONS,
-      updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : '',
-    }
-  } catch {
-    return { ...DEFAULT_APP_LOCK }
+function normalizeAppLockConfig(value: unknown): AppLockConfig {
+  if (!isRecord(value)) return { ...DEFAULT_APP_LOCK }
+  const p = value as Partial<AppLockConfig>
+  const credentialId = typeof p.credentialId === 'string' && p.credentialId.length > 0 ? p.credentialId : null
+  const pinHash = typeof p.pinHash === 'string' && p.pinHash.length > 0 ? p.pinHash : null
+  const pinSalt = typeof p.pinSalt === 'string' && p.pinSalt.length > 0 ? p.pinSalt : null
+  const hasFactor = Boolean(credentialId || (pinHash && pinSalt))
+  const scope = hasFactor && p.scope && SCOPES.includes(p.scope) ? p.scope : 'off'
+  const graceMs = typeof p.graceMs === 'number' && GRACES.includes(p.graceMs as LockGraceMs) ? (p.graceMs as LockGraceMs) : 0
+  return {
+    version: 1,
+    scope,
+    graceMs,
+    credentialId,
+    pinHash: pinHash && pinSalt ? pinHash : null,
+    pinSalt: pinHash && pinSalt ? pinSalt : null,
+    pinIterations: typeof p.pinIterations === 'number' && p.pinIterations >= 50_000 ? p.pinIterations : PIN_ITERATIONS,
+    updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : '',
   }
+}
+
+/** Parses a stored config string; `corrupted` is true for unreadable JSON or a non object value. */
+function parseStoredConfig(raw: string | null): { config: AppLockConfig; corrupted: boolean } {
+  if (!raw) return { config: { ...DEFAULT_APP_LOCK }, corrupted: false }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!isRecord(parsed)) return { config: { ...DEFAULT_APP_LOCK }, corrupted: true }
+    return { config: normalizeAppLockConfig(parsed), corrupted: false }
+  } catch {
+    return { config: { ...DEFAULT_APP_LOCK }, corrupted: true }
+  }
+}
+
+export function readAppLockConfig(): AppLockConfig {
+  const r = lsGet(APP_LOCK_KEY)
+  const raw = r.ok && r.value ? r.value : fallbackConfigRaw
+  return parseStoredConfig(raw).config
 }
 
 function notifyLockChange(): void {
   if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
     window.dispatchEvent(new CustomEvent(LOCK_CHANGE_EVENT))
   }
+}
+
+/** Writes a config to localStorage (or the in-memory fallback when blocked) without touching Dexie. */
+function storeConfigLocally(config: AppLockConfig): boolean {
+  const serialized = JSON.stringify(config)
+  const ok = lsSet(APP_LOCK_KEY, serialized)
+  fallbackConfigRaw = ok ? null : serialized
+  return ok
 }
 
 export function writeAppLockConfig(patch: Partial<AppLockConfig>): AppLockConfig {
@@ -186,29 +426,108 @@ export function writeAppLockConfig(patch: Partial<AppLockConfig>): AppLockConfig
   }
   const hasFactor = Boolean(merged.credentialId || (merged.pinHash && merged.pinSalt))
   if (!hasFactor) merged.scope = 'off'
-  try {
-    if (merged.scope === 'off' && !hasFactor) {
-      globalThis.localStorage?.removeItem(APP_LOCK_KEY)
-    } else {
-      globalThis.localStorage?.setItem(APP_LOCK_KEY, JSON.stringify(merged))
-    }
-  } catch {
-    // Non-fatal under blocked storage.
+  const remove = merged.scope === 'off' && !hasFactor
+  let localOk: boolean
+  let dbWrite: Promise<boolean>
+  if (remove) {
+    localOk = lsRemove(APP_LOCK_KEY)
+    fallbackConfigRaw = null
+    dbWrite = dbDelete(APP_LOCK_DB_KEY)
+  } else {
+    localOk = storeConfigLocally(merged)
+    dbWrite = dbPut(APP_LOCK_DB_KEY, normalizeAppLockConfig(merged))
   }
+  lastLockWrite = dbWrite.then((indexedDb) => ({ localStorage: localOk, indexedDb, saved: localOk || indexedDb }))
+  void dbWrite.then(() => scheduleNativeMirror('app-lock-changed'))
   notifyLockChange()
   return readAppLockConfig()
 }
 
 export function clearAppLockConfig(): AppLockConfig {
   resetLockMemoryState()
-  try {
-    globalThis.localStorage?.removeItem(APP_LOCK_KEY)
-  } catch {
-    // Non-fatal under blocked storage.
-  }
+  const localOk = lsRemove(APP_LOCK_KEY)
+  const dbWrite = dbDelete(APP_LOCK_DB_KEY)
+  lastLockWrite = dbWrite.then((indexedDb) => ({ localStorage: localOk, indexedDb, saved: localOk || indexedDb }))
+  void dbWrite.then(() => scheduleNativeMirror('app-lock-cleared'))
   notifyLockChange()
   return { ...DEFAULT_APP_LOCK }
 }
+
+async function hydrateOnce(): Promise<AppLockHydration> {
+  const storageAvailable = probeLocalStorage()
+  const before = lsGet(APP_LOCK_KEY)
+  const localRaw = before.ok ? before.value : null
+  const local = parseStoredConfig(localRaw)
+  const dbConfig = normalizeAppLockConfig(await dbGet(APP_LOCK_DB_KEY))
+
+  // Something wrote the lock while Dexie was being read: that newer write wins, skip reconciling.
+  const after = lsGet(APP_LOCK_KEY)
+  const untouched = (after.ok ? after.value : null) === localRaw
+
+  if (untouched) {
+    const localMissing = !localRaw || local.corrupted
+    if (localMissing && dbConfig.scope !== 'off') {
+      // localStorage was evicted, emptied or corrupted while Dexie still holds an active lock.
+      const restoredToStorage = storageAvailable && storeConfigLocally(dbConfig)
+      if (!restoredToStorage) fallbackConfigRaw = JSON.stringify(dbConfig)
+      if (restoredToStorage) recoveredThisSession = true
+      notifyLockChange()
+    } else if (local.config.scope !== 'off' && JSON.stringify(local.config) !== JSON.stringify(dbConfig)) {
+      // localStorage is the source of truth while it holds a lock: repair a missing or stale Dexie copy.
+      void dbPut(APP_LOCK_DB_KEY, local.config)
+    }
+  }
+
+  await hydrateLockAttempts()
+  return { config: readAppLockConfig(), recovered: recoveredThisSession, storageAvailable }
+}
+
+/**
+ * Reconciles the lock config between localStorage and Dexie on mount. Restores an active lock from Dexie
+ * when localStorage was evicted, emptied or corrupted, and syncs the PIN attempt counter from both stores.
+ */
+export function hydrateAppLockConfig(): Promise<AppLockHydration> {
+  if (hydrateInFlight) return hydrateInFlight
+  const run = hydrateOnce().finally(() => {
+    if (hydrateInFlight === run) hydrateInFlight = null
+  })
+  hydrateInFlight = run
+  return run
+}
+
+/** Probes whether localStorage and IndexedDB (Dexie db.settings) both accept writes on this browser. */
+export async function checkLockStorageHealth(): Promise<LockStorageHealth> {
+  const localOk = probeLocalStorage()
+  const indexedDbOk = await withTimeout(
+    (async () => {
+      await db.settings.put({ key: DB_PROBE_KEY, value: Date.now() })
+      await db.settings.delete(DB_PROBE_KEY)
+      return true
+    })(),
+    false,
+  )
+  return { localStorage: localOk, indexedDb: indexedDbOk, storageAvailable: localOk && indexedDbOk, canPersist: localOk || indexedDbOk }
+}
+
+/**
+ * Restores a lock config recovered from the native vault into localStorage and Dexie. A newer lock that
+ * is already on the device wins. Returns the active config, or null when the vault copy holds no lock.
+ */
+export async function restoreAppLockConfigFromVault(value: unknown): Promise<AppLockConfig | null> {
+  if (!isRecord(value)) return null
+  const incoming = normalizeAppLockConfig(value)
+  if (incoming.scope === 'off') return null
+  const current = readAppLockConfig()
+  if (current.scope !== 'off' && current.updatedAt >= incoming.updatedAt) {
+    await dbPut(APP_LOCK_DB_KEY, current)
+    return current
+  }
+  storeConfigLocally(incoming)
+  await dbPut(APP_LOCK_DB_KEY, incoming)
+  notifyLockChange()
+  return readAppLockConfig()
+}
+
 
 export function isScopeLocked(target: 'app' | 'body', config = readAppLockConfig()): boolean {
   if (config.scope === 'off') return false
@@ -220,8 +539,8 @@ export function isScopeLocked(target: 'app' | 'body', config = readAppLockConfig
 export function markScopeUnlocked(target: 'app' | 'body'): void {
   unlockedScopes.add(target)
   if (target === 'app') unlockedScopes.add('body')
-  failedPinAttempts = 0
-  pinCooldownUntil = 0
+  // A verified unlock (PIN or biometrics) is the only thing besides turning the lock off that resets attempts.
+  clearAttemptState()
   notifyLockChange()
 }
 

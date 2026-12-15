@@ -16,6 +16,7 @@ id = "2f776c9686d6459d85246eda3ed74b0e"
 [env.preview.vars]
 SITE_ORIGIN = "https://staging.clifts.pages.dev"
 
+# Separate preview namespace: staging traffic and load tests never touch production counters or its free write quota.
 [[env.preview.kv_namespaces]]
 binding = "FEEDBACK_KV"
-id = "2f776c9686d6459d85246eda3ed74b0e"
+id = "0598e2a543d14d549608c5f1bc4271bc"

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Page not found · C' Lifts</title>
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#1C1D1F" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#E3E4E1" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+    <!-- Static error page: no scripts at all, so it holds under the CSP's script-src 'self'. -->
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg-canvas: #1c1d1f;
+        --bg-surface: #26282b;
+        --text-ink: #ededea;
+        --text-muted: #a6a8ab;
+        --line-default: #393c40;
+        --emerald-start: #278b4c;
+        --emerald-end: #45c672;
+        --cta-ink: #141517;
+        --mark-c: #ededea;
+        --focus: #45c672;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          color-scheme: light;
+          --bg-canvas: #e3e4e1;
+          --bg-surface: #f6f6f4;
+          --text-ink: #1a1b1d;
+          --text-muted: #53565a;
+          --line-default: #cbcdc9;
+          --emerald-start: #1d6e3b;
+          --emerald-end: #217840;
+          --cta-ink: #f6f6f4;
+          --mark-c: #1a1b1d;
+          --focus: #1d6e3b;
+        }
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+      }
+      body {
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+        background: var(--bg-canvas);
+        color: var(--text-ink);
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        width: 100%;
+        max-width: 420px;
+        padding: 32px 28px;
+        background: var(--bg-surface);
+        border: 1px solid var(--line-default);
+        border-radius: 20px;
+        text-align: center;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--text-ink);
+        font-weight: 800;
+        font-size: 20px;
+        letter-spacing: -0.01em;
+        text-decoration: none;
+        border-radius: 10px;
+      }
+      .brand svg {
+        width: 36px;
+        height: 36px;
+      }
+      .mark-c {
+        stroke: var(--mark-c);
+      }
+      h1 {
+        margin: 28px 0 8px;
+        font-size: 28px;
+        line-height: 1.15;
+        letter-spacing: -0.015em;
+      }
+      p {
+        margin: 0 0 28px;
+        color: var(--text-muted);
+        font-size: 16px;
+      }
+      .cta {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 48px;
+        padding: 0 20px;
+        border-radius: 14px;
+        background: linear-gradient(90deg, var(--emerald-start) 0%, var(--emerald-end) 100%);
+        color: var(--cta-ink);
+        font-weight: 700;
+        font-size: 16px;
+        text-decoration: none;
+        transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+      .cta:active {
+        transform: scale(0.97);
+      }
+      a:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 3px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .cta {
+          transition: none;
+        }
+        .cta:active {
+          transform: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="brand" href="/" aria-label="C' Lifts home">
+        <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+          <path class="mark-c" d="M64.78 27.02A30 30 0 1 0 64.78 72.98" fill="none" stroke-width="16" />
+          <rect x="73.5" y="16" width="11" height="30" rx="3" fill="#d7262e" />
+          <path d="M73.5 54h11v20h8v10H73.5z" fill="#2e8b4f" />
+        </svg>
+        <span>C' Lifts</span>
+      </a>
+      <h1>Page not found</h1>
+      <p>This page doesn't exist. Your training log is safe on your phone.</p>
+      <a class="cta" href="/">Back to C' Lifts</a>
+    </main>
+  </body>
+</html>

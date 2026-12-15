@@ -1,13 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '../db/schema'
 import {
+  APP_LOCK_ATTEMPTS_DB_KEY,
+  APP_LOCK_ATTEMPTS_KEY,
+  APP_LOCK_DB_KEY,
   APP_LOCK_KEY,
+  LOCK_CHANGE_EVENT,
   applyAppVisible,
+  awaitLastLockWrite,
+  checkLockStorageHealth,
   clearAppLockConfig,
   detectBiometricLabel,
   enrollBiometricLock,
+  flushLockPersistence,
   fromBase64Url,
   getPinCooldownMs,
   hashPin,
+  hydrateAppLockConfig,
+  hydrateLockAttempts,
   isScopeLocked,
   isValidPin,
   lockNow,
@@ -236,5 +246,204 @@ describe('appLock engine', () => {
     writeAppLockConfig({ scope: 'body', credentialId: 'abc' })
     expect(clearAppLockConfig().scope).toBe('off')
     expect(localStorage.getItem(APP_LOCK_KEY)).toBeNull()
+  })
+})
+
+function blockedStorage() {
+  const fail = () => {
+    throw new DOMException('The operation is insecure.', 'SecurityError')
+  }
+  return { getItem: fail, setItem: fail, removeItem: fail, clear: fail }
+}
+
+describe('appLock durability: Dexie mirror, eviction recovery, persisted PIN attempts', () => {
+  let lockEvents = 0
+
+  beforeEach(async () => {
+    vi.stubGlobal('localStorage', makeMemoryStorage())
+    const win = new EventTarget()
+    lockEvents = 0
+    win.addEventListener(LOCK_CHANGE_EVENT, () => {
+      lockEvents += 1
+    })
+    vi.stubGlobal('window', win)
+    resetLockMemoryState()
+    setAppLockAdapter(null)
+    await flushLockPersistence()
+    await db.settings.clear()
+  })
+
+  afterEach(async () => {
+    await flushLockPersistence()
+    setAppLockAdapter(null)
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    vi.resetModules()
+  })
+
+  it('mirrors the lock into Dexie and restores an evicted whole app lock that stays locked', async () => {
+    const cfg = await setPinLock('2580', 'app')
+    await flushLockPersistence()
+    expect(await awaitLastLockWrite()).toEqual({ localStorage: true, indexedDb: true, saved: true })
+    const row = await db.settings.get(APP_LOCK_DB_KEY)
+    expect(((row?.value ?? {}) as { pinHash?: string }).pinHash).toBe(cfg.pinHash)
+    expect(((row?.value ?? {}) as { scope?: string }).scope).toBe('app')
+
+    // Browser evicts localStorage, then the app cold launches.
+    localStorage.clear()
+    resetLockMemoryState()
+    expect(readAppLockConfig().scope).toBe('off')
+
+    const eventsBefore = lockEvents
+    const res = await hydrateAppLockConfig()
+    expect(res.recovered).toBe(true)
+    expect(res.storageAvailable).toBe(true)
+    expect(res.config.scope).toBe('app')
+    expect(res.config.pinHash).toBe(cfg.pinHash)
+    expect(lockEvents).toBeGreaterThan(eventsBefore)
+    expect(JSON.parse(localStorage.getItem(APP_LOCK_KEY)!).pinHash).toBe(cfg.pinHash)
+    expect(isScopeLocked('app')).toBe(true)
+    expect(isScopeLocked('body')).toBe(true)
+
+    // The restored hash still verifies the original passcode.
+    expect((await verifyPin('2580', readAppLockConfig(), 5_000)).ok).toBe(true)
+
+    // A second hydrate in the same session keeps reporting the recovery for the Settings notice.
+    expect((await hydrateAppLockConfig()).recovered).toBe(true)
+  })
+
+  it('recovers a Body lock from corrupted localStorage JSON and keeps only Body locked', async () => {
+    await setPinLock('1357', 'body')
+    await flushLockPersistence()
+    localStorage.setItem(APP_LOCK_KEY, '{broken json')
+    resetLockMemoryState()
+    expect(readAppLockConfig().scope).toBe('off')
+
+    const res = await hydrateAppLockConfig()
+    expect(res.recovered).toBe(true)
+    expect(res.config.scope).toBe('body')
+    expect(isScopeLocked('body')).toBe(true)
+    expect(isScopeLocked('app')).toBe(false)
+  })
+
+  it('leaves corrupted JSON as off when Dexie holds no lock, and turning off erases every copy', async () => {
+    localStorage.setItem(APP_LOCK_KEY, '"not an object"')
+    const none = await hydrateAppLockConfig()
+    expect(none.recovered).toBe(false)
+    expect(none.config.scope).toBe('off')
+
+    const cfg = await setPinLock('2468', 'body')
+    resetLockMemoryState()
+    expect((await verifyPin('0000', cfg, 1_000)).ok).toBe(false)
+    await flushLockPersistence()
+    expect(localStorage.getItem(APP_LOCK_ATTEMPTS_KEY)).not.toBeNull()
+    expect(await db.settings.get(APP_LOCK_ATTEMPTS_DB_KEY)).toBeDefined()
+
+    clearAppLockConfig()
+    await flushLockPersistence()
+    expect(await awaitLastLockWrite()).toEqual({ localStorage: true, indexedDb: true, saved: true })
+    expect(localStorage.getItem(APP_LOCK_KEY)).toBeNull()
+    expect(localStorage.getItem(APP_LOCK_ATTEMPTS_KEY)).toBeNull()
+    expect(await db.settings.get(APP_LOCK_DB_KEY)).toBeUndefined()
+    expect(await db.settings.get(APP_LOCK_ATTEMPTS_DB_KEY)).toBeUndefined()
+
+    // Nothing left to resurrect.
+    const after = await hydrateAppLockConfig()
+    expect(after.recovered).toBe(false)
+    expect(after.config.scope).toBe('off')
+  })
+
+  it('repairs a missing Dexie copy from localStorage (for example after a backup restore cleared settings)', async () => {
+    const cfg = await setPinLock('9753', 'app')
+    await flushLockPersistence()
+    await db.settings.delete(APP_LOCK_DB_KEY)
+
+    const res = await hydrateAppLockConfig()
+    expect(res.recovered).toBe(false)
+    await flushLockPersistence()
+    expect((((await db.settings.get(APP_LOCK_DB_KEY))?.value ?? {}) as { pinHash?: string }).pinHash).toBe(cfg.pinHash)
+  })
+
+  it('keeps the PIN attempt counter and cooldown across page reloads via localStorage and Dexie', async () => {
+    const cfg = await setPinLock('2580', 'app')
+    const t0 = 1_000_000
+    for (let i = 0; i < 4; i++) {
+      expect((await verifyPin('0000', cfg, t0 + i)).cooldownMs).toBeUndefined()
+    }
+    const fifth = await verifyPin('0000', cfg, t0 + 10)
+    expect(fifth.cooldownMs).toBe(30_000)
+    await flushLockPersistence()
+
+    const stored = JSON.parse(localStorage.getItem(APP_LOCK_ATTEMPTS_KEY)!)
+    expect(stored).toEqual({ failedPinAttempts: 5, pinCooldownUntil: t0 + 10 + 30_000 })
+    expect((await db.settings.get(APP_LOCK_ATTEMPTS_DB_KEY))?.value).toEqual(stored)
+
+    // Reload 1: fresh module memory, localStorage intact. Cooldown is still enforced.
+    vi.resetModules()
+    const reload1 = await import('./appLock')
+    expect(reload1.getPinCooldownMs(t0 + 1_000)).toBe(29_010)
+    const blocked = await reload1.verifyPin('2580', cfg, t0 + 1_000)
+    expect(blocked.ok).toBe(false)
+    expect(blocked.cooldownMs).toBe(29_010)
+
+    // Reload 2: localStorage attempt key evicted too. Dexie still carries the counter.
+    localStorage.removeItem(APP_LOCK_ATTEMPTS_KEY)
+    vi.resetModules()
+    const reload2 = await import('./appLock')
+    expect(reload2.getPinCooldownMs(t0 + 2_000)).toBe(0)
+    const hydrated = await reload2.hydrateLockAttempts(t0 + 2_000)
+    expect(hydrated.failedPinAttempts).toBe(5)
+    expect(reload2.getPinCooldownMs(t0 + 2_000)).toBe(28_010)
+    expect(localStorage.getItem(APP_LOCK_ATTEMPTS_KEY)).not.toBeNull()
+
+    // Reload 3: both evicted from memory, verifyPin alone reads Dexie before checking the passcode.
+    localStorage.removeItem(APP_LOCK_ATTEMPTS_KEY)
+    vi.resetModules()
+    const reload3 = await import('./appLock')
+    const stillBlocked = await reload3.verifyPin('2580', cfg, t0 + 3_000)
+    expect(stillBlocked.ok).toBe(false)
+    expect(stillBlocked.cooldownMs).toBe(27_010)
+
+    // Escalation survives the reloads: the next miss after cooldown doubles the wait.
+    const sixth = await reload3.verifyPin('0000', cfg, t0 + 40_000)
+    expect(sixth.cooldownMs).toBe(60_000)
+
+    // Only a correct passcode clears the persisted counter everywhere.
+    const ok = await reload3.verifyPin('2580', cfg, t0 + 101_000)
+    expect(ok.ok).toBe(true)
+    await reload3.flushLockPersistence()
+    expect(localStorage.getItem(APP_LOCK_ATTEMPTS_KEY)).toBeNull()
+    expect(await db.settings.get(APP_LOCK_ATTEMPTS_DB_KEY)).toBeUndefined()
+  })
+
+  it('clamps a persisted cooldown pushed far into the future by a clock change', async () => {
+    localStorage.setItem(APP_LOCK_ATTEMPTS_KEY, JSON.stringify({ failedPinAttempts: 9, pinCooldownUntil: 10_000_000_000 }))
+    await hydrateLockAttempts(1_000)
+    expect(getPinCooldownMs(1_000)).toBe(240_000)
+  })
+
+  it('detects blocked storage honestly and never reports a blocked lock as saved', async () => {
+    // localStorage blocked, IndexedDB fine.
+    vi.stubGlobal('localStorage', blockedStorage())
+    expect(await checkLockStorageHealth()).toEqual({ localStorage: false, indexedDb: true, storageAvailable: false, canPersist: true })
+
+    await setPinLock('2580', 'body')
+    expect(await awaitLastLockWrite()).toEqual({ localStorage: false, indexedDb: true, saved: true })
+    await flushLockPersistence()
+
+    // Cold launch with localStorage still blocked: the lock comes back from Dexie, silently (no recovery notice).
+    resetLockMemoryState()
+    expect(readAppLockConfig().scope).toBe('off')
+    const res = await hydrateAppLockConfig()
+    expect(res.storageAvailable).toBe(false)
+    expect(res.recovered).toBe(false)
+    expect(res.config.scope).toBe('body')
+    expect(isScopeLocked('body')).toBe(true)
+
+    // Both stores blocked: health says so and the write is reported as not saved.
+    vi.spyOn(db.settings, 'put').mockRejectedValue(new DOMException('blocked', 'InvalidStateError'))
+    expect(await checkLockStorageHealth()).toEqual({ localStorage: false, indexedDb: false, storageAvailable: false, canPersist: false })
+    writeAppLockConfig({ graceMs: 60_000 })
+    expect(await awaitLastLockWrite()).toEqual({ localStorage: false, indexedDb: false, saved: false })
   })
 })
