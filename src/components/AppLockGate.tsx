@@ -662,6 +662,9 @@ export function AppLockSettingsCard({ onLocked }: { onLocked: () => void }) {
           <p className="mt-1 t-small text-muted">
             Gate Body &amp; progress photos or the whole app with {bioLabel === 'Biometrics' ? 'biometrics' : bioLabel} or a 4–6 digit passcode. Stays strictly on this device.
           </p>
+          <p className="mt-1 t-small text-muted">
+            The lock hides the app when you hand over your phone. It does not encrypt the log already stored on this device.
+          </p>
           {!pinForm ? (
             <div className="mt-3 flex flex-col gap-2">
               {bioAvailable && (

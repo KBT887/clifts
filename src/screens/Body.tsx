@@ -13,6 +13,7 @@ import { weekStart } from '../lib/week'
 import { FRESHNESS_WINDOW_HOURS } from '../lib/freshness'
 import { Freshness } from './body/Freshness'
 import { Measurements } from './body/Measurements'
+import { cleanBodyFigure } from '../lib/bodyFigure'
 
 const LiftLibrary = lazy(() => import('./LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
 
@@ -85,7 +86,7 @@ function BodyContent({ requireLegal, canLock, onLock }: { requireLegal: RequireL
   const sinceIso = new Date(Math.min(monday.getTime(), now.getTime() - FRESHNESS_WINDOW_HOURS * 3_600_000)).toISOString()
   const loggedSets = useLive(() => listLoggedSetsSince(sinceIso).catch(() => []), [sinceIso])
   const figure = useLive(() => getSettings().then((s) => s.bodyFigure ?? 'mixed', () => 'mixed' as const))
-  const [frontFigure, backFigure] = figure ? FIGURE_PAIR[figure] : []
+  const [frontFigure, backFigure] = figure ? FIGURE_PAIR[cleanBodyFigure(figure)] : []
 
   const volume = useMemo(
     () => weeklyVolume(routines ?? [], lifts ?? [], loggedSets ?? [], monday),

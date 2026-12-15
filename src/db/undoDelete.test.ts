@@ -309,6 +309,18 @@ describe('undo after a delete', () => {
     expect(await db.sessions.count()).toBe(0)
   })
 
+  it('retires a pending undo in another tab after a backup restore bumps the undo epoch', async () => {
+    await seed()
+    // Tab A takes a backup that contains a2, then tab B deletes a2 and holds its Undo.
+    const backup = await exportBackupJson()
+    const u = await deleteLoggedSetUndoable('a2')
+    // Tab A restores the backup: a2 is back and the epoch changes, so tab B's stale Undo must not fire.
+    await importBackupJson(backup)
+    expect(await db.loggedSets.get('a2')).toBeDefined()
+    expect(await u?.undo()).toBe(false)
+    expect(await db.loggedSets.get('a2')).toBeDefined()
+  })
+
   it('invalidatePendingUndo retires the latest token directly', async () => {
     await seed()
     const u = await deleteLoggedSetUndoable('a1')

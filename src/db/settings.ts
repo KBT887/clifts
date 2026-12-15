@@ -3,6 +3,7 @@ import type { ScheduleTuning } from '../lib/matcher'
 import type { NudgePref } from '../lib/nudgeContract'
 import type { NudgeRecord } from '../lib/nudges'
 import { cleanCoachStyle, type CoachStyle } from '../lib/coachStyle'
+import { cleanBodyFigure, cleanNudgePref, cleanUnitSystem } from '../lib/bodyFigure'
 import { cleanHeightCm, cleanHeightUnit, type HeightUnit } from '../lib/height'
 import { cleanProgressionRules, type ProgressionRule } from '../lib/progressionRules'
 import { cleanTrainingBlock, type BlockLength, type TrainingBlock } from '../lib/trainingBlock'
@@ -98,6 +99,9 @@ export async function getSettings(): Promise<Settings> {
   const rows = await db.settings.toArray()
   const out: Record<string, unknown> = { ...DEFAULT_SETTINGS }
   for (const r of rows) if (SETTING_KEYS.includes(r.key as keyof Settings)) out[r.key] = r.value
+  out.bodyFigure = cleanBodyFigure(out.bodyFigure)
+  out.unitSystem = cleanUnitSystem(out.unitSystem)
+  out.nudgePref = cleanNudgePref(out.nudgePref)
   out.progressionRules = cleanProgressionRules(out.progressionRules)
   out.coachStyle = cleanCoachStyle(out.coachStyle)
   out.heightCm = cleanHeightCm(out.heightCm)
@@ -129,7 +133,13 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
             ? cleanCoachStyle(raw)
             : key === 'heightUnit'
               ? cleanHeightUnit(raw)
-              : raw
+              : key === 'bodyFigure'
+                ? cleanBodyFigure(raw)
+                : key === 'unitSystem'
+                  ? cleanUnitSystem(raw)
+                  : key === 'nudgePref'
+                    ? cleanNudgePref(raw)
+                    : raw
       return value === undefined ? [] : [{ key, value }]
     })
   await db.settings.bulkPut(rows)

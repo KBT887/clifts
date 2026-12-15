@@ -8,8 +8,8 @@ workflows:
     max_build_duration: 25
     instance_type: mac_mini_m2
     environment:
-      node: 24
-      xcode: latest
+      node: 24.22.1
+      xcode: 16.2
     scripts:
       - name: Install dependencies
         script: npm ci
@@ -25,7 +25,9 @@ workflows:
         script: npx --yes @trapezedev/configure@7.1.13 run native/trapeze.yaml --ios-project ios/App -y
       - name: Generate Xcode project with LiveActivityWidget via XcodeGen
         script: |
-          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.43.0/xcodegen.zip
+          unzip -qo /tmp/xcodegen.zip -d /tmp
+          sudo /tmp/xcodegen/install.sh
           xcodegen generate --spec ios/App/project.yml --project ios/App
       - name: Compile iOS Simulator binary (unsigned verification)
         script: |
@@ -42,7 +44,7 @@ workflows:
     max_build_duration: 20
     instance_type: linux_x2
     environment:
-      node: 24
+      node: 24.22.1
       java: 21
     scripts:
       - name: Install dependencies
@@ -66,8 +68,8 @@ workflows:
     integrations:
       app_store_connect: clifts_asc_key
     environment:
-      node: 24
-      xcode: latest
+      node: 24.22.1
+      xcode: 16.2
       ios_signing:
         distribution_type: app_store
         bundle_identifier: dev.ghostaistudio.clifts
@@ -78,7 +80,9 @@ workflows:
           npm run build:native
           npx cap sync ios
           npx --yes @trapezedev/configure@7.1.13 run native/trapeze.yaml --ios-project ios/App -y
-          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.43.0/xcodegen.zip
+          unzip -qo /tmp/xcodegen.zip -d /tmp
+          sudo /tmp/xcodegen/install.sh
           xcodegen generate --spec ios/App/project.yml --project ios/App
       - name: Apply Xcode signing profiles
         script: xcode-project use-profiles
@@ -100,7 +104,7 @@ workflows:
     max_build_duration: 25
     instance_type: linux_x2
     environment:
-      node: 24
+      node: 24.22.1
       java: 21
       groups:
         - clifts_android_signing

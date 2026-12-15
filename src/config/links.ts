@@ -7,6 +7,8 @@ export const GITHUB_URL = 'https://github.com/KBT887/clifts'
 export const COMMUNITY_URL = 'https://github.com/KBT887/clifts/discussions'
 /** Where the app is served. The feedback relay's SITE_ORIGIN variable in Cloudflare must equal this exactly. */
 export const SITE_ORIGIN = 'https://clifts.ghostaistudio.dev'
+/** The relay itself. Web builds post to the relative `/api/feedback`; native builds have no origin, so they need this. */
+export const FEEDBACK_URL = `${SITE_ORIGIN}/api/feedback`
 
 /** True when a link is filled in and safe to show. */
 export const hasLink = (url: string): boolean => url.startsWith('https://')

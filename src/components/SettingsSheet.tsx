@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'rea
 import { GITHUB_URL, hasLink } from '../config/links'
 import { BODY_FIGURE_OPTIONS } from '../data/bodyart'
 import { APPAREL_PARTNER } from '../data/coachKits'
-import { countProgressPhotos, exportCsv, importBackupFile, useLive, wipeAllData, type BackupMeta, type Settings } from '../db'
+import { countProgressPhotos, exportCsv, importBackupFile, peekBackupMeta, useLive, wipeAllData, type BackupMeta, type Settings } from '../db'
 import {
   buildBackupFile,
   deliverBackupFile,
@@ -22,6 +22,7 @@ import {
 import { COACH_CHOICE_OPTIONS } from '../lib/coach'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { isNativeApp } from '../lib/native/bridge'
+import { isScopeLocked, markScopeUnlocked, readAppLockConfig } from '../lib/appLock'
 import { canStore, formatMb, readStorageHealth, type StorageHealth } from '../lib/storageHealth'
 import { THEME_KEY } from '../lib/theme'
 import notices from '../../THIRD_PARTY_NOTICES.md?raw'
@@ -32,7 +33,7 @@ import { LegalLinks } from './Legal'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
 import { Toggle } from './Toggle'
-import { AppLockSettingsCard, PhotoLockGuard } from './UpdateBanner'
+import { AppLockSettingsCard, InlineLockPrompt, PhotoLockGuard } from './UpdateBanner'
 
 const ImportSheet = lazy(() => import('../screens/import/ImportSheet').then((m) => ({ default: m.ImportSheet })))
 const StarSheet = lazy(() => import('./PostWorkout').then((m) => ({ default: m.StarSheet })))
@@ -93,6 +94,9 @@ export function SettingsSheet({
   const [syncBusy, setSyncBusy] = useState(false)
   const [syncStatus, setSyncStatus] = useState<string | null>(null)
   const [pendingPull, setPendingPull] = useState<{ file: File; meta: BackupMeta; fileName: string } | null>(null)
+  // Destructive or privacy-revealing actions ask for the lock's own factor before running.
+  const [unlockFor, setUnlockFor] = useState<{ title: string; run: () => void } | null>(null)
+  const [pendingImport, setPendingImport] = useState<{ file: File; meta: BackupMeta | null } | null>(null)
   const fsSyncSupported = supportsFileSystemSync()
   const photoCount = useLive(countProgressPhotos) ?? 0
 
@@ -132,6 +136,16 @@ export function SettingsSheet({
 
   const onFile = (file: File | undefined) => {
     if (!file) return
+    setMessage(null)
+    setPendingImport({ file, meta: null })
+    // Read-only peek so the confirmation can say what is about to be replaced.
+    void peekBackupMeta(file)
+      .then((meta) => setPendingImport((p) => (p && p.file === file ? { ...p, meta } : p)))
+      .catch(() => {})
+  }
+
+  const restoreImport = (file: File) => {
+    setPendingImport(null)
     void run(async () => {
       try {
         if (!(await canStore(file.size * 2))) {
@@ -143,6 +157,16 @@ export function SettingsSheet({
       }
       location.reload()
     })
+  }
+
+  /** Exporting, restoring or erasing exposes everything the lock hides, so it needs the lock's own factor. */
+  const requireUnlock = (title: string, action: () => void) => {
+    const cfg = readAppLockConfig()
+    if (cfg.scope === 'off' || !isScopeLocked(cfg.scope)) {
+      action()
+      return
+    }
+    setUnlockFor({ title, run: action })
   }
 
   const doSyncWrite = (fn: () => ReturnType<typeof linkSyncFile>) => {
@@ -274,6 +298,20 @@ export function SettingsSheet({
         )}
 
         <Section title="Your data">
+          {unlockFor && (
+            <InlineLockPrompt
+              title={unlockFor.title}
+              subtitle="Your log, photos and backups are all behind the lock."
+              onVerified={() => {
+                const { run: after } = unlockFor
+                const cfg = readAppLockConfig()
+                if (cfg.scope !== 'off') markScopeUnlocked(cfg.scope)
+                setUnlockFor(null)
+                after()
+              }}
+              onCancel={() => setUnlockFor(null)}
+            />
+          )}
           <PhotoLockGuard open={open}>
             {(guardPhotos, photoLockPrompt) => (
               <>
@@ -290,17 +328,36 @@ export function SettingsSheet({
                   />
                 </div>
                 <div className="mt-2 flex flex-col gap-2">
-                  <Button variant={SEC} onClick={() => guardPhotos(syncPref.includePhotos, doExportBackup)}>
+                  <Button variant={SEC} onClick={() => requireUnlock('Unlock to export a backup', () => guardPhotos(syncPref.includePhotos, doExportBackup))}>
                     {syncPref.includePhotos ? 'Export backup (ZIP)' : 'Export backup (JSON)'}
                   </Button>
-                  <Button variant={SEC} onClick={() => requireLegal(() => fileRef.current?.click())}>
+                  <Button variant={SEC} onClick={() => requireLegal(() => requireUnlock('Unlock to restore a backup', () => fileRef.current?.click()))}>
                     Import backup
                   </Button>
                   <input ref={fileRef} type="file" accept=".zip,application/zip,.json,application/json" hidden data-testid="import-file" onChange={(e) => onFile(e.target.files?.[0])} />
+                  {pendingImport && (
+                    <div className="rounded-xl border-[1.5px] border-line-strong bg-canvas p-3" data-testid="import-confirm">
+                      <p className="t-small">
+                        Restore <strong className="text-ink">{pendingImport.file.name}</strong>? It holds
+                        {pendingImport.meta
+                          ? ` ${pendingImport.meta.sessionsCount} workout${pendingImport.meta.sessionsCount === 1 ? '' : 's'}${pendingImport.meta.photoCount ? ` and ${pendingImport.meta.photoCount} photo${pendingImport.meta.photoCount === 1 ? '' : 's'}` : ''}`
+                          : ' its own copy of your log'}
+                        , and it replaces everything currently on this phone.
+                      </p>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        <Button variant={SEC} onClick={() => restoreImport(pendingImport.file)}>
+                          Replace everything
+                        </Button>
+                        <Button variant="quiet" onClick={() => setPendingImport(null)}>
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                   <Button variant={SEC} onClick={() => requireLegal(() => setCsvOpen(true))}>
                     Import Strong or Hevy CSV
                   </Button>
-                  <Button variant={SEC} onClick={() => void exportSets()}>
+                  <Button variant={SEC} onClick={() => requireUnlock('Unlock to export your log', () => void exportSets())}>
                     Export CSV
                   </Button>
                 </div>
@@ -331,11 +388,11 @@ export function SettingsSheet({
                           <Button
                             variant={SEC}
                             disabled={syncBusy}
-                            onClick={() => guardPhotos(syncPref.includePhotos, () => doSyncWrite(() => syncNowToLinkedFile({ includePhotos: syncPref.includePhotos, requestPermission: true })))}
+                            onClick={() => requireUnlock('Unlock to sync a backup', () => guardPhotos(syncPref.includePhotos, () => doSyncWrite(() => syncNowToLinkedFile({ includePhotos: syncPref.includePhotos, requestPermission: true }))))}
                           >
                             Sync now
                           </Button>
-                          <Button variant={SEC} disabled={syncBusy} onClick={onInspectPull}>
+                          <Button variant={SEC} disabled={syncBusy} onClick={() => requireUnlock('Unlock to restore a backup', onInspectPull)}>
                             Restore file
                           </Button>
                         </div>
@@ -360,7 +417,7 @@ export function SettingsSheet({
                           variant={SEC}
                           className="mt-3"
                           disabled={syncBusy}
-                          onClick={() => guardPhotos(syncPref.includePhotos, () => doSyncWrite(() => linkSyncFile({ includePhotos: syncPref.includePhotos })))}
+                          onClick={() => requireUnlock('Unlock to link a backup file', () => guardPhotos(syncPref.includePhotos, () => doSyncWrite(() => linkSyncFile({ includePhotos: syncPref.includePhotos }))))}
                         >
                           Link iCloud / Drive folder
                         </Button>
@@ -370,7 +427,7 @@ export function SettingsSheet({
                     <>
                       <p className={MUTED}>Save a ZIP straight to iCloud Drive, Files, or Google Drive. The file is not encrypted, so pick a private folder.</p>
                       <Segmented label="Backup reminder" value={syncPref.reminder} options={REMINDER_OPTIONS} onChange={(reminder) => patchSyncPref({ reminder })} className="mt-3" />
-                      <Button variant={SEC} className="mt-3" onClick={() => guardPhotos(syncPref.includePhotos, doExportBackup)}>Save to iCloud / Drive</Button>
+                      <Button variant={SEC} className="mt-3" onClick={() => requireUnlock('Unlock to save a backup', () => guardPhotos(syncPref.includePhotos, doExportBackup))}>Save to iCloud / Drive</Button>
                     </>
                   )}
                   {syncStatus && <p role="status" className="mt-2 t-small text-muted">{syncStatus}</p>}
@@ -380,7 +437,7 @@ export function SettingsSheet({
           </PhotoLockGuard>
 
           {!deleting ? (
-            <Button variant={SEC} className="mt-4" onClick={() => setDeleting(true)}>
+            <Button variant={SEC} className="mt-4" onClick={() => requireUnlock('Unlock to erase your data', () => setDeleting(true))}>
               Delete all data
             </Button>
           ) : (

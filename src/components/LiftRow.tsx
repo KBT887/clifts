@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { MIXED_FIGURE } from '../data/bodyart'
+import { cleanBodyFigure } from '../lib/bodyFigure'
 import { formatTargetMuscles, type MuscleId } from '../data/muscles'
 import { barAndPlates } from '../db/gymReads'
 import type { EquipmentKind, GymProfile, LoadMode, ProgressionState } from '../db/schema'
@@ -84,7 +85,8 @@ export function PlannedLiftRow({
           : String(weight)
 
   const primaryMuscle = primaryMuscles?.[0]
-  const thumbFigure = primaryMuscle ? (figure === 'mixed' ? MIXED_FIGURE[primaryMuscle] : figure) : undefined
+  const cleanFigure = figure === undefined ? undefined : cleanBodyFigure(figure)
+  const thumbFigure = primaryMuscle && cleanFigure ? (cleanFigure === 'mixed' ? MIXED_FIGURE[primaryMuscle] : cleanFigure) : undefined
   const muscles = primaryMuscles && primaryMuscles.length > 0 ? formatTargetMuscles(primaryMuscles, secondaryMuscles) : null
 
   const content = (

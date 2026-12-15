@@ -120,7 +120,7 @@ test.describe('Biometric & passcode lock', () => {
     await page.getByRole('button', { name: 'Settings' }).click()
     await settings.getByRole('button', { name: 'Export backup (ZIP)' }).scrollIntoViewIfNeeded()
     await settings.getByRole('button', { name: 'Export backup (ZIP)' }).click()
-    await expect(settings.getByText('Unlock to include progress photos')).toBeVisible()
+    await expect(settings.getByText('Unlock to export a backup')).toBeVisible()
 
     // Verify inline PIN -> completes ZIP backup cleanly
     const downloadPromise = page.waitForEvent('download')

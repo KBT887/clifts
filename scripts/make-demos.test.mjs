@@ -109,13 +109,34 @@ describe('syncDemos', () => {
     expect(encode).toHaveBeenCalledTimes(1)
   })
 
-  it('returns {} and cleans stale files when source directory is missing', () => {
+  it('keeps existing demos and rebuilds the manifest from the stamp when the source directory is missing', () => {
+    write(join(root, 'public', 'demos', 'barbell_bench_press.a1b2c3d4.mp4'), 'old-mp4')
+    write(join(root, 'public', 'demos', 'barbell_bench_press.a1b2c3d4.webp'), 'old-webp')
+    write(
+      join(root, 'public', 'demos', '.stamp.json'),
+      JSON.stringify({
+        'barbell_bench_press.theo.seedance.mp4': {
+          liftId: 'barbell_bench_press',
+          coach: 'theo',
+          hash: 'a1b2c3d4',
+          size: 7,
+          mtimeMs: 1,
+        },
+      }),
+    )
+    expect(syncDemos(root, { sourceDir: join(root, 'nope') })).toEqual({
+      barbell_bench_press: { coach: 'theo', hash: 'a1b2c3d4' },
+    })
+    expect(served()).toEqual(['.stamp.json', 'barbell_bench_press.a1b2c3d4.mp4', 'barbell_bench_press.a1b2c3d4.webp'])
+  })
+
+  it('prunes stale files when the source directory exists but has no approved clips', () => {
     write(join(root, 'public', 'demos', 'old.12345678.mp4'), 'old')
-    expect(syncDemos(root, { sourceDir: join(root, 'nope') })).toEqual({})
+    expect(syncDemos(root, { sourceDir: srcDir })).toEqual({})
     expect(served()).toEqual([])
   })
 
-  it('returns {} cleanly when ffmpeg is unavailable', () => {
+  it('returns {} cleanly when ffmpeg is unavailable and keeps any demos already present', () => {
     write(join(srcDir, 'barbell_bench_press.theo.seedance.mp4'), 'bench-bytes')
     write(join(srcDir, 'barbell_bench_press.theo.check.json'), JSON.stringify({ pass: true }))
     expect(syncDemos(root, { sourceDir: srcDir, ffmpegBin: 'definitely-not-a-real-ffmpeg-binary-xyz' })).toEqual({})

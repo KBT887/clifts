@@ -265,6 +265,56 @@ describe('createSwUpdateMonitor', () => {
     ctrl.dispose()
   })
 
+  it('checks for an update on a timer while the app stays open, skips hidden or offline, and stops on dispose', async () => {
+    vi.useFakeTimers()
+    try {
+      const env = makeFakeEnv({ hasController: true })
+      const ctrl = createSwUpdateMonitor({
+        sw: env.sw,
+        doc: env.doc,
+        isOnline: env.isOnline,
+        now: env.now,
+        reload: env.reloadFn,
+        periodicCheckMs: 900_000,
+        checkIntervalMs: 30_000,
+        onUpdateReady: () => {},
+      })
+      await vi.advanceTimersByTimeAsync(1)
+
+      // Visible + online: the timer is the only thing driving a check (no visibilitychange here).
+      env.advanceTime(900_000)
+      await vi.advanceTimersByTimeAsync(900_000)
+      expect(env.updateFn).toHaveBeenCalledTimes(1)
+
+      // Hidden: skipped.
+      env.fireVisibility('hidden')
+      env.advanceTime(900_000)
+      await vi.advanceTimersByTimeAsync(900_000)
+      expect(env.updateFn).toHaveBeenCalledTimes(1)
+
+      // Offline: skipped.
+      env.setOnline(false)
+      env.fireVisibility('visible')
+      env.advanceTime(900_000)
+      await vi.advanceTimersByTimeAsync(900_000)
+      expect(env.updateFn).toHaveBeenCalledTimes(1)
+
+      // Back online: checks again.
+      env.setOnline(true)
+      env.advanceTime(900_000)
+      await vi.advanceTimersByTimeAsync(900_000)
+      expect(env.updateFn).toHaveBeenCalledTimes(2)
+
+      // Disposed: interval cleared.
+      ctrl.dispose()
+      env.advanceTime(900_000)
+      await vi.advanceTimersByTimeAsync(900_000)
+      expect(env.updateFn).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('falls back to reload if waiting worker disappears before controllerchange fires', async () => {
     vi.useFakeTimers()
     try {

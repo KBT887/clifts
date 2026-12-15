@@ -30,15 +30,17 @@ A rate-limiting rule (2 requests per 10 seconds per IP on `/api/feedback`) needs
 
 ## Contract
 
-Request: `POST`, `Content-Type: application/json`, `Origin` equal to `SITE_ORIGIN`, body at most 4 KB:
+Request: `POST`, `Content-Type: application/json`, `Origin` equal to `SITE_ORIGIN` or a Capacitor native origin (`capacitor://localhost`, `http://localhost`, `https://localhost`), body at most 4 KB:
 `{ "category": "bug" | "feature" | "lift-request", "message": string (10..1500 chars), "appVersion"?: string (<= 40 chars, letters, digits, . + - _), "website"?: string }`.
+
+Web clients post to the relative `/api/feedback`. Native apps are served from `capacitor://localhost` or `http(s)://localhost` (no origin to resolve a relative URL against), so they post to `https://clifts.ghostaistudio.dev/api/feedback` and use CORS: `OPTIONS` preflight answers `204` with `Access-Control-Allow-Origin` (allowlisted origins only), `Access-Control-Allow-Methods: POST`, `Access-Control-Allow-Headers: content-type`, `Access-Control-Max-Age`, and every response carries `Vary: Origin`.
 
 | Status | When |
 | :--- | :--- |
-| 204 | Forwarded (or identical confirmed delivery within 30 s deduplicated in isolate). Also returned, without forwarding, when the hidden `website` field is filled (honeypot). |
+| 204 | Forwarded (or identical confirmed delivery within 30 s deduplicated in isolate). Also returned, without forwarding, when the hidden `website` field is filled (honeypot), and for an `OPTIONS` preflight. |
 | 400 | Not exact `application/json`, body over 4 KB, or a field out of range. |
-| 403 | `Origin` or request URL origin does not match `SITE_ORIGIN`, `Sec-Fetch-Site` is present and not `same-origin`, or `CF-Connecting-IP` is missing or empty (checked before any KV call). |
-| 405 | Any method but POST (`Allow: POST`). |
+| 403 | `Origin` is neither `SITE_ORIGIN` nor a native allowlisted origin, request URL origin does not match `SITE_ORIGIN`, `Sec-Fetch-Site` is present and not `same-origin` on a web-origin request, or `CF-Connecting-IP` is missing or empty (checked before any KV call). |
+| 405 | Any method but POST or OPTIONS (`Allow: POST`). |
 | 429 | 4th accepted message from the same IP within 10 minutes, per-key concurrent/1.1 s burst, isolate aggregate cap (20 per 10 minutes across all IPs, or 250 KV-reaching submissions per UTC day), or upstream Discord rate limit / cooldown. `Retry-After` in seconds (`Cache-Control: no-store`). |
 | 502 | The webhook refused (non-429), redirected, timed out (> 4 s), or could not be reached. |
 | 503 | A variable/binding above is missing, KV read/write failed (including free-tier 1,000 writes/day exhaustion), or isolate burst table is saturated (`Retry-After: 60`). |
@@ -52,3 +54,7 @@ Request: `POST`, `Content-Type: application/json`, `Origin` equal to `SITE_ORIGI
 The forwarded message sits inside a code block with `@` neutralised and `allowed_mentions: { parse: [] }`, so it cannot ping anyone or render a link. No IP, hash or header is forwarded or logged.
 
 Only files that export `onRequest*` become routes, so `api/feedback.test.ts` is not deployed as one. Check this on the first deploy.
+
+## Security headers
+
+Responses built in `functions/` bypass `public/_headers`, so both functions attach the site's security headers themselves from `functions/_shared/headers.ts` (CSP, HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP). That helper is not a route: it exports no `onRequest*`. Keep it in sync with `public/_headers` when either changes; `test/functions/*.test.ts` asserts the headers are present on `/api/feedback` and `/demos/*` replies.

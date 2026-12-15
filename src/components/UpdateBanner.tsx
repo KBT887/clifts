@@ -3,7 +3,7 @@ import { isNativeApp } from '../lib/native/bridge'
 import { createSwUpdateMonitor, shouldShowUpdateBanner, type SwUpdateController } from '../lib/swUpdate'
 import { AppLockGate, AppLockPrivacyGuard } from './AppLockGate'
 import { PullToRefresh as BasePullToRefresh } from './PullToRefresh'
-export { AppLockGate, AppLockPrivacyGuard, AppLockSettingsCard, BodyLockGate, PhotoLockGuard } from './AppLockGate'
+export { AppLockGate, AppLockPrivacyGuard, AppLockSettingsCard, BodyLockGate, InlineLockPrompt, PhotoLockGuard } from './AppLockGate'
 
 export function PullToRefresh(
   props: Parameters<typeof BasePullToRefresh>[0] & {

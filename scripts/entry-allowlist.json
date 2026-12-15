@@ -38,6 +38,7 @@
   "src/db/settings.ts",
   "src/db/useLive.ts",
   "src/index.css",
+  "src/lib/bodyFigure.ts",
   "src/lib/coach.ts",
   "src/lib/coachStyle.ts",
   "src/lib/epley.ts",
