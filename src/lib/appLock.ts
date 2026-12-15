@@ -506,7 +506,16 @@ export async function resolveAppLockAtBoot(): Promise<boolean> {
     const res = await hydrateAppLockConfig()
     return isScopeLocked('app', res.config)
   } catch {
-    return false
+    // Fail closed: hydration failed, so trust localStorage only when it proves there is no app lock.
+    // Unreadable/blocked or corrupted storage counts as a lock (a forged "off" still has a Dexie copy).
+    try {
+      const local = lsGet(APP_LOCK_KEY)
+      if (!local.ok) return true
+      const { config, corrupted } = parseStoredConfig(local.value)
+      return corrupted || config.scope === 'app'
+    } catch {
+      return true
+    }
   }
 }
 

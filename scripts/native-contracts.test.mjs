@@ -147,6 +147,8 @@ describe('PR #5 native Apple Health / Health Connect, camera & on-device voice c
     const headers = readFileSync(resolve(ROOT, 'public/_headers'), 'utf8')
     expect(headers).toContain('camera=()')
     expect(headers).toContain('microphone=()')
+    // Service worker must revalidate so a deploy's new sw.js is picked up instead of served stale.
+    expect(headers).toMatch(/\/sw\.js\s+Cache-Control:\s*no-cache/)
   })
 })
 
@@ -233,11 +235,14 @@ describe('PR #6 adaptive i18n, Dynamic Type, privacy manifests & store-packaging
     }
     const apple = readFileSync(resolve(ROOT, 'docs/store-submission/apple-app-store.md'), 'utf8')
     expect(apple).toContain('Guideline 4.2')
+    expect(apple).toContain('Apple speech recognition')
+    expect(apple).not.toContain('stays strictly on-device')
     expect(apple).toContain('PrivacyInfo.xcprivacy')
     expect(apple).toContain('Accessibility Nutrition Labels')
 
     const play = readFileSync(resolve(ROOT, 'docs/store-submission/google-play.md'), 'utf8')
     expect(play).toContain('Data Safety')
+    expect(play).toContain('cloud speech recognition')
     expect(play).toContain('14-Day / 12-Tester')
     expect(play).toContain('WRITE_EXERCISE')
 

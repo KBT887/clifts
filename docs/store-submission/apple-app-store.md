@@ -32,7 +32,7 @@ No unverified superlatives (`#1`, `best`, `fastest`) or body/result promises.
   > - **Rest timer on Lock Screen & Dynamic Island:** ActivityKit Live Activities and scheduled local notifications keep your rest countdown visible and audible when your phone is locked, with +15s and Skip actions.
   > - **Private Body log & EXIF-stripped progress photos:** Track weight, height, measurements, and side-by-side photos with EXIF/GPS metadata stripped locally. Protect the Body tab or the whole app with Face ID / Touch ID and a local passcode.
   > - **Opt-in Apple Health write-back:** Optionally save completed strength sessions (start/end time and duration) to Apple Health. Off by default; never reads your Health data.
-  > - **Opt-in on-device voice set logging:** Tap the mic to speak weight and reps ("185 for 8") and review a one-tap confirmation chip before anything is saved.
+  > - **Opt-in voice set logging:** Tap the mic to speak weight and reps ("185 for 8") and review a one-tap confirmation chip before anything is saved. Uses on-device speech recognition when your phone supports it; otherwise Apple speech recognition turns the words into text. C' Lifts never stores the audio.
   > - **Own your history:** Import CSV workouts from Strong or Hevy, export full photo-inclusive ZIP backups or CSVs anytime, and wipe everything in one action.
   >
   > No account. No analytics SDKs. Open-source (AGPL-3.0).
@@ -54,7 +54,7 @@ No unverified superlatives (`#1`, `best`, `fastest`) or body/result promises.
 
 ### App Store Connect "App Privacy" Questionnaire Answers
 - **Do you or your third-party partners collect data from this app?**
-  - **Core training log, body log, photos, Apple Health, camera, voice:** **Not collected** (stays strictly on-device; zero analytics/crash/ad SDKs).
+  - **Core training log, body log, photos, Apple Health, camera, text output of voice logging:** **Not collected** by the developer (stored on-device; zero analytics/crash/ad SDKs). Voice audio is processed on-device when supported; if not, the spoken words go to Apple speech recognition to be converted to text — C' Lifts never stores or transmits the audio itself. Workouts you sync to Apple Health may also be copied to iCloud by your own Health settings.
   - **Optional in-app Feedback sheet ("Send feedback"):** User-initiated **Other User Content** (optional text message typed and sent by the user to `https://clifts.ghostaistudio.dev/api/feedback`, forwarded to the developer's private feedback channel; not linked to identity, not used for tracking). Declare **Other User Content** -> *App Functionality*, *Not Linked to You*, *Not Used for Tracking* — OR verify Apple's "Optional User-Submitted Feedback" disclosure rule at submission time.
 - **HealthKit Compliance (Guideline 27 / 5.1.3):** Health data is **write-only** (`read: []`), opt-in, off by default, never used for advertising/marketing/data broking, and never sent off-device.
 
