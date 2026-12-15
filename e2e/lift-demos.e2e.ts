@@ -559,3 +559,52 @@ test('Check 13: 4 new Tess clips (curvy Cable glute kickback, Cable crunch, Leg 
     await expect(sheet).toBeHidden()
   }
 })
+
+test('Check 14: newly wired v4 approved Batch 1 + Batch 2 Wave 5 clips (53 total) play cleanly with coach disclosure', async ({ page }) => {
+  test.skip(!HAS_CLIPS, 'no local demo clips')
+  await openApp(page)
+  await page.getByRole('button', { name: 'Body', exact: true }).click()
+  await page.getByRole('button', { name: /^Glutes/ }).click()
+  await page.getByRole('button', { name: 'Show lifts for 1 muscle' }).click()
+  const lib = page.getByRole('dialog', { name: 'Lifts' })
+  await expect(lib).toBeVisible()
+  await lib.getByRole('button', { name: 'Muscles (1)' }).click()
+  await lib.getByRole('button', { name: 'Clear', exact: true }).click()
+
+  const newlyWired = [
+    { name: 'Barbell front squat', id: 'barbell_front_squat', coach: 'Tess', minDuration: 3.5 },
+    { name: 'Dumbbell hip thrust', id: 'dumbbell_hip_thrust', coach: 'Tess', minDuration: 3.5 },
+    { name: 'Forearm plank', id: 'forearm_plank', coach: 'Tess', minDuration: 3.5 },
+    { name: 'Barbell incline bench press', id: 'barbell_incline_bench_press', coach: 'Theo', minDuration: 3.5 },
+    { name: 'Assisted dip', id: 'assisted_dip', coach: 'Tess', minDuration: 3.5 },
+  ] as const
+
+  for (const lift of newlyWired) {
+    await lib.getByPlaceholder('Search lifts').fill(lift.name)
+    await lib.getByRole('button', { name: new RegExp(`^${lift.name}`) }).first().click()
+    const sheet = page.getByRole('dialog', { name: lift.name })
+    await expect(sheet).toBeVisible()
+    const frame = sheet.getByTestId('lift-demo')
+    await expect(frame).toBeVisible()
+    await expect(sheet.getByTestId('demo-disclosure')).toHaveText(`Animated demo. ${lift.coach} is not a real person.`)
+    await expect.poll(() => frame.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960)
+    await expect
+      .poll(() =>
+        frame.locator('video').evaluate((v: HTMLVideoElement) => ({
+          playing: !v.paused && v.currentTime > 0,
+          width: v.videoWidth,
+          duration: v.duration,
+          src: v.currentSrc || v.src,
+        })),
+      )
+      .toMatchObject({ playing: true, width: 960 })
+    const meta = await frame.locator('video').evaluate((v: HTMLVideoElement) => ({
+      duration: v.duration,
+      src: v.currentSrc || v.src,
+    }))
+    expect(meta.src).toContain(`/demos/${lift.id}.`)
+    expect(meta.duration).toBeGreaterThanOrEqual(lift.minDuration)
+    await sheet.getByRole('button', { name: 'Close' }).click()
+    await expect(sheet).toBeHidden()
+  }
+})
