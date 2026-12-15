@@ -1,10 +1,14 @@
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   applyAppVisible,
+  awaitLastLockWrite,
+  checkLockStorageHealth,
   clearAppLockConfig,
   enrollBiometricLock,
   getAppLockAdapter,
   getPinCooldownMs,
+  hydrateAppLockConfig,
+  hydrateLockAttempts,
   isBiometricAvailable,
   isScopeLocked,
   isValidPin,
@@ -20,6 +24,7 @@ import {
   type AppLockConfig,
   type LockGraceMs,
   type LockScope,
+  type LockStorageHealth,
 } from '../lib/appLock'
 import { Button } from './Button'
 import { Segmented } from './Segmented'
@@ -34,6 +39,13 @@ const GRACE_OPTIONS: readonly [string, string][] = [
   ['60000', '1 min'],
   ['300000', '5 min'],
 ]
+
+const STORAGE_BLOCKED_MSG = 'Storage is blocked on this browser, so your lock cannot be saved.'
+const STORAGE_BLOCKED_HELP = 'Allow site data or leave private browsing, then set up your lock again.'
+const STORAGE_PARTIAL_MSG = 'Part of this browser storage is blocked, so your lock has no backup copy on this device. Allow site data to keep it safe.'
+const NOT_SAVED_STATUS = 'Your lock was not saved and will turn off when you close the app.'
+const RESTORED_NOTICE = 'Your privacy lock was restored from local backup after browser storage was cleared.'
+const BLOCKED_HEALTH: LockStorageHealth = { localStorage: false, indexedDb: false, storageAvailable: false, canPersist: false }
 
 const INPUT_CLS = 'mt-2 h-12 w-full rounded-xl border-[1.5px] border-line-strong bg-canvas px-3 text-center t-num-m text-ink'
 
@@ -73,6 +85,20 @@ function LockVerifyPanel({
   const [error, setError] = useState<string | null>(null)
   const [recovering, setRecovering] = useState(false)
   const [confirmText, setConfirmText] = useState('')
+  const [, setTick] = useState(0)
+
+  // Pull the persisted attempt counter (localStorage + Dexie) so a reload never hides an active cooldown.
+  useEffect(() => {
+    let alive = true
+    void hydrateLockAttempts()
+      .then(() => {
+        if (alive) setTick((n) => n + 1)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const runBio = async () => {
     setBusy(true)
@@ -121,6 +147,13 @@ function LockVerifyPanel({
   }
 
   const cooldownSecs = Math.ceil(getPinCooldownMs() / 1000)
+  const coolingDown = cooldownSecs > 0
+
+  useEffect(() => {
+    if (!coolingDown) return
+    const timer = setInterval(() => setTick((n) => n + 1), 1000)
+    return () => clearInterval(timer)
+  }, [coolingDown])
 
   return (
     <div className="satin-card w-full rounded-2xl border border-line bg-surface p-5 text-center" data-testid="app-lock-panel">
@@ -309,6 +342,25 @@ export function AppLockPrivacyGuard({
   onAppLockChange: (locked: boolean) => void
 }) {
   const [curtain, setCurtain] = useState(false)
+  const onChangeRef = useRef(onAppLockChange)
+
+  useEffect(() => {
+    onChangeRef.current = onAppLockChange
+  }, [onAppLockChange])
+
+  // Restore a lock evicted from localStorage before anything else, so recovery can never leave the app open.
+  useEffect(() => {
+    let alive = true
+    void hydrateAppLockConfig()
+      .then((res) => {
+        if (!alive) return
+        if (res.config.scope === 'app' && isScopeLocked('app', res.config)) onChangeRef.current(true)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
 
   useEffect(() => {
     const syncAppLock = () => onAppLockChange(isScopeLocked('app'))
@@ -377,12 +429,23 @@ export function BodyLockGate({
   const [locked, setLocked] = useState(() => isScopeLocked('body'))
 
   useEffect(() => {
+    let alive = true
     const sync = () => {
       setLockScope(readAppLockConfig().scope)
       setLocked(isScopeLocked('body'))
     }
     window.addEventListener(LOCK_CHANGE_EVENT, sync)
-    return () => window.removeEventListener(LOCK_CHANGE_EVENT, sync)
+    void hydrateAppLockConfig()
+      .then((res) => {
+        if (!alive) return
+        setLockScope(res.config.scope)
+        setLocked(isScopeLocked('body', res.config))
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+      window.removeEventListener(LOCK_CHANGE_EVENT, sync)
+    }
   }, [])
 
   if (locked) {
@@ -435,13 +498,46 @@ export function AppLockSettingsCard({ onLocked }: { onLocked: () => void }) {
   const [pin1, setPin1] = useState('')
   const [pin2, setPin2] = useState('')
   const [pendingAction, setPendingAction] = useState<null | { label: string; run: () => void }>(null)
+  const [health, setHealth] = useState<LockStorageHealth | null>(null)
+  const [restoredNotice, setRestoredNotice] = useState(false)
 
   useEffect(() => {
+    let alive = true
     void isBiometricAvailable().then(setBioAvailable).catch(() => setBioAvailable(false))
     const sync = () => setConfig(readAppLockConfig())
     window.addEventListener(LOCK_CHANGE_EVENT, sync)
-    return () => window.removeEventListener(LOCK_CHANGE_EVENT, sync)
+    void hydrateAppLockConfig()
+      .then((res) => {
+        if (!alive) return
+        setConfig(res.config)
+        if (res.recovered) setRestoredNotice(true)
+      })
+      .catch(() => {})
+    void checkLockStorageHealth()
+      .then((h) => {
+        if (alive) setHealth(h)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+      window.removeEventListener(LOCK_CHANGE_EVENT, sync)
+    }
   }, [])
+
+  // Never report a lock as saved unless localStorage or IndexedDB actually accepted it.
+  const confirmSaved = async (savedMessage: string | null): Promise<boolean> => {
+    const res = await awaitLastLockWrite()
+    if (!res.saved) {
+      setHealth(BLOCKED_HEALTH)
+      setStatus(NOT_SAVED_STATUS)
+      return false
+    }
+    if (!res.localStorage || !res.indexedDb) {
+      setHealth({ localStorage: res.localStorage, indexedDb: res.indexedDb, storageAvailable: false, canPersist: true })
+    }
+    if (savedMessage) setStatus(savedMessage)
+    return true
+  }
 
   const enabled = config.scope !== 'off'
   const hasBio = Boolean(config.credentialId)
@@ -454,7 +550,7 @@ export function AppLockSettingsCard({ onLocked }: { onLocked: () => void }) {
       const res = await enrollBiometricLock(config.scope === 'off' ? 'body' : config.scope)
       if (res.ok) {
         setConfig(readAppLockConfig())
-        setStatus(`${bioLabel} lock enabled on this device.`)
+        await confirmSaved(`${bioLabel} lock enabled on this device.`)
       } else if (!res.cancelled) {
         setStatus(res.message)
       }
@@ -481,7 +577,7 @@ export function AppLockSettingsCard({ onLocked }: { onLocked: () => void }) {
       setPin1('')
       setPin2('')
       setPinForm(false)
-      setStatus('Passcode saved on this device.')
+      await confirmSaved('Passcode saved on this device.')
     } catch (err) {
       setStatus(err instanceof Error ? err.message : 'Could not save passcode.')
     } finally {
@@ -499,17 +595,18 @@ export function AppLockSettingsCard({ onLocked }: { onLocked: () => void }) {
     if (config.scope === 'app' && next === 'body') {
       requireVerifyThen('Confirm to unlock whole-app lock', () => {
         setConfig(writeAppLockConfig({ scope: 'body' }))
-        setStatus('Lock switched to Body & Photos.')
+        void confirmSaved('Lock switched to Body & Photos.')
       })
       return
     }
     setConfig(writeAppLockConfig({ scope: next, graceMs: next === 'app' && config.graceMs === 0 ? 60_000 : config.graceMs }))
-    setStatus(next === 'app' ? 'Whole app will lock on launch and resume.' : 'Body & Photos locked.')
+    void confirmSaved(next === 'app' ? 'Whole app will lock on launch and resume.' : 'Body & Photos locked.')
   }
 
   const handleGraceChange = (raw: string) => {
     const graceMs = Number(raw) as LockGraceMs
     setConfig(writeAppLockConfig({ graceMs }))
+    void confirmSaved(null)
   }
 
   const handleLockNow = () => {
@@ -531,6 +628,23 @@ export function AppLockSettingsCard({ onLocked }: { onLocked: () => void }) {
         <h4 className="t-strong">App &amp; Body lock</h4>
         <span className="t-small text-muted" data-testid="app-lock-badge">{badge}</span>
       </div>
+
+      {health && !health.storageAvailable && (
+        <div
+          role="alert"
+          data-testid="lock-storage-warning"
+          className="mt-3 rounded-xl border border-[rgb(245_158_11_/_0.4)] bg-[rgb(245_158_11_/_0.12)] px-3.5 py-2.5"
+        >
+          <p className="t-small font-semibold text-[var(--caution-ink,#d97706)]">{health.canPersist ? 'Lock backup unavailable' : 'Lock cannot be saved'}</p>
+          <p className="mt-0.5 t-small text-ink">{health.canPersist ? STORAGE_PARTIAL_MSG : `${STORAGE_BLOCKED_MSG} ${STORAGE_BLOCKED_HELP}`}</p>
+        </div>
+      )}
+
+      {restoredNotice && (
+        <p role="status" className="mt-2 t-small text-muted" data-testid="lock-restored-notice">
+          {RESTORED_NOTICE}
+        </p>
+      )}
 
       {pendingAction ? (
         <InlineLockPrompt

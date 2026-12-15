@@ -39,7 +39,7 @@
 | `android.permission.RECORD_AUDIO` | Strictly opt-in voice set logging (`VoiceSetPlugin.java`, off by default, requests `createOnDeviceSpeechRecognizer` on API 31+ / `EXTRA_PREFER_OFFLINE`). Never records in background; always requires 1-tap confirmation chip before logging. |
 | `android.permission.USE_BIOMETRIC` | Optional on-device BiometricPrompt lock for Body tab / whole app. |
 | `android.permission.VIBRATE` | Haptic rest timer and set-logging pulses. |
-| `android:allowBackup="false"` | Prevents unencrypted OS cloud backup of private Body progress photos; users control encrypted/local ZIP backups explicitly. |
+| `android:allowBackup="false"` | Prevents unencrypted OS cloud backup of private Body progress photos; backups happen only when the user exports them: unencrypted ZIP or JSON files saved where the user chooses, which the app tells users to keep in a private folder. |
 | `<uses-feature android:required="false">` | Camera and microphone are declared optional so Android tablets and Chromebooks remain eligible. |
 
 ---

@@ -1,0 +1,62 @@
+name: Uptime check
+
+# Read-only probes of the live site every 6 hours. GET/HEAD only: never POSTs to /api/feedback, so it writes
+# nothing to Discord or KV, and it sends no telemetry anywhere. Runs on free ubuntu-latest only.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime-check
+  cancel-in-progress: true
+
+env:
+  SITE: https://clifts.ghostaistudio.dev
+
+jobs:
+  probe:
+    name: Probe live site
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Home page is 200 with security headers
+        run: |
+          set -euo pipefail
+          curl -sS -o /dev/null -D headers.txt -w '%{http_code}' --max-time 20 "$SITE/" > status.txt
+          status=$(cat status.txt)
+          echo "GET / -> $status"
+          test "$status" = "200" || { echo "::error::/ returned $status"; exit 1; }
+          csp=$(grep -i '^content-security-policy:' headers.txt | cut -d: -f2- | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || true)
+          pp=$(grep -i '^permissions-policy:' headers.txt | cut -d: -f2- | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || true)
+          test -n "$csp" || { echo "::error::Content-Security-Policy header missing or empty"; exit 1; }
+          test -n "$pp" || { echo "::error::Permissions-Policy header missing or empty"; exit 1; }
+          echo "CSP and Permissions-Policy present."
+
+      - name: Static assets are 200
+        run: |
+          set -euo pipefail
+          fail=0
+          for path in /manifest.webmanifest /sw.js /robots.txt /og-card.png; do
+            status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$path")
+            echo "GET $path -> $status"
+            if [ "$status" != "200" ]; then echo "::error::$path returned $status"; fail=1; fi
+          done
+          exit $fail
+
+      - name: Feedback endpoint rejects GET with 405 (no write)
+        run: |
+          set -euo pipefail
+          status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/api/feedback")
+          echo "GET /api/feedback -> $status"
+          test "$status" = "405" || { echo "::error::/api/feedback GET returned $status, expected 405"; exit 1; }
+
+      - name: Missing path returns 404 (public/404.html turns off the SPA fallback)
+        run: |
+          set -euo pipefail
+          status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/uptime-probe-missing-${GITHUB_RUN_ID}")
+          echo "GET /uptime-probe-missing-* -> $status"
+          test "$status" = "404" || { echo "::error::missing path returned $status, expected 404"; exit 1; }

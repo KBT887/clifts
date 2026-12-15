@@ -1,0 +1,84 @@
+name: Web CI
+
+# Every push and pull request on the release branches: lint, types, unit tests, both builds (with bundle and
+# precache budgets), a runtime dependency audit, and the core Playwright suites. Runs on free ubuntu-latest only.
+on:
+  push:
+    branches: [dev, staging, main]
+  pull_request:
+    branches: [dev, staging, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-and-build:
+    name: Lint, types, unit tests, builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - name: Type-check Pages Functions
+        run: npx tsc --noEmit -p functions/tsconfig.json
+      - run: npm test
+      - name: Web build (bundle + precache budgets, no MoveKit)
+        run: npm run build
+      - run: npm run build:native
+
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Runtime dependencies (blocking)
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: Build-time devDependencies (report only)
+        # Known build-only moderate advisories (vite-plugin-pwa -> glob) never ship to users; shown for visibility.
+        run: |
+          echo "::notice title=devDependency audit::Report only. Runtime dependencies are gated by the step above."
+          npm audit --audit-level=moderate || true
+
+  # The viewport, a11y/i18n and offline matrix lives inside these suites; one build serves all three.
+  e2e-matrix:
+    name: E2E (viewports, a11y, offline)
+    needs: quality-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright Chromium and system deps
+        run: npx playwright install --with-deps chromium
+      # playwright.config.ts uses the Chrome channel; ubuntu-latest ships Google Chrome, so confirm it is there.
+      - name: Confirm Chrome channel
+        run: google-chrome --version
+      - name: Playwright suites
+        run: npx playwright test e2e/app.e2e.ts e2e/adaptive-a11y-i18n.e2e.ts e2e/scaling-offline.e2e.ts --reporter=list,html
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
