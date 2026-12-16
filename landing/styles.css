@@ -256,8 +256,17 @@ h1 {
   text-wrap: balance;
 }
 
-h1 span {
+.line,
+.line > span {
   display: block;
+}
+
+/* Headline lines get a mask only while motion.js runs, so each line can rise into it (see "Load only" below).
+   The padding lets descenders out of the tight line-height; the margin gives the space back. */
+.js-motion .line {
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
 }
 
 .lede {
@@ -286,8 +295,31 @@ h1 span {
   transition: transform 160ms var(--ease-out);
 }
 
-.btn:active {
+.star-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background-image: var(--pill-grad);
+  box-shadow: var(--pill-shadow);
+  font-size: 1rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 160ms var(--ease-out);
+}
+
+.btn:active,
+.star-link:active {
   transform: scale(0.97);
+  transition-duration: 75ms;
+}
+
+.btn:focus-visible,
+.star-link:focus-visible {
+  outline-offset: 5px;
 }
 
 .hint {
@@ -785,6 +817,13 @@ h2 {
   font-weight: 600;
 }
 
+/* Keep secondary text readable while its row steps back. */
+@media (prefers-reduced-motion: no-preference) {
+  .js-motion .log-screen {
+    --muted: var(--ink);
+  }
+}
+
 /* The app's primary "Log set" button, drawn with the page's button tokens. */
 .log-btn {
   display: flex;
@@ -1008,6 +1047,7 @@ h2 {
 }
 
 .lock-icon svg {
+  grid-area: 1 / 1;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -1041,8 +1081,15 @@ html:not(.js-motion) .alt {
   }
 }
 
+@media (height < 720px) {
+  .scene-bar .alt,
+  .scene-log .alt {
+    display: none;
+  }
+}
+
 /* With motion, the two pinned scenes each fill the screen as a stage. */
-@media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) and (min-height: 720px) {
   .js-motion .scene-bar,
   .js-motion .scene-log {
     min-height: 100vh;
@@ -1167,12 +1214,6 @@ html:not(.js-motion) .alt {
   }
 }
 
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-
 .rise {
   animation: rise 280ms var(--ease-out) both;
 }
@@ -1189,26 +1230,70 @@ html:not(.js-motion) .alt {
   animation-delay: 180ms;
 }
 
-.hero > .phone.rise {
-  animation-delay: 90ms;
+/* With motion.js the headline is wiped in line by line through its masks, then the lines under it follow.
+   .seen: the v1 rise had already been painted before the script ran, so it is left to finish. */
+@keyframes line-in {
+  from {
+    transform: translateY(120%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .js-motion h1.rise:not(.seen) {
+    animation: none;
+  }
+
+  .js-motion h1:not(.seen) .line > span {
+    animation: line-in 280ms var(--ease-out) both;
+  }
+
+  .js-motion h1:not(.seen) .line:nth-child(2) > span {
+    animation-delay: 70ms;
+  }
+
+  .js-motion h1:not(.seen) .line:nth-child(3) > span {
+    animation-delay: 140ms;
+  }
+
+  .js-motion h1:not(.seen) ~ .rise:nth-child(2) {
+    animation-delay: 100ms;
+  }
+
+  .js-motion h1:not(.seen) ~ .rise:nth-child(3) {
+    animation-delay: 140ms;
+  }
+
+  .hero .rise:focus-within {
+    animation: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .rise {
-    animation-name: fade;
-    animation-duration: 200ms;
+    animation: none;
   }
 
-  .btn {
+  .btn,
+  .star-link {
     transition: none;
   }
 
-  .btn:active {
+  .btn:active,
+  .star-link:active {
     transform: none;
   }
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .btn:hover:not(:active),
+  .star-link:hover:not(:active) {
+    transform: translateY(-2px);
+  }
+
+  .star-link:hover svg {
+    fill: currentColor;
+  }
+
   .btn:hover {
     background-color: var(--btn-hover);
     background-image: var(--btn-hover-grad);

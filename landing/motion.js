@@ -4,11 +4,17 @@
 ;(() => {
   const { gsap, ScrollTrigger } = window
   if (!gsap || !ScrollTrigger) return
-  gsap.registerPlugin(ScrollTrigger)
-  document.documentElement.classList.add('js-motion')
-
   const $ = (sel, root = document) => root.querySelector(sel)
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)]
+  // If the v1 rise is already on screen (slow script), let it finish: the CSS wipes the headline only if it has not started.
+  const h1 = $('h1')
+  if (h1.getAnimations()[0]?.currentTime > 0) h1.classList.add('seen')
+  document.documentElement.classList.add('js-motion')
+
+  // Focus staging: what the scene is acting on stays at full strength, the rest steps back.
+  const BACK = 0.76 // the copy beside a scene, and pieces already done
+  const DIM = 0.72 // other parts of the same screen
+  const SCRUB = 0.28
   const lockScene = $('[data-scene="lock"]')
   // Writes a counter's text only when it changes, so a scrubbed frame with the same number touches nothing.
   const writer = (el) => {
@@ -34,6 +40,7 @@
     const p45 = $$('.p45', scene)
     const p25 = $$('.p25', scene)
     const collars = $$('.collar', scene)
+    const head = $('.scene-head', scene)
     const total = { lb: 45 }
     const show = () => write(String(Math.round(total.lb / 5) * 5))
     // Left pieces come in from the left, right pieces from the right (SVG user units).
@@ -51,7 +58,7 @@
     const tl = gsap.timeline({
       defaults: { ease: 'none' },
       onUpdate: show,
-      scrollTrigger: { trigger: scene, start: 'top top', end: phone ? '+=110%' : '+=170%', pin: true, anticipatePin: 1, scrub: 1, onRefresh: show },
+      scrollTrigger: { trigger: scene, start: 'top top', end: phone ? '+=100%' : '+=140%', pin: true, anticipatePin: 1, scrub: SCRUB, onRefresh: show },
     })
 
     // Swap the caption under the bar: old line out, then the new one in, never both at once.
@@ -64,20 +71,24 @@
     // The weight lands, then registers: the total rolls just after the knock.
     const load = (pair, labels, at, from, to, dip) => {
       tl.to(pair, { opacity: 1, duration: 0.6, ease: 'power1.out' }, at)
-        .to(pair, { x: 0, duration: 2.2, ease: 'power3.in' }, at)
+        .to(pair, { x: 0, duration: 2.2, ease: 'power1.in' }, at)
         .fromTo(total, { lb: from }, { lb: to, duration: 0.7, ease: 'power2.out', immediateRender: false }, at + 2.4)
         .to(pair, { x: out(1.6), duration: 0.3, ease: 'power2.out' }, at + 2.2)
         .to(pair, { x: 0, duration: 0.6, ease: 'power2.inOut' }, at + 2.5)
         .to(rig, { y: dip, duration: 0.3, ease: 'power2.out' }, at + 2.2)
-        .to(rig, { y: 0, duration: 1, ease: 'elastic.out(1, 0.5)' }, at + 2.5)
+        .to(rig, { y: 0, duration: 1, ease: 'power2.out' }, at + 2.5)
         .to(labels, { opacity: 1, duration: 0.6 }, at + 2.3)
     }
+    // The copy steps back while the 45s slide on; then the loaded 45s step back while the 25s slide on.
+    tl.to(head, { opacity: BACK, duration: 0.6 }, 0)
     load(p45, '.lab45', 0.3, 45, 135, 1.6)
     caption('.cap-empty', '.cap-45', 2.5)
+    tl.to([...p45, '.lab45'], { opacity: BACK, duration: 0.6 }, 3.8)
     load(p25, '.lab25', 3.8, 135, 185, 1)
     caption('.cap-45', '.cap-full', 6)
 
     tl.to(collars, { x: 0, opacity: 1, duration: 1, ease: 'power3.out' }, 6.6)
+      .to([head, ...p45, '.lab45'], { opacity: 1, duration: 1 }, 6.6)
       .to({}, { duration: 1.2 }) // hold the finished bar before the pin lets go
   }
 
@@ -87,18 +98,29 @@
     const rows = $$('[data-set].is-done', scene)
     const fills = rows.map((row) => $('.dot-fill', row))
     const btn = $('.log-btn', scene)
+    const head = $('.scene-head', scene)
+    const sets = $$('[data-set]', scene)
+    const screenHead = $$('.segs, .log-lift, .log-meta', scene)
+    // Only the set being logged (and the button, when it does the logging) stays bright.
+    const focus = (at, ...on) =>
+      tl.to([...screenHead, ...sets, btn].filter((el) => !on.includes(el)), { opacity: DIM, duration: 0.3 }, at).to(on, { opacity: 1, duration: 0.3 }, '<')
     const write = writer(nextSet)
     // The button names the next set: one more than the dots filled so far.
-    const show = () => write(String(1 + fills.filter((f) => gsap.getProperty(f, 'opacity') > 0.5).length))
+    const progress = { next: 1 }
+    const show = () => write(String(Math.round(progress.next)))
+    show()
     const tl = gsap.timeline({
       onUpdate: show,
-      scrollTrigger: { trigger: scene, start: 'top top', end: phone ? '+=110%' : '+=150%', pin: true, anticipatePin: 1, scrub: 1, onRefresh: show },
+      scrollTrigger: { trigger: scene, start: 'top top', end: phone ? '+=100%' : '+=125%', pin: true, anticipatePin: 1, scrub: SCRUB, onRefresh: show },
     })
-    tl.to({}, { duration: 0.4 })
+    tl.to(head, { opacity: BACK, duration: 0.4 }, 0)
     rows.forEach((row, i) => {
       const card = $('.set-card', row)
       const track = $('.set-track', row)
+      const num = $('.dot-num', row)
       gsap.set(fills[i], { scale: 0.7, opacity: 0 })
+      if (i === 0) focus(0, row)
+      else focus(undefined, row, btn)
       gsap.set($('.v-done', row), { opacity: 0 })
       gsap.set(track, { opacity: 0 })
       if (i === 0) {
@@ -112,11 +134,15 @@
         tl.to(btn, { scale: 0.97, duration: 0.25, ease: 'power2.out' }).to(btn, { scale: 1, duration: 0.4, ease: 'power2.out' })
       }
       // The app's set-pop: scale 0.7 → 1 on cubic-bezier(0.34, 1.56, 0.64, 1).
+      // Drive the counter from the same timeline, without reading styles during scroll.
       tl.to(fills[i], { scale: 1, opacity: 1, duration: 0.5, ease: 'back.out(2.2)' }, '<0.15')
+        .to(progress, { next: i + 2, duration: 0.25, ease: 'power2.out' }, '<')
+        .to(num, { opacity: 0, duration: 0.25, ease: 'power2.out' }, '<')
         .to($('.v-plan', row), { opacity: 0, duration: 0.25, ease: 'none' }, '<')
         .to($('.v-done', row), { opacity: 1, duration: 0.35, ease: 'none' }, '<0.1')
         .to({}, { duration: 0.8 })
     })
+    tl.to([head, ...screenHead, ...sets, btn], { opacity: 1, duration: 0.5 })
   }
 
   /** Scene 3: a blue 45 rolls in, shrinks onto the end of the rest bar and rolls the app's emerald bar out behind it;
@@ -150,11 +176,14 @@
           trigger: '.timer-figure',
           start: phone ? 'top 70%' : 'top 80%',
           end: 'center 35%',
-          scrub: 1,
+          scrub: SCRUB,
           invalidateOnRefresh: true,
           onRefresh: show,
         },
       })
+      // The copy steps back while the plate rolls in and unrolls the bar, and returns for the countdown.
+      .to($('.scene-head', scene), { opacity: BACK, duration: 0.4 }, 0)
+      .to($('.scene-head', scene), { opacity: 1, duration: 0.5 }, 3.4)
       .to(plate, { opacity: 1, duration: 0.4 }, 0)
       .to(plate, { x: 0, rotation: 0, duration: 1.4, ease: 'power3.out' }, 0)
       .to(plate, { scale: SMALL, duration: 0.6, ease: 'power2.inOut' }, 1.5)
@@ -173,39 +202,60 @@
   function lock() {
     const panel = $('.lock-panel', lockScene)
     const icon = $('.lock-icon', lockScene)
+    const open = $('.ico-open', icon)
+    const shut = $('.ico-shut', icon)
     gsap.set(panel, { yPercent: 100 })
-    gsap.set('.shackle', { y: -3.5 })
-    // The cover slides up over the whole log, then the shackle snaps shut: the last move is the click.
+    gsap.set(shut, { opacity: 0 })
+    // The cover slides up over the whole log, then the two shackles crossfade: the last move is the click.
     const tl = gsap
       .timeline({ paused: true, onComplete: () => (lockScene.dataset.done = 'true') })
       .to(panel, { yPercent: 0, duration: 0.3, ease: 'expo.out' })
-      .to('.shackle', { y: 0, duration: 0.14, ease: 'power3.in' }, 0.36)
-      .to(icon, { scale: 0.9, duration: 0.07, ease: 'power2.out' }, 0.5)
-      .to(icon, { scale: 1, duration: 0.26, ease: 'back.out(3)' }, 0.57)
+      .to(open, { opacity: 0, duration: 0.16, ease: 'power1.in' }, 0.28)
+      .to(shut, { opacity: 1, duration: 0.16, ease: 'power1.out' }, 0.28)
+      .to(icon, { scale: 0.9, duration: 0.07, ease: 'power2.out' }, 0.4)
+      .to(icon, { scale: 1, duration: 0.24, ease: 'back.out(1.5)' }, 0.47)
     // once: a jump past the stage (the header's "Who built it" link) still fires onEnter and plays it.
     ScrollTrigger.create({ trigger: '.lock-stage', start: 'top 75%', once: true, onEnter: () => tl.play() })
     return () => delete lockScene.dataset.done
   }
 
-  gsap.matchMedia().add(
-    { motion: '(prefers-reduced-motion: no-preference)', still: '(prefers-reduced-motion: reduce)', phone: '(max-width: 767px)' },
-    ({ conditions }) => {
-      if (!conditions.motion) {
-        finish()
-        lockScene.dataset.done = 'true'
-        return
-      }
-      bar(conditions.phone)
-      log(conditions.phone)
-      timer(conditions.phone)
-      const undoLock = lock()
-      return () => {
-        undoLock()
-        finish()
-      }
-    },
-  )
+  /** Headlines: each h2 rises into its mask once, as it comes into view. (The h1 is wiped in by CSS on load.) */
+  function headlines() {
+    $$('h2 .line').forEach((line) =>
+      gsap.from(line.firstElementChild, { yPercent: 120, duration: 0.5, ease: 'power4.out', scrollTrigger: { trigger: line, start: 'top 88%', once: true } }),
+    )
+  }
 
-  // Fonts change line heights; re-measure the pins once they are in.
-  document.fonts?.ready.then(() => ScrollTrigger.refresh())
+  // Let the hero paint before measuring and pinning the offscreen scenes.
+  function setup() {
+    gsap.registerPlugin(ScrollTrigger)
+    gsap.matchMedia().add(
+      { motion: '(prefers-reduced-motion: no-preference)', still: '(prefers-reduced-motion: reduce)', phone: '(max-width: 767px)', tall: '(min-height: 720px)' },
+      ({ conditions }) => {
+        if (!conditions.motion) {
+          finish()
+          lockScene.dataset.done = 'true'
+          return
+        }
+        // Short screens cannot fit the pinned set card. Leave the complete illustrations in flow.
+        if (conditions.tall) {
+          bar(conditions.phone)
+          log(conditions.phone)
+        }
+        timer(conditions.phone)
+        const undoLock = lock()
+        // After the pins, so their spacing is counted in where each headline starts.
+        headlines()
+        return () => {
+          undoLock()
+          finish()
+        }
+      },
+    )
+
+    // Fonts change line heights; re-measure the pins once they are in.
+    document.fonts?.ready.then(() => ScrollTrigger.refresh())
+  }
+  if (location.hash || scrollY) setup()
+  else requestAnimationFrame(() => requestAnimationFrame(setup))
 })()
