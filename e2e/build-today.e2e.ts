@@ -141,7 +141,7 @@ test('rest day opens straight to Build fresh, and starting a trimmed routine nev
 
   await seedRoutine(page, [otherDay])
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Rest day' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Rest day', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Short on time or build today' }).click()
   const sheet = page.getByRole('dialog', { name: "Today's workout" })

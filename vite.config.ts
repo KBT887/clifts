@@ -9,9 +9,12 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { syncDemos } from './scripts/make-demos.mjs'
 
 // `vite preview` serves the same headers as Cloudflare Pages (public/_headers), so e2e runs under the real CSP.
+// Only the global `/*` block is mirrored: per-path blocks (cache rules) would otherwise leak onto every response.
+const headerLines = readFileSync(new URL('./public/_headers', import.meta.url), 'utf8').split(/\r?\n/)
+const globalBlockEnd = headerLines.findIndex((line, i) => i > 0 && /^\S/.test(line) && !line.startsWith('#'))
 const pagesHeaders = Object.fromEntries(
-  readFileSync(new URL('./public/_headers', import.meta.url), 'utf8')
-    .split('\n')
+  headerLines
+    .slice(0, globalBlockEnd === -1 ? undefined : globalBlockEnd)
     .filter((line) => /^\s+\S+:/.test(line))
     .map((line) => {
       const i = line.indexOf(':')
