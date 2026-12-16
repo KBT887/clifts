@@ -1,7 +1,13 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { expect, test, type Page } from '@playwright/test'
 
 const HEADLINE = 'Your lifting log. Offline. No account.'
 const APP_URL = 'https://clifts.ghostaistudio.dev/'
+declare const ScrollTrigger: { getAll(): { pin?: Element; start: number; end: number }[] }
+
+const CSP = readFileSync(join('landing', '_headers'), 'utf8').match(/Content-Security-Policy: (.+)/)![1]
 
 /** Brings each image on screen for a couple of frames so every lazy one gets requested, then ends at the bottom. */
 async function scrollToBottom(page: Page) {
@@ -115,20 +121,152 @@ test('install hint present', async ({ page }) => {
   expect(text).toContain('Install app')
 })
 
-test('no scripts, no errors, no outside requests', async ({ page, baseURL }) => {
+test('only self-hosted scripts, no errors, no outside requests', async ({ page, baseURL }) => {
   const errors: string[] = []
   const outside: string[] = []
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('request', (r) => !r.url().startsWith(baseURL!) && outside.push(r.url()))
+  // vite preview ignores _headers, so serve the page with the production CSP: a blocked script or style shows up as a console error.
+  await page.route(`${baseURL}/`, async (route) => {
+    const res = await route.fetch()
+    await route.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': CSP } })
+  })
   await page.goto('/')
   await scrollToBottom(page)
   await page.waitForLoadState('networkidle')
-  expect(await page.evaluate(() => document.scripts.length)).toBe(0)
-  // The CSP allows no inline styles either.
-  expect(await page.locator('[style], style').count()).toBe(0)
+  const scripts = await page.$$eval('script', (els) => els.map((s) => ({ src: s.getAttribute('src'), inline: s.textContent!.trim() })))
+  expect(scripts.length).toBeGreaterThan(0)
+  for (const s of scripts) {
+    expect(s.src, 'no inline scripts').toBeTruthy()
+    expect(s.src!.startsWith('/vendor/') || s.src === '/motion.js', s.src!).toBe(true)
+    expect(s.inline).toBe('')
+  }
+  // The CSP allows no style elements either (GSAP writes styles through the CSSOM, which CSP permits).
+  expect(await page.locator('style').count()).toBe(0)
   expect(errors).toEqual([])
   expect(outside).toEqual([])
+})
+
+/** Scrolls down a third of a screen at a time so every scrubbed scene passes through its whole range. */
+async function scrollInSteps(page: Page) {
+  await page.evaluate(async () => {
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    for (let y = 0; y < document.documentElement.scrollHeight; y += Math.round(innerHeight / 3)) {
+      window.scrollTo(0, y)
+      await frame()
+    }
+    window.scrollTo(0, document.documentElement.scrollHeight)
+    await frame()
+  })
+}
+
+/** Rendered scene elements left (nearly) invisible. Dimmed is fine (the locked log is meant to be faint); gone is not. */
+async function hiddenSceneParts(page: Page) {
+  return page.evaluate(async () => {
+    await Promise.all(document.getAnimations().map((a) => a.finished))
+    return [...document.querySelectorAll('[data-scene], [data-scene] *')]
+      .filter((el) => el.getClientRects().length > 0 && Number(getComputedStyle(el).opacity) < 0.1)
+      .map((el) => `${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? ''} ${getComputedStyle(el).opacity}`)
+  })
+}
+
+async function scenesReachEndState(page: Page) {
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveClass(/js-motion/)
+  // At the top the bar is still empty: the scene really starts from 45.
+  await expect(page.locator('[data-scene="bar"] [data-count]')).toHaveText('45')
+  await scrollInSteps(page)
+  await expect(page.locator('[data-scene="bar"]')).toContainText('185')
+  await expect(page.locator('[data-scene="bar"] [data-count]')).toHaveText('185')
+  await expect(page.locator('[data-scene="log"] [data-next]')).toHaveText('3')
+  await expect(page.locator('[data-scene="timer"] [data-count]')).toHaveText('1:00')
+  await expect(page.locator('[data-scene="lock"]')).toHaveAttribute('data-done', 'true')
+}
+
+test('scenes reach their end state', async ({ page }) => {
+  await scenesReachEndState(page)
+})
+
+test.describe('at 1440', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+  test('scenes reach their end state', async ({ page }) => {
+    await scenesReachEndState(page)
+  })
+})
+
+test('lock still closes after a jump past it', async ({ page }) => {
+  // The header link "Who built it" lands below the privacy section in one jump.
+  await page.goto('/#built')
+  await page.locator('#privacy').scrollIntoViewIfNeeded()
+  await expect(page.locator('[data-scene="lock"]')).toHaveAttribute('data-done', 'true')
+  const [stage, cover] = await Promise.all([page.locator('.lock-stage').boundingBox(), page.locator('.lock-panel').boundingBox()])
+  // The cover sits over the whole stage: nothing of the log shows.
+  expect(Math.abs(stage!.y - cover!.y)).toBeLessThan(1)
+  expect(Math.abs(stage!.height - cover!.height)).toBeLessThan(1)
+})
+
+test('reduced motion shows final states without pinning', async ({ browser }) => {
+  const context = await browser.newContext({ reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveClass(/js-motion/)
+  await expect(page.locator('[data-scene="bar"] [data-count]')).toHaveText('185')
+  await expect(page.locator('[data-scene="lock"]')).toHaveAttribute('data-done', 'true')
+  await expect(page.locator('[data-scene="timer"] [data-count]')).toHaveText('1:00')
+  await expect(page.locator('[data-scene="log"] [data-next]')).toHaveText('3')
+  expect(await page.locator('.pin-spacer').count()).toBe(0)
+  const opacities = await page.evaluate(async () => {
+    await Promise.all(document.getAnimations().map((a) => a.finished))
+    return [...document.querySelectorAll('.rise, [data-scene]')].map((s) => getComputedStyle(s).opacity)
+  })
+  expect(opacities.length).toBeGreaterThan(4)
+  for (const o of opacities) expect(o).toBe('1')
+  expect(await hiddenSceneParts(page)).toEqual([])
+  await context.close()
+})
+
+test('turning on reduced motion mid-scene shows the final numbers', async ({ page }) => {
+  await page.goto('/')
+  // Stop halfway through the bar scene, where the total is still on its way up.
+  await page.evaluate(() => {
+    const st = ScrollTrigger.getAll().find((t) => t.pin)!
+    window.scrollTo(0, (st.start + st.end) / 2)
+  })
+  await expect(page.locator('[data-scene="bar"] [data-count]')).not.toHaveText('185')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(page.locator('[data-scene="bar"] [data-count]')).toHaveText('185')
+  await expect(page.locator('[data-scene="timer"] [data-count]')).toHaveText('1:00')
+  await expect(page.locator('[data-scene="log"] [data-next]')).toHaveText('3')
+  expect(await page.locator('.pin-spacer').count()).toBe(0)
+})
+
+test('no JS is v1', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(page.locator('html')).not.toHaveClass(/js-motion/)
+  for (const scene of ['bar', 'log', 'timer', 'lock']) await expect(page.locator(`[data-scene="${scene}"]`)).toBeVisible()
+  await expect(page.locator('[data-scene="bar"] [data-count]')).toHaveText('185')
+  await expect(page.locator('[data-scene="bar"] [data-plate]')).toHaveCount(4)
+  await expect(page.locator('[data-scene="log"] [data-set].is-done')).toHaveCount(2)
+  await expect(page.locator('[data-scene="timer"] [data-count]')).toBeVisible()
+  await expect(page.locator('[data-scene="lock"]')).toContainText("C' Lifts is locked")
+  expect(await hiddenSceneParts(page)).toEqual([])
+  await context.close()
+})
+
+test('scripts stay small', async ({ page }) => {
+  const files: string[] = []
+  page.on('response', (r) => {
+    const path = new URL(r.url()).pathname
+    if (path.endsWith('.js')) files.push(path)
+  })
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  expect(files.length).toBe(3)
+  const gzip = files.reduce((sum, f) => sum + gzipSync(readFileSync(join('landing', f))).length, 0)
+  expect(gzip).toBeLessThan(60_000)
 })
 
 test('external links are safe', async ({ page }) => {
