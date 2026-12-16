@@ -20,6 +20,10 @@ export interface LiftDemoProps {
   forceWarm?: boolean
   /** Called if the clip fails to load so hosts (e.g. LiveSession stage) can fall back cleanly. */
   onLoadError?: () => void
+  /** Cap initial auto-open playback duration (ms) when paired with `onAutoReturn` (whichever comes first with 3 reps). */
+  autoReturnMs?: number
+  /** Called once when initial auto-open playback finishes 3 reps or `autoReturnMs`, to return the stage to Load. */
+  onAutoReturn?: () => void
   className?: string
 }
 
@@ -31,6 +35,8 @@ function LiftDemoPlayer({
   cacheFirst = true,
   forceWarm = false,
   onLoadError,
+  autoReturnMs,
+  onAutoReturn,
   className = '',
 }: LiftDemoProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -38,18 +44,33 @@ function LiftDemoPlayer({
   const repsRef = useRef(0)
   const inViewRef = useRef(true)
   const onLoadErrorRef = useRef(onLoadError)
+  const onAutoReturnRef = useRef(onAutoReturn)
+  const autoReturnElapsedRef = useRef(0)
+  const autoReturnedRef = useRef(false)
 
   useEffect(() => {
     onLoadErrorRef.current = onLoadError
   }, [onLoadError])
 
+  useEffect(() => {
+    onAutoReturnRef.current = onAutoReturn
+  }, [onAutoReturn])
+
   const [videoSrc, setVideoSrc] = useState<string | null>(() => (cacheFirst ? null : src.video))
   const [waitingTap, setWaitingTap] = useState<boolean>(wantsStillStart)
+  const [autoReturnCancelled, setAutoReturnCancelled] = useState<boolean>(wantsStillStart)
   const [userPaused, setUserPaused] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [ready, setReady] = useState(false)
-  const [stoppedAfterReps, setStoppedAfterReps] = useState(false)
   const [failed, setFailed] = useState(false)
+
+  const shouldAutoReturn = Boolean(onAutoReturn) && !autoReturnCancelled
+
+  const triggerAutoReturn = useCallback(() => {
+    if (autoReturnedRef.current) return
+    autoReturnedRef.current = true
+    onAutoReturnRef.current?.()
+  }, [])
 
   const handleFailure = useCallback(() => {
     setFailed(true)
@@ -107,13 +128,35 @@ function LiftDemoPlayer({
       repsRef.current = 0
       return
     }
-    if (!videoSrc || failed || waitingTap || stoppedAfterReps || userPaused) return
+    if (!videoSrc || failed || waitingTap || userPaused) return
     if (!inViewRef.current || document.visibilityState !== 'visible') return
     attemptPlay()
     return () => {
       v?.pause()
     }
-  }, [active, videoSrc, failed, waitingTap, stoppedAfterReps, userPaused, attemptPlay])
+  }, [active, videoSrc, failed, waitingTap, userPaused, attemptPlay])
+
+  // Cap initial auto-open playback at `autoReturnMs` of active playback (tracking elapsed ms across rep boundaries / pauses).
+  useEffect(() => {
+    if (!active) {
+      autoReturnElapsedRef.current = 0
+      autoReturnedRef.current = false
+      return
+    }
+    if (!shouldAutoReturn || autoReturnMs === undefined || autoReturnMs <= 0) return
+    if (!playing || userPaused || waitingTap || failed || autoReturnedRef.current) return
+
+    const remaining = Math.max(0, autoReturnMs - autoReturnElapsedRef.current)
+    const startedAt = Date.now()
+    const id = window.setTimeout(() => {
+      autoReturnElapsedRef.current = autoReturnMs
+      triggerAutoReturn()
+    }, remaining)
+    return () => {
+      window.clearTimeout(id)
+      autoReturnElapsedRef.current = Math.min(autoReturnMs, autoReturnElapsedRef.current + Math.max(0, Date.now() - startedAt))
+    }
+  }, [active, shouldAutoReturn, autoReturnMs, playing, userPaused, waitingTap, failed, triggerAutoReturn])
 
   // Auto-pause on document visibility change (tab hidden / app backgrounded).
   useEffect(() => {
@@ -148,34 +191,36 @@ function LiftDemoPlayer({
   const handleEnded = () => {
     const v = videoRef.current
     if (!v) return
+    if (!shouldAutoReturn) {
+      if (!userPaused && active) {
+        v.currentTime = 0
+        attemptPlay()
+      }
+      return
+    }
     repsRef.current += 1
     if (shouldContinueAfterRep(repsRef.current)) {
       v.currentTime = 0
       attemptPlay()
     } else {
       v.pause()
-      v.currentTime = 0
       setPlaying(false)
-      setReady(false)
-      setStoppedAfterReps(true)
-      setWaitingTap(true)
+      triggerAutoReturn()
     }
   }
 
   const handleToggle = () => {
     const v = videoRef.current
     if (active && playing && v && !v.paused) {
+      setAutoReturnCancelled(true)
       setUserPaused(true)
       v.pause()
       return
     }
+    setAutoReturnCancelled(true)
     setUserPaused(false)
-    if (stoppedAfterReps) {
-      repsRef.current = 0
-      setStoppedAfterReps(false)
-      if (v) v.currentTime = 0
-    }
     setWaitingTap(false)
+    if (v?.ended) v.currentTime = 0
     if (!videoSrc) {
       setVideoSrc(src.video)
     } else {
@@ -209,13 +254,14 @@ function LiftDemoPlayer({
           aria-label={effectivePlaying ? `Pause demo of ${liftName}` : `Play demo of ${liftName}`}
           aria-describedby={describedById}
           // The frame is light paper in both themes, so the focus ring uses fixed dark ink.
-          className="absolute inset-0 size-full rounded-xl focus-visible:outline-[#1a1b1d] focus-visible:-outline-offset-4"
+          className="absolute inset-0 size-full rounded-[14px] focus-visible:outline-[#1a1b1d] focus-visible:-outline-offset-4"
         >
           {videoSrc && (
             <video
               ref={videoRef}
               src={videoSrc}
               muted
+              loop={!shouldAutoReturn}
               playsInline
               preload={waitingTap ? 'none' : 'auto'}
               disablePictureInPicture
@@ -235,7 +281,7 @@ function LiftDemoPlayer({
             />
           )}
 
-          {/* Centered Play button when paused, stopped after 3 reps, reduced motion, or refused autoplay */}
+          {/* Centered Play button when paused, reduced motion, or refused autoplay */}
           <span
             aria-hidden="true"
             data-testid="demo-play-chip"
@@ -248,16 +294,16 @@ function LiftDemoPlayer({
             </svg>
           </span>
 
-          {/* Bottom-right 36 px circular Pause chip inside a 48 px hit area while playing */}
+          {/* Bottom-right 44 px rounded-square Pause chip while playing (the whole frame is the tap target) */}
           <span
             aria-hidden="true"
             data-testid="demo-pause-chip"
-            className={`pointer-events-none absolute right-1 bottom-1 grid size-12 place-items-center transition-opacity duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${
+            className={`pointer-events-none absolute right-2 bottom-2 grid size-11 place-items-center transition-opacity duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${
               effectivePlaying ? 'opacity-100' : 'opacity-0'
             }`}
           >
-            <span className="grid size-9 place-items-center rounded-full bg-[#1a1b1d] text-[#f6f6f4] shadow-md">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+            <span className="grid size-11 place-items-center rounded-[11px] bg-[#232427] text-[#f6f6f4] shadow-md">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
                 <rect x="3.2" y="2.5" width="3.2" height="11" rx="1" />
                 <rect x="9.6" y="2.5" width="3.2" height="11" rx="1" />
               </svg>

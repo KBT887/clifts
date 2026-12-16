@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { listRoutines, listWorkoutTimes, useLive, type Routine, type Settings } from '../db'
 import { weeklyStreak } from '../lib/analytics'
 import { momentum, momentumNote } from '../lib/momentum'
@@ -28,6 +28,29 @@ export function NotesPanel({ settings, onChange }: { settings: Settings; onChang
   const [now] = useState(() => new Date())
   const [permission, setPermission] = useState(notificationPermission)
   const [message, setMessage] = useState<string | null>(null)
+  const [restPushBusy, setRestPushBusy] = useState(false)
+  const [restPushMessage, setRestPushMessage] = useState<string | null>(null)
+  const [restPushSupport, setRestPushSupport] = useState<{ supported: boolean; iosInstall: boolean }>(() => ({
+    supported: false,
+    iosInstall: false,
+  }))
+  const restPushModRef = useRef<typeof import('../lib/restPush') | null>(null)
+
+  useEffect(() => {
+    if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) return
+    let active = true
+    void import('../lib/restPush')
+      .then((m) => {
+        if (!active) return
+        restPushModRef.current = m
+        setRestPushSupport({ supported: m.isWebPushSupported(), iosInstall: m.isIosNonStandalone() })
+        void m.warmWebRestPush()
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
   const log = useMemo(() => settings.nudgeLog ?? [], [settings.nudgeLog])
   const learned = learnedTopic(log)
   const quietUntil = settings.nudgeQuietUntil && new Date(settings.nudgeQuietUntil) > now ? settings.nudgeQuietUntil : null
@@ -58,6 +81,51 @@ export function NotesPanel({ settings, onChange }: { settings: Settings; onChang
     setPermission(notificationPermission())
     onChange({ nudgeNotify: granted })
     if (!granted) setMessage("The browser said no. You can allow notifications for C' Lifts in its settings.")
+  }
+
+  const toggleRestPush = async () => {
+    if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) return
+    if (restPushBusy) return
+    setRestPushBusy(true)
+    setRestPushMessage(null)
+    try {
+      const mod = restPushModRef.current ?? (await import('../lib/restPush'))
+      restPushModRef.current = mod
+      if (settings.restPushEnabled && permission === 'granted') {
+        await mod.disableWebRestPush()
+        onChange({ restPushEnabled: false })
+        return
+      }
+      const res = await mod.enableWebRestPush()
+      setPermission(notificationPermission())
+      if (res.ok) {
+        onChange({ restPushEnabled: true })
+        setRestPushMessage('Rest timer alerts are on.')
+      } else {
+        onChange({ restPushEnabled: false })
+        setRestPushMessage(
+          res.reason === 'ios-install'
+            ? 'Add to Home Screen for lock-screen rest alerts.'
+            : res.reason === 'denied'
+              ? "The browser said no. You can allow notifications for C' Lifts in its settings."
+              : res.reason === 'retry-tap'
+                ? 'Ready now — tap Rest timer alerts once more.'
+                : res.reason === 'sw-not-ready'
+                  ? 'Still loading offline app — pull to refresh once, then tap again.'
+                  : res.reason === 'server-unavailable'
+                    ? 'Alerts work offline in-app; background alerts unavailable right now.'
+                    : res.reason === 'unsupported'
+                      ? 'Background alerts are not supported in this browser.'
+                      : res.detail
+                        ? `Could not turn on rest timer alerts right now (${res.detail}).`
+                        : 'Could not turn on rest timer alerts right now.',
+        )
+      }
+    } catch {
+      setRestPushMessage('Could not turn on rest timer alerts right now.')
+    } finally {
+      setRestPushBusy(false)
+    }
   }
 
   return (
@@ -104,6 +172,34 @@ export function NotesPanel({ settings, onChange }: { settings: Settings; onChang
           )}
         </>
       )}
+      {!(typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) &&
+        (restPushSupport.supported || restPushSupport.iosInstall) && (
+          <>
+            <div className="mt-4 flex min-h-12 items-center justify-between gap-3">
+              <span id="settings-rest-push-label" className="t-strong">
+                Rest timer alerts
+              </span>
+              <Toggle
+                id="settings-rest-push-label"
+                checked={settings.restPushEnabled === true && permission === 'granted'}
+                onChange={() => void toggleRestPush()}
+              />
+            </div>
+            <p className="mt-1 t-small text-muted">
+              {restPushSupport.iosInstall
+                ? 'Add to Home Screen for lock-screen rest alerts.'
+                : 'Notifies you when a rest timer ends while your phone is locked or in another app. Only your anonymous push endpoint and countdown duration are sent to fire the alert, then deleted.'}
+              {!restPushSupport.iosInstall && permission === 'denied'
+                ? ' Your browser is blocking notifications right now.'
+                : ''}
+            </p>
+            {restPushMessage && (
+              <p role="status" className="mt-2 t-small">
+                {restPushMessage}
+              </p>
+            )}
+          </>
+        )}
     </>
   )
 }

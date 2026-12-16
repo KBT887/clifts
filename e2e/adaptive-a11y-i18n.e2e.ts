@@ -69,10 +69,11 @@ test.describe('Adaptive 2-pane tablet layout, WCAG 2.2 AA a11y & user-locale for
       await gate.locator('input[type="checkbox"]').check()
       await gate.getByRole('button', { name: 'Accept and continue' }).click()
     }
+    await expect(page.locator('.lv-stage')).toBeVisible()
     await expect(page.getByTestId('live-muscle-card')).toBeVisible()
     const liveSplit = await page.evaluate(() => {
       const body = document.querySelector('.sheet-wide-body')!.getBoundingClientRect()
-      const stage = document.querySelector('[data-testid="live-muscle-card"]')!.getBoundingClientRect()
+      const stage = document.querySelector('.lv-stage')!.getBoundingClientRect()
       const rightPane = document.getElementById('why-weight-heading')!.getBoundingClientRect()
       return {
         bodyW: Math.round(body.width),
@@ -121,18 +122,22 @@ test.describe('Adaptive 2-pane tablet layout, WCAG 2.2 AA a11y & user-locale for
       const bodyP = h1.nextElementSibling!
       const coach = document.querySelector('[data-testid="today-coach"]')
       const gymBtn = document.querySelector('header button')!
+      const h1Rect = h1.getBoundingClientRect()
+      const coachRect = coach ? coach.getBoundingClientRect() : null
       return {
         h1Size: parseFloat(getComputedStyle(h1).fontSize),
         bodySize: parseFloat(getComputedStyle(bodyP).fontSize),
-        h1Right: h1.getBoundingClientRect().right,
-        coachLeft: coach ? coach.getBoundingClientRect().left : 999,
+        h1Right: h1Rect.right,
+        h1Bottom: h1Rect.bottom,
+        coachLeft: coachRect ? coachRect.left : 999,
+        coachTop: coachRect ? coachRect.top : 999,
         gymBtnWidth: gymBtn.getBoundingClientRect().width,
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       }
     })
     expect(zoomMetrics.bodySize).toBeGreaterThanOrEqual(29)
     expect(zoomMetrics.h1Size).toBeGreaterThanOrEqual(44)
-    expect(zoomMetrics.h1Right).toBeLessThanOrEqual(zoomMetrics.coachLeft + 2)
+    expect(zoomMetrics.h1Right <= zoomMetrics.coachLeft + 2 || zoomMetrics.h1Bottom <= zoomMetrics.coachTop + 2).toBe(true)
     expect(zoomMetrics.gymBtnWidth).toBeGreaterThan(80)
     expect(zoomMetrics.overflow).toBe(false)
 
@@ -151,17 +156,15 @@ test.describe('Adaptive 2-pane tablet layout, WCAG 2.2 AA a11y & user-locale for
     const page = await context.newPage()
     await openApp(page)
 
-    const expectedToday = await page.evaluate(() =>
-      new Intl.DateTimeFormat('de-DE', { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date()),
-    )
-    await expect(page.locator('header').getByText(expectedToday)).toBeVisible()
-
-    // Log a quick set and finish workout, then verify Log shows German-localized date
+    // Log a quick set at 200 lb x 6 reps (1.200 lb in de-DE) and finish workout, then verify Log & Progress use de-DE dates and numbers
     await page.getByRole('button', { name: 'Start workout' }).click()
     const gate = page.getByRole('dialog', { name: 'Before your first workout' })
     await gate.locator('input[type="checkbox"]').check()
     await gate.getByRole('button', { name: 'Accept and continue' }).click()
     const liveDialog = page.locator('dialog[open]').last()
+    await liveDialog.getByRole('button', { name: /Weight: \d+/ }).click()
+    await liveDialog.getByLabel('Weight value').fill('200')
+    await liveDialog.getByLabel('Weight value').press('Enter')
     await liveDialog.getByRole('button', { name: /^Log set/ }).click()
     await liveDialog.getByRole('button', { name: /Finish early/ }).click()
     const finishBtn = liveDialog.getByRole('button', { name: 'Finish workout' })
@@ -171,10 +174,25 @@ test.describe('Adaptive 2-pane tablet layout, WCAG 2.2 AA a11y & user-locale for
     await expect(liveDialog).toBeHidden({ timeout: 5000 })
 
     await page.getByRole('button', { name: 'Log', exact: true }).click()
+    const expectedMonthHeading = await page.evaluate(() =>
+      new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' }).format(new Date()),
+    )
     const expectedLogDate = await page.evaluate(() =>
       new Intl.DateTimeFormat('de-DE', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date()),
     )
+    await expect(page.locator('#calendar-title')).toHaveText(expectedMonthHeading)
     await expect(page.getByText(expectedLogDate)).toBeVisible()
+
+    // Verify Progress tab short date and de-DE thousands separator in Yearly recap
+    await page.getByRole('button', { name: 'Progress', exact: true }).click()
+    const expectedShortDay = await page.evaluate(() =>
+      new Intl.DateTimeFormat('de-DE', { month: 'short', day: 'numeric' }).format(new Date()),
+    )
+    await expect(page.getByText(`Last session ${expectedShortDay}`)).toBeVisible()
+    const year = new Date().getFullYear()
+    await page.getByRole('button', { name: `Your ${year}` }).click()
+    const expectedVolume = await page.evaluate(() => (1200).toLocaleString('de-DE'))
+    await expect(page.getByTestId('year-recap')).toContainText(`${expectedVolume} lb`)
     await context.close()
   })
 })

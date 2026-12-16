@@ -1,0 +1,148 @@
+/* v3.2 progress styles. Lazy-loaded with Progress, LiftLibrary and LiftDetailsSheet. */
+
+/* Mono caps metadata line (prefixed v32p- so Today's .v32-meta/.v32-mono are never clobbered). */
+.v32p-meta {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.v32p-mono {
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.v32-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Progress screen */
+.v32-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-default);
+}
+.v32-picker-select {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 28px 0 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-ink);
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.2px;
+  text-overflow: ellipsis;
+}
+.v32-picker-chev {
+  position: absolute;
+  right: 4px;
+  top: 19px;
+  pointer-events: none;
+  color: var(--text-muted);
+}
+.v32-big {
+  font-size: clamp(3rem, 12vw, 4.5rem);
+  line-height: 1;
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -1.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-ink);
+}
+.v32-big-unit {
+  font-size: 1.5rem;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.v32-up,
+.v32-record {
+  color: var(--emerald-end);
+}
+[data-theme="light"] .v32-up,
+[data-theme="light"] .v32-record {
+  color: var(--emerald-start);
+}
+.v32-record {
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: 800;
+  font-stretch: 125%;
+}
+@layer components {
+  .v32-ratio {
+    margin-top: 16px;
+    padding-top: 14px;
+  }
+}
+.v32-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.v32-table th {
+  text-align: left;
+  padding: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--line-default);
+}
+.v32-table th:last-child,
+.v32-table td:last-child {
+  text-align: right;
+}
+.v32-table td {
+  min-height: 44px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-default);
+  font-size: 0.9375rem;
+}
+.v32-table td:last-child {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+/* Lift details sheet: hairline blocks instead of boxed cards. */
+@layer components {
+  .v32-block:not([class*="border-"]),
+  .v32-note {
+    padding-top: 16px;
+    border-top: 1px solid var(--line-default);
+  }
+}
+.v32-note-field {
+  min-height: 96px;
+  background-image: none;
+}
+.v32-details .v32-stop {
+  margin-top: -4px;
+}

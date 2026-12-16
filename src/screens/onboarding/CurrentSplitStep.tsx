@@ -120,7 +120,7 @@ export function CurrentSplitStep({
                 )
               })}
             </div>
-            <p className="mt-2 text-[11.5px] leading-4 text-muted">
+            <p className="mt-2 text-xs leading-4 text-muted">
               Pick the 2 to 6 days you already lift. We keep these exact days.
             </p>
           </section>
@@ -178,7 +178,7 @@ export function CurrentSplitStep({
                       data-testid={`day-focus-${weekday}`}
                       value={focus}
                       onChange={(e) => onChangeDayFocus(idx, e.target.value as DayFocusId)}
-                      className="min-h-10 min-w-0 flex-1 rounded-xl border border-line bg-elevated px-3 text-[13px] font-semibold text-ink"
+                      className="min-h-10 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 text-[13px] font-semibold text-ink"
                     >
                       {DAY_FOCUS_OPTIONS.map((opt) => (
                         <option key={opt.id} value={opt.id}>

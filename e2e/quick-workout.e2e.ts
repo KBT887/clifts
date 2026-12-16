@@ -59,12 +59,17 @@ test('Quick workout: start empty, add 2 lifts, reorder, add/remove 3rd, confirm-
   await pickLift(page, 'Barbell bench press')
   await expect(live.getByRole('heading', { name: 'Barbell bench press' })).toBeVisible()
 
-  const editBtn = live.getByRole('button', { name: 'Edit lifts' })
-  await expect(editBtn).toBeVisible()
-  await expectTapTarget(editBtn)
+  const optionsBtn = live.getByRole('button', { name: 'Workout options' })
+  await expect(optionsBtn).toBeVisible()
+  await expectTapTarget(optionsBtn, true)
 
-  // Open Edit lifts and add Lift 2: Lat pulldown.
-  await editBtn.click()
+  // Open Workout options -> Edit lifts and add Lift 2: Lat pulldown.
+  await optionsBtn.click()
+  const editItem = live.getByRole('menuitem', { name: 'Edit lifts' })
+  await expect(editItem).toBeVisible()
+  await expect.poll(async () => (await editItem.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(47.5)
+  await expectTapTarget(editItem)
+  await editItem.click()
   const manage = page.getByRole('dialog', { name: 'Edit lifts' })
   await expect(manage).toBeVisible()
   await manage.getByRole('button', { name: 'Add a lift' }).click()
@@ -113,7 +118,8 @@ test('Quick workout: start empty, add 2 lifts, reorder, add/remove 3rd, confirm-
   await expect(live.getByRole('button', { name: 'Log set 2' })).toBeVisible()
 
   // Removing a lift that already has logged sets asks a 1-line inline confirmation.
-  await editBtn.click()
+  await optionsBtn.click()
+  await live.getByRole('menuitem', { name: 'Edit lifts' }).click()
   await expect(manage).toBeVisible()
   await manage.getByRole('button', { name: 'Remove Lat pulldown' }).click()
   const confirmRegion = manage.getByRole('region', { name: 'Confirm remove Lat pulldown' })
@@ -137,7 +143,7 @@ test('Quick workout: start empty, add 2 lifts, reorder, add/remove 3rd, confirm-
   expect(errors).toEqual([])
 })
 
-test('normal LiveSession at 390x844 keeps Edit lifts inline with 0px vertical height growth and no horizontal overflow', async ({ page }) => {
+test('normal LiveSession at 390x844 keeps segment strip & Workout options menu compact with 0px vertical height growth and no horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -152,24 +158,40 @@ test('normal LiveSession at 390x844 keeps Edit lifts inline with 0px vertical he
   await expect(live.getByRole('heading', { name: 'Barbell bench press' })).toBeVisible()
   await expect.poll(() => live.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
 
-  const tab0 = live.getByRole('tablist', { name: 'Session lifts' }).getByRole('tab').first()
-  const editBtn = live.getByRole('button', { name: 'Edit lifts' })
+  const segTabs = live.locator('.lv-seg')
+  const tab0 = segTabs.first()
+  const tabLast = segTabs.last()
+  const optionsBtn = live.getByRole('button', { name: 'Workout options' })
   const heading = live.getByRole('heading', { name: 'Barbell bench press' })
 
   const tab0Box = await tab0.boundingBox()
-  const editBox = await editBtn.boundingBox()
+  const tabLastBox = await tabLast.boundingBox()
+  const optionsBox = await optionsBtn.boundingBox()
   const headingBox = await heading.boundingBox()
   expect(tab0Box).not.toBeNull()
-  expect(editBox).not.toBeNull()
+  expect(tabLastBox).not.toBeNull()
+  expect(optionsBox).not.toBeNull()
   expect(headingBox).not.toBeNull()
 
-  // Edit lifts sits strictly inline on the same row as the lift tabs (0px vertical height added).
-  expect(editBox!.height).toBeGreaterThanOrEqual(47.5)
-  expect(Math.abs(editBox!.y - tab0Box!.y)).toBeLessThanOrEqual(1)
-  expect(Math.abs(editBox!.height - tab0Box!.height)).toBeLessThanOrEqual(1)
-  expect(editBox!.x + editBox!.width).toBeLessThanOrEqual(390.5)
-  // Heading stays directly below the single 48px strip (4px pb-1 + 12px mt-3 = 16px, no extra row).
+  // All .lv-seg progress segments sit on one single compact row directly above the lift heading (0px vertical height growth).
+  expect(Math.abs(tabLastBox!.y - tab0Box!.y)).toBeLessThanOrEqual(1)
+  expect(tab0Box!.height).toBeLessThanOrEqual(24)
   expect(headingBox!.y - (tab0Box!.y + tab0Box!.height)).toBeLessThanOrEqual(20)
+
+  // Workout options button sits cleanly inside the header at 48x48 and opens Edit lifts without horizontal overflow.
+  expect(optionsBox!.height).toBeGreaterThanOrEqual(47.5)
+  expect(optionsBox!.width).toBeGreaterThanOrEqual(47.5)
+  expect(optionsBox!.x + optionsBox!.width).toBeLessThanOrEqual(390.5)
+
+  await optionsBtn.click()
+  const editItem = live.getByRole('menuitem', { name: 'Edit lifts' })
+  await expect(editItem).toBeVisible()
+  await expect.poll(async () => (await editItem.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(47.5)
+  await expectTapTarget(editItem)
+  const menuOverflowX = await live.evaluate((el) => el.scrollWidth > el.clientWidth + 1)
+  expect(menuOverflowX).toBe(false)
+  await page.keyboard.press('Escape')
+  await expect(editItem).toBeHidden()
 
   const overflowX = await live.evaluate((el) => el.scrollWidth > el.clientWidth + 1)
   expect(overflowX).toBe(false)

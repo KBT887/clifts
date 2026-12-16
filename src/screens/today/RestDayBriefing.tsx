@@ -39,7 +39,7 @@ export interface RestDayBriefingProps {
 const STATUS_LABEL: Record<Freshness, string> = {
   just: 'Recovering',
   recovering: 'Recovering',
-  fresh: 'Worked',
+  fresh: 'Fresh',
 }
 
 /**
@@ -105,74 +105,64 @@ export function RestDayBriefing({
   )
 
   const bodyCard = (
-    <section
-      data-testid="rest-day-body-map"
-      aria-labelledby="rest-muscles-heading"
-      className="rounded-2xl border border-line bg-surface p-4"
-    >
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 id="rest-muscles-heading" className="t-title">
+    <section data-testid="rest-day-body-map" aria-labelledby="rest-muscles-heading" className="v32-rest-section">
+      <div className="flex min-h-12 items-center justify-between gap-2">
+        <h2 id="rest-muscles-heading" className="v32-section-title">
           Muscles this week
         </h2>
-        <span className="shrink-0 whitespace-nowrap t-small text-muted tabular-nums">
+        <span className="shrink-0 whitespace-nowrap t-body text-muted tabular-nums">
           {map.totalWeekSets} {map.totalWeekSets === 1 ? 'set' : 'sets'}
         </span>
       </div>
 
-      <div className="mt-3 flex items-center justify-center gap-4">
-        <div className="flex flex-col items-center gap-1">
-          <BodyMap figure={frontFigure} view="front" levels={map.levels} className="h-[190px] w-[96px]" />
-          <span className="t-tab text-muted">Front</span>
+      <div className="v32-recovery">
+        <div className="flex items-start gap-3">
+          <div className="flex flex-col items-center gap-1">
+            <BodyMap figure={frontFigure} view="front" levels={map.levels} className="h-[150px] w-[76px]" />
+            <span className="t-small text-muted">Front</span>
+          </div>
+          <div className="flex flex-col items-center gap-1">
+            <BodyMap figure={backFigure} view="back" levels={map.levels} className="h-[150px] w-[76px]" />
+            <span className="t-small text-muted">Back</span>
+          </div>
         </div>
-        <div className="flex flex-col items-center gap-1">
-          <BodyMap figure={backFigure} view="back" levels={map.levels} className="h-[190px] w-[96px]" />
-          <span className="t-tab text-muted">Back</span>
-        </div>
-      </div>
 
-      {map.workedMuscles.length > 0 ? (
-        <ul className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3" aria-label="Recovering and worked muscles">
-          {map.workedMuscles.slice(0, 6).map((m) => (
-            <li
-              key={m.muscle}
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 t-small text-ink"
-            >
-              <span
-                aria-hidden="true"
-                className={`size-1.5 shrink-0 rounded-full ${m.status === 'fresh' ? 'bg-[var(--emerald-dot)]' : 'bg-ink'}`}
-              />
-              <span>{m.label}</span>
-              <span className="text-muted">· {m.sets > 0 ? `${m.sets}s` : STATUS_LABEL[m.status]}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-3 border-t border-line pt-3 t-small text-muted">
-          All muscles are fresh. Worked muscles will light up here as you log sessions this week.
-        </p>
-      )}
+        {map.workedMuscles.length > 0 ? (
+          <ul className="v32-recovery-list" aria-label="Recovering and worked muscles">
+            {map.workedMuscles.slice(0, 5).map((m) => (
+              <li key={m.muscle}>
+                <span className="min-w-0">
+                  <span className="block text-[1.125rem] leading-6 font-semibold">{m.label}</span>
+                  <span className={`block t-body ${m.status === 'fresh' ? 'v32-fresh' : 'text-muted'}`}>{STATUS_LABEL[m.status]}</span>
+                </span>
+                {m.sets > 0 && <span className="shrink-0 font-mono t-body text-muted">{m.sets}s</span>}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="self-center t-body text-muted">
+            All muscles are fresh. Worked muscles will light up here as you log sessions this week.
+          </p>
+        )}
+      </div>
     </section>
   )
 
   const workoutsCard = (
-    <section
-      data-testid="rest-day-week-workouts"
-      aria-labelledby="rest-week-workouts-heading"
-      className="rounded-2xl border border-line bg-surface p-4"
-    >
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 id="rest-week-workouts-heading" className="t-title">
+    <section data-testid="rest-day-week-workouts" aria-labelledby="rest-week-workouts-heading" className="v32-rest-section border-t border-line pt-2">
+      <div className="flex min-h-12 items-center justify-between gap-2">
+        <h2 id="rest-week-workouts-heading" className="v32-section-title">
           Workouts this week
         </h2>
-        <span className="shrink-0 whitespace-nowrap t-small text-muted tabular-nums">
+        <span className="shrink-0 whitespace-nowrap t-body text-muted tabular-nums">
           {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}
         </span>
       </div>
 
       {sessions.length > 0 ? (
-        <ol className="mt-2.5 divide-y divide-line">
+        <ol className="divide-y divide-line">
           {sessions.map((s) => (
-            <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
+            <li key={s.id} className="flex min-h-14 items-center justify-between gap-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="truncate t-strong text-ink">{s.name}</p>
                 {s.muscles.length > 0 && (
@@ -183,13 +173,13 @@ export function RestDayBriefing({
                 <p className="t-small font-semibold text-ink tabular-nums">
                   {s.setCount} {s.setCount === 1 ? 'set' : 'sets'}
                 </p>
-                {s.dayLabel && <p className="t-tab text-muted">{s.dayLabel}</p>}
+                {s.dayLabel && <p className="t-small text-muted">{s.dayLabel}</p>}
               </div>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="mt-2 t-small text-muted">
+        <p className="t-body text-muted">
           No workouts logged yet this week.{next ? ` First session up is ${next.routine.name} on ${next.dayName}.` : ''}
         </p>
       )}
@@ -222,7 +212,8 @@ export function RestDayBriefing({
 
   const briefingCard = showCoach ? (
     <CoachVoiceCard
-      surface="canvas"
+      surface="sheet"
+      className="border-0! bg-transparent! px-0!"
       testId="rest-day-briefing"
       avatar={
         <CoachAvatar
@@ -262,7 +253,7 @@ export function RestDayBriefing({
       {evidenceDrawer}
     </CoachVoiceCard>
   ) : (
-    <section data-testid="rest-day-briefing" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+    <section data-testid="rest-day-briefing" className="flex flex-col gap-3 border-t border-line pt-4">
       {brief.beats.map((b) => (
         <div key={b.num}>
           <p className="t-tab font-bold text-muted uppercase">{b.label}</p>
@@ -274,12 +265,12 @@ export function RestDayBriefing({
   )
 
   return (
-    <div className="pane-2 mt-2 flex flex-col gap-3">
-      <div className="flex min-w-0 flex-col gap-3">
+    <div className="pane-2 flex flex-col">
+      <div className="flex min-w-0 flex-col">
         {bodyCard}
         {workoutsCard}
       </div>
-      <div className="flex min-w-0 flex-col gap-3">{briefingCard}</div>
+      <div className="v32-rest-section flex min-w-0 flex-col border-t border-line pt-4">{briefingCard}</div>
     </div>
   )
 }
@@ -336,9 +327,9 @@ export function TrainingRecoveryNote({
       data-testid="training-recovery-note"
       data-recovery-kind={note.kind}
       aria-label="Recovery spacing"
-      className="rounded-2xl border border-line bg-surface px-3.5 py-3"
+      className="rounded-2xl border border-line bg-surface px-4 py-3.5"
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-3">
         {showCoach && (
           <CoachAvatar
             asset={asset}

@@ -5,6 +5,7 @@ const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer,
 
 async function acceptClickwrapIfOpen(page: Page) {
   const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  await gate.waitFor({ state: 'visible', timeout: 2500 }).catch(() => {})
   if (await gate.isVisible().catch(() => false)) {
     await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
     await gate.getByRole('button', { name: 'Accept and continue' }).click()
@@ -313,6 +314,7 @@ test('completing a saved routine updates Today weekly sets and prescribes +5 lb 
   // Today immediately shows 185 lb (+5 lb), LoadedBarbell/MiniLoad plates (45, 25), and 3/21 weekly Chest sets (3 sets x 7 scheduled days)!
   await expect(page.getByRole('img', { name: 'Per side: 45, 25 lb' })).toBeVisible()
   await expect(page.getByText(/\+5 lb/)).toBeVisible()
+  await page.getByRole('button', { name: /Sets this week/ }).click()
   await expect(page.getByLabel('3 of 21 sets')).toBeVisible()
 })
 
@@ -411,4 +413,54 @@ test('Today shows target muscles and opens anatomy details; Live workout shows a
   const liveDetails = page.getByRole('dialog', { name: 'Barbell bench press' })
   await expect(liveDetails).toBeVisible()
   await expect(liveDetails.getByRole('heading', { name: 'Watch for' })).toBeVisible()
+})
+
+test('Live stage swipes horizontally between lifts and inline 1/5 trigger opens Session lifts sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openApp(page)
+  await page.getByRole('button', { name: 'Start workout' }).click()
+  await acceptClickwrapIfOpen(page)
+
+  const live = page.getByRole('dialog', { name: 'Upper A' })
+  await expect(live).toBeVisible()
+  const heading = live.locator('.lv-lift-title')
+  await expect(heading).toHaveText('Barbell bench press')
+
+  const overviewBtn = live.getByTestId('live-lifts-overview-btn')
+  await expect(overviewBtn).toHaveText('1/5')
+
+  const titleBox = await heading.boundingBox()
+  expect(titleBox).not.toBeNull()
+  const swipeY = titleBox!.y + titleBox!.height / 2
+
+  // Swipe left on .lv-stage-host (x = 280 -> 90, well clear of the 40px left edge) -> Lift 2
+  await page.mouse.move(280, swipeY)
+  await page.mouse.down()
+  await page.mouse.move(90, swipeY, { steps: 10 })
+  await page.mouse.up()
+  await expect(heading).toHaveText('Dumbbell incline bench press')
+  await expect(overviewBtn).toHaveText('2/5')
+
+  // Swipe right on .lv-stage-host (x = 90 -> 280) -> returns to Lift 1
+  const titleBox2 = await heading.boundingBox()
+  expect(titleBox2).not.toBeNull()
+  const swipeY2 = titleBox2!.y + titleBox2!.height / 2
+  await page.mouse.move(90, swipeY2)
+  await page.mouse.down()
+  await page.mouse.move(280, swipeY2, { steps: 10 })
+  await page.mouse.up()
+  await expect(heading).toHaveText('Barbell bench press')
+  await expect(overviewBtn).toHaveText('1/5')
+
+  // Tap 1/5 trigger -> opens Session lifts sheet showing all 5 lifts; tap 3rd lift to jump straight to it
+  await overviewBtn.click()
+  const liftsDlg = page.getByRole('dialog', { name: 'Session lifts' })
+  await expect(liftsDlg).toBeVisible()
+  await expect(liftsDlg.getByRole('list', { name: 'Session lifts list' }).locator('li')).toHaveCount(5)
+  await liftsDlg.getByRole('button', { name: /Seated cable row/ }).click()
+
+  await expect(liftsDlg).toBeHidden()
+  await expect(live).toBeVisible()
+  await expect(heading).toHaveText('Seated cable row')
+  await expect(overviewBtn).toHaveText('3/5')
 })

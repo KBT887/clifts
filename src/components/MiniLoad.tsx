@@ -17,7 +17,7 @@ const STACK_TOP = 6.2
 const STACK_H = 3.5
 const STACK_STEP = 4.45
 const DB_KNURL = [20.4, 21.8, 23.2, 24.6, 26, 27.4, 28.8, 30.2, 31.6]
-const BAR_KNURL = [2.2, 3.6, 5, 6.4, 7.8, 9.2]
+const BAR_KNURL = [21.8, 23.2, 24.6, 26, 27.4, 28.8, 30.2]
 
 function headPath(x: number, y: number, w: number, h: number, bev: number): string {
   const r = x + w
@@ -221,14 +221,24 @@ export function MiniLoad({
   }
 
   const gShade = `${uid}-sd`
-  const rects: { x: number; y: number; w: number; h: number; fill: string; white: boolean }[] = []
-  let x = 14.3
-  for (const p of plates) {
-    const rank = Math.max(PLATES[unit].indexOf(p), 0)
-    rects.push({ x, y: 16 - HEIGHT[rank] / 2, w: WIDTH[rank], h: HEIGHT[rank], fill: `var(${FILL[rank]})`, white: rank === 4 })
-    x += WIDTH[rank] + 1.0
+  // Both sides, heaviest plate nearest the centre ([25][45]---[45][25]); the bar is drawn first so it sits behind the plates.
+  const CENTER = 26
+  const INNER = 5.5
+  const OUTER_MAX = 20.5
+  const ranks = plates.map((p) => Math.max(PLATES[unit].indexOf(p), 0))
+  const natural = ranks.reduce((sum, r) => sum + WIDTH[r] + 0.9, 0)
+  const fit = natural > OUTER_MAX - 4.4 ? (OUTER_MAX - 4.4) / natural : 1
+  const side: { off: number; w: number; h: number; fill: string; white: boolean }[] = []
+  let off = INNER
+  for (const rank of ranks) {
+    const w = WIDTH[rank] * fit
+    side.push({ off, w, h: HEIGHT[rank], fill: `var(${FILL[rank]})`, white: rank === 4 })
+    off += w + 0.9 * fit
   }
-  const collarX = Math.min(x + 0.5, 45.6)
+  const collarOff = off + 0.3
+  const mirrored = [-1, 1].flatMap((dir) =>
+    side.map((r) => ({ ...r, x: dir === 1 ? CENTER + r.off : CENTER - r.off - r.w, key: `${dir}-${r.off}` })),
+  )
 
   return (
     <svg width="52" height="32" viewBox="0 0 52 32" className="shrink-0" role="img" aria-label={plates.length > 0 ? `Per side: ${plates.join(', ')} ${unit}` : 'Barbell'}>
@@ -244,21 +254,18 @@ export function MiniLoad({
         </linearGradient>
       </defs>
 
-      <rect x="0.6" y="14.6" width="11.2" height="2.8" rx="0.8" fill={`url(#${gSteelV})`} stroke="var(--hw-groove)" strokeWidth="0.4" />
+      <rect x="0.6" y="14.2" width="50.8" height="3.6" rx="1.2" fill={`url(#${gSteelV})`} stroke="var(--hw-groove)" strokeWidth="0.45" />
       <g stroke="rgb(0 0 0 / 0.3)" strokeWidth="0.5">
         {BAR_KNURL.map((kx) => (
-          <line key={kx} x1={kx} y1="14.8" x2={kx} y2="17.2" />
+          <line key={kx} x1={kx} y1="14.4" x2={kx} y2="17.6" />
         ))}
       </g>
 
-      <rect x="13.2" y="14.1" width="37.4" height="3.8" rx="1.2" fill={`url(#${gSteelV})`} stroke="var(--hw-groove)" strokeWidth="0.45" />
-      <rect x="11.4" y="11.2" width="2.4" height="9.6" rx="0.7" fill={`url(#${gSteelV})`} stroke="var(--hw-groove)" strokeWidth="0.45" />
-
-      {rects.map((r, i) => (
-        <g key={i}>
+      {mirrored.map((r) => (
+        <g key={r.key}>
           <rect
             x={r.x}
-            y={r.y}
+            y={16 - r.h / 2}
             width={r.w}
             height={r.h}
             rx="0.75"
@@ -266,14 +273,13 @@ export function MiniLoad({
             stroke={r.white ? 'var(--plate-white-edge)' : 'rgb(0 0 0 / 0.34)'}
             strokeWidth={r.white ? 0.55 : 0.35}
           />
-          <rect x={r.x} y={r.y} width={r.w} height={r.h} rx="0.75" fill={`url(#${gShade})`} />
-          <line x1={r.x + 0.65} y1={r.y + 1.2} x2={r.x + 0.65} y2={r.y + r.h - 1.2} stroke="rgb(255 255 255 / 0.16)" strokeWidth="0.5" />
+          <rect x={r.x} y={16 - r.h / 2} width={r.w} height={r.h} rx="0.75" fill={`url(#${gShade})`} />
         </g>
       ))}
 
-      <rect x={collarX + 0.7} y="9.5" width="2" height="2" rx="0.5" fill={`url(#${gSteelV})`} stroke="var(--hw-groove)" strokeWidth="0.4" />
-      <rect x={collarX} y="10.8" width="3.5" height="10.4" rx="0.9" fill={`url(#${gSteelV})`} stroke="var(--hw-groove)" strokeWidth="0.45" />
-      <line x1={collarX + 1.75} y1="11.4" x2={collarX + 1.75} y2="20.6" stroke="rgb(0 0 0 / 0.32)" strokeWidth="0.5" />
+      {[CENTER - collarOff - 2.4, CENTER + collarOff].map((cx) => (
+        <rect key={cx} x={cx} y="11.6" width="2.4" height="8.8" rx="0.8" fill={`url(#${gSteelV})`} stroke="var(--hw-groove)" strokeWidth="0.45" />
+      ))}
     </svg>
   )
 }

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
+import '../styles/v32-live.css'
 import { BodyMap } from '../components/BodyMap'
 import { Button } from '../components/Button'
 import { CoachFigure } from '../components/CoachFigure'
@@ -56,21 +57,35 @@ import { supersetLabels } from '../lib/supersets'
 import { formatSeconds, isTimedLift } from '../lib/timed'
 import { makeStoredWeight } from '../lib/units'
 import { dayIndex } from '../lib/week'
-import { hapticImpact, hapticNotification } from '../lib/haptics'
+import { hapticImpact, hapticNotification, hapticSelection } from '../lib/haptics'
+import {
+  LIFT_SWIPE_DEADZONE_PX,
+  canStartLiftSwipe,
+  classifyLiftSwipe,
+  dampLiftSwipe,
+  shouldCommitLiftSwipe,
+} from '../lib/liftSwipe'
 import { primeRestAudio } from '../lib/restTimer'
 import { DemoFrame } from './library/DemoFrame'
 import { LiftDetailsSheet } from './library/LiftDetailsSheet'
 import { HistorySheet } from './live/HistorySheet'
+import { LiveMenu, type LiveMenuItem } from './live/LiveMenu'
 import { ManageLiftsSheet } from './live/ManageLiftsSheet'
 import { ReplaceSheet } from './live/ReplaceSheet'
 import { RestTimerDock } from './live/RestTimerDock'
 import { SessionClock } from './live/SessionClock'
+import { SessionLiftsSheet } from './live/SessionLiftsSheet'
 import { SetTimeline } from './live/SetTimeline'
+import { repRangeLabel } from './live/repRange'
 import { cleanBodyFigure } from '../lib/bodyFigure'
 
 const StarSheet = lazy(() => import('../components/PostWorkout').then((m) => ({ default: m.StarSheet })))
 const LiftLibrary = lazy(() => import('./LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
 const LiftDemo = lazy(() => import('./library/LiftDemo'))
+// Native shell only: voice set logging sits beside Log set (0 B in Web PWA builds).
+const NativeVoiceSetControl = __NATIVE_SHELL__
+  ? lazy(() => import('./live/NativeVoiceSetControl').then((m) => ({ default: m.NativeVoiceSetControl })))
+  : null
 
 export interface LiveSessionProps {
   open: boolean
@@ -108,14 +123,23 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
           coachChoice: s.coachChoice ?? ('both' as const),
           coachStyle: resolveCoachStyle(s),
           showCoach: s.showCoach !== false,
+          restPushEnabled: s.restPushEnabled === true,
         }),
-        () => ({ name: '', workouts: 0, coachChoice: 'both' as const, coachStyle: 'explain' as const, showCoach: true }),
+        () => ({
+          name: '',
+          workouts: 0,
+          coachChoice: 'both' as const,
+          coachStyle: 'explain' as const,
+          showCoach: true,
+          restPushEnabled: false,
+        }),
       ),
     [],
   )
   const resolvedCoachChoice = encourageSettings?.coachChoice ?? 'both'
   const resolvedCoachStyle = coachStyle ?? encourageSettings?.coachStyle ?? 'explain'
   const resolvedShowCoach = encourageSettings?.showCoach !== false
+  const restPushEnabled = encourageSettings?.restPushEnabled === true
 
   const activeSession = sessionLoad?.session
   const gym = gymLoad?.gym
@@ -127,6 +151,8 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   const [historyOpen, setHistoryOpen] = useState(false)
   const [replaceOpen, setReplaceOpen] = useState(false)
   const [manageOpen, setManageOpen] = useState(false)
+  const [liftsOverviewOpen, setLiftsOverviewOpen] = useState(false)
+  const [liftAnim, setLiftAnim] = useState<{ slotIndex: number; dir: 'next' | 'prev' } | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerMounted, setPickerMounted] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState<boolean | null>(null)
@@ -139,9 +165,27 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     failed: Set<string>
   }>(() => ({ sessionKey: '', overrides: new Map(), failed: new Set() }))
   const [restExpiredAt, setRestExpiredAt] = useState<string | null>(null)
+  const [restAlertsBusy, setRestAlertsBusy] = useState(false)
+  const [restAlertsHint, setRestAlertsHint] = useState<string | null>(null)
+  const [isWidePane, setIsWidePane] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 960px)').matches,
+  )
+  const [cuesFoldState, setCuesFoldState] = useState<{ key: string; open: boolean } | null>(null)
   const initRunningRef = useRef(false)
+  const restPushModRef = useRef<typeof import('../lib/restPush') | null>(null)
+  const scheduledWebPushEndAtRef = useRef<string | null>(null)
+  const scheduledWebPushSigRef = useRef<string | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
+  const stageHostRef = useRef<HTMLDivElement>(null)
   const muscleCueId = useId()
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const mq = window.matchMedia('(min-width: 960px)')
+    const onChange = (e: MediaQueryListEvent) => setIsWidePane(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
 
   // Start a fresh active session only after both activeSession and active gym have finished loading.
   useEffect(() => {
@@ -162,20 +206,21 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   const liftById = useMemo(() => new Map(lifts.map((l) => [l.id, l])), [lifts])
 
   const slots = useMemo(() => activeSession?.slots ?? [], [activeSession?.slots])
+  const orderedSlots = useMemo(() => [...slots].sort((a, b) => a.slotIndex - b.slotIndex), [slots])
   const supersetLabelBySlot = useMemo(() => {
-    const ordered = [...slots].sort((a, b) => a.slotIndex - b.slotIndex)
-    const labels = supersetLabels(ordered)
+    const labels = supersetLabels(orderedSlots)
     const map = new Map<number, string>()
-    ordered.forEach((sl, i) => {
+    orderedSlots.forEach((sl, i) => {
       const lbl = labels[i]
       if (lbl) map.set(sl.slotIndex, lbl)
     })
     return map
-  }, [slots])
+  }, [orderedSlots])
   const draftSets = useMemo(() => activeSession?.draftSets ?? [], [activeSession?.draftSets])
   const sessionUnit: UnitSystem = activeSession?.unit ?? unit
   const activeSlotIndex = activeSession?.activeSlotIndex ?? 0
-  const currentSlot = slots.find((s) => s.slotIndex === activeSlotIndex) ?? slots[0]
+  const currentSlot = orderedSlots.find((s) => s.slotIndex === activeSlotIndex) ?? orderedSlots[0]
+  const activeIdx = currentSlot ? Math.max(0, orderedSlots.findIndex((s) => s.slotIndex === currentSlot.slotIndex)) : 0
   const currentSupersetLabel = currentSlot ? (supersetLabelBySlot.get(currentSlot.slotIndex) ?? null) : null
 
   useEffect(() => {
@@ -251,6 +296,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     showStageForm && currentExercise && historySet && isNewLiftForDemo(currentExercise.id, historySet) ? 'form' : 'load'
   const stageView: 'load' | 'form' =
     showStageForm && currentExercise ? (activeStageOverrides?.get(currentExercise.id) ?? defaultStageView) : 'load'
+  const isAutoForm = Boolean(currentExercise && stageView === 'form' && !activeStageOverrides?.has(currentExercise.id))
 
   const setCurrentStageView = (next: 'load' | 'form') => {
     if (!currentExercise) return
@@ -530,6 +576,129 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     }
   }, [hasActiveSession])
 
+  // Web PWA only (!__NATIVE_SHELL__): pre-warm lazy restPush module + SW/VAPID cache when LiveSession opens so
+  // clicking "Rest alerts" invokes Notification.requestPermission() -> pushManager.subscribe() inside user activation.
+  useEffect(() => {
+    if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) return
+    if (!open) return
+    let active = true
+    void import('../lib/restPush')
+      .then((m) => {
+        if (!active) return
+        restPushModRef.current = m
+        void m.warmWebRestPush()
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [open])
+
+  const cancelPendingWebRestPush = () => {
+    if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) return
+    const prevEndAt = scheduledWebPushEndAtRef.current
+    scheduledWebPushEndAtRef.current = null
+    scheduledWebPushSigRef.current = null
+    if (!prevEndAt) return
+    const prevEndMs = Date.parse(prevEndAt)
+    // Do NOT cancel if the timer already expired naturally; only cancel when cleared before endAt.
+    if (!Number.isFinite(prevEndMs) || prevEndMs <= Date.now()) return
+    const mod = restPushModRef.current
+    if (mod) {
+      void mod.cancelWebRestPush().catch(() => {})
+    } else {
+      void import('../lib/restPush')
+        .then((m) => m.cancelWebRestPush())
+        .catch(() => {})
+    }
+  }
+
+  // Web PWA only (!__NATIVE_SHELL__): schedule or cancel opt-in Web Push rest alerts as restEndAt changes.
+  useEffect(() => {
+    if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) return
+    if (!restEndAt) {
+      cancelPendingWebRestPush()
+      return
+    }
+    if (!restPushEnabled) {
+      cancelPendingWebRestPush()
+      return
+    }
+    const endMs = Date.parse(restEndAt)
+    if (!Number.isFinite(endMs) || endMs - Date.now() < 2000) return
+    const sig = `${restEndAt}|${currentExerciseName}|${restNext ?? ''}`
+    if (scheduledWebPushSigRef.current === sig) return
+    scheduledWebPushSigRef.current = sig
+    scheduledWebPushEndAtRef.current = restEndAt
+    const mod = restPushModRef.current
+    if (mod) {
+      void mod
+        .scheduleWebRestPush({ endAt: restEndAt, exerciseName: currentExerciseName, nextLabel: restNext })
+        .catch(() => {})
+    } else {
+      void import('../lib/restPush')
+        .then((m) => m.scheduleWebRestPush({ endAt: restEndAt, exerciseName: currentExerciseName, nextLabel: restNext }))
+        .catch(() => {})
+    }
+  }, [restEndAt, restPushEnabled, currentExerciseName, restNext])
+
+  const handleToggleRestAlerts = async () => {
+    if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) return
+    if (restAlertsBusy) return
+    setRestAlertsBusy(true)
+    setRestAlertsHint(null)
+    try {
+      const mod = restPushModRef.current ?? (await import('../lib/restPush'))
+      restPushModRef.current = mod
+      if (restPushEnabled) {
+        scheduledWebPushEndAtRef.current = null
+        scheduledWebPushSigRef.current = null
+        await mod.disableWebRestPush()
+        await updateSettings({ restPushEnabled: false })
+        return
+      }
+      const res = await mod.enableWebRestPush()
+      if (res.ok) {
+        await updateSettings({ restPushEnabled: true })
+        if (restEndAt) {
+          const endMs = Date.parse(restEndAt)
+          if (Number.isFinite(endMs) && endMs - Date.now() >= 2000) {
+            const sig = `${restEndAt}|${currentExerciseName}|${restNext ?? ''}`
+            scheduledWebPushSigRef.current = sig
+            scheduledWebPushEndAtRef.current = restEndAt
+            void mod
+              .scheduleWebRestPush({ endAt: restEndAt, exerciseName: currentExerciseName, nextLabel: restNext })
+              .catch(() => {})
+          }
+        }
+        setRestAlertsHint('Alert set — you will get a banner when rest ends.')
+      } else {
+        await updateSettings({ restPushEnabled: false })
+        setRestAlertsHint(
+          res.reason === 'ios-install'
+            ? "Add C' Lifts to Home Screen for lock-screen alerts."
+            : res.reason === 'denied'
+              ? 'Notifications blocked in browser settings.'
+              : res.reason === 'retry-tap'
+                ? 'Ready now — tap Rest alerts once more.'
+                : res.reason === 'sw-not-ready'
+                  ? 'Still loading offline app — pull to refresh once, then tap again.'
+                  : res.reason === 'server-unavailable'
+                    ? 'Alerts work offline in-app; background alerts unavailable right now.'
+                    : res.reason === 'unsupported'
+                      ? 'Background alerts are not supported in this browser.'
+                      : res.detail
+                        ? `Could not turn on rest alerts right now (${res.detail}).`
+                        : 'Could not turn on rest alerts right now.',
+        )
+      }
+    } catch {
+      setRestAlertsHint('Could not turn on rest alerts right now.')
+    } finally {
+      setRestAlertsBusy(false)
+    }
+  }
+
   const handleStartManualRest = () => {
     if (!currentSlot || currentSlot.restSeconds <= 0) return
     primeRestAudio()
@@ -544,12 +713,14 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
 
   const handleFinish = () => {
     if (busy) return
+    cancelPendingWebRestPush()
     void runMutation(async () => {
       await finishActiveSession(notes)
       hapticNotification('success')
       setNotes('')
       setConfirmDiscard(false)
       setManageOpen(false)
+      setLiftsOverviewOpen(false)
       setPickerOpen(false)
       onClose()
     })
@@ -557,10 +728,12 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
 
   const handleDiscard = () => {
     if (busy) return
+    cancelPendingWebRestPush()
     void runMutation(async () => {
       await discardActiveSession()
       setConfirmDiscard(false)
       setManageOpen(false)
+      setLiftsOverviewOpen(false)
       setPickerOpen(false)
       onClose()
     })
@@ -568,9 +741,11 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
 
   const handleClose = () => {
     setManageOpen(false)
+    setLiftsOverviewOpen(false)
     setPickerOpen(false)
     // Minimizing an untouched 0-set session cleans up its empty shell so Today keeps "Start workout".
     if (activeSession && allCompletedCount === 0) {
+      cancelPendingWebRestPush()
       void discardActiveSession().finally(() => onClose())
       return
     }
@@ -588,6 +763,181 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   })()
 
   const offDayActive = Boolean(activeSession?.isOffDayFrozen || currentSlot?.isOffDayFrozen)
+  const liveControls = Boolean(activeSession && !allDone && slots.length > 0 && currentExercise)
+  const stageMounted = Boolean(liveControls && liftsWithHistory !== undefined && currentSlot)
+  const nestedSheetOpen = cuesOpen || historyOpen || replaceOpen || manageOpen || pickerOpen || liftsOverviewOpen || feedbackOpen === true
+
+  const swipeStateRef = useRef({
+    disabled: true,
+    liftCount: 0,
+    canPrev: false,
+    canNext: false,
+    stepLift: (_step: -1 | 1) => {},
+  })
+  useEffect(() => {
+    swipeStateRef.current = {
+      disabled: !open || busy || allDone || nestedSheetOpen,
+      liftCount: orderedSlots.length,
+      canPrev: activeIdx > 0,
+      canNext: activeIdx < orderedSlots.length - 1,
+      stepLift: (step: -1 | 1) => {
+        const nextSlot = orderedSlots[activeIdx + step]
+        if (!nextSlot) return
+        setLiftAnim({ slotIndex: nextSlot.slotIndex, dir: step > 0 ? 'next' : 'prev' })
+        hapticSelection()
+        void runMutation(() => setActiveSlot(nextSlot.slotIndex))
+      },
+    }
+  })
+
+  useEffect(() => {
+    const host = stageHostRef.current
+    if (!stageMounted || !host) return
+
+    const IGNORED = 'button, a, input, select, textarea, summary, [role="radio"], [role="tab"]'
+    let pid = -1
+    let engaged = false
+    let startX = 0
+    let startY = 0
+    let lastX = 0
+    let lastDx = 0
+    let lastTime = 0
+    let velocityX = 0
+    let suppressClickUntil = 0
+    let settleTimer = 0
+
+    const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    const clearTransform = () => {
+      window.clearTimeout(settleTimer)
+      host.style.transition = ''
+      host.style.transform = ''
+    }
+
+    const snapBack = () => {
+      window.clearTimeout(settleTimer)
+      if (reduced()) {
+        clearTransform()
+        return
+      }
+      host.style.transition = 'transform 180ms var(--ease-out)'
+      host.style.transform = 'translate3d(0, 0, 0)'
+      settleTimer = window.setTimeout(clearTransform, 190)
+    }
+
+    const onDown = (e: PointerEvent) => {
+      if (pid !== -1 || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return
+      if (e.target instanceof Element && e.target.closest(IGNORED)) return
+      const s = swipeStateRef.current
+      const dialog = host.closest('dialog')
+      const sheetLeft = dialog ? dialog.getBoundingClientRect().left : 0
+      if (!canStartLiftSwipe({ clientX: e.clientX, sheetLeft, disabled: s.disabled, liftCount: s.liftCount })) return
+      if (e.pointerType === 'mouse') e.preventDefault()
+      pid = e.pointerId
+      engaged = false
+      startX = lastX = e.clientX
+      startY = e.clientY
+      lastDx = velocityX = 0
+      lastTime = performance.now()
+    }
+
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerId !== pid) return
+      const dx = e.clientX - startX
+      if (!engaged) {
+        const decision = classifyLiftSwipe(dx, e.clientY - startY)
+        if (decision === 'pending') return
+        if (decision === 'cancel') {
+          pid = -1
+          return
+        }
+        engaged = true
+        window.clearTimeout(settleTimer)
+        try {
+          host.setPointerCapture(e.pointerId)
+        } catch {
+          // Synthetic pointer events may not support capture.
+        }
+      }
+
+      const now = performance.now()
+      velocityX = velocityX * 0.4 + ((e.clientX - lastX) / Math.max(1, now - lastTime)) * 0.6
+      lastX = e.clientX
+      lastDx = dx
+      lastTime = now
+
+      if (!reduced()) {
+        const s = swipeStateRef.current
+        const visualRaw = dx === 0 ? 0 : Math.sign(dx) * Math.max(0, Math.abs(dx) - LIFT_SWIPE_DEADZONE_PX)
+        const shifted = dampLiftSwipe(visualRaw, { canPrev: s.canPrev, canNext: s.canNext })
+        host.style.transition = 'none'
+        host.style.transform = `translate3d(${shifted.toFixed(1)}px, 0, 0)`
+      }
+    }
+
+    const finish = (e: PointerEvent, cancelled: boolean) => {
+      if (e.pointerId !== pid) return
+      const wasEngaged = engaged
+      pid = -1
+      engaged = false
+      if (!wasEngaged) return
+      suppressClickUntil = performance.now() + 320
+      const s = swipeStateRef.current
+      const step = cancelled
+        ? 0
+        : shouldCommitLiftSwipe({ dx: lastDx, velocityX, canPrev: s.canPrev, canNext: s.canNext })
+      if (step !== 0) {
+        clearTransform()
+        s.stepLift(step)
+      } else {
+        snapBack()
+      }
+    }
+
+    const onUp = (e: PointerEvent) => finish(e, false)
+    const onCancel = (e: PointerEvent) => finish(e, true)
+    const onClickCapture = (e: MouseEvent) => {
+      if (performance.now() < suppressClickUntil) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+
+    host.addEventListener('click', onClickCapture, { capture: true })
+    host.addEventListener('pointerdown', onDown)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    return () => {
+      clearTransform()
+      host.removeEventListener('click', onClickCapture, { capture: true })
+      host.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+    }
+  }, [stageMounted])
+
+  const liftEnterClass =
+    currentSlot && liftAnim?.slotIndex === currentSlot.slotIndex
+      ? liftAnim.dir === 'next'
+        ? 'lv-lift-next'
+        : 'lv-lift-prev'
+      : undefined
+  const menuItems: LiveMenuItem[] = liveControls
+    ? [
+        { label: 'Edit lifts', onSelect: () => setManageOpen(true) },
+        { label: 'Lift details', onSelect: () => setCuesOpen(true) },
+        { label: 'Lift history', onSelect: () => setHistoryOpen(true) },
+        { label: 'Replace lift', onSelect: () => setReplaceOpen(true) },
+      ]
+    : []
+  const repRange = currentSlot ? repRangeLabel(currentSlot, isTimedLift(currentExercise)) : ''
+  const cueLines = currentExercise?.cues
+    ? [currentExercise.cues.setup, currentExercise.cues.execution, currentExercise.cues.mistake].filter((c) => c.trim() !== '')
+    : []
+  const cuesFoldKey = `${currentExercise?.id ?? ''}-${isWidePane ? 'wide' : 'narrow'}`
+  const cuesFoldOpen = cuesFoldState?.key === cuesFoldKey ? cuesFoldState.open : isWidePane
   const workingDoneInSlot = currentSlotSets.filter((s) => s.setType !== 'warmup' && s.completed).length
   const workingTotalInSlot = currentSlotSets.filter((s) => s.setType !== 'warmup').length
 
@@ -600,24 +950,24 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
         onClose={handleClose}
         title={title}
         titleAside={
-          activeSession ? (
-            activeSession.isEasyWeek ? (
-              <span className="inline-flex items-center gap-2">
-                <SessionClock startedAt={activeSession.startedAt} />
+          // v32-live.css lays the Sheet head out as:  ×  | title clock [Easy week] |  •••
+          <>
+            <span className="lv-head-meta">
+              {activeSession && <SessionClock startedAt={activeSession.startedAt} className="lv-clock" />}
+              {activeSession?.isEasyWeek && (
                 <span
                   data-testid="live-easy-week-badge"
-                  className="easy-pill inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-[11px] font-semibold leading-none whitespace-nowrap"
+                  className="easy-pill inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold leading-none whitespace-nowrap"
                 >
                   Easy week
                 </span>
-              </span>
-            ) : (
-              <SessionClock startedAt={activeSession.startedAt} />
-            )
-          ) : undefined
+              )}
+            </span>
+            <LiveMenu items={menuItems} />
+          </>
         }
       >
-        <div ref={bodyRef} className="flex min-h-[calc(var(--app-h)-56px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
+        <div ref={bodyRef} className="lv-root flex min-h-[calc(var(--app-h)-56px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
           <div className="flex-1 pb-6">
             {!activeSession || liftsWithHistory === undefined ? (
               <p className="mt-4 t-body text-muted">Starting workout...</p>
@@ -790,10 +1140,10 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
               </section>
             ) : currentSlot && currentExercise ? (
               <>
-                {/* Compact lift switcher strip + inline Edit lifts pill (0 extra taps in normal flow; 0px height added) */}
-                <div className="mt-2 flex items-center gap-1.5 pb-1">
-                  <div role="tablist" aria-label="Session lifts" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
-                    {slots.map((sl) => {
+                {/* Lift progress: one segment per lift (done = green, current = ink) + inline 1/N overview trigger. */}
+                <div className="lv-segs-row">
+                  <div role="tablist" aria-label="Session lifts" className="lv-segs">
+                    {orderedSlots.map((sl) => {
                       const slSets = draftSets.filter((s) => s.slotIndex === sl.slotIndex)
                       const slDone = slSets.length > 0 && slSets.every((s) => s.completed)
                       const selected = sl.slotIndex === currentSlot.slotIndex
@@ -805,309 +1155,343 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                           type="button"
                           role="tab"
                           aria-selected={selected}
+                          data-state={slDone ? 'done' : selected ? 'current' : 'todo'}
                           onClick={() => void runMutation(() => setActiveSlot(sl.slotIndex))}
-                          className={`press inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-xl border px-3 t-small font-semibold ${
-                            selected
-                              ? 'border-ink bg-ink text-on-ink'
-                              : slDone
-                                ? 'border-line bg-surface-2 text-muted'
-                                : 'hover-surface border-line bg-surface text-ink'
-                          }`}
+                          className="lv-seg"
                         >
-                          <span>{ssLabel ?? sl.slotIndex + 1}</span>
-                          {slDone && (
-                            <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M2.5 7.5L5.5 10.5L11.5 3.5" />
-                            </svg>
-                          )}
-                          <span className="max-w-[120px] truncate">{exName}</span>
+                          <span aria-hidden="true" className="lv-seg-bar" />
+                          <span className="sr-only">
+                            {ssLabel ?? sl.slotIndex + 1} {exName}
+                            {slDone ? ', done' : ''}
+                          </span>
                         </button>
                       )
                     })}
                   </div>
                   <button
                     type="button"
-                    onClick={() => setManageOpen(true)}
-                    className="press hover-surface inline-flex min-h-12 shrink-0 items-center rounded-xl border border-line bg-surface px-3 t-small font-semibold text-muted"
+                    data-testid="live-lifts-overview-btn"
+                    aria-label={`Session lifts: ${activeIdx + 1} of ${orderedSlots.length}. View all lifts`}
+                    onClick={() => setLiftsOverviewOpen(true)}
+                    className="press lv-segs-count"
                   >
-                    Edit lifts
+                    <span>
+                      {activeIdx + 1}/{orderedSlots.length}
+                    </span>
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 16 16"
+                      aria-hidden="true"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M4 6L8 10L12 6" />
+                    </svg>
                   </button>
                 </div>
 
-                <div className="pane-2 mt-2.5">
-                  <div className="pane-sticky min-w-0">
-                    {/* Active lift title + Load / Form switch (or Form cues button when no clip / coach off / Data Saver) */}
-                    <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="t-title text-[20px] leading-[24px]">{currentExercise.name}</h3>
-                    <p className="mt-0.5 flex min-w-0 items-center gap-1.5 t-small text-muted" data-testid="live-set-subtitle">
-                      {currentSupersetLabel && (
-                        <span
-                          data-testid="live-superset-badge"
-                          className="inline-flex h-[18px] shrink-0 items-center rounded-md px-1.5 text-[11px] font-bold leading-none whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--line-strong)]"
-                        >
-                          {currentSupersetLabel} · Superset
-                        </span>
-                      )}
-                      <span className="min-w-0 truncate">
-                        {activeSet
-                          ? activeSet.setType === 'warmup'
-                            ? 'Warm-up ramp'
-                            : `Set ${Math.min(workingDoneInSlot + 1, workingTotalInSlot)} of ${workingTotalInSlot}`
-                          : `Completed ${workingDoneInSlot} of ${workingTotalInSlot} sets`}
-                        {offDayActive ? ' · Off day (progression frozen)' : ''}
-                      </span>
-                    </p>
-                  </div>
-                  {showStageForm ? (
+                <div className="pane-2 mt-3">
+                  <div ref={stageHostRef} className="pane-sticky lv-stage-host min-w-0">
                     <div
-                      role="radiogroup"
-                      aria-label="Show"
-                      data-testid="stage-switch"
-                      className="inline-grid h-12 shrink-0 grid-cols-2 rounded-full border border-line bg-surface"
+                      key={currentSlot.slotIndex}
+                      className={liftEnterClass}
+                      onAnimationEnd={(e) => e.target === e.currentTarget && liftAnim?.slotIndex === currentSlot.slotIndex && setLiftAnim(null)}
                     >
-                      {(['load', 'form'] as const).map((mode) => {
-                        const selected = stageView === mode
-                        return (
-                          <button
-                            key={mode}
-                            type="button"
-                            role="radio"
-                            aria-checked={selected}
-                            onClick={() => setCurrentStageView(mode)}
-                            className="press flex h-12 min-w-[60px] items-center justify-center rounded-full p-1 focus-visible:-outline-offset-2"
-                          >
-                            <span
-                              className={`flex size-full items-center justify-center rounded-full px-2.5 t-small font-semibold transition-colors duration-150 ${
-                                selected ? 'bg-ink text-on-ink' : 'text-muted'
-                              }`}
+                    <h3 className="lv-lift-title">{currentExercise.name}</h3>
+                    {/* Set N of M + muted rep range, with the Form | Load switch (or Form cues when no clip / coach off / Data Saver) */}
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <p
+                        className={`lv-setline${currentSupersetLabel && !offDayActive ? ' lv-setline-paired' : ''}`}
+                        data-testid="live-set-subtitle"
+                      >
+                        {currentSupersetLabel && (
+                          <span data-testid="live-superset-badge" className="lv-ss-badge">
+                            {currentSupersetLabel} · Superset
+                          </span>
+                        )}
+                        <span className="shrink-0 font-semibold whitespace-nowrap text-ink">
+                          {activeSet
+                            ? activeSet.setType === 'warmup'
+                              ? 'Warm-up ramp'
+                              : `Set ${Math.min(workingDoneInSlot + 1, workingTotalInSlot)} of ${workingTotalInSlot}`
+                            : `Completed ${workingDoneInSlot} of ${workingTotalInSlot} sets`}
+                        </span>
+                        {activeSet && activeSet.setType !== 'warmup' && <span className="min-w-0 truncate whitespace-nowrap text-muted">{repRange}</span>}
+                        {offDayActive && <span className="t-small text-muted">Off day (progression frozen)</span>}
+                      </p>
+                      {showStageForm ? (
+                        <div role="radiogroup" aria-label="Show" data-testid="stage-switch" className="lv-toggle">
+                          {(['form', 'load'] as const).map((mode) => (
+                            <button
+                              key={mode}
+                              type="button"
+                              role="radio"
+                              aria-checked={stageView === mode}
+                              onClick={() => setCurrentStageView(mode)}
+                              className="press lv-toggle-opt"
                             >
                               {mode === 'load' ? 'Load' : 'Form'}
-                            </span>
-                          </button>
-                        )
-                      })}
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <Button variant="small" className="shrink-0" onClick={() => setCuesOpen(true)}>
+                          Form cues
+                        </Button>
+                      )}
                     </div>
-                  ) : (
-                    <Button variant="small" className="shrink-0" onClick={() => setCuesOpen(true)}>
-                      Form cues
-                    </Button>
-                  )}
-                </div>
 
-                {/* Stage: LoadedBarbell (Load) or full-width 16:9 form demo (Form), 180 ms opacity fade */}
-                <div key={`${currentExercise.id}-${stageView}`} className="animate-[bodyart-in_180ms_var(--ease-out)] motion-reduce:animate-none">
-                  {stageView === 'form' && currentDemo ? (
-                    <div className="mt-2">
-                      <Suspense
-                        fallback={
-                          <div>
-                            <DemoFrame src={currentDemo} />
-                            <p data-testid="demo-disclosure" className="mt-1.5 t-small text-muted">
-                              {demoDisclosureText(currentDemo.coach)}
-                            </p>
-                          </div>
-                        }
-                      >
-                        <LiftDemo
-                          key={currentExercise.id}
-                          src={currentDemo}
-                          liftName={currentExercise.name}
-                          describedById={muscleCueId}
-                          active={open && !cuesOpen && stageView === 'form'}
-                          cacheFirst
-                          onLoadError={() => markClipFailed(currentExercise.id)}
-                        />
-                      </Suspense>
-                    </div>
-                  ) : (
-                    <LoadedBarbell
-                      exercise={currentExercise}
-                      weight={heroWeight}
-                      unit={sessionUnit}
-                      gym={gym}
-                      onSnapWeight={activeSet ? (w) => handleUpdateSet(activeSet.id, { weight: w }) : undefined}
-                    />
-                  )}
-                </div>
-
-                {/* Visible target-muscle anatomy card (compact on Form, full on Load; swaps setup -> execution cue during rest) */}
-                {muscleLabels && muscleLabels.summary && (() => {
-                  const compact = stageView === 'form'
-                  const cueText = restActive
-                    ? (currentExercise.cues?.execution ?? currentExercise.cues?.setup ?? 'Tap for form cues and setup.')
-                    : liftNote
-                      ? `Note: ${liftNote}`
-                      : (currentExercise.cues?.setup ?? 'Tap for form cues and setup.')
-                  return (
-                    <button
-                      type="button"
-                      data-testid="live-muscle-card"
-                      data-compact={compact ? 'true' : 'false'}
-                      onClick={() => setCuesOpen(true)}
-                      aria-label={`Target muscles: ${muscleLabels.summary}.${liftNote ? ` Your note: ${liftNote}.` : ''} Open form cues`}
-                      className={`press hover-surface mt-2 flex min-h-12 w-full items-center gap-3 rounded-xl border border-line bg-surface text-left ${
-                        compact ? 'px-2.5 py-1.5' : 'px-2.5 py-2'
-                      }`}
+                    {/* Stage: form clip (Form) or LoadedBarbell (Load) at one shared height, 180 ms opacity fade */}
+                    <div
+                      key={`${currentExercise.id}-${stageView}`}
+                      className="lv-stage mt-3 animate-[bodyart-in_180ms_var(--ease-out)] motion-reduce:animate-none"
                     >
-                      <span
-                        className={`flex shrink-0 items-center gap-1 rounded-lg bg-canvas ${compact ? 'px-1.5 py-1' : 'px-2 py-1'}`}
-                        aria-hidden="true"
+                      {stageView === 'form' && currentDemo ? (
+                        <div>
+                          <Suspense
+                            fallback={
+                              <div>
+                                <DemoFrame src={currentDemo} />
+                                <p data-testid="demo-disclosure" className="mt-1.5 t-small text-muted">
+                                  {demoDisclosureText(currentDemo.coach)}
+                                </p>
+                              </div>
+                            }
+                          >
+                            <LiftDemo
+                              key={currentExercise.id}
+                              src={currentDemo}
+                              liftName={currentExercise.name}
+                              describedById={muscleCueId}
+                              active={open && !cuesOpen && stageView === 'form'}
+                              cacheFirst
+                              autoReturnMs={isAutoForm ? 12_000 : undefined}
+                              onAutoReturn={isAutoForm ? () => setCurrentStageView('load') : undefined}
+                              onLoadError={() => markClipFailed(currentExercise.id)}
+                            />
+                          </Suspense>
+                        </div>
+                      ) : (
+                        <LoadedBarbell
+                          exercise={currentExercise}
+                          weight={heroWeight}
+                          unit={sessionUnit}
+                          gym={gym}
+                          onSnapWeight={activeSet ? (w) => handleUpdateSet(activeSet.id, { weight: w }) : undefined}
+                        />
+                      )}
+                    </div>
+
+                    {/* Numbered cues from the lift's setup, execution and mistake lines (collapsed on <960px so the active set stays above the fold) */}
+                    {cueLines.length > 0 && (
+                      <details
+                        className="lv-cues-fold"
+                        open={cuesFoldOpen}
+                        onToggle={(e) => {
+                          const next = e.currentTarget.open
+                          setCuesFoldState((prev) =>
+                            prev?.key === cuesFoldKey && prev.open === next ? prev : { key: cuesFoldKey, open: next },
+                          )
+                        }}
                       >
-                        <BodyMap figure={frontFigure} view="front" levels={muscleLevels} className={compact ? 'h-[52px] w-[26px]' : 'h-[88px] w-[44px]'} />
-                        <BodyMap figure={backFigure} view="back" levels={muscleLevels} className={compact ? 'h-[52px] w-[26px]' : 'h-[88px] w-[44px]'} />
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="truncate t-strong text-ink">{muscleLabels.primary || muscleLabels.secondary}</span>
+                        <summary className="lv-cues-summary">
+                          <span>Key cues</span>
+                          <span className="lv-cues-count" aria-hidden="true">
+                            {cueLines.length}
+                          </span>
                           <svg
-                            width="15"
-                            height="15"
+                            width="14"
+                            height="14"
                             viewBox="0 0 16 16"
-                            className="shrink-0 text-muted"
                             aria-hidden="true"
+                            className="lv-cues-chev"
                             fill="none"
                             stroke="currentColor"
                             strokeWidth="2"
                             strokeLinecap="round"
                             strokeLinejoin="round"
                           >
-                            <path d="M6 3.5L10.5 8L6 12.5" />
+                            <path d="M4 6L8 10L12 6" />
                           </svg>
-                        </span>
-                        {!compact && muscleLabels.primary && muscleLabels.secondary && (
-                          <span className="t-small leading-[17px] text-muted">Secondary: {muscleLabels.secondary}</span>
-                        )}
-                        <span
-                          id={muscleCueId}
-                          data-testid="live-muscle-cue"
-                          className={`mt-0.5 break-words t-small text-muted ${compact ? 'line-clamp-1' : 'line-clamp-2'}`}
-                        >
-                          {cueText}
-                        </span>
-                      </span>
-                    </button>
-                  )
-                })()}
-
-                {/* User-confirmed -10% stall reset card */}
-                {currentSlot.pendingResetWeight !== null && gym && (
-                  <div role="region" aria-label="Weight reset suggestion" className="mt-3 rounded-xl border-[1.5px] border-line-strong bg-surface p-3.5">
-                    <p className="t-strong">
-                      Missed target {isTimedLift(currentExercise) ? 'time' : 'reps'} twice. Reset to {currentSlot.pendingResetWeight} {sessionUnit}?
-                    </p>
-                    <p className="mt-1 t-small text-muted">{currentSlot.reasonSummary}</p>
-                    <div className="mt-3 flex gap-2">
-                      <Button
-                        variant="small"
-                        disabled={busy}
-                        onClick={() => void runMutation(() => resolveSessionReset(currentSlot.slotIndex, true, gym, sessionUnit))}
-                      >
-                        Apply reset
-                      </Button>
-                      <Button
-                        variant="small"
-                        disabled={busy}
-                        onClick={() => void runMutation(() => resolveSessionReset(currentSlot.slotIndex, false, gym, sessionUnit))}
-                      >
-                        Keep weight
-                      </Button>
+                        </summary>
+                        <ol className="lv-cues" aria-label="Key cues" data-testid="live-cues">
+                          {cueLines.map((cue, i) => (
+                            <li key={i}>
+                              <span aria-hidden="true" className="lv-cue-n">
+                                {String(i + 1).padStart(2, '0')}
+                              </span>
+                              <span className="min-w-0">{cue}</span>
+                            </li>
+                          ))}
+                        </ol>
+                      </details>
+                    )}
                     </div>
                   </div>
-                )}
 
-                {/* Vertical set timeline */}
-                  </div>
                   <div className="min-w-0">
-                <SetTimeline
-                  slot={currentSlot}
-                  exercise={currentExercise}
-                  gym={gym}
-                  unit={sessionUnit}
-                  sets={currentSlotSets}
-                  activeSetId={activeSet?.id ?? null}
-                  busy={busy}
-                  weightError={weightError}
-                  onUpdateSet={handleUpdateSet}
-                  onCompleteSet={handleLogSetById}
-                  onVoiceConfirmSet={__NATIVE_SHELL__ ? handleVoiceConfirmSet : undefined}
-                  onAddSet={() => void runMutation(() => addDraftSet(currentSlot.slotIndex))}
-                />
-
-                {/* Quick actions below sets so active set stays above the fold on 390 x 760 */}
-                <div role="group" aria-label="Exercise options" className="mt-3 flex gap-2 overflow-x-auto pb-0.5">
-                  {currentSlot.restSeconds > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleStartManualRest}
-                      className="press hover-surface min-h-12 shrink-0 rounded-xl border border-line bg-surface px-3.5 t-small font-semibold"
-                    >
-                      Rest {Math.floor(currentSlot.restSeconds / 60)}:{String(currentSlot.restSeconds % 60).padStart(2, '0')}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setHistoryOpen(true)}
-                    className="press hover-surface min-h-12 shrink-0 rounded-xl border border-line bg-surface px-3.5 t-small font-semibold"
-                  >
-                    History
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReplaceOpen(true)}
-                    className="press hover-surface min-h-12 shrink-0 rounded-xl border border-line bg-surface px-3.5 t-small font-semibold"
-                  >
-                    Replace
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={offDayActive}
-                    onClick={() => void runMutation(() => toggleSessionOffDay(currentSlot.slotIndex))}
-                    className={`press min-h-12 shrink-0 rounded-xl border px-3.5 t-small font-semibold ${
-                      offDayActive
-                        ? 'border-ink bg-ink text-on-ink'
-                        : 'hover-surface border-line bg-surface text-ink'
-                    }`}
-                  >
-                    Off day
-                  </button>
-                </div>
-
-                {/* Transparent "Why this weight?" rationale */}
-                <section className="mt-4 rounded-xl border border-line bg-surface p-3.5" aria-labelledby="why-weight-heading">
-                  <h4 id="why-weight-heading" className="t-strong">
-                    Why this weight?
-                  </h4>
-                  <p className="mt-1 t-small text-muted">{currentSlot.reasonSummary}</p>
-                </section>
-
-                <p className="mt-4 t-small text-muted">Stop immediately if you feel sharp joint or spine pain.</p>
-
-                {/* Quiet finish-early / discard controls away from the primary thumb CTA */}
-                <div className="mt-5 flex items-center justify-between gap-2 border-t border-line pt-4">
-                  {allCompletedCount > 0 && (
-                    <Button variant="secondary" disabled={busy} onClick={handleFinish}>
-                      Finish early ({allCompletedCount} logged)
-                    </Button>
-                  )}
-                  {!confirmDiscard ? (
-                    <Button variant="quiet" disabled={busy} onClick={() => setConfirmDiscard(true)}>
-                      Discard workout
-                    </Button>
-                  ) : (
-                    <div className="flex w-full flex-col gap-2 rounded-xl border border-line-strong bg-surface p-3">
-                      <p className="t-strong">Discard this workout? Logged sets in this session will not be saved.</p>
-                      <div className="flex gap-2">
-                        <Button variant="small" disabled={busy} onClick={handleDiscard}>
-                          Discard
-                        </Button>
-                        <Button variant="quiet" onClick={() => setConfirmDiscard(false)}>
-                          Keep training
-                        </Button>
+                    {/* User-confirmed -10% stall reset card */}
+                    {currentSlot.pendingResetWeight !== null && gym && (
+                      <div role="region" aria-label="Weight reset suggestion" className="mt-3 rounded-[14px] border-[1.5px] border-line-strong bg-surface p-3.5">
+                        <p className="t-strong">
+                          Missed target {isTimedLift(currentExercise) ? 'time' : 'reps'} twice. Reset to {currentSlot.pendingResetWeight} {sessionUnit}?
+                        </p>
+                        <p className="mt-1 t-small text-muted">{currentSlot.reasonSummary}</p>
+                        <div className="mt-3 flex gap-2">
+                          <Button
+                            variant="small"
+                            disabled={busy}
+                            onClick={() => void runMutation(() => resolveSessionReset(currentSlot.slotIndex, true, gym, sessionUnit))}
+                          >
+                            Apply reset
+                          </Button>
+                          <Button
+                            variant="small"
+                            disabled={busy}
+                            onClick={() => void runMutation(() => resolveSessionReset(currentSlot.slotIndex, false, gym, sessionUnit))}
+                          >
+                            Keep weight
+                          </Button>
+                        </div>
                       </div>
+                    )}
+
+                    {/* Set timeline: the active set renders as the Total and Reps input cards */}
+                    <SetTimeline
+                      slot={currentSlot}
+                      exercise={currentExercise}
+                      gym={gym}
+                      unit={sessionUnit}
+                      sets={currentSlotSets}
+                      activeSetId={activeSet?.id ?? null}
+                      busy={busy}
+                      weightError={weightError}
+                      onUpdateSet={handleUpdateSet}
+                      onCompleteSet={handleLogSetById}
+                      onAddSet={() => void runMutation(() => addDraftSet(currentSlot.slotIndex))}
+                    />
+
+                    {/* Quick actions below sets so the active set stays above the fold */}
+                    <div role="group" aria-label="Exercise options" className="mt-3 flex gap-2 overflow-x-auto pb-0.5">
+                      {currentSlot.restSeconds > 0 && (
+                        <button type="button" onClick={handleStartManualRest} className="press lv-key shrink-0 px-3.5 t-small font-semibold">
+                          Rest {Math.floor(currentSlot.restSeconds / 60)}:{String(currentSlot.restSeconds % 60).padStart(2, '0')}
+                        </button>
+                      )}
+                      <button type="button" onClick={() => setHistoryOpen(true)} className="press lv-key shrink-0 px-3.5 t-small font-semibold">
+                        History
+                      </button>
+                      <button type="button" onClick={() => setReplaceOpen(true)} className="press lv-key shrink-0 px-3.5 t-small font-semibold">
+                        Replace
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={offDayActive}
+                        onClick={() => void runMutation(() => toggleSessionOffDay(currentSlot.slotIndex))}
+                        className={`press lv-key shrink-0 px-3.5 t-small font-semibold ${offDayActive ? 'track-pill-active' : ''}`}
+                      >
+                        Off day
+                      </button>
                     </div>
-                  )}
-                </div>
+
+                    {/* Target-muscle anatomy card (compact on Form, full on Load; swaps setup -> execution cue during rest) */}
+                    {muscleLabels && muscleLabels.summary && (() => {
+                      const compact = stageView === 'form'
+                      const cueText = restActive
+                        ? (currentExercise.cues?.execution ?? currentExercise.cues?.setup ?? 'Tap for form cues and setup.')
+                        : liftNote
+                          ? `Note: ${liftNote}`
+                          : (currentExercise.cues?.setup ?? 'Tap for form cues and setup.')
+                      return (
+                        <button
+                          type="button"
+                          data-testid="live-muscle-card"
+                          data-compact={compact ? 'true' : 'false'}
+                          onClick={() => setCuesOpen(true)}
+                          aria-label={`Target muscles: ${muscleLabels.summary}.${liftNote ? ` Your note: ${liftNote}.` : ''} Open form cues`}
+                          className={`press hover-surface mt-3 flex min-h-12 w-full items-center gap-3 rounded-[14px] border border-line bg-surface text-left ${
+                            compact ? 'px-2.5 py-1.5' : 'px-2.5 py-2'
+                          }`}
+                        >
+                          <span
+                            className={`flex shrink-0 items-center gap-1 rounded-lg bg-canvas ${compact ? 'px-1.5 py-1' : 'px-2 py-1'}`}
+                            aria-hidden="true"
+                          >
+                            <BodyMap figure={frontFigure} view="front" levels={muscleLevels} className={compact ? 'h-[52px] w-[26px]' : 'h-[88px] w-[44px]'} />
+                            <BodyMap figure={backFigure} view="back" levels={muscleLevels} className={compact ? 'h-[52px] w-[26px]' : 'h-[88px] w-[44px]'} />
+                          </span>
+                          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="flex items-center justify-between gap-2">
+                              <span className="truncate t-strong text-ink">{muscleLabels.primary || muscleLabels.secondary}</span>
+                              <svg
+                                width="15"
+                                height="15"
+                                viewBox="0 0 16 16"
+                                className="shrink-0 text-muted"
+                                aria-hidden="true"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <path d="M6 3.5L10.5 8L6 12.5" />
+                              </svg>
+                            </span>
+                            {!compact && muscleLabels.primary && muscleLabels.secondary && (
+                              <span className="t-small leading-[17px] text-muted">Secondary: {muscleLabels.secondary}</span>
+                            )}
+                            <span
+                              id={muscleCueId}
+                              data-testid="live-muscle-cue"
+                              className={`mt-0.5 break-words t-small text-muted ${compact ? 'line-clamp-1' : 'line-clamp-2'}`}
+                            >
+                              {cueText}
+                            </span>
+                          </span>
+                        </button>
+                      )
+                    })()}
+
+                    {/* Transparent "Why this weight?" rationale */}
+                    <section className="mt-4 rounded-[14px] border border-line bg-surface p-3.5" aria-labelledby="why-weight-heading">
+                      <h4 id="why-weight-heading" className="t-strong">
+                        Why this weight?
+                      </h4>
+                      <p className="mt-1 t-small text-muted">{currentSlot.reasonSummary}</p>
+                    </section>
+
+                    <p className="mt-4 t-small text-muted">Stop immediately if you feel sharp joint or spine pain.</p>
+
+                    {/* Quiet finish-early / discard controls away from the primary thumb CTA */}
+                    <div className="mt-5 flex items-center justify-between gap-2 border-t border-line pt-4">
+                      {allCompletedCount > 0 && (
+                        <Button variant="secondary" disabled={busy} onClick={handleFinish}>
+                          Finish early ({allCompletedCount} logged)
+                        </Button>
+                      )}
+                      {!confirmDiscard ? (
+                        <Button variant="quiet" disabled={busy} onClick={() => setConfirmDiscard(true)}>
+                          Discard workout
+                        </Button>
+                      ) : (
+                        <div className="flex w-full flex-col gap-2 rounded-xl border border-line-strong bg-surface p-3">
+                          <p className="t-strong">Discard this workout? Logged sets in this session will not be saved.</p>
+                          <div className="flex gap-2">
+                            <Button variant="small" disabled={busy} onClick={handleDiscard}>
+                              Discard
+                            </Button>
+                            <Button variant="quiet" onClick={() => setConfirmDiscard(false)}>
+                              Keep training
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </>
@@ -1140,10 +1524,61 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                   }
                   effortValue={rateableSet?.repsLeft ?? null}
                   onRateEffort={rateableSet ? (val) => handleRateEffort(rateableSet.id, val) : undefined}
+                  restAlertsEnabled={
+                    !(typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) &&
+                    restPushEnabled &&
+                    (typeof Notification === 'undefined' || Notification.permission !== 'denied')
+                  }
+                  restAlertsBusy={restAlertsBusy}
+                  onToggleRestAlerts={
+                    typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__
+                      ? undefined
+                      : () => void handleToggleRestAlerts()
+                  }
+                  restAlertsHint={
+                    typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__ ? null : restEndAt ? restAlertsHint : null
+                  }
+                  onRestDone={
+                    !(typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) && restPushEnabled
+                      ? () => {
+                          const mod = restPushModRef.current
+                          if (mod) {
+                            void mod.showLocalRestDoneFallback({ exerciseName: currentExerciseName, nextLabel: restNext })
+                          } else {
+                            void import('../lib/restPush')
+                              .then((m) =>
+                                m.showLocalRestDoneFallback({ exerciseName: currentExerciseName, nextLabel: restNext }),
+                              )
+                              .catch(() => {})
+                          }
+                        }
+                      : undefined
+                  }
                 />
-                <Button disabled={busy || (allDone && finishHold)} onClick={allDone || !activeSet ? handleFinish : handleLogActiveSet}>
-                  {ctaLabel}
-                </Button>
+                <div className="lv-cta-row">
+                  <button
+                    type="button"
+                    disabled={busy || (allDone && finishHold)}
+                    onClick={allDone || !activeSet ? handleFinish : handleLogActiveSet}
+                    className="press btn-primary lv-log"
+                  >
+                    <span className="min-w-0 truncate">{ctaLabel}</span>
+                    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                      <path d="M4 11H18M12.5 5.5L18 11L12.5 16.5" />
+                    </svg>
+                  </button>
+                  {NativeVoiceSetControl && activeSet && !allDone && currentExercise && (
+                    <Suspense fallback={null}>
+                      <NativeVoiceSetControl
+                        set={activeSet}
+                        exercise={currentExercise}
+                        unit={sessionUnit}
+                        busy={busy}
+                        onConfirm={(patch) => handleVoiceConfirmSet(activeSet.id, patch)}
+                      />
+                    </Suspense>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -1183,6 +1618,28 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
           void warmWorkoutDemos([newId])
           void runMutation(() => replaceSessionSlot(currentSlot.slotIndex, newId, persist, gym, sessionUnit))
         }}
+      />
+
+      <SessionLiftsSheet
+        open={liftsOverviewOpen}
+        onClose={() => setLiftsOverviewOpen(false)}
+        slots={orderedSlots}
+        draftSets={draftSets}
+        activeSlotIndex={currentSlot?.slotIndex ?? activeSlotIndex}
+        liftById={liftById}
+        supersetLabelBySlot={supersetLabelBySlot}
+        unit={sessionUnit}
+        onSelect={(slotIndex) => {
+          if (slotIndex !== currentSlot?.slotIndex) {
+            const targetPos = orderedSlots.findIndex((s) => s.slotIndex === slotIndex)
+            if (targetPos >= 0 && targetPos !== activeIdx) {
+              setLiftAnim({ slotIndex, dir: targetPos > activeIdx ? 'next' : 'prev' })
+            }
+            hapticSelection()
+            void runMutation(() => setActiveSlot(slotIndex))
+          }
+        }}
+        onEditLifts={() => setManageOpen(true)}
       />
 
       <ManageLiftsSheet

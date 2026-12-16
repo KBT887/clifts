@@ -8,7 +8,6 @@ import { listLoggedSetsSince } from '../db/setReads'
 import { getSettings, type Settings } from '../db/settings'
 import { useLive } from '../db/useLive'
 import { Button } from '../components/Button'
-import { Chip } from '../components/Chip'
 import { CoachFigure } from '../components/CoachFigure'
 import type { RequireLegal } from '../components/Legal'
 import { PlannedLiftRow } from '../components/LiftRow'
@@ -16,6 +15,7 @@ import { MuscleRow } from '../components/VolumeBar'
 
 import { SAMPLE_EXERCISES } from '../data/sampleExercises'
 import { SAMPLE_TODAY as T } from '../data/sample'
+import { formatSets } from '../lib/formatSets'
 import { resolveCoachStyle } from '../lib/coachStyle'
 import '../lib/install'
 import { firstWeight, isStarterBeginner, progressionStateKey } from '../lib/progressionCore'
@@ -42,7 +42,31 @@ const RestDayCautionSheet = lazy(() =>
 )
 const UpdateBanner = lazy(() => import('../components/UpdateBanner').then((m) => ({ default: m.UpdateBanner })))
 
-const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+const CHEVRON = (
+  <svg width="16" height="16" viewBox="0 0 16 16" className="v32-chev" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 6L8 10L12 6" />
+  </svg>
+)
+
+/** Follows the theme switch so only the matching hero photo is downloaded. */
+function useIsLight(): boolean {
+  const read = () => typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light'
+  const [light, setLight] = useState(read)
+  useEffect(() => {
+    const obs = new MutationObserver(() => setLight(read()))
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => obs.disconnect()
+  }, [])
+  return light
+}
+
+/** Reps of the heaviest set in the last session (ties go to the later set). */
+function lastTopReps(sets: readonly LoggedSet[] | undefined): number | undefined {
+  if (!sets || sets.length === 0) return undefined
+  let best = sets[0]
+  for (const st of sets) if (st.weightKg >= best.weightKg) best = st
+  return best.reps
+}
 
 /** Figma "01 Today": real gym, plan and weekly sets when a plan is saved; sample preview on a first visit. */
 export interface TodayProps {
@@ -88,7 +112,8 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
     setRestCautionMounted(true)
     setRestCautionOpen(true)
   }
-  const date = dateLabel.format(now)
+  const isLight = useIsLight()
+  const [setsOpen, setSetsOpen] = useState(false)
   const todayIdx = dayIndex(now)
   const sinceIso = weekStart(now).toISOString()
   // 42 days, so the note can point at a real gain over the last two weeks and still count this week's sets.
@@ -191,37 +216,22 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
     <button
       type="button"
       onClick={() => openBuildToday('trim')}
-      className="press hover-surface -mx-2 -my-1 flex min-h-12 w-[calc(100%+16px)] items-center justify-between gap-2 rounded-xl px-2 text-left t-strong text-muted"
+      className="press v32-menu-item w-full border-t border-line"
     >
       <span>Short on time or build today</span>
-      <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0 text-muted" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M6 3.5L10.5 8L6 12.5" />
       </svg>
     </button>
   )
 
   const blockChip = blockStatus ? (
-    <button
-      type="button"
-      onClick={onOpenPlan}
-      data-testid="today-block-chip"
-      className={`press flex h-9 shrink-0 items-center rounded-full px-3 text-[13px] font-semibold leading-none whitespace-nowrap ${
-        isEasyWeek ? 'easy-pill' : 'glass-pill'
-      }`}
-    >
-      {isEasyWeek
-        ? `Easy week · Wk ${blockStatus.weekNumber}/${blockStatus.lengthWeeks}`
-        : `Wk ${blockStatus.weekNumber}/${blockStatus.lengthWeeks}`}
+    <button type="button" onClick={onOpenPlan} data-testid="today-block-chip" className="press v32-mono-btn">
+      <span className={isEasyWeek ? 'easy-ink' : undefined}>
+        {`Week ${blockStatus.weekNumber} of ${blockStatus.lengthWeeks}${isEasyWeek ? ' · Easy week' : ''}`}
+      </span>
     </button>
   ) : null
-
-  const heroRight = showCoach ? (
-    <CoachFigure choice={coachChoice} pose="kit" date={now} onClick={openCoach} testId="today-coach" className="h-[112px] w-[84px]" />
-  ) : (
-    <Button variant="small" className="shrink-0" onClick={onOpenPlan}>
-      Swap
-    </Button>
-  )
 
   const openDetails = (lift: Exercise) => {
     setDetailsMounted(true)
@@ -264,29 +274,41 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
       })
 
   const showTrainingDay = !hasPlan || Boolean(currentRoutine)
+  const doneDays = useMemo(() => {
+    const out = new Set<number>()
+    for (const w of workouts ?? []) if (w.completedAt >= sinceIso) out.add(dayIndex(new Date(w.completedAt)))
+    return out
+  }, [workouts, sinceIso])
+  const liftCount = showTrainingDay ? (currentRoutine ? orderedSlots.length : T.lifts.length) : 0
+  const liftWord = liftCount === 1 ? 'lift' : 'lifts'
+  const topVolume = volumeRows[0]
+  const heroImg = (
+    <img
+      src={isLight ? '/v32/hero-barbell-light-2x.webp' : '/v32/hero-barbell-dark-2x.webp'}
+      width={360}
+      height={302}
+      decoding="async"
+      alt=""
+      className="v32-hero-img"
+    />
+  )
 
   return (
     <div className="px-6 pt-3 pb-8">
-      <header className="flex min-h-6 flex-wrap items-center justify-between gap-x-2">
-        <button type="button" className="hover-dim -ml-2 flex min-h-12 min-w-0 items-center gap-1 px-2 t-strong" onClick={onOpenGym}>
+      <header className="flex min-h-12 items-center justify-between gap-x-2">
+        <button type="button" className="hover-dim -ml-2 flex min-h-12 min-w-0 items-center gap-1 px-2 text-[1.0625rem] font-semibold" onClick={onOpenGym}>
           <span className="truncate">{gymName}</span>
           <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M4 6L8 10L12 6" />
           </svg>
         </button>
-        <div className="flex shrink-0 items-center">
-          <span className="t-body text-muted">{date}</span>
-          <button type="button" aria-label="Settings" onClick={onOpenSettings} className="hover-dim -mr-3 grid size-12 place-items-center rounded-xl">
-            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M4 7H13M19 7H20M4 17H5M11 17H20" />
-              <circle cx="16" cy="7" r="2.5" />
-              <circle cx="8" cy="17" r="2.5" />
-            </svg>
-          </button>
-        </div>
+        <button type="button" aria-label="Settings" onClick={onOpenSettings} className="hover-dim v32-gear shrink-0">
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+          </svg>
+        </button>
       </header>
-
-      {hasPlan && trainingDays && <WeekStrip todayIndex={todayIdx} trainingDays={trainingDays} onOpenPlan={onOpenPlan} />}
 
       <Suspense fallback={null}>
         <UpdateBanner suppressed={activeLoggedCount > 0} />
@@ -307,40 +329,35 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
       )}
 
       {showTrainingDay ? (
-        <div className="pane-2 mt-6">
+        <div className="pane-2 mt-2">
           <div className="min-w-0">
-            <section className="flex flex-col gap-3" aria-labelledby="session-title">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1 break-words">
-                  <h1 id="session-title" className="t-display">
-                    {currentRoutine ? currentRoutine.name : T.title}
-                  </h1>
-                  <p className="mt-0.5 t-body text-muted">
-                    {currentRoutine
-                      ? `${FULL_DAY_NAMES[todayIdx]}, ${orderedSlots.length} ${orderedSlots.length === 1 ? 'lift' : 'lifts'}`
-                      : T.subtitle}
-                  </p>
+            <section className="v32-hero" aria-labelledby="session-title">
+              {heroImg}
+              <div className="v32-hero-copy flex flex-col">
+                <p className="v32-mono">{blockChip ?? <span>{currentRoutine ? FULL_DAY_NAMES[todayIdx] : T.subtitle}</span>}</p>
+                <h1 id="session-title" className="v32-title">
+                  {currentRoutine ? currentRoutine.name : T.title}
+                </h1>
+                <p className="v32-meta">
+                  {currentRoutine ? `${liftCount} ${liftWord} / ${minutes} min` : T.facts.join(' / ')}
+                </p>
+                <div className="v32-hero-actions">
+                  <Button variant="small" onClick={onOpenPlan}>
+                    Swap
+                  </Button>
                   {showCoach && (
-                    <Button variant="small" className="mt-2.5" onClick={onOpenPlan}>
-                      Swap
-                    </Button>
+                    <CoachFigure choice={coachChoice} pose="kit" date={now} onClick={openCoach} testId="today-coach" className="h-[60px] w-[48px]" />
                   )}
                 </div>
-                {heroRight}
               </div>
-              <ul className="flex flex-wrap items-center gap-2" aria-label="Session facts">
-                {currentRoutine ? (
-                  <>
-                    <Chip>{`${minutes} min`}</Chip>
-                    <Chip>{`${orderedSlots.length} ${orderedSlots.length === 1 ? 'lift' : 'lifts'}`}</Chip>
-                    {blockChip && <li>{blockChip}</li>}
-                  </>
-                ) : (
-                  T.facts.map((f) => <Chip key={f}>{f}</Chip>)
-                )}
-              </ul>
+            </section>
+
+            {hasPlan && (
+              <WeekStrip todayIndex={todayIdx} trainingDays={trainingDays ?? new Set<number>()} onOpenPlan={onOpenPlan} now={now} doneDays={doneDays} />
+            )}
+
+            <div className="mt-4 flex flex-col gap-3">
               {kitCredit}
-              {buildTodayTrigger}
               {!hasPlan ? (
                 <>
                   <p className="t-small text-muted">Sample day. Build your own plan in under a minute.</p>
@@ -354,7 +371,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
                   className="easy-banner flex items-center gap-3 rounded-2xl px-4 py-3 t-small leading-[19px] text-ink"
                 >
                   <span className="size-2 shrink-0 rounded-full bg-[var(--emerald-dot)]" aria-hidden="true" />
-                  <p>Easy week — lighter weights (~85%) and one fewer set. Your target weights stay saved.</p>
+                  <p>Easy week. Lighter weights (~85%) and one fewer set. Your target weights stay saved.</p>
                 </div>
               ) : null}
               {hasPlan && currentRoutine && recentSets && recentSets.length > 0 && (
@@ -373,70 +390,109 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
                   />
                 </Suspense>
               )}
-            </section>
+            </div>
 
             {noteCard}
+          </div>
 
-            {volumeRows.length > 0 && (
-              <section className="mt-6" aria-labelledby="volume-title">
-                <div className="flex min-h-7 items-baseline justify-between gap-2">
-                  <h2 id="volume-title" className="t-title">
-                    Working sets this week
-                  </h2>
-                  <span className="t-small text-muted">Sets / target</span>
-                </div>
-                <ul>
-                  {volumeRows.map((v) => (
-                    <MuscleRow key={v.key} muscle={v.muscle} done={v.done} target={v.target} />
-                  ))}
-                </ul>
+          <div className="min-w-0">
+            <section className="mt-4" aria-labelledby="lifts-title">
+              <div className="v32-section-head">
+                <h2 id="lifts-title" className="v32-section-title">
+                  Today&apos;s lifts
+                </h2>
+                <button type="button" className="press v32-link" onClick={onOpenPlan}>
+                  Edit
+                  <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 3.5L10.5 8L6 12.5" />
+                  </svg>
+                </button>
+              </div>
+              <ol>
+                {plannedRows.map((r) => (
+                  <PlannedLiftRow
+                    key={r.key}
+                    name={r.name}
+                    scheme={r.scheme}
+                    equipment={r.lift?.equipment ?? 'bodyweight'}
+                    loadMode={r.lift?.loadMode ?? 'external'}
+                    primaryMuscles={r.lift?.primaryMuscles}
+                    secondaryMuscles={r.lift?.secondaryMuscles}
+                    lastReps={lastTopReps(r.lift ? lastSetsByEx?.get(r.lift.id) : undefined)}
+                    timed={isTimedLift(r.lift)}
+                    unit={unit}
+                    gym={gym}
+                    progression={r.prog}
+                    starter={r.starter}
+                    easyWeight={r.easyWeight}
+                    onSelect={r.lift ? () => openDetails(r.lift!) : undefined}
+                  />
+                ))}
+              </ol>
+              {buildTodayTrigger}
+            </section>
+
+            {volumeRows.length > 0 && topVolume && (
+              <section className="v32-sets" aria-labelledby="volume-title">
+                <button
+                  type="button"
+                  className="press v32-sets-toggle"
+                  aria-expanded={setsOpen}
+                  aria-controls="volume-list"
+                  onClick={() => setSetsOpen((o) => !o)}
+                >
+                  <span id="volume-title">Sets this week</span>
+                  <span>
+                    {topVolume.muscle} {formatSets(topVolume.done)} / {formatSets(topVolume.target)}
+                    {CHEVRON}
+                  </span>
+                </button>
+                {setsOpen && (
+                  <ul id="volume-list" className="v32-menu">
+                    {volumeRows.map((v) => (
+                      <MuscleRow key={v.key} muscle={v.muscle} done={v.done} target={v.target} />
+                    ))}
+                  </ul>
+                )}
               </section>
             )}
           </div>
-
-          <section className="mt-6 min-w-0" aria-labelledby="lifts-title">
-            <div className="flex items-baseline justify-between">
-              <h2 id="lifts-title" className="t-title">
-                Lifts
-              </h2>
-              <span className="t-small text-muted">{plannedRows.length} planned</span>
-            </div>
-            <ol>
-              {plannedRows.map((r) => (
-                <PlannedLiftRow
-                  key={r.key}
-                  name={r.name}
-                  scheme={r.scheme}
-                  equipment={r.lift?.equipment ?? 'bodyweight'}
-                  loadMode={r.lift?.loadMode ?? 'external'}
-                  primaryMuscles={r.lift?.primaryMuscles}
-                  secondaryMuscles={r.lift?.secondaryMuscles}
-                  figure={figure}
-                  unit={unit}
-                  gym={gym}
-                  progression={r.prog}
-                  starter={r.starter}
-                  easyWeight={r.easyWeight}
-                  onSelect={r.lift ? () => openDetails(r.lift!) : undefined}
-                />
-              ))}
-            </ol>
-          </section>
         </div>
       ) : (
-        <section className="mt-6 flex flex-col gap-3" aria-labelledby="session-title">
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <h1 id="session-title" className="t-display">
-                Rest day
-              </h1>
-              <p className="mt-0.5 t-body text-muted">{next ? `Next: ${next.routine.name} on ${next.dayName}` : 'No training days scheduled yet.'}</p>
-            </div>
+        <section className="mt-2 flex flex-col" aria-labelledby="session-title">
+          <p className="v32-mono">
+            <span>{FULL_DAY_NAMES[todayIdx]}</span>
+            {blockChip && (
+              <>
+                <span aria-hidden="true" className="px-2">/</span>
+                {blockChip}
+              </>
+            )}
+          </p>
+          <div className="flex items-center justify-between gap-3">
+            <h1 id="session-title" className="v32-title">
+              Rest day
+            </h1>
             <Button variant="small" className="shrink-0" onClick={onOpenPlan}>
               Swap
             </Button>
           </div>
-          {blockChip && <div className="flex">{blockChip}</div>}
+          {hasPlan && trainingDays && (
+            <WeekStrip todayIndex={todayIdx} trainingDays={trainingDays} onOpenPlan={onOpenPlan} now={now} doneDays={doneDays} />
+          )}
+          {kitCredit && <div className="mt-4">{kitCredit}</div>}
+          <div className="v32-next">
+            <div className="min-w-0">
+              <p className="v32-mono">{next ? `Next up / ${next.dayName}` : 'Next up'}</p>
+              <p className="v32-next-title">{next ? next.routine.name : 'No training days yet'}</p>
+              <p className="v32-meta !mt-1 !text-[1rem]">
+                {next ? `${next.routine.slots.length} ${next.routine.slots.length === 1 ? 'lift' : 'lifts'} / ${estimateMinutes(next.routine.slots)} min` : 'Add days in your plan.'}
+              </p>
+            </div>
+            <button type="button" className="press v32-next-btn" aria-label="Short on time or build today" onClick={() => openBuildToday('trim')}>
+              Build today
+            </button>
+          </div>
           <Suspense fallback={null}>
             <RestDayBriefing
               coachChoice={coachChoice}
@@ -454,7 +510,6 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
               onOpenPlan={onOpenPlan}
             />
           </Suspense>
-          {buildTodayTrigger}
         </section>
       )}
 

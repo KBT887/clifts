@@ -6,6 +6,7 @@ const tab = (page: Page, name: string) => page.getByRole('navigation', { name: '
 
 async function acceptClickwrapIfOpen(page: Page) {
   const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  await gate.waitFor({ state: 'visible', timeout: 2500 }).catch(() => {})
   if (await gate.isVisible().catch(() => false)) {
     await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
     await gate.getByRole('button', { name: 'Accept and continue' }).click()
@@ -121,8 +122,11 @@ test('RestTimerDock shows optional Reps left on working Set 1, toggles, persists
 
   // Reload and resume workout -> 0 left persists on completed Set 1 and in RestTimerDock.
   await page.reload()
-  await page.getByRole('button', { name: /Resume workout/ }).click()
   const resumed = page.getByRole('dialog', { name: 'Upper A' })
+  await resumed.waitFor({ state: 'visible', timeout: 2500 }).catch(() => {})
+  if (!(await resumed.isVisible())) {
+    await page.getByRole('button', { name: /Resume workout/ }).click()
+  }
   await expect(resumed).toBeVisible()
   await expect(resumed.getByTestId('set-effort-chip').first()).toHaveText('0 left')
   await expect(

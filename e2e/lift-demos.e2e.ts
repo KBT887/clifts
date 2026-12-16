@@ -7,6 +7,7 @@ const HAS_CLIPS = existsSync('public/demos') && readdirSync('public/demos').some
 
 async function acceptClickwrapIfOpen(page: Page) {
   const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  await gate.waitFor({ state: 'visible', timeout: 2500 }).catch(() => {})
   if (await gate.isVisible().catch(() => false)) {
     await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
     await gate.getByRole('button', { name: 'Accept and continue' }).click()
@@ -249,7 +250,7 @@ test('Check 4: Start workout warms only workout lifts, Replace warms incoming li
   await saverPage.close()
 })
 
-test('Check 5: clip plays 3 reps then stops on still with Play button; pause/resume chip toggles cleanly', async ({ page }) => {
+test('Check 5: Sheet D form clip loops continuously; pause/resume chip toggles cleanly', async ({ page }) => {
   test.skip(!HAS_CLIPS, 'no local demo clips')
   const sheet = await openSheetFromLibrary(page, 'Barbell bench press')
   const frame = sheet.getByTestId('lift-demo')
@@ -264,34 +265,22 @@ test('Check 5: clip plays 3 reps then stops on still with Play button; pause/res
     playsInline: v.playsInline,
     controls: v.controls,
   }))
-  expect(flags).toEqual({ muted: true, loop: false, playsInline: true, controls: false })
+  expect(flags).toEqual({ muted: true, loop: true, playsInline: true, controls: false })
 
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true)
   await expect(video).toHaveCSS('opacity', '1')
   await expect(frame.getByTestId('demo-pause-chip')).toHaveCSS('opacity', '1')
 
-  // Tap pauses and reveals Play button; tapping again resumes.
+  // Tap pauses and reveals Play button; tapping again resumes looping cleanly.
   await frame.getByRole('button', { name: 'Pause demo of Barbell bench press' }).click()
   await expect(frame.getByRole('button', { name: 'Play demo of Barbell bench press' })).toBeVisible()
   expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
-
-  await frame.getByRole('button', { name: 'Play demo of Barbell bench press' }).click()
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true)
-
-  // Complete 3 reps via ended events: reps 1 & 2 continue playing; rep 3 stops on frame 0 still and shows Play.
-  await video.evaluate((v: HTMLVideoElement) => v.dispatchEvent(new Event('ended')))
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true)
-  await video.evaluate((v: HTMLVideoElement) => v.dispatchEvent(new Event('ended')))
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true)
-  await video.evaluate((v: HTMLVideoElement) => v.dispatchEvent(new Event('ended')))
-
-  await expect(frame.getByRole('button', { name: 'Play demo of Barbell bench press' })).toBeVisible()
-  expect(await video.evaluate((v: HTMLVideoElement) => v.paused && v.currentTime === 0)).toBe(true)
   await expect(frame.getByTestId('demo-play-chip')).toHaveCSS('opacity', '1')
 
-  // Tapping Play resets the 3-rep counter and plays again.
   await frame.getByRole('button', { name: 'Play demo of Barbell bench press' }).click()
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true)
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.loop)).toBe(true)
+  await expect(frame.getByRole('button', { name: 'Pause demo of Barbell bench press' })).toBeVisible()
+  await expect(frame.getByTestId('demo-pause-chip')).toHaveCSS('opacity', '1')
 })
 
 test('Check 6: Rest Watch form flips stage without stopping timer, swaps body-map cue to execution, and Log set works', async ({ page }) => {
@@ -607,4 +596,66 @@ test('Check 14: newly wired v4 approved Batch 1 + Batch 2 Wave 5 clips (53 total
     await sheet.getByRole('button', { name: 'Close' }).click()
     await expect(sheet).toBeHidden()
   }
+})
+
+test('Check 15: auto-opened Form plays 3 reps (12s) then returns to Load; manual Form loops continuously; pausing cancels auto-return', async ({ page }) => {
+  test.skip(!HAS_CLIPS, 'no local demo clips')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openApp(page)
+  await page.getByRole('button', { name: 'Start workout' }).click()
+  await acceptClickwrapIfOpen(page)
+  const live = page.getByRole('dialog', { name: 'Upper A' })
+  await expect(live).toBeVisible()
+
+  // Switch to lift 2 (Dumbbell incline bench press, brand new lift with clip) -> auto-opens Form with loop: false.
+  await live.getByRole('tablist', { name: 'Session lifts' }).getByRole('tab', { name: /Dumbbell incline bench press/ }).click()
+  await expect(live.getByRole('heading', { name: 'Dumbbell incline bench press' })).toBeVisible()
+
+  const switcher = live.getByRole('radiogroup', { name: 'Show' })
+  await expect(switcher.getByRole('radio', { name: 'Form' })).toHaveAttribute('aria-checked', 'true')
+  const frame = live.getByTestId('lift-demo')
+  await expect(frame).toBeVisible()
+  const video = frame.locator('video')
+  await expect(video).toBeVisible()
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0 && v.loop === false)).toBe(true)
+
+  // Reps 1 & 2 stay on Form and keep playing; rep 3 (12s) automatically returns stage to Load.
+  await video.evaluate((v: HTMLVideoElement) => v.dispatchEvent(new Event('ended')))
+  await expect(switcher.getByRole('radio', { name: 'Form' })).toHaveAttribute('aria-checked', 'true')
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true)
+
+  await video.evaluate((v: HTMLVideoElement) => v.dispatchEvent(new Event('ended')))
+  await expect(switcher.getByRole('radio', { name: 'Form' })).toHaveAttribute('aria-checked', 'true')
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true)
+
+  await video.evaluate((v: HTMLVideoElement) => v.dispatchEvent(new Event('ended')))
+  await expect(switcher.getByRole('radio', { name: 'Load' })).toHaveAttribute('aria-checked', 'true')
+  await expect(live.getByTestId('lift-demo')).toHaveCount(0)
+  await expect(live.getByRole('img', { name: 'Dumbbells' })).toBeVisible()
+
+  // Manually clicking Form switches back and loops continuously (loop: true).
+  await switcher.getByRole('radio', { name: 'Form' }).click()
+  await expect(switcher.getByRole('radio', { name: 'Form' })).toHaveAttribute('aria-checked', 'true')
+  const manualVideo = live.getByTestId('lift-demo').locator('video')
+  await expect(manualVideo).toBeVisible()
+  await expect.poll(() => manualVideo.evaluate((v: HTMLVideoElement) => !v.paused && v.loop === true)).toBe(true)
+
+  // Switch to another brand-new lift with clip (Seated cable row) -> auto-opens Form; pausing cancels auto-return.
+  await live.getByRole('tablist', { name: 'Session lifts' }).getByRole('tab', { name: /Seated cable row/ }).click()
+  await expect(live.getByRole('heading', { name: 'Seated cable row' })).toBeVisible()
+  await expect(switcher.getByRole('radio', { name: 'Form' })).toHaveAttribute('aria-checked', 'true')
+  const rowFrame = live.getByTestId('lift-demo')
+  await expect(rowFrame).toBeVisible()
+  const rowVideo = rowFrame.locator('video')
+  await expect(rowVideo).toBeVisible()
+  await expect.poll(() => rowVideo.evaluate((v: HTMLVideoElement) => !v.paused && v.loop === false)).toBe(true)
+
+  await rowFrame.getByRole('button', { name: 'Pause demo of Seated cable row' }).click()
+  await expect(rowFrame.getByRole('button', { name: 'Play demo of Seated cable row' })).toBeVisible()
+  expect(await rowVideo.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
+  await expect(switcher.getByRole('radio', { name: 'Form' })).toHaveAttribute('aria-checked', 'true')
+
+  await rowFrame.getByRole('button', { name: 'Play demo of Seated cable row' }).click()
+  await expect.poll(() => rowVideo.evaluate((v: HTMLVideoElement) => !v.paused && v.loop === true)).toBe(true)
+  await expect(switcher.getByRole('radio', { name: 'Form' })).toHaveAttribute('aria-checked', 'true')
 })

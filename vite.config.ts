@@ -99,9 +99,39 @@ const recordPrecache = async (entries: { url: string; size: number; revision: st
   return { manifest: entries, warnings: [] }
 }
 
+// Local dev/preview stub matching functions/api/rest-push.ts when VAPID/DO bindings are absent.
+const restPushLocalStub: Plugin = {
+  name: 'rest-push-local-stub',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      if (req.method === 'GET' && req.url?.split('?', 1)[0] === '/api/rest-push') {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end('{"enabled":false,"publicKey":null}')
+        return
+      }
+      next()
+    })
+  },
+  configurePreviewServer(server) {
+    server.middlewares.use((req, res, next) => {
+      if (req.method === 'GET' && req.url?.split('?', 1)[0] === '/api/rest-push') {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end('{"enabled":false,"publicKey":null}')
+        return
+      }
+      next()
+    })
+  },
+}
+
 export default defineConfig({
   plugins: [
     liftDemos,
+    restPushLocalStub,
     entryGraph,
     react(),
     tailwindcss(),
@@ -128,6 +158,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Load the Web Push handler into Workbox's generated sw.js so backgrounded/closed PWAs wake on rest alarms.
+        importScripts: ['/sw-push.js'],
         // Keep every JS chunk, CSS, Latin display font, and the 8 coach pose WebPs in install precache so offline
         // tab switches never fail. Move daily coach kit rotations and extra font subsets to bounded runtime caches.
         globPatterns: [
@@ -162,6 +194,17 @@ export default defineConfig({
             },
           },
           {
+            // v3.2 studio barbell photos (Today hero, Welcome): kept out of install precache to stay
+            // under the precache budget, cached on first view so they work offline after that.
+            urlPattern: /\/v32\/[a-z0-9-]+\.webp$/,
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'v32-art',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 8, maxAgeSeconds: 365 * 86_400, purgeOnQuotaError: true },
+            },
+          },
+          {
             urlPattern: /\/assets\/archivo-.*\.woff2$/,
             handler: 'CacheFirst',
             options: {
@@ -177,5 +220,28 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              // Consolidate tiny lazy-only leaf helpers into one small lazy chunk to keep precache entries <= 86.
+              name: 'lazy-helpers',
+              priority: 20,
+              includeDependenciesRecursively: false,
+              test: /[\\/]src[\\/](config[\\/]links|lib[\\/](liftEquipment|effort|similarLifts|coachVoice)|screens[\\/](routine[\\/]days|live[\\/]hiddenSwaps)|db[\\/]liftNotes|components[\\/](Segmented|miniLoadMath))\.tsx?$/,
+            },
+            {
+              // Keep static entry modules in one chunk (matches default Vite entry packing).
+              name: 'entry',
+              priority: 10,
+              tags: ['$initial'],
+            },
+          ],
+        },
+      },
+    },
+  },
   preview: { headers: pagesHeaders },
 })

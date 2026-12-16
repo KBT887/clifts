@@ -1,4 +1,5 @@
 import { lazy, Suspense, useId, useMemo, useState } from 'react'
+import '../../styles/v32-progress.css'
 import { BodyMap } from '../../components/BodyMap'
 import { Button } from '../../components/Button'
 import { CoachAvatar } from '../../components/CoachAvatar'
@@ -65,17 +66,20 @@ function ProgressionRuleBlock({
   }
 
   return (
-    <section className="rounded-xl border border-line bg-canvas p-3.5" aria-labelledby={headingId}>
-      <h3 id={headingId} className="t-title">
-        Progression rule
-      </h3>
+    <section className="v32-block" aria-labelledby={headingId}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 id={headingId} className="t-title">
+          Progression rule
+        </h3>
+        <span className="v32p-meta text-right">{meta.label}</span>
+      </div>
       <Segmented
         label="Progression rule"
         hideLabel
         value={current}
         options={PROGRESSION_RULE_OPTIONS}
         onChange={onChange}
-        className="mt-2.5 [&_button]:px-1.5 [&_button]:text-[13.5px] [&_button]:leading-tight min-[420px]:[&_button]:text-[15px]"
+        className="mt-3 [&_button]:px-1.5 [&_button]:text-[13.5px] [&_button]:leading-tight min-[420px]:[&_button]:text-[15px]"
         track="bg-surface"
       />
       <p data-testid="progression-rule-description" className="mt-2.5 t-small text-muted">
@@ -146,7 +150,7 @@ function CustomLiftActions({
           </Button>
         </div>
       ) : (
-        <div className="rounded-xl border-[1.5px] border-line-strong bg-canvas p-3.5">
+        <div className="v32-block rounded-xl border-[1.5px] border-line-strong p-3.5">
           <p className="t-strong">
             Delete &ldquo;{lift.name}&rdquo;?{!onDeleted && ' This cannot be undone.'}
           </p>
@@ -226,10 +230,11 @@ export function LiftDetailsSheet({
   return (
     <Sheet open={lift !== null} onClose={onClose} title={lift?.name ?? ''}>
       {lift && (
-        <div className="mt-3 flex flex-col gap-3.5">
+        <div className="v32-details mt-3 flex flex-col gap-4">
+          <p className="t-body text-muted" data-testid="lift-muscle-line">{lift.primaryMuscles.map(muscleName).join(' / ')}</p>
           {lift.isCustom && (
             <div>
-              <span className="inline-flex items-center rounded-md border border-line-strong px-2 py-0.5 t-small font-semibold text-muted">
+              <span className="v32-chip">
                 Custom lift
               </span>
             </div>
@@ -276,7 +281,7 @@ export function LiftDetailsSheet({
                   beats={briefing.beats}
                 />
               ) : (
-                <div className="flex flex-col gap-3 rounded-xl border border-line bg-canvas p-3.5" data-testid="lift-plain-cues">
+                <div className="v32-block flex flex-col gap-3" data-testid="lift-plain-cues">
                   <div>
                     <h3 className="t-strong">Setup</h3>
                     <p className="mt-0.5 t-body text-muted">{lift.cues.setup}</p>
@@ -294,13 +299,13 @@ export function LiftDetailsSheet({
             </div>
           )}
 
-          <p className="t-small text-muted">Stop immediately if you feel sharp joint or spine pain.</p>
+          <p className="t-small text-muted v32-stop">Stop immediately if you feel sharp joint or spine pain.</p>
 
           <ProgressionRuleBlock key={`rule-${lift.id}`} exerciseId={lift.id} requireLegal={requireLegal} />
 
           <LiftNoteBlock key={lift.id} exerciseId={lift.id} />
 
-          <dl className="flex flex-col gap-2.5 rounded-xl bg-canvas p-3.5">
+          <dl className="v32-block flex flex-col gap-2.5">
             <div className="flex gap-3.5">
               <div className="flex shrink-0 gap-1" aria-hidden="true">
                 <BodyMap figure={frontFigure} view="front" levels={levels} className="h-[132px] w-[66px]" />
@@ -308,11 +313,11 @@ export function LiftDetailsSheet({
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-2.5">
                 <div className="flex flex-col gap-0.5">
-                  <dt className="t-small text-muted">Primary muscles</dt>
+                  <dt className="v32p-meta">Primary muscles</dt>
                   <dd className="t-strong">{lift.primaryMuscles.map(muscleName).join(', ')}</dd>
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <dt className="t-small text-muted">Secondary muscles</dt>
+                  <dt className="v32p-meta">Secondary muscles</dt>
                   <dd className="t-body">
                     {lift.secondaryMuscles.length > 0 ? lift.secondaryMuscles.map(muscleName).join(', ') : 'None'}
                   </dd>
@@ -320,7 +325,7 @@ export function LiftDetailsSheet({
               </div>
             </div>
             <div className="flex flex-col gap-1 border-t border-line pt-2.5">
-              <dt className="t-small text-muted">Equipment</dt>
+              <dt className="v32p-meta">Equipment</dt>
               <dd className="t-body">
                 {lift.requiredEquipment.length > 0 ? (
                   <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
@@ -337,13 +342,13 @@ export function LiftDetailsSheet({
               </dd>
             </div>
             <div className="flex flex-col gap-0.5 border-t border-line pt-2.5">
-              <dt className="t-small text-muted">Default guidance</dt>
+              <dt className="v32p-meta">Default guidance</dt>
               <dd className="t-body">{formatGuidance(lift)}</dd>
             </div>
           </dl>
 
           {coaching && (
-            <section className="rounded-xl border border-line bg-canvas p-3.5" aria-labelledby="researched-coaching-title">
+            <section className="v32-block" aria-labelledby="researched-coaching-title">
               <h3 id="researched-coaching-title" className="t-title">Make it work for you</h3>
               <h4 className="mt-2.5 t-strong">Refine your reps</h4>
               <p className="mt-0.5 t-body text-muted">{coaching.refine}</p>
