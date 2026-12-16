@@ -137,6 +137,17 @@ body {
   overflow-wrap: break-word;
 }
 
+/* On dense screens the floor flecks need no smoothing. Keep normal sampling for the screenshots. */
+@media (min-resolution: 2dppx) {
+  body {
+    image-rendering: pixelated;
+  }
+
+  body > * {
+    image-rendering: auto;
+  }
+}
+
 /* Overhead studio light: one soft pool on the floor per section, over its main object.
    The ellipse fades out inside the section's own box (x ± rx stays within 0-100%), so no edge ever shows. */
 .hero,
@@ -209,6 +220,14 @@ a {
   font-size: 1.125rem;
 }
 
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px clamp(12px, 4vw, 28px);
+  margin-top: 32px;
+}
+
 .bar-link {
   display: inline-flex;
   align-items: center;
@@ -258,7 +277,6 @@ h1 {
   align-items: center;
   justify-content: center;
   min-height: 56px;
-  margin-top: 32px;
   padding: 0 32px;
   border: 1px solid var(--btn-line);
   border-radius: 999px;
@@ -288,6 +306,28 @@ h1 {
   transition: transform 160ms var(--ease-out);
 }
 
+@media (max-width: 480px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .mark {
+    gap: 5px;
+    font-size: 1rem;
+  }
+
+  .bar .star-link {
+    gap: 7px;
+    padding-inline: 10px;
+    font-size: 0.9375rem;
+  }
+
+  .bar-link {
+    font-size: 0.9375rem;
+  }
+}
+
 .btn:active,
 .star-link:active {
   transform: scale(0.97);
@@ -315,6 +355,13 @@ h1 {
   background-color: var(--surface-bg);
   background-image: var(--surface-grad);
   box-shadow: var(--lift-shadow);
+}
+
+@media (min-resolution: 2dppx) {
+  .phone,
+  .log-phone {
+    box-shadow: var(--surface-shadow);
+  }
 }
 
 .phone {
