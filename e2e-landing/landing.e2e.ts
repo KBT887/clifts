@@ -80,7 +80,7 @@ test('content visible with reduced motion', async ({ browser }) => {
   await page.goto('/')
   const opacities = await page.evaluate(async () => {
     await Promise.all(document.getAnimations().map((a) => a.finished))
-    return [...document.querySelectorAll('section')].map((s) => getComputedStyle(s).opacity)
+    return [...document.querySelectorAll('.rise')].map((s) => getComputedStyle(s).opacity)
   })
   expect(opacities.length).toBeGreaterThan(0)
   for (const o of opacities) expect(o).toBe('1')
@@ -91,11 +91,20 @@ test('light scheme contrast', async ({ browser }) => {
   const context = await browser.newContext({ colorScheme: 'light' })
   const page = await context.newPage()
   await page.goto('/')
-  const [fg, bg] = await page.evaluate(() => [
-    getComputedStyle(document.querySelector('p.muted')!).color,
-    getComputedStyle(document.body).backgroundColor,
-  ])
-  expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5)
+  const pairs = await page.evaluate(() =>
+    [...document.querySelectorAll('.muted')].map((el) => {
+      let node: Element | null = el
+      let bg = 'rgba(0, 0, 0, 0)'
+      while (node) {
+        bg = getComputedStyle(node).backgroundColor
+        if (!/rgba?\(.*,\s*0\)$/.test(bg)) break
+        node = node.parentElement
+      }
+      return { fg: getComputedStyle(el).color, bg, text: el.textContent!.slice(0, 30) }
+    }),
+  )
+  expect(pairs.length).toBeGreaterThan(0)
+  for (const { fg, bg, text } of pairs) expect(contrast(fg, bg), text).toBeGreaterThanOrEqual(4.5)
   await context.close()
 })
 
