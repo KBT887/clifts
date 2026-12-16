@@ -282,6 +282,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     showStageForm && currentExercise && historySet && isNewLiftForDemo(currentExercise.id, historySet) ? 'form' : 'load'
   const stageView: 'load' | 'form' =
     showStageForm && currentExercise ? (activeStageOverrides?.get(currentExercise.id) ?? defaultStageView) : 'load'
+  const isAutoForm = Boolean(currentExercise && stageView === 'form' && !activeStageOverrides?.has(currentExercise.id))
 
   const setCurrentStageView = (next: 'load' | 'form') => {
     if (!currentExercise) return
@@ -1128,6 +1129,8 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                               describedById={muscleCueId}
                               active={open && !cuesOpen && stageView === 'form'}
                               cacheFirst
+                              autoReturnMs={isAutoForm ? 12_000 : undefined}
+                              onAutoReturn={isAutoForm ? () => setCurrentStageView('load') : undefined}
                               onLoadError={() => markClipFailed(currentExercise.id)}
                             />
                           </Suspense>
