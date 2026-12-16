@@ -41,3 +41,7 @@ The animated coach form demo clips and stills shown in C' Lifts by KB are origin
 ## YouTube coaching research
 
 Public videos informed some original coaching paraphrases. Those videos, captions, thumbnails and channel identities remain their respective owners' material and are not redistributed under the app's AGPL licence. C' Lifts does not embed YouTube media or make automatic YouTube requests.
+
+## GSAP 3.15.1 and ScrollTrigger 3.15.1 (landing page only)
+
+Files: `landing/vendor/gsap.min.js`, `landing/vendor/ScrollTrigger.min.js`, unmodified. Copyright GreenSock (Webflow). Licensed under the GSAP Standard License, https://gsap.com/standard-license, not under the AGPL-3.0. Not used by the app.

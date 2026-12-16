@@ -5,6 +5,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 const HEADLINE = 'Your lifting log. Offline. No account.'
 const APP_URL = 'https://clifts.ghostaistudio.dev/'
+declare const ScrollTrigger: { getAll(): { pin?: Element; start: number; end: number }[] }
+
 const CSP = readFileSync(join('landing', '_headers'), 'utf8').match(/Content-Security-Policy: (.+)/)![1]
 
 /** Brings each image on screen for a couple of frames so every lazy one gets requested, then ends at the bottom. */
@@ -169,7 +171,7 @@ async function hiddenSceneParts(page: Page) {
   })
 }
 
-test('scenes reach their end state', async ({ page }) => {
+async function scenesReachEndState(page: Page) {
   await page.goto('/')
   await expect(page.locator('html')).toHaveClass(/js-motion/)
   // At the top the bar is still empty: the scene really starts from 45.
@@ -177,7 +179,31 @@ test('scenes reach their end state', async ({ page }) => {
   await scrollInSteps(page)
   await expect(page.locator('[data-scene="bar"]')).toContainText('185')
   await expect(page.locator('[data-scene="bar"] [data-count]')).toHaveText('185')
+  await expect(page.locator('[data-scene="log"] [data-next]')).toHaveText('3')
+  await expect(page.locator('[data-scene="timer"] [data-count]')).toHaveText('1:00')
   await expect(page.locator('[data-scene="lock"]')).toHaveAttribute('data-done', 'true')
+}
+
+test('scenes reach their end state', async ({ page }) => {
+  await scenesReachEndState(page)
+})
+
+test.describe('at 1440', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+  test('scenes reach their end state', async ({ page }) => {
+    await scenesReachEndState(page)
+  })
+})
+
+test('lock still closes after a jump past it', async ({ page }) => {
+  // The header link "Who built it" lands below the privacy section in one jump.
+  await page.goto('/#built')
+  await page.locator('#privacy').scrollIntoViewIfNeeded()
+  await expect(page.locator('[data-scene="lock"]')).toHaveAttribute('data-done', 'true')
+  const [stage, cover] = await Promise.all([page.locator('.lock-stage').boundingBox(), page.locator('.lock-panel').boundingBox()])
+  // The cover sits over the whole stage: nothing of the log shows.
+  expect(Math.abs(stage!.y - cover!.y)).toBeLessThan(1)
+  expect(Math.abs(stage!.height - cover!.height)).toBeLessThan(1)
 })
 
 test('reduced motion shows final states without pinning', async ({ browser }) => {
@@ -187,6 +213,8 @@ test('reduced motion shows final states without pinning', async ({ browser }) =>
   await expect(page.locator('html')).toHaveClass(/js-motion/)
   await expect(page.locator('[data-scene="bar"] [data-count]')).toHaveText('185')
   await expect(page.locator('[data-scene="lock"]')).toHaveAttribute('data-done', 'true')
+  await expect(page.locator('[data-scene="timer"] [data-count]')).toHaveText('1:00')
+  await expect(page.locator('[data-scene="log"] [data-next]')).toHaveText('3')
   expect(await page.locator('.pin-spacer').count()).toBe(0)
   const opacities = await page.evaluate(async () => {
     await Promise.all(document.getAnimations().map((a) => a.finished))
@@ -196,6 +224,21 @@ test('reduced motion shows final states without pinning', async ({ browser }) =>
   for (const o of opacities) expect(o).toBe('1')
   expect(await hiddenSceneParts(page)).toEqual([])
   await context.close()
+})
+
+test('turning on reduced motion mid-scene shows the final numbers', async ({ page }) => {
+  await page.goto('/')
+  // Stop halfway through the bar scene, where the total is still on its way up.
+  await page.evaluate(() => {
+    const st = ScrollTrigger.getAll().find((t) => t.pin)!
+    window.scrollTo(0, (st.start + st.end) / 2)
+  })
+  await expect(page.locator('[data-scene="bar"] [data-count]')).not.toHaveText('185')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(page.locator('[data-scene="bar"] [data-count]')).toHaveText('185')
+  await expect(page.locator('[data-scene="timer"] [data-count]')).toHaveText('1:00')
+  await expect(page.locator('[data-scene="log"] [data-next]')).toHaveText('3')
+  expect(await page.locator('.pin-spacer').count()).toBe(0)
 })
 
 test('no JS is v1', async ({ browser }) => {

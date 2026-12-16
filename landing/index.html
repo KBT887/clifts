@@ -56,20 +56,20 @@
         <section class="scene scene-bar wrap" data-scene="bar" aria-labelledby="s-bar">
           <div class="scene-head">
             <h2 id="s-bar">Load the bar.</h2>
-            <p>Set the weight and C' Lifts loads it for you: heaviest plates on first, in standard bumper colours.</p>
+            <p>Set the weight and C' Lifts shows you the plates: heaviest on first, in standard bumper colours.</p>
           </div>
-          <p class="bar-total"><span data-count>185</span> <span class="bar-unit">lb</span></p>
+          <p class="bar-total" aria-hidden="true"><span data-count>185</span> <span class="bar-unit">lb</span></p>
           <div class="bar-figure" role="img" aria-label="A 45 lb bar with a blue 45 and a green 25 on each side, 185 lb in all.">
             <svg viewBox="0 0 340 124" aria-hidden="true" focusable="false">
               <defs>
-                <linearGradient id="sv" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id="bar-sv" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stop-color="var(--hw-steel-mid)" />
                   <stop offset="0.26" stop-color="var(--hw-steel-hi)" />
                   <stop offset="0.54" stop-color="var(--hw-steel-mid)" />
                   <stop offset="0.84" stop-color="var(--hw-steel-lo)" />
                   <stop offset="1" stop-color="var(--hw-steel-rim)" />
                 </linearGradient>
-                <linearGradient id="sd" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id="bar-sd" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stop-color="#fff" stop-opacity="0.34" />
                   <stop offset="0.18" stop-color="#fff" stop-opacity="0.1" />
                   <stop offset="0.48" stop-color="#000" stop-opacity="0" />
@@ -77,67 +77,67 @@
                   <stop offset="0.94" stop-color="#000" stop-opacity="0.44" />
                   <stop offset="1" stop-color="#fff" stop-opacity="0.14" />
                 </linearGradient>
-                <pattern id="kn" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <pattern id="bar-kn" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                   <path d="M0 0V2.2M0 0H2.2" stroke="rgb(0 0 0 / 0.42)" stroke-width="0.7" />
                 </pattern>
               </defs>
               <g class="rig">
                 <!-- Bar hardware, ported from src/components/LoadedBarbell.tsx (OlympicBarHardware) at 185 lb -->
                 <ellipse cx="170" cy="106" rx="153" ry="2.6" fill="rgb(0 0 0 / 0.16)" />
-                <rect x="11" y="47" width="88" height="14" rx="2.8" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
-                <rect x="241" y="47" width="88" height="14" rx="2.8" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                <rect x="11" y="47" width="88" height="14" rx="2.8" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                <rect x="241" y="47" width="88" height="14" rx="2.8" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
                 <path d="M19 47.9V60.1M88 47.9V60.1M252 47.9V60.1M321 47.9V60.1" stroke="rgb(0 0 0 / 0.28)" stroke-width="0.85" />
                 <path d="M13 49.1H96M244 49.1H327" stroke="var(--hw-edge)" stroke-width="1.1" stroke-linecap="round" />
                 <rect x="7.5" y="48.5" width="4.5" height="11" rx="1.8" fill="var(--hw-steel-lo)" stroke="var(--hw-groove)" stroke-width="0.85" />
                 <rect x="328" y="48.5" width="4.5" height="11" rx="1.8" fill="var(--hw-steel-lo)" stroke="var(--hw-groove)" stroke-width="0.85" />
-                <rect x="104" y="49.5" width="132" height="9" rx="1.8" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
-                <rect x="113" y="50.2" width="38" height="7.6" fill="url(#kn)" />
-                <rect x="163" y="50.2" width="14" height="7.6" fill="url(#kn)" />
-                <rect x="189" y="50.2" width="38" height="7.6" fill="url(#kn)" />
-                <rect x="130.8" y="50.2" width="2.4" height="7.6" fill="url(#sv)" />
-                <rect x="206.8" y="50.2" width="2.4" height="7.6" fill="url(#sv)" />
+                <rect x="104" y="49.5" width="132" height="9" rx="1.8" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                <rect x="113" y="50.2" width="38" height="7.6" fill="url(#bar-kn)" />
+                <rect x="163" y="50.2" width="14" height="7.6" fill="url(#bar-kn)" />
+                <rect x="189" y="50.2" width="38" height="7.6" fill="url(#bar-kn)" />
+                <rect x="130.8" y="50.2" width="2.4" height="7.6" fill="url(#bar-sv)" />
+                <rect x="206.8" y="50.2" width="2.4" height="7.6" fill="url(#bar-sv)" />
                 <path d="M106 51.4H234" stroke="var(--hw-edge)" stroke-width="0.8" stroke-linecap="round" opacity="0.72" />
-                <rect x="97" y="39" width="8" height="30" rx="2.3" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
-                <rect x="235" y="39" width="8" height="30" rx="2.3" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                <rect x="97" y="39" width="8" height="30" rx="2.3" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                <rect x="235" y="39" width="8" height="30" rx="2.3" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
                 <path d="M98.8 41H103.2M236.8 41H241.2" stroke="var(--hw-edge)" stroke-width="1.1" stroke-linecap="round" />
                 <path d="M102.2 41.8V66.2M237.8 41.8V66.2" stroke="rgb(0 0 0 / 0.22)" stroke-width="0.8" />
 
                 <!-- Plates, inside out: [25][45]---[45][25]. Blue 45s first, green 25s outside. -->
                 <g class="plate p45 l" data-plate="45">
                   <rect x="79" y="7" width="17" height="94" rx="3.2" fill="var(--plate-blue)" stroke="rgb(0 0 0 / 0.38)" stroke-width="0.9" />
-                  <rect x="79" y="7" width="17" height="94" rx="3.2" fill="url(#sd)" />
+                  <rect x="79" y="7" width="17" height="94" rx="3.2" fill="url(#bar-sd)" />
                   <path d="M81.4 12V96" stroke="rgb(255 255 255 / 0.22)" stroke-width="1.45" stroke-linecap="round" />
                   <path d="M94 12V96" stroke="rgb(0 0 0 / 0.16)" stroke-width="1.05" stroke-linecap="round" />
                 </g>
                 <g class="plate p45 r" data-plate="45">
                   <rect x="244" y="7" width="17" height="94" rx="3.2" fill="var(--plate-blue)" stroke="rgb(0 0 0 / 0.38)" stroke-width="0.9" />
-                  <rect x="244" y="7" width="17" height="94" rx="3.2" fill="url(#sd)" />
+                  <rect x="244" y="7" width="17" height="94" rx="3.2" fill="url(#bar-sd)" />
                   <path d="M246.4 12V96" stroke="rgb(255 255 255 / 0.22)" stroke-width="1.45" stroke-linecap="round" />
                   <path d="M259 12V96" stroke="rgb(0 0 0 / 0.16)" stroke-width="1.05" stroke-linecap="round" />
                 </g>
                 <g class="plate p25 l" data-plate="25">
                   <rect x="63.5" y="18" width="13" height="72" rx="3.12" fill="var(--plate-green)" stroke="rgb(0 0 0 / 0.38)" stroke-width="0.9" />
-                  <rect x="63.5" y="18" width="13" height="72" rx="3.12" fill="url(#sd)" />
+                  <rect x="63.5" y="18" width="13" height="72" rx="3.12" fill="url(#bar-sd)" />
                   <path d="M65.9 23V85" stroke="rgb(255 255 255 / 0.22)" stroke-width="1.45" stroke-linecap="round" />
                   <path d="M74.5 23V85" stroke="rgb(0 0 0 / 0.16)" stroke-width="1.05" stroke-linecap="round" />
                 </g>
                 <g class="plate p25 r" data-plate="25">
                   <rect x="263.5" y="18" width="13" height="72" rx="3.12" fill="var(--plate-green)" stroke="rgb(0 0 0 / 0.38)" stroke-width="0.9" />
-                  <rect x="263.5" y="18" width="13" height="72" rx="3.12" fill="url(#sd)" />
+                  <rect x="263.5" y="18" width="13" height="72" rx="3.12" fill="url(#bar-sd)" />
                   <path d="M265.9 23V85" stroke="rgb(255 255 255 / 0.22)" stroke-width="1.45" stroke-linecap="round" />
                   <path d="M274.5 23V85" stroke="rgb(0 0 0 / 0.16)" stroke-width="1.05" stroke-linecap="round" />
                 </g>
 
                 <!-- Lockjaw collars -->
                 <g class="collar l">
-                  <rect x="55.05" y="37" width="4.8" height="5" rx="1.4" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.8" />
-                  <rect x="53.2" y="41" width="8.5" height="26" rx="2.3" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                  <rect x="55.05" y="37" width="4.8" height="5" rx="1.4" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.8" />
+                  <rect x="53.2" y="41" width="8.5" height="26" rx="2.3" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
                   <path d="M54.7 42.8H60.2" stroke="var(--hw-edge)" stroke-width="1" stroke-linecap="round" />
                   <path d="M57.45 43.5V64.5" stroke="rgb(0 0 0 / 0.34)" stroke-width="1" />
                 </g>
                 <g class="collar r">
-                  <rect x="280.15" y="37" width="4.8" height="5" rx="1.4" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.8" />
-                  <rect x="278.3" y="41" width="8.5" height="26" rx="2.3" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                  <rect x="280.15" y="37" width="4.8" height="5" rx="1.4" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.8" />
+                  <rect x="278.3" y="41" width="8.5" height="26" rx="2.3" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
                   <path d="M279.8 42.8H285.3" stroke="var(--hw-edge)" stroke-width="1" stroke-linecap="round" />
                   <path d="M282.55 43.5V64.5" stroke="rgb(0 0 0 / 0.34)" stroke-width="1" />
                 </g>
@@ -160,7 +160,7 @@
         <section class="scene scene-log wrap" data-scene="log" aria-labelledby="s-log">
           <div class="scene-head">
             <h2 id="s-log">Log the set.</h2>
-            <p>Swipe a set or tap Log set. It's saved on your phone the moment you do.</p>
+            <p>Swipe a set across or tap Log set. One move per set, and the dot fills.</p>
           </div>
           <div class="log-phone" role="img" aria-label="Barbell bench press: sets 1 and 2 logged at 185 lb for 6, set 3 still to do, and a Log set 3 button.">
             <div class="log-screen" aria-hidden="true">
@@ -198,32 +198,37 @@
             <h2 id="s-timer">Rest.</h2>
             <p>The rest timer starts on its own when you log a set, and shows what's next.</p>
           </div>
-          <div class="timer-figure">
-            <svg class="timer-ring" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
-              <defs>
-                <linearGradient id="em" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="var(--emerald-start)" />
-                  <stop offset="1" stop-color="var(--emerald-end)" />
-                </linearGradient>
-              </defs>
-              <!-- A blue 45 seen face-on; its rim becomes the timer ring. -->
-              <g class="plate-face alt">
-                <circle cx="120" cy="120" r="116" fill="var(--plate-blue)" stroke="rgb(0 0 0 / 0.38)" stroke-width="1.5" />
-                <circle cx="120" cy="120" r="92" fill="none" stroke="rgb(0 0 0 / 0.22)" stroke-width="2" />
-                <circle cx="120" cy="120" r="44" fill="rgb(0 0 0 / 0.16)" />
-                <circle cx="120" cy="120" r="27" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="1" />
-                <circle cx="120" cy="120" r="13" fill="var(--ground)" />
-                <text class="face-num" x="120" y="62">45</text>
-              </g>
-              <circle class="ring-track" cx="120" cy="120" r="104" />
-              <circle class="ring-arc" cx="120" cy="120" r="104" pathLength="1" transform="rotate(-90 120 120)" />
-            </svg>
-            <div class="timer-read">
-              <p class="timer-label">Rest / 2:00</p>
-              <p class="timer-count"><span data-count>1:00</span></p>
+          <div class="timer-figure" role="img" aria-label="Rest timer: 1:00 left of 2:00. Next: set 3, 185 lb for 6.">
+            <div class="rest-dock" aria-hidden="true">
+              <p class="rest-label">Rest / 2:00</p>
+              <div class="rest-row">
+                <span class="rest-count" data-count>1:00</span>
+                <span class="rest-keys"><span class="rest-key">−15s</span><span class="rest-key">+15s</span><span class="rest-key">Skip</span></span>
+              </div>
+              <div class="rest-bar">
+                <span class="rest-well"><span class="rest-fill"></span></span>
+                <!-- A blue 45 seen face-on: it rolls in, shrinks to the bar's end and rolls the emerald bar out behind it. -->
+                <svg class="roll-plate alt" viewBox="0 0 240 240" focusable="false">
+                  <defs>
+                    <linearGradient id="timer-sv" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="var(--hw-steel-mid)" />
+                      <stop offset="0.26" stop-color="var(--hw-steel-hi)" />
+                      <stop offset="0.54" stop-color="var(--hw-steel-mid)" />
+                      <stop offset="0.84" stop-color="var(--hw-steel-lo)" />
+                      <stop offset="1" stop-color="var(--hw-steel-rim)" />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="120" cy="120" r="116" fill="var(--plate-blue)" stroke="rgb(0 0 0 / 0.38)" stroke-width="1.5" />
+                  <circle cx="120" cy="120" r="92" fill="none" stroke="rgb(0 0 0 / 0.22)" stroke-width="2" />
+                  <circle cx="120" cy="120" r="44" fill="rgb(0 0 0 / 0.16)" />
+                  <circle cx="120" cy="120" r="27" fill="url(#timer-sv)" stroke="var(--hw-groove)" stroke-width="1" />
+                  <circle cx="120" cy="120" r="13" fill="var(--ground)" />
+                  <text class="face-num" x="120" y="62">45</text>
+                </svg>
+              </div>
+              <p class="rest-next">Next: Set 3 · 185 lb × 6</p>
             </div>
           </div>
-          <p class="timer-next">Next: Set 3 · 185 lb × 6</p>
         </section>
       </div>
 
@@ -233,7 +238,7 @@
         </figure>
         <div class="proof-copy">
           <h2 id="p-set">Every set is saved the moment you log it.</h2>
-          <p>Weight and reps go straight into your phone's storage. The rest timer starts on its own and shows what's next.</p>
+          <p>Weight and reps go straight into your phone's storage.</p>
           <p class="muted">Close the app mid-workout and Resume workout picks up where you left off.</p>
         </div>
       </section>
@@ -244,8 +249,8 @@
         </figure>
         <div class="proof-copy">
           <h2 id="p-plates">Know what to load before you reach the rack.</h2>
-          <p>Set the total and C' Lifts draws the bar with the plates for each side, in standard bumper-plate colours.</p>
-          <p class="muted">185 lb? That's <span class="plate plate-45">45</span> and <span class="plate plate-25">25</span> per side on a 45 lb bar. No maths between sets.</p>
+          <p>Tell it the bar and plates your gym really has, in lb or kg, and the plate maths uses only those.</p>
+          <p class="muted">If a total can't be made with what's there, it offers the nearest weights you can load, one tap each.</p>
         </div>
       </section>
 
@@ -267,7 +272,7 @@
         <div class="proof-copy">
           <h2 id="p-lock">Lock it. Back it up.</h2>
           <p>Put the whole app, or just your body photos, behind your phone's biometrics or a passcode.</p>
-          <p class="muted">Export a ZIP backup of your log whenever you like and keep it wherever you choose.</p>
+          <p class="muted">Choose how soon it locks after you leave: straight away, after 1 minute or after 5. A ZIP backup can be imported again, on this phone or a new one.</p>
         </div>
       </section>
 

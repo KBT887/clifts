@@ -10,17 +10,32 @@
   const $ = (sel, root = document) => root.querySelector(sel)
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)]
   const lockScene = $('[data-scene="lock"]')
+  // Writes a counter's text only when it changes, so a scrubbed frame with the same number touches nothing.
+  const writer = (el) => {
+    let last = el.textContent
+    return (text) => text !== last && (el.textContent = last = text)
+  }
+  const barCount = $('[data-scene="bar"] [data-count]')
+  const restCount = $('[data-scene="timer"] [data-count]')
+  const nextSet = $('[data-scene="log"] [data-next]')
+  // The finished numbers, as the HTML has them; restored whenever the scenes stop playing.
+  const FINAL = [
+    [barCount, barCount.textContent],
+    [restCount, restCount.textContent],
+    [nextSet, nextSet.textContent],
+  ]
+  const finish = () => FINAL.forEach(([el, text]) => (el.textContent = text))
 
   /** Scene 1: the bar loads inside out, 45s then 25s, and the total counts 45 → 185 lb. Pinned, scrubbed. */
   function bar(phone) {
     const scene = $('[data-scene="bar"]')
-    const count = $('[data-count]', scene)
+    const write = writer(barCount)
     const rig = $('.rig', scene)
     const p45 = $$('.p45', scene)
     const p25 = $$('.p25', scene)
     const collars = $$('.collar', scene)
     const total = { lb: 45 }
-    const show = () => (count.textContent = String(Math.round(total.lb / 5) * 5))
+    const show = () => write(String(Math.round(total.lb / 5) * 5))
     // Left pieces come in from the left, right pieces from the right (SVG user units).
     const out = (d) => (i, el) => (el.classList.contains('l') ? -d : d)
 
@@ -36,7 +51,7 @@
     const tl = gsap.timeline({
       defaults: { ease: 'none' },
       onUpdate: show,
-      scrollTrigger: { trigger: scene, start: 'top top', end: phone ? '+=110%' : '+=170%', pin: true, scrub: 1, onRefresh: show },
+      scrollTrigger: { trigger: scene, start: 'top top', end: phone ? '+=110%' : '+=170%', pin: true, anticipatePin: 1, scrub: 1, onRefresh: show },
     })
 
     // Swap the caption under the bar: old line out, then the new one in, never both at once.
@@ -46,11 +61,11 @@
         .to(to, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, at + 0.35)
 
     // One plate pair: slides along the sleeve, picks up speed, lands with a knock, the bar gives a little.
-    // The total rolls up as the pair lands, since that is when the weight is on the bar.
+    // The weight lands, then registers: the total rolls just after the knock.
     const load = (pair, labels, at, from, to, dip) => {
       tl.to(pair, { opacity: 1, duration: 0.6, ease: 'power1.out' }, at)
         .to(pair, { x: 0, duration: 2.2, ease: 'power3.in' }, at)
-        .fromTo(total, { lb: from }, { lb: to, duration: 0.9, ease: 'power2.out', immediateRender: false }, at + 1.5)
+        .fromTo(total, { lb: from }, { lb: to, duration: 0.7, ease: 'power2.out', immediateRender: false }, at + 2.4)
         .to(pair, { x: out(1.6), duration: 0.3, ease: 'power2.out' }, at + 2.2)
         .to(pair, { x: 0, duration: 0.6, ease: 'power2.inOut' }, at + 2.5)
         .to(rig, { y: dip, duration: 0.3, ease: 'power2.out' }, at + 2.2)
@@ -72,12 +87,12 @@
     const rows = $$('[data-set].is-done', scene)
     const fills = rows.map((row) => $('.dot-fill', row))
     const btn = $('.log-btn', scene)
-    const next = $('[data-next]', scene)
+    const write = writer(nextSet)
     // The button names the next set: one more than the dots filled so far.
-    const show = () => (next.textContent = String(1 + fills.filter((f) => gsap.getProperty(f, 'opacity') > 0.5).length))
+    const show = () => write(String(1 + fills.filter((f) => gsap.getProperty(f, 'opacity') > 0.5).length))
     const tl = gsap.timeline({
       onUpdate: show,
-      scrollTrigger: { trigger: scene, start: 'top top', end: phone ? '+=110%' : '+=150%', pin: true, scrub: 1, onRefresh: show },
+      scrollTrigger: { trigger: scene, start: 'top top', end: phone ? '+=110%' : '+=150%', pin: true, anticipatePin: 1, scrub: 1, onRefresh: show },
     })
     tl.to({}, { duration: 0.4 })
     rows.forEach((row, i) => {
@@ -104,56 +119,70 @@
     })
   }
 
-  /** Scene 3: a blue 45 turns to face you, its rim becomes the rest ring, then the countdown runs. Scrubbed, not pinned. */
-  function timer() {
+  /** Scene 3: a blue 45 rolls in, shrinks onto the end of the rest bar and rolls the app's emerald bar out behind it;
+   *  then the countdown runs and the bar drains. Scrubbed, not pinned. */
+  function timer(phone) {
     const scene = $('[data-scene="timer"]')
-    const count = $('[data-count]', scene)
+    const write = writer(restCount)
+    const well = $('.rest-well', scene)
+    const plate = $('.roll-plate', scene)
+    const readout = $$('.rest-label, .rest-count', scene)
+    const keys = $$('.rest-key', scene)
     const rest = { s: 120 }
     const show = () => {
       const s = Math.round(rest.s)
-      count.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+      write(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)
     }
-    gsap.set('.ring-arc', { strokeDashoffset: 1, opacity: 0 })
-    gsap.set('.ring-track', { opacity: 0 })
-    gsap.set('.timer-read', { opacity: 0, y: 12 })
-    gsap.set('.timer-next', { opacity: 0, y: 12 })
-    gsap.set('.plate-face', { svgOrigin: '120 120' })
+    // A rolling plate turns by distance / radius: full size as it rolls in, a quarter of that on the bar.
+    const DEG = 180 / Math.PI
+    const R_BIG = parseFloat(getComputedStyle(plate).width) / 2
+    const SMALL = 0.25
+    const IN = 300
+    gsap.set('.rest-fill', { scaleX: 0 })
+    gsap.set(plate, { x: -IN, rotation: (-IN / R_BIG) * DEG, opacity: 0 })
+    gsap.set([...readout, ...keys, '.rest-next'], { opacity: 0, y: 8 })
     show()
     gsap
       .timeline({
         defaults: { ease: 'none' },
         onUpdate: show,
-        scrollTrigger: { trigger: '.timer-figure', start: 'top 85%', end: 'center 38%', scrub: 1, onRefresh: show },
+        scrollTrigger: {
+          trigger: '.timer-figure',
+          start: phone ? 'top 70%' : 'top 80%',
+          end: 'center 35%',
+          scrub: 1,
+          invalidateOnRefresh: true,
+          onRefresh: show,
+        },
       })
-      // Rolls in: 120 units of travel is 60° of turn on a 116-unit plate, so it rolls rather than slides.
-      .fromTo('.plate-face', { x: -120, rotation: -60, opacity: 0 }, { x: 0, rotation: 0, opacity: 1, duration: 1.2, ease: 'power3.out' }, 0)
-      .to('.plate-face', { opacity: 0, scale: 0.94, duration: 1, ease: 'power2.in' }, 1.5)
-      .to('.ring-track', { opacity: 1, duration: 0.6 }, 1.7)
-      // GSAP rounds px values by default; the ring's path is 1 unit long, so it must not. A round cap on an empty arc draws a dot, hence the fade.
-      .to('.ring-arc', { opacity: 1, duration: 0.1 }, 1.4)
-      .fromTo('.ring-arc', { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.4, ease: 'power2.inOut', immediateRender: false, autoRound: false }, 1.4)
-      .to('.timer-read', { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' }, 2.4)
-      .fromTo('.ring-arc', { strokeDashoffset: 0 }, { strokeDashoffset: -0.5, duration: 3, immediateRender: false, autoRound: false }, 3.2)
-      .to(rest, { s: 60, duration: 3 }, 3.2)
-      .to('.timer-next', { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' }, 5.4)
+      .to(plate, { opacity: 1, duration: 0.4 }, 0)
+      .to(plate, { x: 0, rotation: 0, duration: 1.4, ease: 'power3.out' }, 0)
+      .to(plate, { scale: SMALL, duration: 0.6, ease: 'power2.inOut' }, 1.5)
+      // The rim unrolls: plate and bar move together, linear, so the bar is exactly what the plate has rolled out.
+      .to(plate, { x: () => well.offsetWidth, rotation: () => (well.offsetWidth / (R_BIG * SMALL)) * DEG, duration: 1.4 }, 2.1)
+      .to('.rest-fill', { scaleX: 1, duration: 1.4 }, 2.1)
+      .to(plate, { opacity: 0, scale: SMALL * 0.7, duration: 0.3, ease: 'power2.in' }, 3.4)
+      .to(readout, { opacity: 1, y: 0, duration: 0.6, stagger: 0.1, ease: 'power3.out' }, 2.2)
+      .to(keys, { opacity: 1, y: 0, duration: 0.5, stagger: 0.08, ease: 'power3.out' }, 2.5)
+      .to('.rest-fill', { scaleX: 0.5, duration: 3 }, 3.9)
+      .to(rest, { s: 60, duration: 3 }, 3.9)
+      .to('.rest-next', { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, 6.2)
   }
 
-  /** Scene 4: the lock closes over the log. Plays once (under a second) when it comes into view. */
+  /** Scene 4: the lock closes over the log like the app's lock screen. Plays once (under a second) when it comes into view. */
   function lock() {
-    const rows = $$('.lock-log li', lockScene)
     const panel = $('.lock-panel', lockScene)
     const icon = $('.lock-icon', lockScene)
-    gsap.set(rows, { opacity: 1 })
-    gsap.set(panel, { opacity: 0, y: 14, scale: 0.97 })
+    gsap.set(panel, { yPercent: 100 })
     gsap.set('.shackle', { y: -3.5 })
-    // The log dims, the lock card rises over it, then the shackle snaps shut: the last move is the click.
+    // The cover slides up over the whole log, then the shackle snaps shut: the last move is the click.
     const tl = gsap
-      .timeline({ paused: true, defaults: { ease: 'expo.out' }, onComplete: () => (lockScene.dataset.done = 'true') })
-      .to(rows, { opacity: 0.3, duration: 0.3, stagger: 0.04, ease: 'power2.out' })
-      .to(panel, { opacity: 1, y: 0, scale: 1, duration: 0.3 }, 0.1)
-      .to('.shackle', { y: 0, duration: 0.14, ease: 'power3.in' }, 0.5)
-      .to(icon, { scale: 0.9, duration: 0.07, ease: 'power2.out' }, 0.64)
-      .to(icon, { scale: 1, duration: 0.26, ease: 'back.out(3)' }, 0.71)
+      .timeline({ paused: true, onComplete: () => (lockScene.dataset.done = 'true') })
+      .to(panel, { yPercent: 0, duration: 0.3, ease: 'expo.out' })
+      .to('.shackle', { y: 0, duration: 0.14, ease: 'power3.in' }, 0.36)
+      .to(icon, { scale: 0.9, duration: 0.07, ease: 'power2.out' }, 0.5)
+      .to(icon, { scale: 1, duration: 0.26, ease: 'back.out(3)' }, 0.57)
+    // once: a jump past the stage (the header's "Who built it" link) still fires onEnter and plays it.
     ScrollTrigger.create({ trigger: '.lock-stage', start: 'top 75%', once: true, onEnter: () => tl.play() })
     return () => delete lockScene.dataset.done
   }
@@ -162,13 +191,18 @@
     { motion: '(prefers-reduced-motion: no-preference)', still: '(prefers-reduced-motion: reduce)', phone: '(max-width: 767px)' },
     ({ conditions }) => {
       if (!conditions.motion) {
+        finish()
         lockScene.dataset.done = 'true'
         return
       }
       bar(conditions.phone)
       log(conditions.phone)
-      timer()
-      return lock()
+      timer(conditions.phone)
+      const undoLock = lock()
+      return () => {
+        undoLock()
+        finish()
+      }
     },
   )
 
