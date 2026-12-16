@@ -17,7 +17,7 @@ const STACK_TOP = 6.2
 const STACK_H = 3.5
 const STACK_STEP = 4.45
 const DB_KNURL = [20.4, 21.8, 23.2, 24.6, 26, 27.4, 28.8, 30.2, 31.6]
-const BAR_KNURL = [2.2, 3.6, 5, 6.4, 7.8, 9.2]
+const BAR_KNURL = [21.8, 23.2, 24.6, 26, 27.4, 28.8, 30.2]
 
 function headPath(x: number, y: number, w: number, h: number, bev: number): string {
   const r = x + w

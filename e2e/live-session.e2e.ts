@@ -414,3 +414,53 @@ test('Today shows target muscles and opens anatomy details; Live workout shows a
   await expect(liveDetails).toBeVisible()
   await expect(liveDetails.getByRole('heading', { name: 'Watch for' })).toBeVisible()
 })
+
+test('Live stage swipes horizontally between lifts and inline 1/5 trigger opens Session lifts sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openApp(page)
+  await page.getByRole('button', { name: 'Start workout' }).click()
+  await acceptClickwrapIfOpen(page)
+
+  const live = page.getByRole('dialog', { name: 'Upper A' })
+  await expect(live).toBeVisible()
+  const heading = live.locator('.lv-lift-title')
+  await expect(heading).toHaveText('Barbell bench press')
+
+  const overviewBtn = live.getByTestId('live-lifts-overview-btn')
+  await expect(overviewBtn).toHaveText('1/5')
+
+  const titleBox = await heading.boundingBox()
+  expect(titleBox).not.toBeNull()
+  const swipeY = titleBox!.y + titleBox!.height / 2
+
+  // Swipe left on .lv-stage-host (x = 280 -> 90, well clear of the 40px left edge) -> Lift 2
+  await page.mouse.move(280, swipeY)
+  await page.mouse.down()
+  await page.mouse.move(90, swipeY, { steps: 10 })
+  await page.mouse.up()
+  await expect(heading).toHaveText('Dumbbell incline bench press')
+  await expect(overviewBtn).toHaveText('2/5')
+
+  // Swipe right on .lv-stage-host (x = 90 -> 280) -> returns to Lift 1
+  const titleBox2 = await heading.boundingBox()
+  expect(titleBox2).not.toBeNull()
+  const swipeY2 = titleBox2!.y + titleBox2!.height / 2
+  await page.mouse.move(90, swipeY2)
+  await page.mouse.down()
+  await page.mouse.move(280, swipeY2, { steps: 10 })
+  await page.mouse.up()
+  await expect(heading).toHaveText('Barbell bench press')
+  await expect(overviewBtn).toHaveText('1/5')
+
+  // Tap 1/5 trigger -> opens Session lifts sheet showing all 5 lifts; tap 3rd lift to jump straight to it
+  await overviewBtn.click()
+  const liftsDlg = page.getByRole('dialog', { name: 'Session lifts' })
+  await expect(liftsDlg).toBeVisible()
+  await expect(liftsDlg.getByRole('list', { name: 'Session lifts list' }).locator('li')).toHaveCount(5)
+  await liftsDlg.getByRole('button', { name: /Seated cable row/ }).click()
+
+  await expect(liftsDlg).toBeHidden()
+  await expect(live).toBeVisible()
+  await expect(heading).toHaveText('Seated cable row')
+  await expect(overviewBtn).toHaveText('3/5')
+})

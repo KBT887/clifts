@@ -403,7 +403,9 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
                 </h2>
                 <button type="button" className="press v32-link" onClick={onOpenPlan}>
                   Edit
-                  {CHEVRON}
+                  <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 3.5L10.5 8L6 12.5" />
+                  </svg>
                 </button>
               </div>
               <ol>
