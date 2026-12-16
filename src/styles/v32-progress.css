@@ -94,9 +94,11 @@
   font-weight: 800;
   font-stretch: 125%;
 }
-.v32-ratio {
-  margin-top: 16px;
-  padding-top: 14px;
+@layer components {
+  .v32-ratio {
+    margin-top: 16px;
+    padding-top: 14px;
+  }
 }
 .v32-table {
   width: 100%;
@@ -130,10 +132,12 @@
 }
 
 /* Lift details sheet: hairline blocks instead of boxed cards. */
-.v32-block,
-.v32-note {
-  padding-top: 16px;
-  border-top: 1px solid var(--line-default);
+@layer components {
+  .v32-block:not([class*="border-"]),
+  .v32-note {
+    padding-top: 16px;
+    border-top: 1px solid var(--line-default);
+  }
 }
 .v32-note-field {
   min-height: 96px;
