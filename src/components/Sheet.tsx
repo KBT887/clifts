@@ -157,18 +157,12 @@ export function Sheet({
     if (!dialog) return
 
     let g: SheetGesture = { ...IDLE_GESTURE }
-    let settleTimer = 0
-    let committing = false
+    let frame = 0
+    let axis: 'edge' | 'vdrag' = 'vdrag'
+    let offset = 0
 
-    const clearTimer = () => {
-      if (settleTimer) {
-        window.clearTimeout(settleTimer)
-        settleTimer = 0
-      }
-    }
-
-    const isReducedMotion = () =>
-      typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const isReducedMotion = () => motion.matches
 
     const hidePill = (animate = false) => {
       const pill = pillRef.current
@@ -186,7 +180,7 @@ export function Sheet({
       const scale = 0.78 + progress * 0.22 + (armed ? 0.04 : 0)
       pill.style.transition = 'none'
       pill.style.top = `${indicatorY}px`
-      pill.style.transform = `translate3d(${x.toFixed(1)}px, -50%, 0) scale(${scale.toFixed(3)})`
+      pill.style.transform = isReducedMotion() ? 'translate(16px, -50%)' : `translate3d(${x.toFixed(1)}px, -50%, 0) scale(${scale.toFixed(3)})`
       pill.style.opacity = Math.min(1, progress * 1.45).toFixed(3)
       pill.style.background = armed ? 'var(--emerald-start)' : 'var(--bg-surface-2)'
       pill.style.borderColor = armed ? 'var(--emerald-dot)' : 'var(--line-strong)'
@@ -198,39 +192,47 @@ export function Sheet({
     const updateGrabBar = (armed: boolean, active: boolean) => {
       const bar = grabBarRef.current
       if (!bar) return
-      bar.style.transform = active ? (armed ? 'scaleX(1.25)' : 'scaleX(1.08)') : ''
+      bar.style.transform = active && !isReducedMotion() ? (armed ? 'scaleX(1.25)' : 'scaleX(1.08)') : ''
       bar.style.background = active ? (armed ? 'var(--emerald-dot)' : 'var(--text-ink)') : ''
       if (active && armed) bar.setAttribute('data-armed', 'true')
       else bar.removeAttribute('data-armed')
     }
 
-    const resetVisuals = () => {
-      clearTimer()
-      dialog.style.transition = dialog.style.transform = dialog.style.opacity = ''
-      if (bodyRef.current) bodyRef.current.style.transition = bodyRef.current.style.transform = ''
-      hidePill(false)
-      updateGrabBar(false, false)
+    const moveSheet = (distance: number) => {
+      offset = distance
+      dialog.style.transition = 'none'
+      dialog.style.transform = axis === 'edge' ? `translateX(${distance}px)` : `translateY(${distance}px)`
     }
 
-    const commitClose = (targetTransform: string) => {
-      committing = true
-      if (isReducedMotion()) {
-        resetVisuals()
-        committing = false
-        callbacksRef.current.onClose()
-        return
+    const settle = (close: boolean, velocity: number) => {
+      const from = offset
+      const target = close ? (axis === 'edge' ? (window.innerWidth + dialog.offsetWidth) / 2 : dialog.offsetHeight) : 0
+      const start = performance.now()
+      const reset = () => {
+        frame = 0
+        offset = 0
+        dialog.style.transform = ''
+        dialog.style.transition = ''
       }
-      dialog.style.transition = 'transform 185ms cubic-bezier(0.23, 1, 0.32, 1), opacity 165ms ease-out'
-      dialog.style.transform = targetTransform
-      dialog.style.opacity = '0'
-      settleTimer = window.setTimeout(() => {
-        committing = false
+      // Critically damped spring in px/ms, starting at the finger's release velocity.
+      const tick = (now: number) => {
+        const t = Math.max(0, now - start)
+        if (t < 240 && !isReducedMotion()) {
+          const delta = from - target
+          moveSheet(target + (delta + (velocity + 0.035 * delta) * t) * Math.exp(-0.035 * t))
+          frame = requestAnimationFrame(tick)
+          return
+        }
+        if (!close) return reset()
+        // An editor may keep the sheet open to confirm discarding a draft.
+        frame = requestAnimationFrame(reset)
         callbacksRef.current.onClose()
-      }, 180)
+      }
+      tick(start)
     }
 
     const tryStart = (clientX: number, clientY: number, target: EventTarget | null, kind: 'touch' | 'mouse', touchId: number): boolean => {
-      if (committing || g.edge || g.vdrag) return false
+      if (g.edge || g.vdrag) return false
       const { swipeBack: enabled, onBack: backFn, full: isFull } = callbacksRef.current
       const isTopmost = openSheetStack[openSheetStack.length - 1] === dialog
       const rect = dialog.getBoundingClientRect()
@@ -247,21 +249,29 @@ export function Sheet({
         canStartSheetDrag({ full: isFull, isTopmost, fromHandle, scrollTop: dialog.scrollTop })
       if (!edge && !vdrag) return false
 
+      // A second grab takes over the current frame without replaying the deadzone.
+      const caught = frame !== 0
+      if (caught) {
+        if (axis === 'edge' ? !edge : !vdrag) return false
+        cancelAnimationFrame(frame)
+        frame = 0
+      }
+
       const stepMode = Boolean(backFn)
       g = {
         edge,
         vdrag,
-        engaged: 'none',
+        engaged: caught ? axis : 'none',
         kind,
         touchId,
         fromHandle,
-        startX: clientX,
-        startY: clientY,
+        startX: clientX - (caught && axis === 'edge' ? offset + EDGE_DEADZONE_PX : 0),
+        startY: clientY - (caught && axis === 'vdrag' ? offset + SHEET_DRAG_DEADZONE_PX : 0),
         lastX: clientX,
         lastY: clientY,
         lastTime: performance.now(),
         velocity: 0,
-        distance: 0,
+        distance: offset,
         armed: false,
         stepMode,
         edgeThreshold: stepMode ? EDGE_STEP_ARM_PX : edgeDismissThreshold(rect.width),
@@ -272,7 +282,7 @@ export function Sheet({
     }
 
     const stepMove = (clientX: number, clientY: number, preventNative?: () => void) => {
-      if ((!g.edge && !g.vdrag) || committing) return
+      if (!g.edge && !g.vdrag) return
       const dx = clientX - g.startX
       const dy = clientY - g.startY
 
@@ -280,7 +290,6 @@ export function Sheet({
         if (g.edge) {
           const d = classifyEdgeGesture(dx, dy)
           if (d === 'engage') {
-            clearTimer()
             g.vdrag = false
             g.engaged = 'edge'
           } else if (d === 'cancel') {
@@ -293,7 +302,6 @@ export function Sheet({
           } else {
             const d = classifySheetDrag(dx, dy, g.fromHandle)
             if (d === 'engage') {
-              clearTimer()
               g.edge = false
               g.engaged = 'vdrag'
             } else if (d === 'cancel') {
@@ -304,6 +312,7 @@ export function Sheet({
         if (g.engaged === 'none') return
       }
 
+      axis = g.engaged
       preventNative?.()
       const now = performance.now()
       const dt = Math.max(1, now - g.lastTime)
@@ -320,10 +329,10 @@ export function Sheet({
         if (nextArmed && !g.armed) hapticSelection()
         g.armed = nextArmed
         if (!reduced) {
-          const targetEl = g.stepMode ? bodyRef.current : dialog
-          if (targetEl) {
-            targetEl.style.transition = 'none'
-            targetEl.style.transform = `translate3d(${(g.stepMode ? Math.min(22, dist * 0.24) : dist).toFixed(1)}px, 0, 0)`
+          if (!g.stepMode) moveSheet(dist)
+          else if (bodyRef.current) {
+            bodyRef.current.style.transition = 'none'
+            bodyRef.current.style.transform = `translateX(${Math.min(22, dist * 0.24)}px)`
           }
         }
         updatePill(edgeProgress(dist, g.edgeThreshold), nextArmed, g.indicatorY, dist)
@@ -332,16 +341,13 @@ export function Sheet({
         g.lastY = clientY
         g.lastTime = now
         const rawDy = dy >= 0 ? Math.max(0, dy - SHEET_DRAG_DEADZONE_PX) : Math.min(0, dy + SHEET_DRAG_DEADZONE_PX)
-        const offset = sheetDragOffset(rawDy)
-        g.distance = Math.max(0, offset)
+        const shift = sheetDragOffset(rawDy)
+        g.distance = Math.max(0, shift)
         const nextArmed = g.distance >= g.vdragThreshold
         if (nextArmed && !g.armed) hapticSelection()
         g.armed = nextArmed
         updateGrabBar(nextArmed, true)
-        if (!reduced) {
-          dialog.style.transition = 'none'
-          dialog.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`
-        }
+        if (!reduced) moveSheet(shift)
       }
     }
 
@@ -350,44 +356,22 @@ export function Sheet({
       const done = g
       g = { ...IDLE_GESTURE }
       if (done.engaged === 'none') return
-      const reduced = isReducedMotion()
-
+      // A flick loses momentum while the finger is resting on the glass.
+      const momentum = Math.max(0, 1 - (performance.now() - done.lastTime) / 100)
+      const velocity = cancelled ? 0 : Math.max(-3, Math.min(3, done.velocity)) * momentum
       if (done.engaged === 'edge') {
         hidePill(true)
-        const commit = !cancelled && shouldCommitEdgeSwipe({ distance: done.distance, velocityX: done.velocity, threshold: done.edgeThreshold })
-        if (commit) {
-          if (done.stepMode) {
-            if (bodyRef.current) {
-              bodyRef.current.style.transition = reduced ? 'none' : 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)'
-              bodyRef.current.style.transform = 'translate3d(0, 0, 0)'
-              settleTimer = window.setTimeout(() => {
-                if (bodyRef.current) bodyRef.current.style.transition = bodyRef.current.style.transform = ''
-              }, 170)
-            }
-            callbacksRef.current.onBack?.()
-            return
-          }
-          commitClose('translate3d(100%, 0, 0)')
-          return
+        const commit = !cancelled && shouldCommitEdgeSwipe({ distance: done.distance, velocityX: velocity, threshold: done.edgeThreshold })
+        if (!done.stepMode) return settle(commit, velocity)
+        if (bodyRef.current) {
+          bodyRef.current.style.transition = isReducedMotion() ? 'none' : 'transform 160ms var(--ease-out)'
+          bodyRef.current.style.transform = ''
         }
-        const snapEl = done.stepMode ? bodyRef.current : dialog
-        if (snapEl && !reduced) {
-          snapEl.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)'
-          snapEl.style.transform = 'translate3d(0, 0, 0)'
-        }
-        settleTimer = window.setTimeout(resetVisuals, reduced ? 0 : 210)
+        if (commit) callbacksRef.current.onBack?.()
       } else {
         updateGrabBar(false, false)
-        const commit = !cancelled && shouldCommitSheetDismiss({ distance: done.distance, velocityY: done.velocity, threshold: done.vdragThreshold })
-        if (commit) {
-          commitClose('translate3d(0, 100%, 0)')
-          return
-        }
-        if (!reduced) {
-          dialog.style.transition = 'transform 200ms cubic-bezier(0.23, 1, 0.32, 1)'
-          dialog.style.transform = 'translate3d(0, 0, 0)'
-        }
-        settleTimer = window.setTimeout(resetVisuals, reduced ? 0 : 210)
+        const commit = !cancelled && shouldCommitSheetDismiss({ distance: done.distance, velocityY: velocity, threshold: done.vdragThreshold })
+        settle(commit, velocity)
       }
     }
 
@@ -439,7 +423,7 @@ export function Sheet({
     window.addEventListener('mouseup', onMouseUp)
 
     return () => {
-      clearTimer()
+      cancelAnimationFrame(frame)
       dialog.removeEventListener('touchstart', onTouchStart)
       dialog.removeEventListener('touchmove', onTouchMove)
       dialog.removeEventListener('touchend', onTouchEnd)
@@ -510,7 +494,7 @@ export function Sheet({
             </h2>
             {!hideTitle && titleAside}
           </div>
-          <button type="button" onClick={onClose} className="hover-dim -mr-3 grid size-12 shrink-0 place-items-center rounded-xl" aria-label="Close">
+          <button type="button" onClick={onClose} className="press hover-dim -mr-3 grid size-12 shrink-0 place-items-center rounded-xl" aria-label="Close">
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M5 5L15 15M15 5L5 15" />
             </svg>

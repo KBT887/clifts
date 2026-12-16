@@ -119,14 +119,14 @@ export function SettingsKitLink({ choice, date }: SettingsKitLinkProps) {
       data-testid="settings-coach-kit-link"
       className="press hover-surface mt-3 flex w-full flex-col gap-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-left"
     >
-      <span className="flex items-center justify-between gap-2">
+      <span className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] leading-[15px] font-bold uppercase tracking-[0.06em] text-muted">Today&apos;s kit</span>
-        <span className="inline-flex shrink-0 items-center gap-1 t-small font-semibold whitespace-nowrap text-ink">
+        <span className="inline-flex items-center gap-1 t-small font-semibold wrap-anywhere text-ink">
           <span>{APPAREL_PARTNER.domain}</span>
           <ExternalArrowIcon className="size-3.5 shrink-0 text-muted" />
         </span>
       </span>
-      <span className="block truncate t-small font-semibold text-ink">{kit.name}</span>
+      <span className="t-small font-semibold text-ink">{kit.name}</span>
       <span className="block truncate text-[12px] leading-[16px] text-muted">Kit by {APPAREL_PARTNER.brand}</span>
     </a>
   )

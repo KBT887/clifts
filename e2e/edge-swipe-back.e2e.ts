@@ -65,6 +65,19 @@ test('nested sheet stack: left-edge swipe pops only the topmost sheet one layer 
   await expect(page.getByRole('heading', { name: 'Body' })).toBeVisible()
 })
 
+test('a blocked swipe leaves the gym draft and discard prompt on screen', async ({ page }) => {
+  await openApp(page)
+  await page.getByRole('button', { name: /Commercial Gym/ }).click()
+  await page.getByRole('button', { name: 'Edit Home Gym' }).click()
+  const editor = page.getByRole('dialog', { name: 'Home Gym' })
+  await editor.getByLabel('Gym name').fill('Draft')
+  await edgeSwipe(page)
+  const keep = editor.getByRole('button', { name: 'Keep editing' })
+  await expect(keep).toBeInViewport()
+  await keep.click()
+  await expect(editor.getByLabel('Gym name')).toHaveValue('Draft')
+})
+
 test('multi-step Onboarding: left-edge swipe steps back one step at a time, then closes from Step 1', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openApp(page)
