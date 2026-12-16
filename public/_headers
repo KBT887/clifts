@@ -8,4 +8,27 @@
   Permissions-Policy: accelerometer=(), autoplay=(self), camera=(), display-capture=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-create=(self), publickey-credentials-get=(self), screen-wake-lock=(self), serial=(), usb=(), xr-spatial-tracking=()
 
 /sw.js
-  Cache-Control: no-cache
+  Cache-Control: no-cache, must-revalidate
+
+# Update-critical files: always revalidate so an installed PWA sees a new deploy on its next update check.
+/
+  Cache-Control: no-cache, must-revalidate
+
+/index.html
+  Cache-Control: no-cache, must-revalidate
+
+/registerSW.js
+  Cache-Control: no-cache, must-revalidate
+
+/sw-push.js
+  Cache-Control: no-cache, must-revalidate
+
+/workbox-*
+  Cache-Control: no-cache, must-revalidate
+
+/manifest.webmanifest
+  Cache-Control: no-cache, must-revalidate
+
+# Content-hashed build output never changes under the same URL.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
