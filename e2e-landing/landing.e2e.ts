@@ -229,6 +229,7 @@ test('reduced motion shows final states without pinning', async ({ browser }) =>
 test('turning on reduced motion mid-scene shows the final numbers', async ({ page }) => {
   await page.goto('/')
   // Stop halfway through the bar scene, where the total is still on its way up.
+  await expect(page.locator('.pin-spacer')).toHaveCount(2)
   await page.evaluate(() => {
     const st = ScrollTrigger.getAll().find((t) => t.pin)!
     window.scrollTo(0, (st.start + st.end) / 2)
@@ -283,8 +284,106 @@ test('textures stay light', async ({ page }) => {
   expect(total).toBeLessThan(227_683 + 60_000)
 })
 
+test('keyboard reaches the app and GitHub with a visible focus ring', async ({ page }) => {
+  await page.goto('/')
+  const star = page.getByRole('link', { name: 'Star on GitHub' })
+  await expect(star).toHaveAttribute('href', 'https://github.com/KBT887/clifts')
+  await page.locator('.bar-link').focus()
+  for (const link of [page.locator('.hero .btn'), star]) {
+    await page.keyboard.press('Tab')
+    await expect(link).toBeFocused()
+    await expect(link).toHaveCSS('outline-style', 'solid')
+    await expect(link).toBeInViewport()
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  }
+})
+
+test('short screens show only finished plates and sets without pinning', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.pin-spacer')).toHaveCount(2)
+  await page.setViewportSize({ width: 320, height: 660 })
+  await expect(page.locator('.pin-spacer, .scene-bar .alt:visible, .scene-log .alt:visible')).toHaveCount(0)
+  await expect(page.locator('.scene-bar [data-count]')).toHaveText('185')
+  await expect(page.locator('.scene-log [data-next]')).toHaveText('3')
+})
+
 test('external links are safe', async ({ page }) => {
   await page.goto('/')
   const rels = await page.$$eval('a[target=_blank]', (as) => as.map((a) => a.getAttribute('rel') ?? ''))
   for (const rel of rels) expect(rel).toContain('noopener')
+})
+
+/** Every h1/h2 line: its transform, its opacity, and whether its mask clips. */
+async function headlineLines(page: Page) {
+  return page.evaluate(async () => {
+    await Promise.all(document.getAnimations().map((a) => a.finished))
+    return [...document.querySelectorAll('h1 .line > span, h2 .line > span')].map((el) => {
+      let opacity = 1
+      for (let n: Element | null = el; n; n = n.parentElement) opacity *= Number(getComputedStyle(n).opacity)
+      return {
+        text: el.textContent!.slice(0, 24),
+        transform: getComputedStyle(el).transform,
+        opacity,
+        mask: getComputedStyle(el.parentElement!).overflow,
+      }
+    })
+  })
+}
+
+const AT_REST = ['none', 'matrix(1, 0, 0, 1, 0, 0)']
+
+test('headlines reveal with a mask', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.pin-spacer')).toHaveCount(2)
+  await scrollInSteps(page)
+  await expect.poll(async () => (await headlineLines(page)).filter((l) => !AT_REST.includes(l.transform)).map((l) => l.text)).toEqual([])
+  const lines = await headlineLines(page)
+  expect(lines.length).toBeGreaterThanOrEqual(10)
+  for (const l of lines) {
+    expect(l.opacity, l.text).toBe(1)
+    expect(l.mask, l.text).toBe('hidden')
+  }
+  // Without the script there is no mask: v1 headlines.
+  await page.evaluate(() => document.documentElement.classList.remove('js-motion'))
+  for (const l of await headlineLines(page)) expect(l.mask, l.text).toBe('visible')
+})
+
+test('reduced motion has no wipes', async ({ browser }) => {
+  const context = await browser.newContext({ reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveClass(/js-motion/)
+  // Straight away, without scrolling: every line is in place, untransformed.
+  const lines = await page.$$eval('h1 .line > span, h2 .line > span', (els) => els.map((el) => getComputedStyle(el).transform))
+  expect(lines.length).toBeGreaterThanOrEqual(10)
+  for (const t of lines) expect(t).toBe('none')
+  for (const l of await headlineLines(page)) {
+    expect(l.transform, l.text).toBe('none')
+    expect(l.opacity, l.text).toBe(1)
+  }
+  await context.close()
+})
+
+test('focus staging dims the rest', async ({ page }) => {
+  await page.goto('/')
+  const rows = () => page.$$eval('[data-scene="log"] [data-set]', (els) => els.map((el) => Number(getComputedStyle(el).opacity)))
+  // Halfway through the log scene: one set is being logged.
+  await expect(page.locator('.pin-spacer')).toHaveCount(2)
+  await page.evaluate(() => {
+    const st = ScrollTrigger.getAll().filter((t) => t.pin)[1]
+    window.scrollTo(0, (st.start + st.end) / 2)
+  })
+  await expect.poll(async () => {
+    const o = await rows()
+    return o.includes(1) && o.some((v) => v < 0.8)
+  }).toBe(true)
+  // Past the end everything is back at full strength.
+  await scrollInSteps(page)
+  await expect
+    .poll(() =>
+      page.$$eval('[data-scene="log"] .scene-head, [data-scene="log"] .log-screen > *, [data-scene="log"] [data-set]', (els) =>
+        els.map((el) => getComputedStyle(el).opacity).filter((o) => o !== '1'),
+      ),
+    )
+    .toEqual([])
 })

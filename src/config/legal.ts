@@ -41,7 +41,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         heading: 'Your data',
         body: [
-          "Everything you log stays on your device. In the native app, if you turn on health sync or voice set logging, the Privacy Policy explains what your phone's speech and health services receive.",
+          "Everything you log stays on your device. If you turn on Rest timer alerts, or in the native app health sync or voice set logging, the Privacy Policy explains exactly what is sent and where.",
           'You are responsible for keeping backups. Clearing your browser data or deleting the app can erase your log.',
         ],
       },
@@ -73,13 +73,13 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         heading: 'The short version',
         body: [
           "C' Lifts has no accounts, no analytics, no ads, no trackers and no cookies. Your training log stays on your device.",
-          'The only thing that ever leaves your device is a feedback message, and only when you choose to send one.',
+          'Apart from the optional features described below, the only thing that leaves your device is a feedback message, and only when you choose to send one.',
           ...(typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__
             ? [
                 "In the iOS and Android app, two optional features you turn on can also reach your phone's own services: voice set logging may send your spoken words to Apple or Google speech recognition when on-device recognition is not available, and a workout you sync may be copied to your Apple or Google account if your phone's health app syncs there. C' Lifts itself does not save or store your audio.",
               ]
             : [
-                "If you opt in to Rest timer alerts, your browser's anonymous push endpoint and countdown duration are sent to our Cloudflare relay solely to deliver the timer alert and deleted immediately after firing (no account, no workout history stored).",
+                "If you opt in to Rest timer alerts, your browser's anonymous push address, the countdown and the alert's text (the lift name and your next set) are sent to our Cloudflare relay solely to deliver the timer alert, and deleted immediately after it fires (no account, no workout history stored).",
               ]),
         ],
       },
