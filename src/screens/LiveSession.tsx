@@ -57,7 +57,14 @@ import { supersetLabels } from '../lib/supersets'
 import { formatSeconds, isTimedLift } from '../lib/timed'
 import { makeStoredWeight } from '../lib/units'
 import { dayIndex } from '../lib/week'
-import { hapticImpact, hapticNotification } from '../lib/haptics'
+import { hapticImpact, hapticNotification, hapticSelection } from '../lib/haptics'
+import {
+  LIFT_SWIPE_DEADZONE_PX,
+  canStartLiftSwipe,
+  classifyLiftSwipe,
+  dampLiftSwipe,
+  shouldCommitLiftSwipe,
+} from '../lib/liftSwipe'
 import { primeRestAudio } from '../lib/restTimer'
 import { DemoFrame } from './library/DemoFrame'
 import { LiftDetailsSheet } from './library/LiftDetailsSheet'
@@ -67,6 +74,7 @@ import { ManageLiftsSheet } from './live/ManageLiftsSheet'
 import { ReplaceSheet } from './live/ReplaceSheet'
 import { RestTimerDock } from './live/RestTimerDock'
 import { SessionClock } from './live/SessionClock'
+import { SessionLiftsSheet } from './live/SessionLiftsSheet'
 import { SetTimeline } from './live/SetTimeline'
 import { repRangeLabel } from './live/repRange'
 import { cleanBodyFigure } from '../lib/bodyFigure'
@@ -134,6 +142,8 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   const [historyOpen, setHistoryOpen] = useState(false)
   const [replaceOpen, setReplaceOpen] = useState(false)
   const [manageOpen, setManageOpen] = useState(false)
+  const [liftsOverviewOpen, setLiftsOverviewOpen] = useState(false)
+  const [liftAnim, setLiftAnim] = useState<{ slotIndex: number; dir: 'next' | 'prev' } | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerMounted, setPickerMounted] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState<boolean | null>(null)
@@ -152,6 +162,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   const [cuesFoldState, setCuesFoldState] = useState<{ key: string; open: boolean } | null>(null)
   const initRunningRef = useRef(false)
   const bodyRef = useRef<HTMLDivElement>(null)
+  const stageHostRef = useRef<HTMLDivElement>(null)
   const muscleCueId = useId()
 
   useEffect(() => {
@@ -181,20 +192,21 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   const liftById = useMemo(() => new Map(lifts.map((l) => [l.id, l])), [lifts])
 
   const slots = useMemo(() => activeSession?.slots ?? [], [activeSession?.slots])
+  const orderedSlots = useMemo(() => [...slots].sort((a, b) => a.slotIndex - b.slotIndex), [slots])
   const supersetLabelBySlot = useMemo(() => {
-    const ordered = [...slots].sort((a, b) => a.slotIndex - b.slotIndex)
-    const labels = supersetLabels(ordered)
+    const labels = supersetLabels(orderedSlots)
     const map = new Map<number, string>()
-    ordered.forEach((sl, i) => {
+    orderedSlots.forEach((sl, i) => {
       const lbl = labels[i]
       if (lbl) map.set(sl.slotIndex, lbl)
     })
     return map
-  }, [slots])
+  }, [orderedSlots])
   const draftSets = useMemo(() => activeSession?.draftSets ?? [], [activeSession?.draftSets])
   const sessionUnit: UnitSystem = activeSession?.unit ?? unit
   const activeSlotIndex = activeSession?.activeSlotIndex ?? 0
-  const currentSlot = slots.find((s) => s.slotIndex === activeSlotIndex) ?? slots[0]
+  const currentSlot = orderedSlots.find((s) => s.slotIndex === activeSlotIndex) ?? orderedSlots[0]
+  const activeIdx = currentSlot ? Math.max(0, orderedSlots.findIndex((s) => s.slotIndex === currentSlot.slotIndex)) : 0
   const currentSupersetLabel = currentSlot ? (supersetLabelBySlot.get(currentSlot.slotIndex) ?? null) : null
 
   useEffect(() => {
@@ -569,6 +581,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
       setNotes('')
       setConfirmDiscard(false)
       setManageOpen(false)
+      setLiftsOverviewOpen(false)
       setPickerOpen(false)
       onClose()
     })
@@ -580,6 +593,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
       await discardActiveSession()
       setConfirmDiscard(false)
       setManageOpen(false)
+      setLiftsOverviewOpen(false)
       setPickerOpen(false)
       onClose()
     })
@@ -587,6 +601,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
 
   const handleClose = () => {
     setManageOpen(false)
+    setLiftsOverviewOpen(false)
     setPickerOpen(false)
     // Minimizing an untouched 0-set session cleans up its empty shell so Today keeps "Start workout".
     if (activeSession && allCompletedCount === 0) {
@@ -608,6 +623,166 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
 
   const offDayActive = Boolean(activeSession?.isOffDayFrozen || currentSlot?.isOffDayFrozen)
   const liveControls = Boolean(activeSession && !allDone && slots.length > 0 && currentExercise)
+  const stageMounted = Boolean(liveControls && liftsWithHistory !== undefined && currentSlot)
+  const nestedSheetOpen = cuesOpen || historyOpen || replaceOpen || manageOpen || pickerOpen || liftsOverviewOpen || feedbackOpen === true
+
+  const swipeStateRef = useRef({
+    disabled: true,
+    liftCount: 0,
+    canPrev: false,
+    canNext: false,
+    stepLift: (_step: -1 | 1) => {},
+  })
+  useEffect(() => {
+    swipeStateRef.current = {
+      disabled: !open || busy || allDone || nestedSheetOpen,
+      liftCount: orderedSlots.length,
+      canPrev: activeIdx > 0,
+      canNext: activeIdx < orderedSlots.length - 1,
+      stepLift: (step: -1 | 1) => {
+        const nextSlot = orderedSlots[activeIdx + step]
+        if (!nextSlot) return
+        setLiftAnim({ slotIndex: nextSlot.slotIndex, dir: step > 0 ? 'next' : 'prev' })
+        hapticSelection()
+        void runMutation(() => setActiveSlot(nextSlot.slotIndex))
+      },
+    }
+  })
+
+  useEffect(() => {
+    const host = stageHostRef.current
+    if (!stageMounted || !host) return
+
+    const IGNORED = 'button, a, input, select, textarea, summary, [role="radio"], [role="tab"]'
+    let pid = -1
+    let engaged = false
+    let startX = 0
+    let startY = 0
+    let lastX = 0
+    let lastDx = 0
+    let lastTime = 0
+    let velocityX = 0
+    let suppressClickUntil = 0
+    let settleTimer = 0
+
+    const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    const clearTransform = () => {
+      window.clearTimeout(settleTimer)
+      host.style.transition = ''
+      host.style.transform = ''
+    }
+
+    const snapBack = () => {
+      window.clearTimeout(settleTimer)
+      if (reduced()) {
+        clearTransform()
+        return
+      }
+      host.style.transition = 'transform 180ms var(--ease-out)'
+      host.style.transform = 'translate3d(0, 0, 0)'
+      settleTimer = window.setTimeout(clearTransform, 190)
+    }
+
+    const onDown = (e: PointerEvent) => {
+      if (pid !== -1 || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return
+      if (e.target instanceof Element && e.target.closest(IGNORED)) return
+      const s = swipeStateRef.current
+      const dialog = host.closest('dialog')
+      const sheetLeft = dialog ? dialog.getBoundingClientRect().left : 0
+      if (!canStartLiftSwipe({ clientX: e.clientX, sheetLeft, disabled: s.disabled, liftCount: s.liftCount })) return
+      if (e.pointerType === 'mouse') e.preventDefault()
+      pid = e.pointerId
+      engaged = false
+      startX = lastX = e.clientX
+      startY = e.clientY
+      lastDx = velocityX = 0
+      lastTime = performance.now()
+    }
+
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerId !== pid) return
+      const dx = e.clientX - startX
+      if (!engaged) {
+        const decision = classifyLiftSwipe(dx, e.clientY - startY)
+        if (decision === 'pending') return
+        if (decision === 'cancel') {
+          pid = -1
+          return
+        }
+        engaged = true
+        window.clearTimeout(settleTimer)
+        try {
+          host.setPointerCapture(e.pointerId)
+        } catch {
+          // Synthetic pointer events may not support capture.
+        }
+      }
+
+      const now = performance.now()
+      velocityX = velocityX * 0.4 + ((e.clientX - lastX) / Math.max(1, now - lastTime)) * 0.6
+      lastX = e.clientX
+      lastDx = dx
+      lastTime = now
+
+      if (!reduced()) {
+        const s = swipeStateRef.current
+        const visualRaw = dx === 0 ? 0 : Math.sign(dx) * Math.max(0, Math.abs(dx) - LIFT_SWIPE_DEADZONE_PX)
+        const shifted = dampLiftSwipe(visualRaw, { canPrev: s.canPrev, canNext: s.canNext })
+        host.style.transition = 'none'
+        host.style.transform = `translate3d(${shifted.toFixed(1)}px, 0, 0)`
+      }
+    }
+
+    const finish = (e: PointerEvent, cancelled: boolean) => {
+      if (e.pointerId !== pid) return
+      const wasEngaged = engaged
+      pid = -1
+      engaged = false
+      if (!wasEngaged) return
+      suppressClickUntil = performance.now() + 320
+      const s = swipeStateRef.current
+      const step = cancelled
+        ? 0
+        : shouldCommitLiftSwipe({ dx: lastDx, velocityX, canPrev: s.canPrev, canNext: s.canNext })
+      if (step !== 0) {
+        clearTransform()
+        s.stepLift(step)
+      } else {
+        snapBack()
+      }
+    }
+
+    const onUp = (e: PointerEvent) => finish(e, false)
+    const onCancel = (e: PointerEvent) => finish(e, true)
+    const onClickCapture = (e: MouseEvent) => {
+      if (performance.now() < suppressClickUntil) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+
+    host.addEventListener('click', onClickCapture, { capture: true })
+    host.addEventListener('pointerdown', onDown)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    return () => {
+      clearTransform()
+      host.removeEventListener('click', onClickCapture, { capture: true })
+      host.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+    }
+  }, [stageMounted])
+
+  const liftEnterClass =
+    currentSlot && liftAnim?.slotIndex === currentSlot.slotIndex
+      ? liftAnim.dir === 'next'
+        ? 'lv-lift-next'
+        : 'lv-lift-prev'
+      : undefined
   const menuItems: LiveMenuItem[] = liveControls
     ? [
         { label: 'Edit lifts', onSelect: () => setManageOpen(true) },
@@ -824,36 +999,67 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
               </section>
             ) : currentSlot && currentExercise ? (
               <>
-                {/* Lift progress: one segment per lift (done = green, current = ink); tap a segment to switch lifts. */}
-                <div role="tablist" aria-label="Session lifts" className="lv-segs">
-                  {slots.map((sl) => {
-                    const slSets = draftSets.filter((s) => s.slotIndex === sl.slotIndex)
-                    const slDone = slSets.length > 0 && slSets.every((s) => s.completed)
-                    const selected = sl.slotIndex === currentSlot.slotIndex
-                    const exName = liftById.get(sl.exerciseId)?.name ?? sl.exerciseId
-                    const ssLabel = supersetLabelBySlot.get(sl.slotIndex)
-                    return (
-                      <button
-                        key={sl.slotIndex}
-                        type="button"
-                        role="tab"
-                        aria-selected={selected}
-                        data-state={slDone ? 'done' : selected ? 'current' : 'todo'}
-                        onClick={() => void runMutation(() => setActiveSlot(sl.slotIndex))}
-                        className="lv-seg"
-                      >
-                        <span aria-hidden="true" className="lv-seg-bar" />
-                        <span className="sr-only">
-                          {ssLabel ?? sl.slotIndex + 1} {exName}
-                          {slDone ? ', done' : ''}
-                        </span>
-                      </button>
-                    )
-                  })}
+                {/* Lift progress: one segment per lift (done = green, current = ink) + inline 1/N overview trigger. */}
+                <div className="lv-segs-row">
+                  <div role="tablist" aria-label="Session lifts" className="lv-segs">
+                    {orderedSlots.map((sl) => {
+                      const slSets = draftSets.filter((s) => s.slotIndex === sl.slotIndex)
+                      const slDone = slSets.length > 0 && slSets.every((s) => s.completed)
+                      const selected = sl.slotIndex === currentSlot.slotIndex
+                      const exName = liftById.get(sl.exerciseId)?.name ?? sl.exerciseId
+                      const ssLabel = supersetLabelBySlot.get(sl.slotIndex)
+                      return (
+                        <button
+                          key={sl.slotIndex}
+                          type="button"
+                          role="tab"
+                          aria-selected={selected}
+                          data-state={slDone ? 'done' : selected ? 'current' : 'todo'}
+                          onClick={() => void runMutation(() => setActiveSlot(sl.slotIndex))}
+                          className="lv-seg"
+                        >
+                          <span aria-hidden="true" className="lv-seg-bar" />
+                          <span className="sr-only">
+                            {ssLabel ?? sl.slotIndex + 1} {exName}
+                            {slDone ? ', done' : ''}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="live-lifts-overview-btn"
+                    aria-label={`Session lifts: ${activeIdx + 1} of ${orderedSlots.length}. View all lifts`}
+                    onClick={() => setLiftsOverviewOpen(true)}
+                    className="press lv-segs-count"
+                  >
+                    <span>
+                      {activeIdx + 1}/{orderedSlots.length}
+                    </span>
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 16 16"
+                      aria-hidden="true"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M4 6L8 10L12 6" />
+                    </svg>
+                  </button>
                 </div>
 
                 <div className="pane-2 mt-3">
-                  <div className="pane-sticky lv-stage-host min-w-0">
+                  <div ref={stageHostRef} className="pane-sticky lv-stage-host min-w-0">
+                    <div
+                      key={currentSlot.slotIndex}
+                      className={liftEnterClass}
+                      onAnimationEnd={(e) => e.target === e.currentTarget && liftAnim?.slotIndex === currentSlot.slotIndex && setLiftAnim(null)}
+                    >
                     <h3 className="lv-lift-title">{currentExercise.name}</h3>
                     {/* Set N of M + muted rep range, with the Form | Load switch (or Form cues when no clip / coach off / Data Saver) */}
                     <div className="mt-2 flex items-center justify-between gap-2">
@@ -981,6 +1187,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                         </ol>
                       </details>
                     )}
+                    </div>
                   </div>
 
                   <div className="min-w-0">
@@ -1238,6 +1445,28 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
           void warmWorkoutDemos([newId])
           void runMutation(() => replaceSessionSlot(currentSlot.slotIndex, newId, persist, gym, sessionUnit))
         }}
+      />
+
+      <SessionLiftsSheet
+        open={liftsOverviewOpen}
+        onClose={() => setLiftsOverviewOpen(false)}
+        slots={orderedSlots}
+        draftSets={draftSets}
+        activeSlotIndex={currentSlot?.slotIndex ?? activeSlotIndex}
+        liftById={liftById}
+        supersetLabelBySlot={supersetLabelBySlot}
+        unit={sessionUnit}
+        onSelect={(slotIndex) => {
+          if (slotIndex !== currentSlot?.slotIndex) {
+            const targetPos = orderedSlots.findIndex((s) => s.slotIndex === slotIndex)
+            if (targetPos >= 0 && targetPos !== activeIdx) {
+              setLiftAnim({ slotIndex, dir: targetPos > activeIdx ? 'next' : 'prev' })
+            }
+            hapticSelection()
+            void runMutation(() => setActiveSlot(slotIndex))
+          }
+        }}
+        onEditLifts={() => setManageOpen(true)}
       />
 
       <ManageLiftsSheet

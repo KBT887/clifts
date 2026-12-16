@@ -80,11 +80,19 @@ dialog.sheet:has(.lv-root) .sheet-head h2 {
   }
 }
 
-/* ---- Lift progress: one segment per lift, 4 px bar inside a 44 px tap area ---- */
+/* ---- Lift progress: one segment per lift, 4 px bar inside a 44 px tap area + inline 1/5 trigger ---- */
+.lv-segs-row {
+  display: flex;
+  height: 20px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
 .lv-segs {
   display: flex;
+  flex: 1 1 0;
+  min-width: 0;
   gap: 6px;
-  margin-top: 4px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -95,7 +103,7 @@ dialog.sheet:has(.lv-root) .sheet-head h2 {
   position: relative;
   display: flex;
   flex: 1 1 0;
-  min-width: 36px;
+  min-width: 28px;
   height: 20px;
   align-items: center;
   border-radius: 6px;
@@ -105,6 +113,32 @@ dialog.sheet:has(.lv-root) .sheet-head h2 {
   content: "";
   position: absolute;
   inset: -12px 0;
+}
+.lv-segs-count {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  height: 20px;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-muted);
+  transition: color 150ms var(--ease-out);
+}
+.lv-segs-count::before {
+  content: "";
+  position: absolute;
+  inset: -12px -4px;
+}
+.lv-segs-count:focus-visible {
+  outline-offset: 2px;
 }
 .lv-seg-bar {
   display: block;
@@ -228,6 +262,25 @@ dialog.sheet:has(.lv-root) .sheet-head h2 {
 /* The left pane is the size container (an element cannot query its own width), so 56.25cqi = a 16:9 clip. */
 .lv-stage-host {
   container-type: inline-size;
+  touch-action: pan-y;
+}
+.lv-lift-next {
+  animation: lv-lift-next 180ms var(--ease-out) backwards;
+}
+.lv-lift-prev {
+  animation: lv-lift-prev 180ms var(--ease-out) backwards;
+}
+@keyframes lv-lift-next {
+  from {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+}
+@keyframes lv-lift-prev {
+  from {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0);
+  }
 }
 .lv-stage {
   display: flex;
@@ -348,7 +401,8 @@ dialog.sheet:has(.lv-root) .sheet-head h2 {
   .lv-menu-item:hover {
     background-color: var(--bg-surface-2);
   }
-  .lv-cues-summary:hover {
+  .lv-cues-summary:hover,
+  .lv-segs-count:hover {
     color: var(--text-ink);
   }
 }
@@ -499,7 +553,12 @@ input.lv-card-num {
   .lv-menu-pop {
     animation: bodyart-in 120ms linear backwards;
   }
+  .lv-lift-next,
+  .lv-lift-prev {
+    animation: bodyart-in 140ms linear backwards;
+  }
   .lv-seg-bar,
+  .lv-segs-count,
   .lv-toggle-opt,
   .lv-cues-chev {
     transition: none;
