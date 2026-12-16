@@ -155,7 +155,7 @@ test('rest day opens straight to Build fresh, and starting a trimmed routine nev
   // Now schedule the 5-lift routine on today, trim to 20 min, start it, and verify saved routine stays intact.
   await seedRoutine(page, [todayIdx])
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Upper Push Pull' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Upper Push Pull', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Short on time or build today' }).click()
   await expect(sheet).toBeVisible()

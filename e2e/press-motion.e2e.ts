@@ -97,8 +97,10 @@ test('Settings keeps large labels in bounds and gives stationary press feedback 
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
   await page.mouse.move(2, 2)
   await page.mouse.up()
+  await page.setViewportSize({ width: 320, height: 640 })
   await page.evaluate(() => { document.documentElement.style.fontSize = '32px' })
   await expect.poll(() => sheet.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+  await expect(toggle).toHaveCSS('width', '48px')
   expect(await sheet.locator('.seg-label').evaluateAll(els => els.every(el => el.scrollWidth <= el.clientWidth))).toBe(true)
 })
 
