@@ -41,12 +41,25 @@
   --dock-bg: rgb(34 36 40);
   --dock-line: rgb(255 255 255 / 0.16);
   --dock-rim: rgb(255 255 255 / 0.2);
-  --key-bg: #222427;
-  --key-grad: linear-gradient(180deg, #2a2c30 0%, #1f2124 100%);
-  --key-line: rgb(255 255 255 / 0.09);
-  --key-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 2px 6px rgb(0 0 0 / 0.25);
   --pill-bg: rgb(255 255 255 / 0.07);
   --pill-line: rgb(255 255 255 / 0.16);
+  /* Studio Glass & Machined (src/index.css .satin-card, .btn-primary, .glass-pill, .recessed-well, canvas-bg). */
+  --floor-light: rgb(255 255 255 / 0.06);
+  --floor-light-half: rgb(255 255 255 / 0.025);
+  --surface-bg: #26282b;
+  --surface-grad: linear-gradient(180deg, #2b2e33 0%, #24262a 100%);
+  --surface-line: rgb(255 255 255 / 0.08);
+  --surface-rim: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  --surface-shadow: var(--surface-rim), 0 6px 18px rgb(0 0 0 / 0.28);
+  --lift-shadow: var(--surface-rim), 0 6px 18px rgb(0 0 0 / 0.28), 0 44px 64px -30px rgb(0 0 0 / 0.7);
+  --screen-ring: rgb(0 0 0 / 0.6);
+  --screen-bg: radial-gradient(120% 55% at 50% 0%, rgb(255 255 255 / 0.05) 0%, transparent 55%), linear-gradient(180deg, #1f2124 0%, #18191b 100%);
+  --btn-line: rgb(255 255 255 / 0.45);
+  --btn-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 8px 22px rgb(0 0 0 / 0.42);
+  --btn-hover-grad: linear-gradient(180deg, #ffffff 0%, #e9e9e5 100%);
+  --pill-grad: linear-gradient(180deg, rgb(255 255 255 / 0.11) 0%, rgb(255 255 255 / 0.045) 100%);
+  --pill-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
+  --dock-shadow: inset 0 1px 0 var(--dock-rim), 0 28px 50px -22px rgb(0 0 0 / 0.75);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --pad: clamp(20px, 5vw, 64px);
   --gap: clamp(72px, 11vw, 176px);
@@ -80,12 +93,24 @@
     --dock-bg: #f6f6f4;
     --dock-line: rgb(26 27 29 / 0.13);
     --dock-rim: rgb(255 255 255 / 0.9);
-    --key-bg: #eeeeec;
-    --key-grad: linear-gradient(180deg, #f4f4f2 0%, #e6e7e4 100%);
-    --key-line: rgb(26 27 29 / 0.1);
-    --key-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 2px 5px rgb(26 27 29 / 0.08);
     --pill-bg: rgb(255 255 255 / 0.78);
     --pill-line: rgb(26 27 29 / 0.13);
+    --floor-light: rgb(255 255 255 / 0.5);
+    --floor-light-half: rgb(255 255 255 / 0.2);
+    --surface-bg: #f6f6f4;
+    --surface-grad: linear-gradient(180deg, #fafaf8 0%, #f3f3f0 100%);
+    --surface-line: rgb(26 27 29 / 0.09);
+    --surface-rim: inset 0 1px 0 rgb(255 255 255 / 0.9);
+    --surface-shadow: var(--surface-rim), 0 6px 16px rgb(26 27 29 / 0.08);
+    --lift-shadow: var(--surface-rim), 0 6px 16px rgb(26 27 29 / 0.08), 0 44px 64px -30px rgb(26 27 29 / 0.3);
+    --screen-ring: rgb(26 27 29 / 0.16);
+    --screen-bg: radial-gradient(120% 55% at 50% 0%, rgb(255 255 255 / 0.45) 0%, transparent 55%), linear-gradient(180deg, #e7e8e5 0%, #dcded9 100%);
+    --btn-line: rgb(255 255 255 / 0.14);
+    --btn-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 8px 22px rgb(26 27 29 / 0.24);
+    --btn-hover-grad: linear-gradient(180deg, #363940 0%, #1c1d20 100%);
+    --pill-grad: linear-gradient(180deg, rgb(255 255 255 / 0.88) 0%, rgb(246 246 244 / 0.68) 100%);
+    --pill-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 3px rgb(26 27 29 / 0.06);
+    --dock-shadow: inset 0 1px 0 var(--dock-rim), 0 28px 50px -22px rgb(26 27 29 / 0.3);
   }
 }
 
@@ -105,9 +130,13 @@ html {
   text-size-adjust: 100%;
 }
 
+/* The floor: rubber flecks in dark, concrete aggregate in light (one static tile; light flecks read on dark, dark on light).
+   It scrolls with the page, like a floor; the fine grain below stays put, like the app's. */
 body {
   margin: 0;
   background-color: var(--ground);
+  background-image: url("/speckle.webp");
+  background-size: 256px 256px;
   font-size: 1.0625rem;
   line-height: 1.55;
   overflow-wrap: break-word;
@@ -129,6 +158,18 @@ header,
 main,
 footer {
   position: relative;
+}
+
+/* Overhead studio light: one soft pool on the floor per section, over its main object.
+   The ellipse fades out inside the section's own box (x ± rx stays within 0-100%), so no edge ever shows. */
+.hero,
+.scene,
+.proof,
+.built,
+.foot {
+  --pool-x: 50%;
+  --pool-rx: 48%;
+  background-image: radial-gradient(var(--pool-rx) 50% at var(--pool-x) 46%, var(--floor-light) 0%, var(--floor-light-half) 48%, transparent 100%);
 }
 
 h1,
@@ -233,9 +274,11 @@ h1 span {
   min-height: 56px;
   margin-top: 32px;
   padding: 0 32px;
+  border: 1px solid var(--btn-line);
   border-radius: 999px;
   background-color: var(--btn-bg);
   background-image: var(--btn-grad);
+  box-shadow: var(--btn-shadow);
   color: var(--btn-ink);
   font-size: 1.125rem;
   font-weight: 700;
@@ -254,19 +297,31 @@ h1 span {
   line-height: 1.5;
 }
 
-/* Screenshots sit in a plain phone outline drawn here, no device mock-up. */
+/* Screenshots sit in a satin phone outline drawn here (overhead-lit, specular top rim), no device mock-up. */
+.phone,
+.log-phone {
+  padding: 7px;
+  border: 1px solid var(--surface-line);
+  border-radius: 44px;
+  background-color: var(--surface-bg);
+  background-image: var(--surface-grad);
+  box-shadow: var(--lift-shadow);
+}
+
 .phone {
   justify-self: center;
   width: min(100%, 300px);
-  padding: 7px;
-  border: 1px solid var(--line);
-  border-radius: 44px;
-  background-color: var(--field);
+}
+
+/* The screen sits a step into the frame. */
+.phone img,
+.log-screen {
+  border-radius: 37px;
+  box-shadow: 0 0 0 1px var(--screen-ring);
 }
 
 .phone img {
   width: 100%;
-  border-radius: 37px;
 }
 
 /* Proof sections */
@@ -326,9 +381,11 @@ h2 {
   --plate: var(--plate-green);
 }
 
-/* Privacy: the page's one field of colour. */
+/* Privacy: the page's one field of colour, a satin band lit from above. */
 .privacy {
   background-color: var(--field);
+  background-image: var(--surface-grad);
+  box-shadow: var(--surface-rim);
   padding-block: var(--gap);
 }
 
@@ -568,16 +625,13 @@ h2 {
 .log-phone {
   justify-self: center;
   width: min(100%, 340px);
-  padding: 7px;
-  border: 1px solid var(--line);
-  border-radius: 44px;
-  background-color: var(--field);
 }
 
+/* The app's own canvas: its overhead light on the floor colour. */
 .log-screen {
   padding: 26px 20px 20px;
-  border-radius: 37px;
   background-color: var(--ground);
+  background-image: var(--screen-bg);
 }
 
 .segs {
@@ -707,9 +761,11 @@ h2 {
   justify-content: space-between;
   gap: 8px;
   min-height: 2.9em;
-  padding-inline: 8px;
+  padding-inline: 12px;
   border-radius: 12px;
-  background-color: var(--ground);
+  background-color: var(--surface-bg);
+  background-image: var(--surface-grad);
+  box-shadow: var(--surface-rim), inset 0 0 0 1px var(--surface-line);
 }
 
 .set-val {
@@ -737,9 +793,11 @@ h2 {
   min-height: 3.1em;
   margin-top: 6px;
   padding-inline: 1.25em 1em;
+  border: 1px solid var(--btn-line);
   border-radius: 1em;
   background-color: var(--btn-bg);
   background-image: var(--btn-grad);
+  box-shadow: var(--btn-shadow);
   color: var(--btn-ink);
   font-size: 1.0625em;
   font-weight: 700;
@@ -760,7 +818,7 @@ h2 {
   stroke-linejoin: round;
 }
 
-/* Rest timer dock, after src/screens/live/RestTimerDock.tsx (glass-chrome drawn flat: no blur on the page) */
+/* Rest timer dock, after src/screens/live/RestTimerDock.tsx (glass-chrome drawn as opaque satin: no blur on the page) */
 .scene-timer {
   display: grid;
   gap: 40px;
@@ -777,7 +835,8 @@ h2 {
   border: 1px solid var(--dock-line);
   border-radius: 1em;
   background-color: var(--dock-bg);
-  box-shadow: inset 0 1px 0 var(--dock-rim);
+  background-image: var(--surface-grad);
+  box-shadow: var(--dock-shadow);
 }
 
 /* The app's own mono "REST / 2:00" label: an interface fragment, kept as the app sets it. */
@@ -818,11 +877,11 @@ h2 {
   min-width: 3.5em;
   min-height: 3em;
   padding-inline: 0.6em;
-  border: 1px solid var(--key-line);
+  border: 1px solid var(--pill-line);
   border-radius: 0.75em;
-  background-color: var(--key-bg);
-  background-image: var(--key-grad);
-  box-shadow: var(--key-shadow);
+  background-color: var(--pill-bg);
+  background-image: var(--pill-grad);
+  box-shadow: var(--pill-shadow);
   font-size: 0.875em;
   font-weight: 600;
 }
@@ -834,7 +893,7 @@ h2 {
 
 .rest-well {
   display: block;
-  height: 5px;
+  height: 6px;
   overflow: hidden;
   border-radius: 999px;
   background-color: var(--well);
@@ -868,6 +927,14 @@ h2 {
   text-anchor: middle;
 }
 
+.face-num-shade {
+  fill: rgb(0 0 0 / 0.45);
+}
+
+.face-num-lit {
+  fill: rgb(255 255 255 / 0.35);
+}
+
 .rest-next {
   margin-top: 0.75em;
   padding-top: 0.75em;
@@ -880,12 +947,15 @@ h2 {
   margin-top: 32px;
 }
 
+/* The app screen sits recessed into the satin band, like a machined well. */
 .lock-stage {
   position: relative;
   overflow: hidden;
   padding: 20px 16px;
   border-radius: 28px;
   background-color: var(--ground);
+  background-image: var(--screen-bg);
+  box-shadow: var(--well-shadow);
 }
 
 .lock-log {
@@ -900,7 +970,9 @@ h2 {
   gap: 12px;
   padding: 14px 16px;
   border-radius: 14px;
-  background-color: var(--field);
+  background-color: var(--surface-bg);
+  background-image: var(--surface-grad);
+  box-shadow: var(--surface-shadow);
   font-weight: 600;
 }
 
@@ -917,6 +989,8 @@ h2 {
   padding: 24px;
   border-radius: inherit;
   background-color: var(--ground);
+  background-image: var(--screen-bg);
+  box-shadow: var(--well-shadow);
   text-align: center;
 }
 
@@ -928,6 +1002,8 @@ h2 {
   border: 1px solid var(--pill-line);
   border-radius: 50%;
   background-color: var(--pill-bg);
+  background-image: var(--pill-grad);
+  box-shadow: var(--pill-shadow);
   color: var(--ink);
 }
 
@@ -1035,6 +1111,54 @@ html:not(.js-motion) .alt {
   }
 }
 
+/* Light pools sit over each section's main object once it has a side of its own. */
+@media (min-width: 768px) {
+  .proof,
+  .scene-log,
+  .scene-timer,
+  .foot {
+    --pool-x: 75%;
+    --pool-rx: 24%;
+  }
+
+  .proof:nth-of-type(even) {
+    --pool-x: 25%;
+  }
+
+  .built {
+    --pool-x: 30%;
+    --pool-rx: 28%;
+  }
+}
+
+@media (min-width: 960px) {
+  .hero {
+    --pool-x: 76%;
+    --pool-rx: 24%;
+  }
+}
+
+/* Footer: the name, and the end of a loaded bar as the app renders it (public/v32/hero-barbell-*). */
+.foot-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 32px;
+}
+
+.foot-bar {
+  width: clamp(132px, 22vw, 300px);
+  margin-inline-start: auto;
+}
+
+@media (min-width: 768px) {
+  .foot-bar {
+    order: 2;
+    margin-bottom: -0.5%;
+  }
+}
+
 /* Load only: the hero rises in once, then nothing moves on its own. */
 @keyframes rise {
   from {
@@ -1087,7 +1211,7 @@ html:not(.js-motion) .alt {
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .btn:hover {
     background-color: var(--btn-hover);
-    background-image: none;
+    background-image: var(--btn-hover-grad);
   }
 
   .bar-link:hover,

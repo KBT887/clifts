@@ -80,17 +80,67 @@
                 <pattern id="bar-kn" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                   <path d="M0 0V2.2M0 0H2.2" stroke="rgb(0 0 0 / 0.42)" stroke-width="0.7" />
                 </pattern>
+                <!-- Static material tiles: drawn once, nothing in them animates. -->
+                <pattern id="bar-rubber" width="19" height="23" patternUnits="userSpaceOnUse">
+                  <circle cx="6.3" cy="3.7" r="0.24" fill="rgb(255 255 255 / 0.12)" />
+                  <circle cx="7.1" cy="1.7" r="0.22" fill="rgb(255 255 255 / 0.22)" />
+                  <circle cx="8.0" cy="5.7" r="0.23" fill="rgb(255 255 255 / 0.12)" />
+                  <circle cx="17.6" cy="14.4" r="0.23" fill="rgb(255 255 255 / 0.22)" />
+                  <circle cx="1.3" cy="5.3" r="0.23" fill="rgb(255 255 255 / 0.22)" />
+                  <circle cx="3.0" cy="3.0" r="0.19" fill="rgb(0 0 0 / 0.18)" />
+                  <circle cx="2.3" cy="13.1" r="0.17" fill="rgb(255 255 255 / 0.12)" />
+                  <circle cx="10.7" cy="14.1" r="0.22" fill="rgb(255 255 255 / 0.18)" />
+                  <circle cx="8.9" cy="20.9" r="0.2" fill="rgb(255 255 255 / 0.15)" />
+                  <circle cx="13.1" cy="5.8" r="0.23" fill="rgb(255 255 255 / 0.18)" />
+                  <circle cx="13.7" cy="6.8" r="0.3" fill="rgb(255 255 255 / 0.22)" />
+                  <circle cx="3.4" cy="8.0" r="0.29" fill="rgb(255 255 255 / 0.12)" />
+                  <circle cx="14.3" cy="13.1" r="0.28" fill="rgb(255 255 255 / 0.18)" />
+                  <circle cx="11.2" cy="13.3" r="0.21" fill="rgb(0 0 0 / 0.22)" />
+                  <circle cx="9.0" cy="15.1" r="0.15" fill="rgb(0 0 0 / 0.28)" />
+                  <circle cx="10.9" cy="15.5" r="0.21" fill="rgb(0 0 0 / 0.28)" />
+                  <circle cx="6.7" cy="21.3" r="0.2" fill="rgb(0 0 0 / 0.22)" />
+                  <circle cx="1.5" cy="17.5" r="0.16" fill="rgb(255 255 255 / 0.22)" />
+                  <circle cx="17.1" cy="11.4" r="0.17" fill="rgb(255 255 255 / 0.18)" />
+                  <circle cx="16.5" cy="18.6" r="0.28" fill="rgb(255 255 255 / 0.22)" />
+                  <circle cx="18.4" cy="15.6" r="0.2" fill="rgb(255 255 255 / 0.12)" />
+                  <circle cx="3.6" cy="5.5" r="0.18" fill="rgb(255 255 255 / 0.15)" />
+                  <circle cx="5.2" cy="0.5" r="0.21" fill="rgb(255 255 255 / 0.18)" />
+                  <circle cx="17.7" cy="15.7" r="0.22" fill="rgb(0 0 0 / 0.28)" />
+                  <circle cx="13.9" cy="10.5" r="0.28" fill="rgb(0 0 0 / 0.28)" />
+                  <circle cx="14.9" cy="9.1" r="0.2" fill="rgb(255 255 255 / 0.22)" />
+                  <circle cx="1.5" cy="1.9" r="0.17" fill="rgb(255 255 255 / 0.18)" />
+                  <circle cx="11.3" cy="2.7" r="0.23" fill="rgb(255 255 255 / 0.18)" />
+                  <circle cx="11.6" cy="2.0" r="0.17" fill="rgb(255 255 255 / 0.18)" />
+                  <circle cx="17.8" cy="13.8" r="0.22" fill="rgb(255 255 255 / 0.22)" />
+                  <circle cx="18.5" cy="10.7" r="0.22" fill="rgb(255 255 255 / 0.12)" />
+                  <circle cx="14.0" cy="16.8" r="0.22" fill="rgb(0 0 0 / 0.28)" />
+                  <circle cx="0.8" cy="21.5" r="0.22" fill="rgb(255 255 255 / 0.12)" />
+                  <circle cx="14.2" cy="7.0" r="0.24" fill="rgb(255 255 255 / 0.18)" />
+                </pattern>
+                <pattern id="bar-brush" width="29" height="1.5" patternUnits="userSpaceOnUse">
+                  <path d="M0 0.35H17M21 0.35H26" stroke="rgb(255 255 255 / 0.18)" stroke-width="0.24" />
+                  <path d="M9 1.1H29M2 1.1H5" stroke="rgb(0 0 0 / 0.16)" stroke-width="0.24" />
+                </pattern>
+                <linearGradient id="bar-bevel" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#fff" stop-opacity="0.42" />
+                  <stop offset="0.1" stop-color="#fff" stop-opacity="0.06" />
+                  <stop offset="0.9" stop-color="#000" stop-opacity="0.1" />
+                  <stop offset="1" stop-color="#000" stop-opacity="0.45" />
+                </linearGradient>
               </defs>
               <g class="rig">
                 <!-- Bar hardware, ported from src/components/LoadedBarbell.tsx (OlympicBarHardware) at 185 lb -->
                 <ellipse cx="170" cy="106" rx="153" ry="2.6" fill="rgb(0 0 0 / 0.16)" />
                 <rect x="11" y="47" width="88" height="14" rx="2.8" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
                 <rect x="241" y="47" width="88" height="14" rx="2.8" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                <rect x="11.5" y="47.5" width="87" height="13" rx="2.4" fill="url(#bar-brush)" />
+                <rect x="241.5" y="47.5" width="87" height="13" rx="2.4" fill="url(#bar-brush)" />
                 <path d="M19 47.9V60.1M88 47.9V60.1M252 47.9V60.1M321 47.9V60.1" stroke="rgb(0 0 0 / 0.28)" stroke-width="0.85" />
                 <path d="M13 49.1H96M244 49.1H327" stroke="var(--hw-edge)" stroke-width="1.1" stroke-linecap="round" />
                 <rect x="7.5" y="48.5" width="4.5" height="11" rx="1.8" fill="var(--hw-steel-lo)" stroke="var(--hw-groove)" stroke-width="0.85" />
                 <rect x="328" y="48.5" width="4.5" height="11" rx="1.8" fill="var(--hw-steel-lo)" stroke="var(--hw-groove)" stroke-width="0.85" />
                 <rect x="104" y="49.5" width="132" height="9" rx="1.8" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                <rect x="104.5" y="50" width="131" height="8" rx="1.5" fill="url(#bar-brush)" />
                 <rect x="113" y="50.2" width="38" height="7.6" fill="url(#bar-kn)" />
                 <rect x="163" y="50.2" width="14" height="7.6" fill="url(#bar-kn)" />
                 <rect x="189" y="50.2" width="38" height="7.6" fill="url(#bar-kn)" />
@@ -108,24 +158,36 @@
                   <rect x="79" y="7" width="17" height="94" rx="3.2" fill="url(#bar-sd)" />
                   <path d="M81.4 12V96" stroke="rgb(255 255 255 / 0.22)" stroke-width="1.45" stroke-linecap="round" />
                   <path d="M94 12V96" stroke="rgb(0 0 0 / 0.16)" stroke-width="1.05" stroke-linecap="round" />
+                  <rect x="79" y="7" width="17" height="94" rx="3.2" fill="url(#bar-rubber)" />
+                  <rect x="79.8" y="7.8" width="15.4" height="92.4" rx="2.4" fill="none" stroke="url(#bar-bevel)" stroke-width="1.3" />
+                  <rect x="77.6" y="43" width="1.5" height="22" rx="0.6" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.6" />
                 </g>
                 <g class="plate p45 r" data-plate="45">
                   <rect x="244" y="7" width="17" height="94" rx="3.2" fill="var(--plate-blue)" stroke="rgb(0 0 0 / 0.38)" stroke-width="0.9" />
                   <rect x="244" y="7" width="17" height="94" rx="3.2" fill="url(#bar-sd)" />
                   <path d="M246.4 12V96" stroke="rgb(255 255 255 / 0.22)" stroke-width="1.45" stroke-linecap="round" />
                   <path d="M259 12V96" stroke="rgb(0 0 0 / 0.16)" stroke-width="1.05" stroke-linecap="round" />
+                  <rect x="244" y="7" width="17" height="94" rx="3.2" fill="url(#bar-rubber)" />
+                  <rect x="244.8" y="7.8" width="15.4" height="92.4" rx="2.4" fill="none" stroke="url(#bar-bevel)" stroke-width="1.3" />
+                  <rect x="260.9" y="43" width="1.5" height="22" rx="0.6" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.6" />
                 </g>
                 <g class="plate p25 l" data-plate="25">
                   <rect x="63.5" y="18" width="13" height="72" rx="3.12" fill="var(--plate-green)" stroke="rgb(0 0 0 / 0.38)" stroke-width="0.9" />
                   <rect x="63.5" y="18" width="13" height="72" rx="3.12" fill="url(#bar-sd)" />
                   <path d="M65.9 23V85" stroke="rgb(255 255 255 / 0.22)" stroke-width="1.45" stroke-linecap="round" />
                   <path d="M74.5 23V85" stroke="rgb(0 0 0 / 0.16)" stroke-width="1.05" stroke-linecap="round" />
+                  <rect x="63.5" y="18" width="13" height="72" rx="3.12" fill="url(#bar-rubber)" />
+                  <rect x="64.3" y="18.8" width="11.4" height="70.4" rx="2.32" fill="none" stroke="url(#bar-bevel)" stroke-width="1.3" />
+                  <rect x="62.1" y="43" width="1.5" height="22" rx="0.6" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.6" />
                 </g>
                 <g class="plate p25 r" data-plate="25">
                   <rect x="263.5" y="18" width="13" height="72" rx="3.12" fill="var(--plate-green)" stroke="rgb(0 0 0 / 0.38)" stroke-width="0.9" />
                   <rect x="263.5" y="18" width="13" height="72" rx="3.12" fill="url(#bar-sd)" />
                   <path d="M265.9 23V85" stroke="rgb(255 255 255 / 0.22)" stroke-width="1.45" stroke-linecap="round" />
                   <path d="M274.5 23V85" stroke="rgb(0 0 0 / 0.16)" stroke-width="1.05" stroke-linecap="round" />
+                  <rect x="263.5" y="18" width="13" height="72" rx="3.12" fill="url(#bar-rubber)" />
+                  <rect x="264.3" y="18.8" width="11.4" height="70.4" rx="2.32" fill="none" stroke="url(#bar-bevel)" stroke-width="1.3" />
+                  <rect x="276.4" y="43" width="1.5" height="22" rx="0.6" fill="url(#bar-sv)" stroke="var(--hw-groove)" stroke-width="0.6" />
                 </g>
 
                 <!-- Lockjaw collars -->
@@ -217,12 +279,74 @@
                       <stop offset="0.84" stop-color="var(--hw-steel-lo)" />
                       <stop offset="1" stop-color="var(--hw-steel-rim)" />
                     </linearGradient>
+                    <pattern id="timer-rubber" width="41" height="47" patternUnits="userSpaceOnUse">
+                      <circle cx="21.2" cy="42.4" r="0.51" fill="rgb(255 255 255 / 0.18)" />
+                      <circle cx="26.0" cy="28.7" r="0.7" fill="rgb(0 0 0 / 0.18)" />
+                      <circle cx="32.8" cy="38.2" r="0.68" fill="rgb(255 255 255 / 0.22)" />
+                      <circle cx="14.7" cy="1.7" r="0.36" fill="rgb(255 255 255 / 0.18)" />
+                      <circle cx="8.2" cy="28.4" r="0.5" fill="rgb(0 0 0 / 0.28)" />
+                      <circle cx="40.1" cy="44.5" r="0.51" fill="rgb(255 255 255 / 0.15)" />
+                      <circle cx="19.3" cy="16.0" r="0.57" fill="rgb(0 0 0 / 0.28)" />
+                      <circle cx="34.2" cy="22.6" r="0.64" fill="rgb(0 0 0 / 0.18)" />
+                      <circle cx="34.0" cy="5.9" r="0.52" fill="rgb(0 0 0 / 0.18)" />
+                      <circle cx="19.6" cy="8.6" r="0.71" fill="rgb(255 255 255 / 0.22)" />
+                      <circle cx="19.0" cy="34.7" r="0.39" fill="rgb(255 255 255 / 0.15)" />
+                      <circle cx="1.5" cy="27.7" r="0.56" fill="rgb(0 0 0 / 0.28)" />
+                      <circle cx="33.6" cy="45.7" r="0.65" fill="rgb(255 255 255 / 0.15)" />
+                      <circle cx="1.3" cy="37.3" r="0.68" fill="rgb(255 255 255 / 0.15)" />
+                      <circle cx="17.8" cy="40.7" r="0.72" fill="rgb(255 255 255 / 0.18)" />
+                      <circle cx="9.0" cy="23.6" r="0.69" fill="rgb(255 255 255 / 0.22)" />
+                      <circle cx="33.9" cy="3.2" r="0.68" fill="rgb(0 0 0 / 0.28)" />
+                      <circle cx="23.9" cy="42.2" r="0.54" fill="rgb(0 0 0 / 0.28)" />
+                      <circle cx="5.7" cy="7.4" r="0.58" fill="rgb(0 0 0 / 0.18)" />
+                      <circle cx="24.9" cy="36.3" r="0.42" fill="rgb(255 255 255 / 0.12)" />
+                      <circle cx="22.8" cy="15.5" r="0.58" fill="rgb(0 0 0 / 0.18)" />
+                      <circle cx="35.9" cy="3.0" r="0.44" fill="rgb(255 255 255 / 0.12)" />
+                      <circle cx="20.8" cy="26.4" r="0.69" fill="rgb(0 0 0 / 0.22)" />
+                      <circle cx="13.5" cy="45.4" r="0.62" fill="rgb(255 255 255 / 0.18)" />
+                      <circle cx="18.6" cy="25.0" r="0.57" fill="rgb(0 0 0 / 0.28)" />
+                      <circle cx="21.4" cy="40.9" r="0.77" fill="rgb(0 0 0 / 0.18)" />
+                      <circle cx="34.2" cy="6.7" r="0.4" fill="rgb(255 255 255 / 0.12)" />
+                      <circle cx="27.4" cy="20.2" r="0.45" fill="rgb(255 255 255 / 0.12)" />
+                      <circle cx="36.5" cy="7.5" r="0.67" fill="rgb(0 0 0 / 0.18)" />
+                      <circle cx="10.6" cy="6.7" r="0.56" fill="rgb(0 0 0 / 0.18)" />
+                      <circle cx="16.4" cy="22.9" r="0.8" fill="rgb(0 0 0 / 0.18)" />
+                      <circle cx="28.8" cy="46.3" r="0.53" fill="rgb(255 255 255 / 0.18)" />
+                      <circle cx="13.2" cy="33.8" r="0.36" fill="rgb(0 0 0 / 0.22)" />
+                      <circle cx="28.7" cy="18.2" r="0.58" fill="rgb(255 255 255 / 0.12)" />
+                      <circle cx="4.9" cy="42.8" r="0.45" fill="rgb(0 0 0 / 0.18)" />
+                      <circle cx="11.1" cy="2.2" r="0.7" fill="rgb(255 255 255 / 0.15)" />
+                      <circle cx="33.4" cy="39.7" r="0.65" fill="rgb(0 0 0 / 0.22)" />
+                      <circle cx="6.4" cy="42.9" r="0.61" fill="rgb(0 0 0 / 0.18)" />
+                      <circle cx="11.6" cy="37.3" r="0.43" fill="rgb(0 0 0 / 0.22)" />
+                      <circle cx="38.1" cy="29.7" r="0.71" fill="rgb(255 255 255 / 0.15)" />
+                    </pattern>
+                    <linearGradient id="timer-bevel" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#fff" stop-opacity="0.4" />
+                      <stop offset="0.5" stop-color="#fff" stop-opacity="0" />
+                      <stop offset="1" stop-color="#000" stop-opacity="0.4" />
+                    </linearGradient>
                   </defs>
                   <circle cx="120" cy="120" r="116" fill="var(--plate-blue)" stroke="rgb(0 0 0 / 0.38)" stroke-width="1.5" />
+                  <circle cx="120" cy="120" r="116" fill="url(#timer-rubber)" />
+                  <!-- Rim bevel and the thin steel ring of a bumper plate -->
+                  <circle cx="120" cy="120" r="113.5" fill="none" stroke="url(#timer-bevel)" stroke-width="3.5" />
+                  <circle cx="120" cy="120" r="106" fill="none" stroke="var(--hw-steel-mid)" stroke-opacity="0.6" stroke-width="1.6" />
                   <circle cx="120" cy="120" r="92" fill="none" stroke="rgb(0 0 0 / 0.22)" stroke-width="2" />
                   <circle cx="120" cy="120" r="44" fill="rgb(0 0 0 / 0.16)" />
+                  <!-- Machined hub: turned rings and six bolts -->
+                  <circle cx="120" cy="120" r="40" fill="url(#timer-sv)" stroke="var(--hw-groove)" stroke-width="1" />
+                  <g fill="var(--hw-steel-lo)" stroke="var(--hw-edge)" stroke-width="0.8">
+                    <circle cx="153" cy="120" r="3.2" /><circle cx="136.5" cy="148.6" r="3.2" /><circle cx="103.5" cy="148.6" r="3.2" />
+                    <circle cx="87" cy="120" r="3.2" /><circle cx="103.5" cy="91.4" r="3.2" /><circle cx="136.5" cy="91.4" r="3.2" />
+                  </g>
                   <circle cx="120" cy="120" r="27" fill="url(#timer-sv)" stroke="var(--hw-groove)" stroke-width="1" />
+                  <circle cx="120" cy="120" r="21" fill="none" stroke="rgb(255 255 255 / 0.3)" stroke-width="0.8" />
+                  <circle cx="120" cy="120" r="17" fill="none" stroke="rgb(0 0 0 / 0.3)" stroke-width="0.8" />
                   <circle cx="120" cy="120" r="13" fill="var(--ground)" />
+                  <!-- Raised numerals: moulded shadow under, lit top edge over -->
+                  <text class="face-num face-num-shade" x="120" y="64">45</text>
+                  <text class="face-num face-num-lit" x="120" y="61">45</text>
                   <text class="face-num" x="120" y="62">45</text>
                 </svg>
               </div>
@@ -310,7 +434,13 @@
     </main>
 
     <footer class="foot wrap">
-      <p class="foot-name">C' Lifts</p>
+      <div class="foot-top">
+        <picture class="foot-bar">
+          <source srcset="/img/bar-end-light.webp" media="(prefers-color-scheme: light)" />
+          <img src="/img/bar-end-dark.webp" width="360" height="302" alt="The end of a barbell loaded with a blue 45 lb plate and a green 25 lb plate, as the app renders it." loading="lazy" decoding="async" />
+        </picture>
+        <p class="foot-name">C' Lifts</p>
+      </div>
       <ul class="foot-links">
         <li><a href="https://clifts.ghostaistudio.dev/">Open C' Lifts</a></li>
         <li><a href="https://github.com/KBT887/clifts">Source code</a></li>
