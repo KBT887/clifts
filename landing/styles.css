@@ -1,0 +1,495 @@
+/* C' Lifts landing. Tokens copied from the app (src/index.css): "Rubber floor" dark by default, "Concrete" light. */
+@font-face {
+  font-family: "Archivo";
+  src: url("/fonts/archivo-wdth.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark light;
+  --ground: #1c1d1f;
+  --field: #26282b;
+  --ink: #ededea;
+  --muted: #a6a8ab;
+  --line: #6a6e73;
+  --grain-opacity: 0.035;
+  --grain-blend: overlay;
+  --btn-bg: #ecece8;
+  --btn-grad: linear-gradient(180deg, #f8f8f5 0%, #dfdfda 100%);
+  --btn-ink: #141517;
+  --btn-hover: #ffffff;
+  /* Plates, both modes. The only colour. */
+  --plate-blue: #1f5fbf;
+  --plate-green: #2e8b4f;
+  --plate-red: #d7262e;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --pad: clamp(20px, 5vw, 64px);
+  --gap: clamp(72px, 11vw, 176px);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --ground: #e3e4e1;
+    --field: #f6f6f4;
+    --ink: #1a1b1d;
+    --muted: #53565a;
+    --line: #85898d;
+    --grain-opacity: 0.025;
+    --grain-blend: multiply;
+    --btn-bg: #1f2125;
+    --btn-grad: linear-gradient(180deg, #2b2e33 0%, #151618 100%);
+    --btn-ink: #f6f6f4;
+    --btn-hover: #000000;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--ground);
+  color: var(--ink);
+  font-family: "Archivo", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--ground);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+/* The app's rubber-floor grain, under the content. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("/grain.png");
+  background-size: 128px 128px;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: var(--grain-blend);
+}
+
+header,
+main,
+footer {
+  position: relative;
+}
+
+h1,
+h2,
+p,
+figure,
+ul {
+  margin: 0;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding-inline: var(--pad);
+}
+
+/* Top bar */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 20px;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  text-decoration: none;
+  font-weight: 800;
+  font-stretch: 125%;
+  font-size: 1.125rem;
+}
+
+.bar-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+/* Hero */
+.hero {
+  display: grid;
+  gap: 48px;
+  padding-block: clamp(32px, 6vw, 72px) var(--gap);
+}
+
+h1 {
+  font-weight: 800;
+  font-stretch: 125%;
+  font-size: clamp(1.75rem, 8.2vw, 5.25rem);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+h1 span {
+  display: block;
+}
+
+.lede {
+  margin-top: 24px;
+  max-width: 34rem;
+  font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+  line-height: 1.45;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  margin-top: 32px;
+  padding: 0 32px;
+  border-radius: 999px;
+  background-color: var(--btn-bg);
+  background-image: var(--btn-grad);
+  color: var(--btn-ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 160ms var(--ease-out);
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.hint {
+  margin-top: 20px;
+  max-width: 34rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+/* Screenshots sit in a plain phone outline drawn here, no device mock-up. */
+.phone {
+  justify-self: center;
+  width: min(100%, 300px);
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 44px;
+  background-color: var(--field);
+}
+
+.phone img {
+  width: 100%;
+  border-radius: 37px;
+}
+
+/* Proof sections */
+.proof {
+  display: grid;
+  gap: 40px;
+  padding-block: 0 var(--gap);
+}
+
+.proof-copy {
+  order: -1;
+  max-width: 34rem;
+}
+
+h2 {
+  font-weight: 800;
+  font-stretch: 112%;
+  font-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.75rem);
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.proof-copy p {
+  margin-top: 20px;
+  font-size: 1.1875rem;
+}
+
+.proof-copy p.muted {
+  margin-top: 12px;
+  font-size: 1.0625rem;
+}
+
+.plate {
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* A plate seen side-on, in its real colour, before its number. */
+.plate::before {
+  content: "";
+  display: inline-block;
+  width: 0.45em;
+  height: 1.05em;
+  margin-inline-end: 0.3em;
+  border-radius: 2px;
+  vertical-align: -0.15em;
+  background-color: var(--plate);
+}
+
+.plate-45 {
+  --plate: var(--plate-blue);
+}
+
+.plate-25 {
+  --plate: var(--plate-green);
+}
+
+/* Privacy: the page's one field of colour. */
+.privacy {
+  background-color: var(--field);
+  padding-block: var(--gap);
+}
+
+.privacy-inner {
+  display: grid;
+  gap: 32px;
+}
+
+.privacy h2 {
+  font-stretch: 125%;
+  font-size: clamp(2rem, 1.2rem + 3.6vw, 4.25rem);
+  line-height: 1;
+  max-width: 14ch;
+}
+
+.privacy-copy {
+  max-width: 34rem;
+}
+
+.privacy-copy p + p {
+  margin-top: 16px;
+}
+
+.privacy-copy p:not(.muted) {
+  font-size: 1.1875rem;
+}
+
+/* Built by */
+.built {
+  padding-block: var(--gap);
+}
+
+.built p {
+  margin-top: 24px;
+  max-width: 40rem;
+  font-size: clamp(1.1875rem, 1rem + 0.8vw, 1.5rem);
+  line-height: 1.45;
+}
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 2px;
+}
+
+/* Footer */
+.foot {
+  padding-block: 0 48px;
+}
+
+.foot-name {
+  font-weight: 800;
+  font-stretch: 125%;
+  font-size: clamp(3rem, 14vw, 11rem);
+  line-height: 0.9;
+  letter-spacing: -0.025em;
+}
+
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin-top: 32px;
+  padding: 0;
+  list-style: none;
+}
+
+.foot-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+.foot .muted {
+  margin-top: 16px;
+  font-size: 0.9375rem;
+}
+
+@media (min-width: 768px) {
+  .proof {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    column-gap: clamp(40px, 6vw, 96px);
+  }
+
+  .proof .phone {
+    width: min(100%, 320px);
+  }
+
+  .proof-copy {
+    order: 0;
+  }
+
+  /* Alternate sides: odd proofs put the phone on the right. */
+  .proof:nth-of-type(odd) .phone {
+    order: 2;
+  }
+
+  .privacy-inner {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    column-gap: clamp(40px, 6vw, 96px);
+    align-items: start;
+  }
+}
+
+@media (min-width: 960px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: clamp(48px, 6vw, 112px);
+  }
+
+  .hero .phone {
+    width: 340px;
+  }
+
+  h1 {
+    font-size: clamp(3rem, 5.6vw, 5.25rem);
+  }
+
+  .built {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    column-gap: clamp(40px, 6vw, 96px);
+    align-items: start;
+  }
+
+  .built p {
+    grid-column: 2;
+    margin-top: 0;
+  }
+
+  .built p + p {
+    margin-top: 16px;
+  }
+
+  .built h2 {
+    grid-row: 1 / span 2;
+  }
+}
+
+/* Load only: the hero rises in once, then nothing moves on its own. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.rise {
+  animation: rise 280ms var(--ease-out) both;
+}
+
+.hero .rise:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.hero .rise:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.hero .rise:nth-child(4) {
+  animation-delay: 180ms;
+}
+
+.hero > .phone.rise {
+  animation-delay: 90ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation-name: fade;
+    animation-duration: 200ms;
+  }
+
+  .btn {
+    transition: none;
+  }
+
+  .btn:active {
+    transform: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .btn:hover {
+    background-color: var(--btn-hover);
+    background-image: none;
+  }
+
+  .bar-link:hover,
+  .foot-links a:hover,
+  .text-link:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* 404 */
+.notfound {
+  padding-block: 96px;
+  font-size: 1.1875rem;
+}
