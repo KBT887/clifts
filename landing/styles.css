@@ -653,7 +653,7 @@ html:has(#detail[open]) {
   border-radius: inherit;
   background: #1c1d1f;
   fill: white;
-  font: 16px system-ui, sans-serif;
+  font: 16px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
 }
 
 #android .device {
