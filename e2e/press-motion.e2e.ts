@@ -81,6 +81,27 @@ test('segmented control: the ink thumb slides to the pressed option', async ({ p
     .toBeLessThan(1)
 })
 
+test('Settings keeps large labels in bounds and gives stationary press feedback with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce', contrast: 'more' })
+  await openApp(page)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Settings' })
+  const toggle = sheet.getByRole('switch', { name: 'Show the coach' })
+  expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await expect(toggle.locator('span').last()).toHaveCSS('transition-duration', '0s')
+  await expect(sheet).toHaveCSS('backdrop-filter', 'none')
+  await toggle.hover()
+  await page.mouse.down()
+  await expect(toggle).toHaveCSS('transform', 'none')
+  await expect.poll(() => toggle.evaluate(el => Number(getComputedStyle(el).opacity))).toBeLessThan(1)
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await page.mouse.move(2, 2)
+  await page.mouse.up()
+  await page.evaluate(() => { document.documentElement.style.fontSize = '32px' })
+  await expect.poll(() => sheet.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+  expect(await sheet.locator('.seg-label').evaluateAll(els => els.every(el => el.scrollWidth <= el.clientWidth))).toBe(true)
+})
+
 test('tab bar: a tap settles the icon, loading does not', async ({ page }) => {
   const anims = await recordAnimations(page)
   await openApp(page)
