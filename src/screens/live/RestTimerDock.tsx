@@ -26,6 +26,14 @@ export interface RestTimerDockProps {
   effortValue?: number | null
   /** Present only after logging a working/drop/failure set; omitted after warm-ups. */
   onRateEffort?: (value: RepsLeft | null) => void
+  /** Web PWA opt-in rest alert toggle (omitted in native shell builds). */
+  restAlertsEnabled?: boolean
+  restAlertsBusy?: boolean
+  onToggleRestAlerts?: () => void
+  /** Brief inline muted note when enabling rest alerts fails (iOS Home Screen tip, blocked permission, offline). */
+  restAlertsHint?: string | null
+  /** Fired once when the rest timer finishes naturally while the page is hidden (Web local fallback). */
+  onRestDone?: () => void
 }
 
 /** Docked Direction E rest timer sheet above the primary CTA: timestamp-driven, Wake Lock, Web Audio chime. */
@@ -43,6 +51,11 @@ export function RestTimerDock({
   onToggleStage,
   effortValue = null,
   onRateEffort,
+  restAlertsEnabled = false,
+  restAlertsBusy = false,
+  onToggleRestAlerts,
+  restAlertsHint = null,
+  onRestDone,
 }: RestTimerDockProps) {
   const endMs = endAt ? Date.parse(endAt) : null
   const validEnd = endMs !== null && Number.isFinite(endMs)
@@ -50,6 +63,10 @@ export function RestTimerDock({
   const [dismissedEndAt, setDismissedEndAt] = useState<string | null>(null)
   const firedForEndRef = useRef<string | null>(null)
   const wakeRef = useRef<WakeLockHandle | null>(null)
+  const onRestDoneRef = useRef(onRestDone)
+  useEffect(() => {
+    onRestDoneRef.current = onRestDone
+  })
 
   const remainingMs = validEnd ? Math.max(0, endMs - nowMs) : 0
   const active = validEnd && remainingMs > 0
@@ -79,8 +96,12 @@ export function RestTimerDock({
         firedForEndRef.current = endAt
         wakeRef.current?.release()
         wakeRef.current = null
-        if (!fromVisibility && document.visibilityState === 'visible') {
-          playRestChime()
+        if (!fromVisibility) {
+          if (document.visibilityState === 'visible') {
+            playRestChime()
+          } else if (document.visibilityState === 'hidden') {
+            onRestDoneRef.current?.()
+          }
         }
         vibrateRestDone()
         if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) {
@@ -116,16 +137,49 @@ export function RestTimerDock({
     <div role="region" aria-label="Rest timer" className="glass-chrome mb-3 rounded-2xl border px-4 pt-3 pb-3.5">
       {active ? (
         <>
-          {/* REST / 3:00 label, big countdown, and the −15s / +15s / Skip keys */}
-          <div className="flex items-end justify-between gap-3">
-            <div className="min-w-0">
-              <p className="lv-mono-label">
-                Rest{durationSeconds > 0 ? ` / ${formatRestRemaining(durationSeconds * 1000)}` : ''}
-              </p>
-              <span className="lv-rest-count tabular-nums" aria-live="off" data-testid="rest-countdown">
-                {formatRestRemaining(remainingMs)}
-              </span>
-            </div>
+          {/* REST / 3:00 label + optional Web Push opt-in bell */}
+          <div className="flex items-center justify-between gap-2">
+            <p className="lv-mono-label min-w-0 truncate">
+              Rest{durationSeconds > 0 ? ` / ${formatRestRemaining(durationSeconds * 1000)}` : ''}
+            </p>
+            {onToggleRestAlerts && (
+              <button
+                type="button"
+                data-testid="rest-alerts-toggle"
+                aria-pressed={restAlertsEnabled}
+                disabled={restAlertsBusy}
+                onClick={onToggleRestAlerts}
+                className={`press relative inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold leading-none whitespace-nowrap transition-colors before:absolute before:inset-x-0 before:-inset-y-2 before:content-[''] disabled:opacity-50 ${
+                  restAlertsEnabled
+                    ? 'border-line-strong bg-surface-2 text-ink'
+                    : 'border-line bg-transparent text-muted'
+                }`}
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                  fill={restAlertsEnabled ? 'currentColor' : 'none'}
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="shrink-0"
+                >
+                  <path d="M12.5 11.2H3.5c.9-.9 1.3-2 1.3-3.7V6.6a3.2 3.2 0 1 1 6.4 0v.9c0 1.7.4 2.8 1.3 3.7z" />
+                  <path d="M6.6 13.4a1.6 1.6 0 0 0 2.8 0" />
+                </svg>
+                <span>{restAlertsEnabled ? 'Alerts on' : 'Rest alerts'}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Big countdown and the −15s / +15s / Skip keys */}
+          <div className="mt-0.5 flex items-end justify-between gap-3">
+            <span className="lv-rest-count tabular-nums" aria-live="off" data-testid="rest-countdown">
+              {formatRestRemaining(remainingMs)}
+            </span>
             <div className="flex shrink-0 items-center gap-1.5 pb-0.5">
               <button type="button" onClick={() => onAdjust(-15)} aria-label="15 seconds less rest" className="press lv-key lv-rest-key">
                 −15s
@@ -138,6 +192,12 @@ export function RestTimerDock({
               </button>
             </div>
           </div>
+
+          {restAlertsHint && (
+            <p role="status" data-testid="rest-alerts-hint" className="mt-2 t-small text-muted">
+              {restAlertsHint}
+            </p>
+          )}
 
           <div className="recessed-well mt-3 h-[5px] overflow-hidden rounded-full" aria-hidden="true">
             <div
