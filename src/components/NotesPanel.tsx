@@ -44,6 +44,7 @@ export function NotesPanel({ settings, onChange }: { settings: Settings; onChang
         if (!active) return
         restPushModRef.current = m
         setRestPushSupport({ supported: m.isWebPushSupported(), iosInstall: m.isIosNonStandalone() })
+        void m.warmWebRestPush()
       })
       .catch(() => {})
     return () => {
@@ -99,6 +100,7 @@ export function NotesPanel({ settings, onChange }: { settings: Settings; onChang
       setPermission(notificationPermission())
       if (res.ok) {
         onChange({ restPushEnabled: true })
+        setRestPushMessage('Rest timer alerts are on.')
       } else {
         onChange({ restPushEnabled: false })
         setRestPushMessage(
@@ -106,11 +108,17 @@ export function NotesPanel({ settings, onChange }: { settings: Settings; onChang
             ? 'Add to Home Screen for lock-screen rest alerts.'
             : res.reason === 'denied'
               ? "The browser said no. You can allow notifications for C' Lifts in its settings."
-              : res.reason === 'server-unavailable'
-                ? 'Alerts work offline in-app; background alerts unavailable right now.'
-                : res.reason === 'unsupported'
-                  ? 'Background alerts are not supported in this browser.'
-                  : 'Could not turn on rest timer alerts right now.',
+              : res.reason === 'retry-tap'
+                ? 'Ready now — tap Rest timer alerts once more.'
+                : res.reason === 'sw-not-ready'
+                  ? 'Still loading offline app — pull to refresh once, then tap again.'
+                  : res.reason === 'server-unavailable'
+                    ? 'Alerts work offline in-app; background alerts unavailable right now.'
+                    : res.reason === 'unsupported'
+                      ? 'Background alerts are not supported in this browser.'
+                      : res.detail
+                        ? `Could not turn on rest timer alerts right now (${res.detail}).`
+                        : 'Could not turn on rest timer alerts right now.',
         )
       }
     } catch {
