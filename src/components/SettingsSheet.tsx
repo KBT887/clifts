@@ -57,7 +57,7 @@ const BODY_ART_LICENSE = notices.split('```')[1].trim()
 const today = () => new Date().toISOString().slice(0, 10)
 const shortSyncDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 const MUTED = 'mt-1 t-small text-muted'
-const ABOUT_P = 'mt-2 t-body text-muted'
+const ABOUT_P = 'mt-2 t-body wrap-break-word text-muted'
 const ROW = 'mt-2 flex min-h-12 items-center justify-between gap-3'
 const SEC = 'secondary' as const
 const REMINDER_OPTIONS: readonly [SyncReminder, string][] = [
