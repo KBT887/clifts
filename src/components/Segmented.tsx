@@ -21,7 +21,7 @@ export function Segmented<T extends string>({
 }) {
   const index = options.findIndex(([v]) => v === value)
   return (
-    <div className={className}>
+    <div className={`@container ${className}`}>
       {!hideLabel && <p className="t-strong">{label}</p>}
       <div role="group" aria-label={label} className={`${hideLabel ? '' : 'mt-2 '}relative grid auto-cols-fr grid-flow-col gap-1 rounded-xl p-1 ${track}`}>
         {index >= 0 && (
