@@ -14,8 +14,6 @@
   --ink: #ededea;
   --muted: #a6a8ab;
   --line: #6a6e73;
-  --grain-opacity: 0.035;
-  --grain-blend: overlay;
   --btn-bg: #ecece8;
   --btn-grad: linear-gradient(180deg, #f8f8f5 0%, #dfdfda 100%);
   --btn-ink: #141517;
@@ -72,8 +70,6 @@
     --ink: #1a1b1d;
     --muted: #53565a;
     --line: #85898d;
-    --grain-opacity: 0.025;
-    --grain-blend: multiply;
     --btn-bg: #1f2125;
     --btn-grad: linear-gradient(180deg, #2b2e33 0%, #151618 100%);
     --btn-ink: #f6f6f4;
@@ -130,8 +126,7 @@ html {
   text-size-adjust: 100%;
 }
 
-/* The floor: rubber flecks in dark, concrete aggregate in light (one static tile; light flecks read on dark, dark on light).
-   It scrolls with the page, like a floor; the fine grain below stays put, like the app's. */
+/* A single scrolling tile keeps the rubber and concrete texture without a fixed layer to repaint. */
 body {
   margin: 0;
   background-color: var(--ground);
@@ -140,24 +135,6 @@ body {
   font-size: 1.0625rem;
   line-height: 1.55;
   overflow-wrap: break-word;
-}
-
-/* The app's rubber-floor grain, under the content. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background-image: url("/grain.png");
-  background-size: 128px 128px;
-  opacity: var(--grain-opacity);
-  mix-blend-mode: var(--grain-blend);
-}
-
-header,
-main,
-footer {
-  position: relative;
 }
 
 /* Overhead studio light: one soft pool on the floor per section, over its main object.
