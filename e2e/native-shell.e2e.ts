@@ -42,6 +42,37 @@ test('sheet grab handle: short vertical drag springs back, full downward drag di
   await expect(settings).toBeHidden()
 })
 
+test('a paused flick stays open and a closing sheet can be caught and pulled back', async ({ page }) => {
+  await openApp(page)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Settings' })
+  const handle = sheet.getByTestId('sheet-grab-handle')
+  await handle.hover()
+  await page.mouse.down()
+  await page.mouse.move(195, 120, { steps: 2 })
+  await page.waitForTimeout(180)
+  await page.mouse.up()
+  await page.waitForTimeout(320)
+  await expect(sheet).toBeVisible()
+
+  // Re-grab within one frame, independent of the test runner's round-trip time.
+  await handle.evaluate((el) => {
+    const y = el.getBoundingClientRect().top + 8
+    const send = (type: string, dy: number) => el.dispatchEvent(new MouseEvent(type, {
+      bubbles: true, clientX: 195, clientY: y + dy, buttons: type === 'mouseup' ? 0 : 1,
+    }))
+    send('mousedown', 0)
+    send('mousemove', 200)
+    send('mouseup', 200)
+    send('mousedown', 200)
+    send('mousemove', 10)
+    send('mouseup', 10)
+  })
+  await page.waitForTimeout(320)
+  await expect(sheet).toBeVisible()
+  await expect.poll(async () => (await sheet.boundingBox())?.y).toBe(24)
+})
+
 const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
 
 async function acceptClickwrapIfOpen(page: Page) {

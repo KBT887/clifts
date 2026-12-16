@@ -7,12 +7,14 @@ export function Toggle({ id, checked, onChange }: { id: string; checked: boolean
       aria-checked={checked}
       aria-labelledby={id}
       onClick={onChange}
-      className={`press relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors ${checked ? 'border-ink bg-ink' : 'border-line-strong bg-surface-2'}`}
+      className="press grid size-[48px] shrink-0 place-items-center rounded-full"
     >
       <span
         aria-hidden="true"
-        className={`block size-5 rounded-full transition-transform duration-200 ease-[var(--ease-out)] ${checked ? 'translate-x-[23px] bg-on-ink' : 'translate-x-[3px] bg-muted'}`}
-      />
+        className={`flex h-[28px] w-full items-center rounded-full border ${checked ? 'border-ink bg-ink' : 'border-line-strong bg-surface-2'}`}
+      >
+        <span className={`size-[20px] rounded-full motion-safe:transition-transform ${checked ? 'translate-x-[23px] bg-on-ink' : 'translate-x-[3px] bg-muted'}`} />
+      </span>
     </button>
   )
 }
