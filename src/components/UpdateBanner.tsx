@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { getActiveSession } from '../db/sessionReads'
+import { createLaunchUpdater } from '../lib/launchUpdate'
 import { isNativeApp } from '../lib/native/bridge'
 import { createSwUpdateMonitor, shouldShowUpdateBanner, type SwUpdateController } from '../lib/swUpdate'
+import { LaunchUpdateScreen } from './LaunchUpdateScreen'
 import { AppLockGate, AppLockPrivacyGuard } from './AppLockGate'
 import { PullToRefresh as BasePullToRefresh } from './PullToRefresh'
 export { AppLockGate, AppLockPrivacyGuard, AppLockSettingsCard, BodyLockGate, InlineLockPrompt, PhotoLockGuard } from './AppLockGate'
@@ -22,6 +26,38 @@ export function PullToRefresh(
       {onAppLockChange && <AppLockPrivacyGuard tab={tab ?? 'workout'} onAppLockChange={onAppLockChange} />}
     </>
   )
+}
+
+let launchScreen: { root: Root; el: HTMLElement } | null = null
+
+/** Shows or removes the launch update screen in its own root, so it covers every first screen App can render. */
+function setLaunchUpdateScreen(show: boolean) {
+  if (show && !launchScreen) {
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const root = createRoot(el)
+    root.render(<LaunchUpdateScreen />)
+    launchScreen = { root, el }
+  } else if (!show && launchScreen) {
+    launchScreen.root.unmount()
+    launchScreen.el.remove()
+    launchScreen = null
+  }
+}
+
+/**
+ * Cold launch / resume auto-update (lives in this already-loaded lazy chunk: no new precache entry, 0 kB entry JS).
+ * `liveBlocked` reports an open LiveSession; an active session with logged sets is read from IndexedDB here, so a
+ * workout that has not reached App's state yet still blocks the update. Returns a stop function.
+ */
+export function startLaunchUpdate(liveBlocked: () => boolean): () => void {
+  if (isNativeApp()) return () => {}
+  const updater = createLaunchUpdater({
+    isBlocked: async () =>
+      liveBlocked() || Boolean((await getActiveSession())?.draftSets.some((s) => s.completed)),
+    onApplying: setLaunchUpdateScreen,
+  })
+  return updater.dispose
 }
 
 export interface UpdateBannerProps {

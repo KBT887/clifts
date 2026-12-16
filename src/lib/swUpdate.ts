@@ -69,7 +69,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-function waitForInstalledWorker(worker: SwWorkerLike, timeoutMs: number): Promise<boolean> {
+export function waitForInstalledWorker(worker: SwWorkerLike, timeoutMs: number): Promise<boolean> {
   if (worker.state === 'installed') return Promise.resolve(true)
   if (worker.state === 'redundant' || worker.state === 'activated' || timeoutMs <= 0) return Promise.resolve(false)
   return new Promise((resolve) => {

@@ -7,6 +7,8 @@ const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer,
 async function installMockWaitingSw(page: Page, { hasController = true, waitingInitially = true } = {}) {
   await page.addInitScript(
     ({ hasController, waitingInitially }) => {
+      // The launch auto-update would apply this fake waiting worker at launch; mark it as just done so only the banner is tested.
+      sessionStorage.setItem('clifts.launchUpdateAt', String(Date.now()))
       const swMessages: unknown[] = []
       const updateListeners = new Set<() => void>()
       const ctrlListeners = new Set<() => void>()

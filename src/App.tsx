@@ -260,6 +260,24 @@ export default function App() {
     void loadLegal().then(() => setLegalMounted(true))
   }, [loaded])
 
+  // Auto-update on cold launch and on resume (lazy, rules in lib/launchUpdate.ts); never during a live workout.
+  const liveRef = useRef(false)
+  useEffect(() => {
+    liveRef.current = liveOpen || activeLoggedCount > 0
+  })
+  useEffect(() => {
+    if (!loaded) return
+    let stop: (() => void) | undefined
+    let gone = false
+    void import('./components/UpdateBanner').then((m) => {
+      if (!gone) stop = m.startLaunchUpdate(() => liveRef.current)
+    }, () => {})
+    return () => {
+      gone = true
+      stop?.()
+    }
+  }, [loaded])
+
   // Idle maintenance: prune/LRU-cap demo cache, warm chosen coach kit art, check storage pressure once a day, and request persistence in standalone mode.
   const coachChoice = settings.coachChoice ?? 'both'
   useEffect(() => {

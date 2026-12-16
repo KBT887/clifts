@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import {
+  PTR_CLAIM_SLOP,
   PTR_DEADZONE,
   PTR_HOLD_OFFSET,
   PTR_MAX_PULL,
@@ -7,6 +8,7 @@ import {
   canStartPullRefresh,
   dampPullDistance,
   pullProgress,
+  resolvePullIntent,
   type PullRefreshPhase,
 } from '../lib/pullToRefresh'
 import { hapticSelection } from '../lib/haptics'
@@ -23,6 +25,9 @@ export interface PullToRefreshProps {
 
 interface PullGesture {
   active: boolean
+  /** Claimed for pull-to-refresh: every further touchmove is preventDefault-ed so native scrolling never starts. */
+  claimed: boolean
+  /** Past the visual deadzone: the shell is following the finger. */
   engaged: boolean
   kind: 'touch' | 'mouse'
   touchId: number
@@ -34,6 +39,7 @@ interface PullGesture {
 
 const IDLE_GESTURE: PullGesture = {
   active: false,
+  claimed: false,
   engaged: false,
   kind: 'touch',
   touchId: -1,
@@ -62,14 +68,35 @@ export function PullToRefresh({ scrollRef, shellRef, disabled = false }: PullToR
   const phaseRef = useRef<PullRefreshPhase>('idle')
   const disabledRef = useRef(disabled)
   const clearTransformTimerRef = useRef<number | null>(null)
+  const attachedRef = useRef<{ scrollEl: HTMLElement; shellEl: HTMLDivElement; detach: () => void } | null>(null)
+  const [attachRetry, setAttachRetry] = useState(0)
 
   disabledRef.current = disabled
   phaseRef.current = phase
 
+  // Detach only on unmount; the attach effect below re-attaches whenever the target elements change.
+  useEffect(
+    () => () => {
+      attachedRef.current?.detach()
+      attachedRef.current = null
+    },
+    [],
+  )
+
+  // Runs after every render so listeners follow <main> / the shell even if they mount late or are replaced
+  // (lazy chunk timing, app-lock transitions, remounts). A null ref retries on the next frames.
   useEffect(() => {
     const scrollEl = scrollRef.current
     const shellEl = shellRef.current
-    if (!scrollEl || !shellEl) return
+    const current = attachedRef.current
+    if (current && current.scrollEl === scrollEl && current.shellEl === shellEl) return
+    current?.detach()
+    attachedRef.current = null
+    if (!scrollEl || !shellEl) {
+      if (attachRetry >= 60) return
+      const raf = window.requestAnimationFrame(() => setAttachRetry((n) => n + 1))
+      return () => window.cancelAnimationFrame(raf)
+    }
 
     const clearPendingReset = () => {
       if (clearTransformTimerRef.current !== null) {
@@ -180,12 +207,31 @@ export function PullToRefresh({ scrollRef, shellRef, disabled = false }: PullToR
       const dx = clientX - g.startX
       const dy = clientY - g.startY
 
-      if (!g.engaged) {
-        if (Math.abs(dy) < PTR_DEADZONE && Math.abs(dx) < PTR_DEADZONE) return
-        if (dy <= 0 || Math.abs(dx) > Math.abs(dy) || scrollEl.scrollTop > 0) {
+      if (!g.claimed) {
+        // Touch claims early (iOS hands the gesture to native scrolling unless a touchmove is prevented before
+        // the pan starts); mouse keeps the visual deadzone. Upward, sideways or scrolled: never touch the event.
+        const intent = resolvePullIntent({
+          dx,
+          dy,
+          scrollTop: scrollEl.scrollTop,
+          slop: g.kind === 'touch' ? PTR_CLAIM_SLOP : PTR_DEADZONE,
+        })
+        if (intent === 'pending') return
+        if (intent === 'release') {
           gestureRef.current = { ...IDLE_GESTURE }
           return
         }
+        g.claimed = true
+      }
+
+      cancelNative?.()
+
+      // Native scrolling is blocked for the rest of this touch, so a finger that reverses above its start point
+      // scrolls the content 1:1 instead of freezing.
+      if (dy < 0 && g.kind === 'touch') scrollEl.scrollTop = -dy
+
+      if (!g.engaged) {
+        if (dy <= PTR_DEADZONE) return
         clearPendingReset()
         g.engaged = true
         setDraggingAttr(true)
@@ -193,7 +239,6 @@ export function PullToRefresh({ scrollRef, shellRef, disabled = false }: PullToR
         setPhase('pulling')
       }
 
-      cancelNative?.()
       const damped = dampPullDistance(Math.max(0, dy - PTR_DEADZONE), PTR_MAX_PULL)
       g.damped = damped
 
@@ -230,6 +275,7 @@ export function PullToRefresh({ scrollRef, shellRef, disabled = false }: PullToR
       const t = e.touches[0]
       gestureRef.current = {
         active: true,
+        claimed: false,
         engaged: false,
         kind: 'touch',
         touchId: t.identifier,
@@ -268,6 +314,7 @@ export function PullToRefresh({ scrollRef, shellRef, disabled = false }: PullToR
       if (!canBegin(e.target, 'mouse')) return
       gestureRef.current = {
         active: true,
+        claimed: false,
         engaged: false,
         kind: 'mouse',
         touchId: -1,
@@ -298,19 +345,24 @@ export function PullToRefresh({ scrollRef, shellRef, disabled = false }: PullToR
     window.addEventListener('mousemove', onMouseMove)
     window.addEventListener('mouseup', onMouseUp)
 
-    return () => {
-      clearPendingReset()
-      setDraggingAttr(false)
-      shellEl.style.transform = ''
-      scrollEl.removeEventListener('touchstart', onTouchStart)
-      scrollEl.removeEventListener('touchmove', onTouchMove)
-      scrollEl.removeEventListener('touchend', onTouchEnd)
-      scrollEl.removeEventListener('touchcancel', onTouchCancel)
-      scrollEl.removeEventListener('mousedown', onMouseDown)
-      window.removeEventListener('mousemove', onMouseMove)
-      window.removeEventListener('mouseup', onMouseUp)
+    attachedRef.current = {
+      scrollEl,
+      shellEl,
+      detach: () => {
+        gestureRef.current = { ...IDLE_GESTURE }
+        clearPendingReset()
+        setDraggingAttr(false)
+        shellEl.style.transform = ''
+        scrollEl.removeEventListener('touchstart', onTouchStart)
+        scrollEl.removeEventListener('touchmove', onTouchMove)
+        scrollEl.removeEventListener('touchend', onTouchEnd)
+        scrollEl.removeEventListener('touchcancel', onTouchCancel)
+        scrollEl.removeEventListener('mousedown', onMouseDown)
+        window.removeEventListener('mousemove', onMouseMove)
+        window.removeEventListener('mouseup', onMouseUp)
+      },
     }
-  }, [scrollRef, shellRef])
+  })
 
   const label =
     phase === 'refreshing'
