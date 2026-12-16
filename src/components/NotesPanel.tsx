@@ -188,7 +188,7 @@ export function NotesPanel({ settings, onChange }: { settings: Settings; onChang
             <p className="mt-1 t-small text-muted">
               {restPushSupport.iosInstall
                 ? 'Add to Home Screen for lock-screen rest alerts.'
-                : 'Notifies you when a rest timer ends while your phone is locked or in another app. Only your anonymous push endpoint and countdown duration are sent to fire the alert, then deleted.'}
+                : "Notifies you when a rest timer ends while your phone is locked or in another app. To fire the alert, an anonymous push address, the countdown and the alert's text (the lift and your next set) are sent, then deleted once it fires."}
               {!restPushSupport.iosInstall && permission === 'denied'
                 ? ' Your browser is blocking notifications right now.'
                 : ''}

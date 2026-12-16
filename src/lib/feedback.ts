@@ -1,4 +1,4 @@
-// Anonymous feedback (spec §11) and which post-workout sheet to show. This POST is the only network call the app makes.
+// Anonymous feedback (spec §11) and which post-workout sheet to show. This POST and the opt-in rest-alert relay (restPush.ts) are the app's only network calls.
 
 import { FEEDBACK_URL } from '../config/links'
 import { isNativeApp } from './native/bridge'
