@@ -1,0 +1,1337 @@
+/* C' Lifts landing. Tokens copied from the app (src/index.css): "Rubber floor" dark by default, "Concrete" light. */
+@font-face {
+  font-family: "Archivo";
+  src: url("/fonts/archivo-wdth.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark light;
+  --ground: #1c1d1f;
+  --field: #26282b;
+  --ink: #ededea;
+  --muted: #a6a8ab;
+  --line: #6a6e73;
+  --btn-bg: #ecece8;
+  --btn-grad: linear-gradient(180deg, #f8f8f5 0%, #dfdfda 100%);
+  --btn-ink: #141517;
+  --btn-hover: #ffffff;
+  /* Plates, both modes. The only colour. */
+  --plate-blue: #1f5fbf;
+  --plate-green: #2e8b4f;
+  --plate-red: #d7262e;
+  /* The app's hardware and progress tokens (src/index.css), for the scenes drawn in its style. */
+  --hw-steel-hi: #f2f4f7;
+  --hw-steel-mid: #9ba0a8;
+  --hw-steel-lo: #3f434a;
+  --hw-steel-rim: #787d86;
+  --hw-edge: rgb(255 255 255 / 0.22);
+  --hw-groove: rgb(0 0 0 / 0.58);
+  --emerald-start: #278b4c;
+  --emerald-end: #45c672;
+  --progress-bg: linear-gradient(90deg, var(--emerald-start) 0%, var(--emerald-end) 100%);
+  --progress-ink: #141517;
+  --line-default: #393c40;
+  --well: #17181b;
+  --well-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.65), 0 1px 0 rgb(255 255 255 / 0.07);
+  --dock-bg: rgb(34 36 40);
+  --dock-line: rgb(255 255 255 / 0.16);
+  --dock-rim: rgb(255 255 255 / 0.2);
+  --pill-bg: rgb(255 255 255 / 0.07);
+  --pill-line: rgb(255 255 255 / 0.16);
+  /* Studio Glass & Machined (src/index.css .satin-card, .btn-primary, .glass-pill, .recessed-well, canvas-bg). */
+  --floor-light: rgb(255 255 255 / 0.06);
+  --floor-light-half: rgb(255 255 255 / 0.025);
+  --surface-bg: #26282b;
+  --surface-grad: linear-gradient(180deg, #2b2e33 0%, #24262a 100%);
+  --surface-line: rgb(255 255 255 / 0.08);
+  --surface-rim: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  --surface-shadow: var(--surface-rim), 0 6px 18px rgb(0 0 0 / 0.28);
+  --lift-shadow: var(--surface-rim), 0 6px 18px rgb(0 0 0 / 0.28), 0 44px 64px -30px rgb(0 0 0 / 0.7);
+  --screen-ring: rgb(0 0 0 / 0.6);
+  --screen-bg: radial-gradient(120% 55% at 50% 0%, rgb(255 255 255 / 0.05) 0%, transparent 55%), linear-gradient(180deg, #1f2124 0%, #18191b 100%);
+  --btn-line: rgb(255 255 255 / 0.45);
+  --btn-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 8px 22px rgb(0 0 0 / 0.42);
+  --btn-hover-grad: linear-gradient(180deg, #ffffff 0%, #e9e9e5 100%);
+  --pill-grad: linear-gradient(180deg, rgb(255 255 255 / 0.11) 0%, rgb(255 255 255 / 0.045) 100%);
+  --pill-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
+  --dock-shadow: inset 0 1px 0 var(--dock-rim), 0 28px 50px -22px rgb(0 0 0 / 0.75);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --pad: clamp(20px, 5vw, 64px);
+  --gap: clamp(72px, 11vw, 176px);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --ground: #e3e4e1;
+    --field: #f6f6f4;
+    --ink: #1a1b1d;
+    --muted: #53565a;
+    --line: #85898d;
+    --btn-bg: #1f2125;
+    --btn-grad: linear-gradient(180deg, #2b2e33 0%, #151618 100%);
+    --btn-ink: #f6f6f4;
+    --btn-hover: #000000;
+    --hw-steel-hi: #fafbfc;
+    --hw-steel-mid: #a4a9b1;
+    --hw-steel-lo: #4a4e56;
+    --hw-steel-rim: #878c94;
+    --hw-edge: rgb(255 255 255 / 0.34);
+    --hw-groove: rgb(0 0 0 / 0.45);
+    --emerald-start: #1d6e3b;
+    --emerald-end: #217840;
+    --progress-ink: #f6f6f4;
+    --line-default: #cbcdc9;
+    --well: #d7d9d4;
+    --well-shadow: inset 0 1.5px 3px rgb(26 27 29 / 0.16), 0 1px 0 rgb(255 255 255 / 0.75);
+    --dock-bg: #f6f6f4;
+    --dock-line: rgb(26 27 29 / 0.13);
+    --dock-rim: rgb(255 255 255 / 0.9);
+    --pill-bg: rgb(255 255 255 / 0.78);
+    --pill-line: rgb(26 27 29 / 0.13);
+    --floor-light: rgb(255 255 255 / 0.38);
+    --floor-light-half: rgb(255 255 255 / 0.15);
+    --surface-bg: #f6f6f4;
+    --surface-grad: linear-gradient(180deg, #fafaf8 0%, #f3f3f0 100%);
+    --surface-line: rgb(26 27 29 / 0.09);
+    --surface-rim: inset 0 1px 0 rgb(255 255 255 / 0.9);
+    --surface-shadow: var(--surface-rim), 0 6px 16px rgb(26 27 29 / 0.08);
+    --lift-shadow: var(--surface-rim), 0 6px 16px rgb(26 27 29 / 0.08), 0 44px 64px -30px rgb(26 27 29 / 0.3);
+    --screen-ring: rgb(26 27 29 / 0.16);
+    --screen-bg: radial-gradient(120% 55% at 50% 0%, rgb(255 255 255 / 0.45) 0%, transparent 55%), linear-gradient(180deg, #e7e8e5 0%, #dcded9 100%);
+    --btn-line: rgb(255 255 255 / 0.14);
+    --btn-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 8px 22px rgb(26 27 29 / 0.24);
+    --btn-hover-grad: linear-gradient(180deg, #363940 0%, #1c1d20 100%);
+    --pill-grad: linear-gradient(180deg, rgb(255 255 255 / 0.88) 0%, rgb(246 246 244 / 0.68) 100%);
+    --pill-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 3px rgb(26 27 29 / 0.06);
+    --dock-shadow: inset 0 1px 0 var(--dock-rim), 0 28px 50px -22px rgb(26 27 29 / 0.3);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--ground);
+  color: var(--ink);
+  font-family: "Archivo", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* A single scrolling tile keeps the rubber and concrete texture without a fixed layer to repaint. */
+body {
+  margin: 0;
+  background-color: var(--ground);
+  background-image: url("/speckle.webp");
+  background-size: 256px 256px;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+/* On dense screens the floor flecks need no smoothing. Keep normal sampling for the screenshots. */
+@media (min-resolution: 2dppx) {
+  body {
+    image-rendering: pixelated;
+  }
+
+  body > * {
+    image-rendering: auto;
+  }
+}
+
+/* Overhead studio light: one soft pool on the floor per section, over its main object.
+   The ellipse fades out inside the section's own box (x ± rx stays within 0-100%), so no edge ever shows. */
+.hero,
+.scene,
+.proof,
+.built,
+.foot {
+  --pool-x: 50%;
+  --pool-rx: 48%;
+  background-image: radial-gradient(var(--pool-rx) 50% at var(--pool-x) 46%, var(--floor-light) 0%, var(--floor-light-half) 48%, transparent 100%);
+}
+
+h1,
+h2,
+p,
+figure,
+ul {
+  margin: 0;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+::selection {
+  background-color: var(--ink);
+  color: var(--ground);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding-inline: var(--pad);
+}
+
+/* Top bar */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 20px;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  text-decoration: none;
+  font-weight: 800;
+  font-stretch: 125%;
+  font-size: 1.125rem;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px clamp(12px, 4vw, 28px);
+  margin-top: 32px;
+}
+
+.bar-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+/* Hero */
+.hero {
+  display: grid;
+  gap: 48px;
+  padding-block: clamp(32px, 6vw, 72px) var(--gap);
+}
+
+h1 {
+  font-weight: 800;
+  font-stretch: 125%;
+  font-size: clamp(1.75rem, 8.2vw, 5.25rem);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.line,
+.line > span {
+  display: block;
+}
+
+/* Headline lines get a mask only while motion.js runs, so each line can rise into it (see "Load only" below).
+   The padding lets descenders out of the tight line-height; the margin gives the space back. */
+.js-motion .line {
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+
+.lede {
+  margin-top: 24px;
+  max-width: 34rem;
+  font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+  line-height: 1.45;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 0 32px;
+  border: 1px solid var(--btn-line);
+  border-radius: 999px;
+  background-color: var(--btn-bg);
+  background-image: var(--btn-grad);
+  box-shadow: var(--btn-shadow);
+  color: var(--btn-ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 160ms var(--ease-out);
+}
+
+.star-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background-image: var(--pill-grad);
+  box-shadow: var(--pill-shadow);
+  font-size: 1rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 160ms var(--ease-out);
+}
+
+@media (max-width: 480px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .mark {
+    gap: 5px;
+    font-size: 1rem;
+  }
+
+  .bar .star-link {
+    gap: 7px;
+    padding-inline: 10px;
+    font-size: 0.9375rem;
+  }
+
+  .bar-link {
+    font-size: 0.9375rem;
+  }
+}
+
+.btn:active,
+.star-link:active {
+  transform: scale(0.97);
+  transition-duration: 75ms;
+}
+
+.btn:focus-visible,
+.star-link:focus-visible {
+  outline-offset: 5px;
+}
+
+.hint {
+  margin-top: 20px;
+  max-width: 34rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+/* Screenshots sit in a satin phone outline drawn here (overhead-lit, specular top rim), no device mock-up. */
+.phone,
+.log-phone {
+  padding: 7px;
+  border: 1px solid var(--surface-line);
+  border-radius: 44px;
+  background-color: var(--surface-bg);
+  background-image: var(--surface-grad);
+  box-shadow: var(--lift-shadow);
+}
+
+@media (min-resolution: 2dppx) {
+  .phone,
+  .log-phone {
+    box-shadow: var(--surface-shadow);
+  }
+}
+
+.phone {
+  justify-self: center;
+  width: min(100%, 300px);
+}
+
+/* The screen sits a step into the frame. */
+.phone img,
+.log-screen {
+  border-radius: 37px;
+  box-shadow: 0 0 0 1px var(--screen-ring);
+}
+
+.phone img {
+  width: 100%;
+}
+
+/* Proof sections */
+.proof {
+  display: grid;
+  gap: 40px;
+  padding-block: 0 var(--gap);
+}
+
+.proof-copy {
+  order: -1;
+  max-width: 34rem;
+}
+
+h2 {
+  font-weight: 800;
+  font-stretch: 112%;
+  font-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.75rem);
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.proof-copy p {
+  margin-top: 20px;
+  font-size: 1.1875rem;
+}
+
+.proof-copy p.muted {
+  margin-top: 12px;
+  font-size: 1.0625rem;
+}
+
+.plate {
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* A plate seen side-on, in its real colour, before its number. */
+.plate::before {
+  content: "";
+  display: inline-block;
+  width: 0.45em;
+  height: 1.05em;
+  margin-inline-end: 0.3em;
+  border-radius: 2px;
+  vertical-align: -0.15em;
+  background-color: var(--plate);
+}
+
+.plate-45 {
+  --plate: var(--plate-blue);
+}
+
+.plate-25 {
+  --plate: var(--plate-green);
+}
+
+/* Privacy: the page's one field of colour, a satin band lit from above. */
+.privacy {
+  background-color: var(--field);
+  background-image: var(--surface-grad);
+  box-shadow: var(--surface-rim);
+  padding-block: var(--gap);
+}
+
+.privacy-inner {
+  display: grid;
+  gap: 32px;
+}
+
+.privacy h2 {
+  font-stretch: 125%;
+  font-size: clamp(2rem, 1.2rem + 3.6vw, 4.25rem);
+  line-height: 1;
+  max-width: 14ch;
+}
+
+.privacy-copy {
+  max-width: 34rem;
+}
+
+.privacy-copy p + p {
+  margin-top: 16px;
+}
+
+.privacy-copy p:not(.muted) {
+  font-size: 1.1875rem;
+}
+
+/* Built by */
+.built {
+  padding-block: var(--gap);
+}
+
+.built p {
+  margin-top: 24px;
+  max-width: 40rem;
+  font-size: clamp(1.1875rem, 1rem + 0.8vw, 1.5rem);
+  line-height: 1.45;
+}
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 2px;
+}
+
+/* Footer */
+.foot {
+  padding-block: 0 48px;
+}
+
+.foot-name {
+  font-weight: 800;
+  font-stretch: 125%;
+  font-size: clamp(3rem, 14vw, 11rem);
+  line-height: 0.9;
+  letter-spacing: -0.025em;
+}
+
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin-top: 32px;
+  padding: 0;
+  list-style: none;
+}
+
+.foot-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+.foot .muted {
+  margin-top: 16px;
+  font-size: 0.9375rem;
+}
+
+@media (min-width: 768px) {
+  .proof {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    column-gap: clamp(40px, 6vw, 96px);
+  }
+
+  .proof .phone {
+    width: min(100%, 320px);
+  }
+
+  .proof-copy {
+    order: 0;
+  }
+
+  /* Alternate sides: odd proofs put the phone on the right. */
+  .proof:nth-of-type(odd) .phone {
+    order: 2;
+  }
+
+  .privacy-inner {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    column-gap: clamp(40px, 6vw, 96px);
+    align-items: center;
+  }
+}
+
+@media (min-width: 960px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: clamp(48px, 6vw, 112px);
+  }
+
+  .hero .phone {
+    width: 340px;
+  }
+
+  h1 {
+    font-size: clamp(3rem, 5.6vw, 5.25rem);
+  }
+
+  .built {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    column-gap: clamp(40px, 6vw, 96px);
+    align-items: start;
+  }
+
+  .built p {
+    grid-column: 2;
+    margin-top: 0;
+  }
+
+  .built p + p {
+    margin-top: 16px;
+  }
+
+  .built h2 {
+    grid-row: 1 / span 2;
+  }
+}
+
+/* Scenes: one workout drawn the way the app draws it (bar, set rows, rest timer, lock).
+   This is the still, finished state. motion.js plays them on scroll; without it, or with reduced motion, this is what shows. */
+.scene {
+  padding-block: 0 var(--gap);
+}
+
+.scene-head h2 {
+  font-stretch: 125%;
+  font-size: clamp(2.25rem, 1.3rem + 4vw, 4.75rem);
+  line-height: 0.98;
+}
+
+.scene-head p {
+  margin-top: 16px;
+  max-width: 30rem;
+  font-size: 1.1875rem;
+}
+
+/* Bar */
+.scene-bar {
+  display: grid;
+  gap: 20px 40px;
+  overflow-x: clip;
+}
+
+.bar-total {
+  font-weight: 800;
+  font-stretch: 125%;
+  font-size: clamp(4.5rem, 3rem + 8vw, 10.5rem);
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+}
+
+.bar-total [data-count] {
+  display: inline-block;
+  min-width: 3ch;
+  text-align: end;
+}
+
+.bar-unit {
+  font-size: 0.3em;
+  font-weight: 700;
+  font-stretch: 100%;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.bar-figure {
+  width: 100%;
+  max-width: 980px;
+  justify-self: center;
+}
+
+.bar-figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.bar-labels text {
+  fill: var(--muted);
+  font: 700 10.5px "Archivo", system-ui, sans-serif;
+  font-stretch: 115%;
+  text-anchor: middle;
+}
+
+.bar-caption {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  color: var(--muted);
+  font-size: clamp(1.0625rem, 1rem + 0.4vw, 1.3125rem);
+}
+
+.bar-caption > span {
+  grid-area: 1 / 1;
+}
+
+.bar-caption strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Set log, after src/screens/live/SetTimeline.tsx */
+.scene-log {
+  display: grid;
+  gap: 40px;
+}
+
+.log-phone {
+  justify-self: center;
+  width: min(100%, 340px);
+}
+
+/* The app's own canvas: its overhead light on the floor colour. */
+.log-screen {
+  padding: 26px 20px 20px;
+  background-color: var(--ground);
+  background-image: var(--screen-bg);
+}
+
+.segs {
+  display: flex;
+  gap: 6px;
+}
+
+.seg {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--line-default);
+}
+
+.seg.on {
+  background-color: var(--ink);
+}
+
+.log-lift {
+  margin-top: 22px;
+  font-weight: 800;
+  font-stretch: 112%;
+  font-size: 1.375em;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.log-meta {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.log-meta strong {
+  margin-inline-end: 6px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.sets {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.75em minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+
+.set:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(0.875em - 1px);
+  top: 2.1em;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background-color: var(--line-default);
+}
+
+.dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1.75em;
+  height: 1.75em;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.dot-num {
+  font-size: 0.75em;
+}
+
+.dot-fill {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background-image: var(--progress-bg);
+  color: var(--progress-ink);
+}
+
+.dot-fill svg,
+.set-track svg {
+  width: 0.875em;
+  height: 0.875em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.set-row {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.set-track {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 14px;
+  border-radius: 12px;
+  background-image: var(--progress-bg);
+  color: var(--progress-ink);
+  font-size: 0.875em;
+  font-weight: 600;
+}
+
+.set-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 2.9em;
+  padding-inline: 12px;
+  border-radius: 12px;
+  background-color: var(--surface-bg);
+  background-image: var(--surface-grad);
+  box-shadow: var(--surface-rim), inset 0 0 0 1px var(--surface-line);
+}
+
+.set-val {
+  display: grid;
+  justify-items: end;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.set-val > span {
+  grid-area: 1 / 1;
+}
+
+.v-plan {
+  color: var(--muted);
+  font-size: 0.9375em;
+  font-weight: 600;
+}
+
+/* Keep secondary text readable while its row steps back. */
+@media (prefers-reduced-motion: no-preference) {
+  .js-motion .log-screen {
+    --muted: var(--ink);
+  }
+}
+
+/* The app's primary "Log set" button, drawn with the page's button tokens. */
+.log-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.1em;
+  margin-top: 6px;
+  padding-inline: 1.25em 1em;
+  border: 1px solid var(--btn-line);
+  border-radius: 1em;
+  background-color: var(--btn-bg);
+  background-image: var(--btn-grad);
+  box-shadow: var(--btn-shadow);
+  color: var(--btn-ink);
+  font-size: 1.0625em;
+  font-weight: 700;
+}
+
+.log-btn [data-next] {
+  margin-inline-start: 0.3em;
+  margin-inline-end: auto;
+}
+
+.log-btn svg {
+  width: 1.2em;
+  height: 1.2em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Rest timer dock, after src/screens/live/RestTimerDock.tsx (glass-chrome drawn as opaque satin: no blur on the page) */
+.scene-timer {
+  display: grid;
+  gap: 40px;
+  overflow-x: clip;
+}
+
+.timer-figure {
+  justify-self: center;
+  width: min(100%, 420px);
+}
+
+.rest-dock {
+  padding: 0.75em 1em 0.875em;
+  border: 1px solid var(--dock-line);
+  border-radius: 1em;
+  background-color: var(--dock-bg);
+  background-image: var(--surface-grad);
+  box-shadow: var(--dock-shadow);
+}
+
+/* The app's own mono "REST / 2:00" label: an interface fragment, kept as the app sets it. */
+.rest-label {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.75em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rest-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75em;
+  margin-top: 0.125em;
+}
+
+.rest-count {
+  font-size: 3em;
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  min-width: 2.35em;
+}
+
+.rest-keys {
+  display: flex;
+  gap: 0.375em;
+  padding-bottom: 0.125em;
+}
+
+.rest-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.5em;
+  min-height: 3em;
+  padding-inline: 0.6em;
+  border: 1px solid var(--pill-line);
+  border-radius: 0.75em;
+  background-color: var(--pill-bg);
+  background-image: var(--pill-grad);
+  box-shadow: var(--pill-shadow);
+  font-size: 0.875em;
+  font-weight: 600;
+}
+
+.rest-bar {
+  position: relative;
+  margin-top: 0.75em;
+}
+
+.rest-well {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: var(--well);
+  box-shadow: var(--well-shadow);
+}
+
+.rest-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background-image: var(--progress-bg);
+  transform: scaleX(0.5);
+  transform-origin: left center;
+}
+
+/* Centred on the bar's left end; motion.js rolls it along the bar. */
+.roll-plate {
+  position: absolute;
+  left: -56px;
+  top: 50%;
+  width: 112px;
+  height: 112px;
+  margin-top: -56px;
+  overflow: visible;
+}
+
+.face-num {
+  fill: rgb(255 255 255 / 0.88);
+  font: 800 24px "Archivo", system-ui, sans-serif;
+  font-stretch: 125%;
+  text-anchor: middle;
+}
+
+.face-num-shade {
+  fill: rgb(0 0 0 / 0.45);
+}
+
+.face-num-lit {
+  fill: rgb(255 255 255 / 0.35);
+}
+
+.rest-next {
+  margin-top: 0.75em;
+  padding-top: 0.75em;
+  border-top: 1px solid var(--line-default);
+  font-weight: 700;
+}
+
+/* Lock, after src/components/AppLockGate.tsx */
+.privacy-copy {
+  margin-top: 32px;
+}
+
+/* The app screen sits recessed into the satin band, like a machined well. */
+.lock-stage {
+  position: relative;
+  overflow: hidden;
+  padding: 20px 16px;
+  border-radius: 28px;
+  background-color: var(--ground);
+  background-image: var(--screen-bg);
+  box-shadow: var(--well-shadow);
+}
+
+.lock-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lock-log li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background-color: var(--surface-bg);
+  background-image: var(--surface-grad);
+  box-shadow: var(--surface-shadow);
+  font-weight: 600;
+}
+
+.lock-log li + li {
+  margin-top: 8px;
+}
+
+.lock-panel {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 24px;
+  border-radius: inherit;
+  background-color: var(--ground);
+  background-image: var(--screen-bg);
+  box-shadow: var(--well-shadow);
+  text-align: center;
+}
+
+.lock-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--pill-line);
+  border-radius: 50%;
+  background-color: var(--pill-bg);
+  background-image: var(--pill-grad);
+  box-shadow: var(--pill-shadow);
+  color: var(--ink);
+}
+
+.lock-icon svg {
+  grid-area: 1 / 1;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+
+.lock-title {
+  margin-top: 16px;
+  font-weight: 800;
+  font-stretch: 125%;
+  font-size: 1.125rem;
+}
+
+.lock-sub {
+  margin-top: 4px;
+  max-width: 20rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* In-between states exist only while the scenes play. */
+html:not(.js-motion) .alt {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alt {
+    display: none;
+  }
+}
+
+@media (height < 720px) {
+  .scene-bar .alt,
+  .scene-log .alt {
+    display: none;
+  }
+}
+
+/* With motion, the two pinned scenes each fill the screen as a stage. */
+@media (prefers-reduced-motion: no-preference) and (min-height: 720px) {
+  .js-motion .scene-bar,
+  .js-motion .scene-log {
+    min-height: 100vh;
+    min-height: 100svh;
+    align-content: center;
+    padding-block: 40px;
+  }
+}
+
+@media (min-width: 768px) {
+  .scene-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .bar-figure,
+  .bar-caption {
+    grid-column: 1 / -1;
+  }
+
+  .bar-figure {
+    margin-top: 24px;
+  }
+
+  .scene-log,
+  .scene-timer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    column-gap: clamp(40px, 6vw, 96px);
+  }
+
+}
+
+@media (min-width: 960px) {
+  .log-phone {
+    width: 420px;
+  }
+
+  .log-screen {
+    padding: 34px 28px 18px;
+    font-size: 1.1875rem;
+  }
+
+  .timer-figure {
+    width: 480px;
+  }
+
+  .rest-dock {
+    font-size: 1.25rem;
+  }
+}
+
+/* On a phone the bar runs off both edges, so the plates stay big. */
+@media (max-width: 767px) {
+  .roll-plate {
+    left: -36px;
+    width: 72px;
+    height: 72px;
+    margin-top: -36px;
+  }
+
+  .bar-figure {
+    width: 124%;
+    max-width: none;
+    margin-inline: -12%;
+  }
+}
+
+/* Light pools sit over each section's main object once it has a side of its own. */
+@media (min-width: 768px) {
+  .proof,
+  .scene-log,
+  .scene-timer,
+  .foot {
+    --pool-x: 75%;
+    --pool-rx: 24%;
+  }
+
+  .proof:nth-of-type(even) {
+    --pool-x: 25%;
+  }
+
+  .built {
+    --pool-x: 30%;
+    --pool-rx: 28%;
+  }
+}
+
+@media (min-width: 960px) {
+  .hero {
+    --pool-x: 76%;
+    --pool-rx: 24%;
+  }
+}
+
+/* Footer: the name, and the end of a loaded bar as the app renders it (public/v32/hero-barbell-*). */
+.foot-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 32px;
+}
+
+.foot-bar {
+  width: clamp(132px, 22vw, 300px);
+  margin-inline-start: auto;
+}
+
+@media (min-width: 768px) {
+  .foot-bar {
+    order: 2;
+    margin-bottom: -0.5%;
+  }
+}
+
+/* Load only: the hero rises in once, then nothing moves on its own. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.rise {
+  animation: rise 280ms var(--ease-out) both;
+}
+
+.hero .rise:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.hero .rise:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.hero .rise:nth-child(4) {
+  animation-delay: 180ms;
+}
+
+/* With motion.js the headline is wiped in line by line through its masks, then the lines under it follow.
+   .seen: the v1 rise had already been painted before the script ran, so it is left to finish. */
+@keyframes line-in {
+  from {
+    transform: translateY(120%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .js-motion h1.rise:not(.seen) {
+    animation: none;
+  }
+
+  .js-motion h1:not(.seen) .line > span {
+    animation: line-in 280ms var(--ease-out) both;
+  }
+
+  .js-motion h1:not(.seen) .line:nth-child(2) > span {
+    animation-delay: 70ms;
+  }
+
+  .js-motion h1:not(.seen) .line:nth-child(3) > span {
+    animation-delay: 140ms;
+  }
+
+  .js-motion h1:not(.seen) ~ .rise:nth-child(2) {
+    animation-delay: 100ms;
+  }
+
+  .js-motion h1:not(.seen) ~ .rise:nth-child(3) {
+    animation-delay: 140ms;
+  }
+
+  .hero .rise:focus-within {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
+  }
+
+  .btn,
+  .star-link {
+    transition: none;
+  }
+
+  .btn:active,
+  .star-link:active {
+    transform: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .btn:hover:not(:active),
+  .star-link:hover:not(:active) {
+    transform: translateY(-2px);
+  }
+
+  .star-link:hover svg {
+    fill: currentColor;
+  }
+
+  .btn:hover {
+    background-color: var(--btn-hover);
+    background-image: var(--btn-hover-grad);
+  }
+
+  .bar-link:hover,
+  .foot-links a:hover,
+  .text-link:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* 404 */
+.notfound {
+  padding-block: 96px;
+  font-size: 1.1875rem;
+}

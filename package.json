@@ -1,7 +1,7 @@
 {
   "name": "clifts",
   "private": true,
-  "version": "2.1.0",
+  "version": "2.1.1",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:proof": "vitest run src/lib/matcher.proof.test.ts",
     "test:e2e": "playwright test",
+    "test:landing": "playwright test -c playwright.landing.config.ts",
     "icons": "node scripts/make-icons.mjs",
     "startup": "node scripts/make-startup.mjs"
   },

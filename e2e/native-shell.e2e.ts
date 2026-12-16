@@ -80,14 +80,15 @@ test('live workout: right-swipe on active and upcoming set rows logs sets cleanl
   await expect(page.getByTestId('rest-countdown')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Log set 2' })).toBeVisible()
 
-  // Right-swipe on an upcoming set row logs that set too (scroll above sticky RestTimerDock first).
+  // The sticky rest dock can cover the viewport center, so put Set 3 above it.
   const upcomingRow = page.getByTestId('upcoming-set-swipe-row').first()
   await expect(upcomingRow).toBeVisible()
-  await upcomingRow.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await upcomingRow.evaluate((el) => el.scrollIntoView({ block: 'start' }))
   const upBox = await upcomingRow.boundingBox()
   expect(upBox).not.toBeNull()
   await drag(page, { startX: upBox!.x + 60, startY: upBox!.y + upBox!.height / 2, endX: upBox!.x + 210, endY: upBox!.y + upBox!.height / 2, steps: 14 })
   await expect(page.getByLabel('Set 3, done')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Log set 2' })).toBeVisible()
 })
 
 test('native Capacitor shell suppresses PWA InstallGuide on Today, Settings, and Onboarding', async ({ page }) => {
