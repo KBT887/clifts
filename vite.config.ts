@@ -128,6 +128,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Load the Web Push handler into Workbox's generated sw.js so backgrounded/closed PWAs wake on rest alarms.
+        importScripts: ['/sw-push.js'],
         // Keep every JS chunk, CSS, Latin display font, and the 8 coach pose WebPs in install precache so offline
         // tab switches never fail. Move daily coach kit rotations and extra font subsets to bounded runtime caches.
         globPatterns: [

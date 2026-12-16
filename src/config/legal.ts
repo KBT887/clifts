@@ -78,7 +78,9 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
             ? [
                 "In the iOS and Android app, two optional features you turn on can also reach your phone's own services: voice set logging may send your spoken words to Apple or Google speech recognition when on-device recognition is not available, and a workout you sync may be copied to your Apple or Google account if your phone's health app syncs there. C' Lifts itself does not save or store your audio.",
               ]
-            : []),
+            : [
+                "If you opt in to Rest timer alerts, your browser's anonymous push endpoint and countdown duration are sent to our Cloudflare relay solely to deliver the timer alert and deleted immediately after firing (no account, no workout history stored).",
+              ]),
         ],
       },
       {

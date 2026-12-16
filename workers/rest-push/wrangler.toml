@@ -1,0 +1,14 @@
+# Standalone Cloudflare Worker + SQLite Durable Object for C' Lifts Web Push rest-timer alerts.
+# Uses SQLite-backed Durable Objects (new_sqlite_classes) so it runs 100% on the Cloudflare Workers Free Plan.
+# Secrets (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT) are set via `wrangler secret put`, never here.
+name = "clifts-rest-push"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "REST_PUSH_DO"
+class_name = "RestTimerAlarmDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RestTimerAlarmDO"]

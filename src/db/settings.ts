@@ -52,6 +52,8 @@ export interface Settings {
   nudgeQuietUntil?: string | null
   /** Opt-in OS notification when you leave the app with a note still unopened. */
   nudgeNotify?: boolean // missing means false
+  /** Opt-in Web Push alert when the rest timer finishes while the phone is locked or in another app. */
+  restPushEnabled?: boolean // missing means false
   /** Lift ids the person never wants suggested in the swap sheet. Swap sheet only. */
   hiddenSwapLifts?: string[] // missing means none
   /** Per-lift progression rule overrides keyed by exercise id. Missing means 'double' (Reps first). */
@@ -85,6 +87,7 @@ export const DEFAULT_SETTINGS: Settings = {
   nudgeLog: [], // same
   nudgeQuietUntil: null,
   nudgeNotify: false,
+  restPushEnabled: false,
   hiddenSwapLifts: [], // listed so updateSettings accepts the key
   progressionRules: {}, // listed so updateSettings accepts the key
   heightCm: null, // listed so updateSettings accepts the key
@@ -107,6 +110,7 @@ export async function getSettings(): Promise<Settings> {
   out.heightCm = cleanHeightCm(out.heightCm)
   out.heightUnit = cleanHeightUnit(out.heightUnit)
   out.trainingBlock = cleanTrainingBlock(out.trainingBlock)
+  out.restPushEnabled = out.restPushEnabled === true
   return out as unknown as Settings
 }
 
@@ -139,7 +143,9 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
                   ? cleanUnitSystem(raw)
                   : key === 'nudgePref'
                     ? cleanNudgePref(raw)
-                    : raw
+                    : key === 'restPushEnabled'
+                      ? raw === true
+                      : raw
       return value === undefined ? [] : [{ key, value }]
     })
   await db.settings.bulkPut(rows)
