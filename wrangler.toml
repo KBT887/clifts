@@ -12,6 +12,11 @@ SITE_ORIGIN = "https://clifts.ghostaistudio.dev"
 binding = "FEEDBACK_KV"
 id = "2f776c9686d6459d85246eda3ed74b0e"
 
+[[durable_objects.bindings]]
+name = "REST_PUSH_DO"
+class_name = "RestTimerAlarmDO"
+script_name = "clifts-rest-push"
+
 # Preview deployments. Only the staging branch alias may post feedback.
 [env.preview.vars]
 SITE_ORIGIN = "https://staging.clifts.pages.dev"
@@ -20,3 +25,8 @@ SITE_ORIGIN = "https://staging.clifts.pages.dev"
 [[env.preview.kv_namespaces]]
 binding = "FEEDBACK_KV"
 id = "0598e2a543d14d549608c5f1bc4271bc"
+
+[[env.preview.durable_objects.bindings]]
+name = "REST_PUSH_DO"
+class_name = "RestTimerAlarmDO"
+script_name = "clifts-rest-push"

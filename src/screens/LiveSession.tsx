@@ -123,14 +123,23 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
           coachChoice: s.coachChoice ?? ('both' as const),
           coachStyle: resolveCoachStyle(s),
           showCoach: s.showCoach !== false,
+          restPushEnabled: s.restPushEnabled === true,
         }),
-        () => ({ name: '', workouts: 0, coachChoice: 'both' as const, coachStyle: 'explain' as const, showCoach: true }),
+        () => ({
+          name: '',
+          workouts: 0,
+          coachChoice: 'both' as const,
+          coachStyle: 'explain' as const,
+          showCoach: true,
+          restPushEnabled: false,
+        }),
       ),
     [],
   )
   const resolvedCoachChoice = encourageSettings?.coachChoice ?? 'both'
   const resolvedCoachStyle = coachStyle ?? encourageSettings?.coachStyle ?? 'explain'
   const resolvedShowCoach = encourageSettings?.showCoach !== false
+  const restPushEnabled = encourageSettings?.restPushEnabled === true
 
   const activeSession = sessionLoad?.session
   const gym = gymLoad?.gym
@@ -156,11 +165,16 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     failed: Set<string>
   }>(() => ({ sessionKey: '', overrides: new Map(), failed: new Set() }))
   const [restExpiredAt, setRestExpiredAt] = useState<string | null>(null)
+  const [restAlertsBusy, setRestAlertsBusy] = useState(false)
+  const [restAlertsHint, setRestAlertsHint] = useState<string | null>(null)
   const [isWidePane, setIsWidePane] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 960px)').matches,
   )
   const [cuesFoldState, setCuesFoldState] = useState<{ key: string; open: boolean } | null>(null)
   const initRunningRef = useRef(false)
+  const restPushModRef = useRef<typeof import('../lib/restPush') | null>(null)
+  const scheduledWebPushEndAtRef = useRef<string | null>(null)
+  const scheduledWebPushSigRef = useRef<string | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const stageHostRef = useRef<HTMLDivElement>(null)
   const muscleCueId = useId()
@@ -562,6 +576,109 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     }
   }, [hasActiveSession])
 
+  // Web PWA only (!__NATIVE_SHELL__): pre-warm lazy restPush module when LiveSession opens so
+  // clicking "Rest alerts" invokes Notification.requestPermission() synchronously inside user activation.
+  useEffect(() => {
+    if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) return
+    if (!open) return
+    let active = true
+    void import('../lib/restPush')
+      .then((m) => {
+        if (active) restPushModRef.current = m
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [open])
+
+  const cancelPendingWebRestPush = () => {
+    if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) return
+    const prevEndAt = scheduledWebPushEndAtRef.current
+    scheduledWebPushEndAtRef.current = null
+    scheduledWebPushSigRef.current = null
+    if (!prevEndAt) return
+    const prevEndMs = Date.parse(prevEndAt)
+    // Do NOT cancel if the timer already expired naturally; only cancel when cleared before endAt.
+    if (!Number.isFinite(prevEndMs) || prevEndMs <= Date.now()) return
+    const mod = restPushModRef.current
+    if (mod) {
+      void mod.cancelWebRestPush().catch(() => {})
+    } else {
+      void import('../lib/restPush')
+        .then((m) => m.cancelWebRestPush())
+        .catch(() => {})
+    }
+  }
+
+  // Web PWA only (!__NATIVE_SHELL__): schedule or cancel opt-in Web Push rest alerts as restEndAt changes.
+  useEffect(() => {
+    if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) return
+    if (!restEndAt) {
+      cancelPendingWebRestPush()
+      return
+    }
+    if (!restPushEnabled) {
+      cancelPendingWebRestPush()
+      return
+    }
+    const endMs = Date.parse(restEndAt)
+    if (!Number.isFinite(endMs) || endMs - Date.now() < 2000) return
+    const sig = `${restEndAt}|${currentExerciseName}|${restNext ?? ''}`
+    if (scheduledWebPushSigRef.current === sig) return
+    scheduledWebPushSigRef.current = sig
+    scheduledWebPushEndAtRef.current = restEndAt
+    const mod = restPushModRef.current
+    if (mod) {
+      void mod
+        .scheduleWebRestPush({ endAt: restEndAt, exerciseName: currentExerciseName, nextLabel: restNext })
+        .catch(() => {})
+    } else {
+      void import('../lib/restPush')
+        .then((m) => m.scheduleWebRestPush({ endAt: restEndAt, exerciseName: currentExerciseName, nextLabel: restNext }))
+        .catch(() => {})
+    }
+  }, [restEndAt, restPushEnabled, currentExerciseName, restNext])
+
+  const handleToggleRestAlerts = async () => {
+    if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) return
+    if (restAlertsBusy) return
+    setRestAlertsBusy(true)
+    setRestAlertsHint(null)
+    try {
+      const mod = restPushModRef.current ?? (await import('../lib/restPush'))
+      restPushModRef.current = mod
+      if (restPushEnabled) {
+        scheduledWebPushEndAtRef.current = null
+        scheduledWebPushSigRef.current = null
+        await mod.disableWebRestPush()
+        await updateSettings({ restPushEnabled: false })
+        return
+      }
+      const res = await mod.enableWebRestPush()
+      if (res.ok) {
+        await updateSettings({ restPushEnabled: true })
+      } else {
+        await updateSettings({ restPushEnabled: false })
+        setRestAlertsHint(
+          res.reason === 'ios-install'
+            ? "Add C' Lifts to Home Screen for lock-screen alerts."
+            : res.reason === 'denied'
+              ? 'Notifications blocked in browser settings.'
+              : res.reason === 'server-unavailable'
+                ? 'Alerts work offline in-app; background alerts unavailable right now.'
+                : res.reason === 'unsupported'
+                  ? 'Background alerts are not supported in this browser.'
+                  : 'Could not turn on rest alerts right now.',
+        )
+      }
+    } catch {
+      setRestAlertsHint('Could not turn on rest alerts right now.')
+    } finally {
+      setRestAlertsBusy(false)
+    }
+  }
+
   const handleStartManualRest = () => {
     if (!currentSlot || currentSlot.restSeconds <= 0) return
     primeRestAudio()
@@ -576,6 +693,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
 
   const handleFinish = () => {
     if (busy) return
+    cancelPendingWebRestPush()
     void runMutation(async () => {
       await finishActiveSession(notes)
       hapticNotification('success')
@@ -590,6 +708,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
 
   const handleDiscard = () => {
     if (busy) return
+    cancelPendingWebRestPush()
     void runMutation(async () => {
       await discardActiveSession()
       setConfirmDiscard(false)
@@ -606,6 +725,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     setPickerOpen(false)
     // Minimizing an untouched 0-set session cleans up its empty shell so Today keeps "Start workout".
     if (activeSession && allCompletedCount === 0) {
+      cancelPendingWebRestPush()
       void discardActiveSession().finally(() => onClose())
       return
     }
@@ -1384,6 +1504,36 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                   }
                   effortValue={rateableSet?.repsLeft ?? null}
                   onRateEffort={rateableSet ? (val) => handleRateEffort(rateableSet.id, val) : undefined}
+                  restAlertsEnabled={
+                    !(typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) &&
+                    restPushEnabled &&
+                    (typeof Notification === 'undefined' || Notification.permission !== 'denied')
+                  }
+                  restAlertsBusy={restAlertsBusy}
+                  onToggleRestAlerts={
+                    typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__
+                      ? undefined
+                      : () => void handleToggleRestAlerts()
+                  }
+                  restAlertsHint={
+                    typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__ ? null : restEndAt ? restAlertsHint : null
+                  }
+                  onRestDone={
+                    !(typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) && restPushEnabled
+                      ? () => {
+                          const mod = restPushModRef.current
+                          if (mod) {
+                            void mod.showLocalRestDoneFallback({ exerciseName: currentExerciseName, nextLabel: restNext })
+                          } else {
+                            void import('../lib/restPush')
+                              .then((m) =>
+                                m.showLocalRestDoneFallback({ exerciseName: currentExerciseName, nextLabel: restNext }),
+                              )
+                              .catch(() => {})
+                          }
+                        }
+                      : undefined
+                  }
                 />
                 <div className="lv-cta-row">
                   <button
