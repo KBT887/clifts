@@ -359,7 +359,11 @@ export function SetTimeline({
           )
           const editorKeys = (e: KeyboardEvent<HTMLInputElement>) => {
             if (e.key === 'Enter') commitEditor(set)
-            if (e.key === 'Escape') setEditingField(null)
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              e.stopPropagation()
+              setEditingField(null)
+            }
           }
           return (
             <li key={set.id} className="pb-3">

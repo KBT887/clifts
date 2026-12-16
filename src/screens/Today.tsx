@@ -478,6 +478,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
           {hasPlan && trainingDays && (
             <WeekStrip todayIndex={todayIdx} trainingDays={trainingDays} onOpenPlan={onOpenPlan} now={now} doneDays={doneDays} />
           )}
+          {kitCredit && <div className="mt-4">{kitCredit}</div>}
           <div className="v32-next">
             <div className="min-w-0">
               <p className="v32-mono">{next ? `Next up / ${next.dayName}` : 'Next up'}</p>

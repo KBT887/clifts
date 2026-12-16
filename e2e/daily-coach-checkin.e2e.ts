@@ -209,7 +209,7 @@ test('Quit/relaunch greets for local time of day (morning -> afternoon -> evenin
 
   await checkin.getByRole('button', { name: 'Go to Today' }).click()
   await expect(checkin).toBeHidden()
-  await expect(page.getByRole('heading', { name: 'Rest day' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Rest day', exact: true })).toBeVisible()
   await assertCleanGymbuddiesLink(page.getByTestId('today-kit-link'))
 
   expect(errors).toEqual([])

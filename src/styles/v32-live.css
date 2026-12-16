@@ -143,6 +143,28 @@ dialog.sheet:has(.lv-root) .sheet-head h2 {
   font-size: 0.9375rem;
   line-height: 1.375rem;
 }
+.lv-setline-paired {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  column-gap: 5px;
+  font-size: 0.8125rem;
+  line-height: 1.375rem;
+  font-stretch: 92%;
+}
+.lv-ss-badge {
+  display: inline-flex;
+  height: 20px;
+  flex-shrink: 0;
+  align-items: center;
+  border-radius: 5px;
+  padding: 0 5px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text-ink);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
 
 /* ---- Form | Load toggle (active = chalk on dark, white on light) ---- */
 .lv-toggle {
@@ -161,13 +183,30 @@ dialog.sheet:has(.lv-root) .sheet-head h2 {
   border-color: rgb(26 27 29 / 0.08);
 }
 .lv-toggle-opt {
-  min-width: 68px;
-  padding: 0 14px;
+  min-width: 52px;
+  padding: 0 8px;
   border-radius: 9px;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-muted);
   transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 160ms var(--ease-out);
+}
+@media (min-width: 440px) {
+  .lv-setline-paired {
+    column-gap: 8px;
+    font-size: 0.9375rem;
+    font-stretch: 100%;
+  }
+  .lv-ss-badge {
+    border-radius: 6px;
+    padding: 0 6px;
+    font-size: 0.75rem;
+  }
+  .lv-toggle-opt {
+    min-width: 64px;
+    padding: 0 12px;
+    font-size: 0.9375rem;
+  }
 }
 .lv-toggle-opt:focus-visible {
   outline-offset: -2px;
@@ -200,9 +239,50 @@ dialog.sheet:has(.lv-root) .sheet-head h2 {
   width: 100%;
 }
 
-/* ---- Numbered cues: 01 02 03, green mono number, hairline between rows ---- */
-.lv-cues {
+/* ---- Numbered cues: collapsible on <960px so Set 1 stays above the fold; open on >=960px ---- */
+.lv-cues-fold {
   margin-top: 6px;
+  border-top: 1px solid var(--line-default);
+  border-bottom: 1px solid var(--line-default);
+}
+.lv-cues-summary {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 2px;
+  border-radius: 6px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.lv-cues-summary::-webkit-details-marker {
+  display: none;
+}
+.lv-cues-summary:focus-visible {
+  outline-offset: 2px;
+}
+.lv-cues-count {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--easy-ink);
+}
+.lv-cues-chev {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 160ms var(--ease-out);
+}
+.lv-cues-fold[open] .lv-cues-chev {
+  transform: rotate(180deg);
+}
+.lv-cues {
+  margin-top: 0;
 }
 .lv-cues > li {
   display: grid;
@@ -210,13 +290,11 @@ dialog.sheet:has(.lv-root) .sheet-head h2 {
   column-gap: 14px;
   align-items: baseline;
   padding: 7px 0;
+  border-top: 1px solid var(--line-default);
   font-size: 0.9375rem;
   line-height: 1.25rem;
   font-weight: 500;
   color: var(--text-ink);
-}
-.lv-cues > li + li {
-  border-top: 1px solid var(--line-default);
 }
 .lv-cue-n {
   font-family: var(--font-mono);
@@ -269,6 +347,9 @@ dialog.sheet:has(.lv-root) .sheet-head h2 {
   }
   .lv-menu-item:hover {
     background-color: var(--bg-surface-2);
+  }
+  .lv-cues-summary:hover {
+    color: var(--text-ink);
   }
 }
 
@@ -416,16 +497,12 @@ input.lv-card-num {
 
 @media (prefers-reduced-motion: reduce) {
   .lv-menu-pop {
-    animation: lv-fade 120ms linear backwards;
+    animation: bodyart-in 120ms linear backwards;
   }
   .lv-seg-bar,
-  .lv-toggle-opt {
+  .lv-toggle-opt,
+  .lv-cues-chev {
     transition: none;
-  }
-}
-@keyframes lv-fade {
-  from {
-    opacity: 0;
   }
 }
 

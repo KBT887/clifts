@@ -1,7 +1,7 @@
-/* v3.2 progress styles. Owned by the progress worker; only this file and its screen files change. */
+/* v3.2 progress styles. Lazy-loaded with Progress, LiftLibrary and LiftDetailsSheet. */
 
-/* Mono caps metadata line. */
-.v32-meta {
+/* Mono caps metadata line (prefixed v32p- so Today's .v32-meta/.v32-mono are never clobbered). */
+.v32p-meta {
   font-family: var(--font-mono);
   font-size: 0.75rem;
   line-height: 1rem;
@@ -10,7 +10,7 @@
   text-transform: uppercase;
   color: var(--text-muted);
 }
-.v32-mono {
+.v32p-mono {
   font-family: var(--font-mono);
   font-size: 0.9375rem;
   font-weight: 600;
@@ -32,15 +32,6 @@
 }
 
 /* Progress screen */
-.v32-link {
-  color: var(--text-ink);
-  border-radius: 10px;
-}
-.v32-link:focus-visible,
-.v32-picker-select:focus-visible {
-  outline: 2px solid var(--text-ink);
-  outline-offset: 2px;
-}
 .v32-picker {
   position: relative;
   display: flex;
@@ -75,7 +66,7 @@
   color: var(--text-muted);
 }
 .v32-big {
-  font-size: min(4.5rem, 72px);
+  font-size: clamp(3rem, 12vw, 4.5rem);
   line-height: 1;
   font-weight: 800;
   font-stretch: 125%;
@@ -139,10 +130,7 @@
 }
 
 /* Lift details sheet: hairline blocks instead of boxed cards. */
-.v32-block {
-  padding-top: 16px;
-  border-top: 1px solid var(--line-default);
-}
+.v32-block,
 .v32-note {
   padding-top: 16px;
   border-top: 1px solid var(--line-default);
@@ -151,27 +139,6 @@
   min-height: 96px;
   background-image: none;
 }
-.v32-note-field:focus-visible {
-  outline: 2px solid var(--text-ink);
-  outline-offset: 2px;
-}
 .v32-details .v32-stop {
   margin-top: -4px;
-}
-
-/* Recap section sits under a hairline too. */
-.v32-recap .v32-link {
-  text-decoration: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .v32-link:hover {
-    opacity: 0.75;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .v32-link,
-  .v32-picker-select {
-    transition: none;
-  }
 }

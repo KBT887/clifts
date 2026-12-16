@@ -188,5 +188,28 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              // Consolidate tiny lazy-only leaf helpers into one small lazy chunk to keep precache entries <= 86.
+              name: 'lazy-helpers',
+              priority: 20,
+              includeDependenciesRecursively: false,
+              test: /[\\/]src[\\/](config[\\/]links|lib[\\/](liftEquipment|effort|similarLifts|coachVoice)|screens[\\/](routine[\\/]days|live[\\/]hiddenSwaps)|db[\\/]liftNotes|components[\\/](Segmented|miniLoadMath))\.tsx?$/,
+            },
+            {
+              // Keep static entry modules in one chunk (matches default Vite entry packing).
+              name: 'entry',
+              priority: 10,
+              tags: ['$initial'],
+            },
+          ],
+        },
+      },
+    },
+  },
   preview: { headers: pagesHeaders },
 })

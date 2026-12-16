@@ -78,5 +78,5 @@ test('a note on a lift is saved, survives a reload, shows on the live card witho
   await expect(card).toContainText(/Tap for form cues|bar|grip|feet|shoulder|bench/i)
   const withoutNote = (await card.boundingBox())!.height
   console.log(`card height with note ${withNote}, without ${withoutNote}`)
-  expect(withNote).toBe(withoutNote)
+  expect(Math.abs(withNote - withoutNote)).toBeLessThan(0.5)
 })

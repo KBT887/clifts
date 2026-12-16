@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getSettings, updateSettings } from '../../db'
+import { getSettings, updateSettings } from '../../db/settings'
 
 /** An imported backup can hold anything under this key: keep only a clean list of strings. */
 export function cleanHidden(v: unknown): string[] {

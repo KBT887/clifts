@@ -73,7 +73,7 @@ export function YearSheet({ open, onClose, years, dates, lifts, routines, unit }
             <p key={line}>{line}</p>
           ))}
           <div className="pt-2">
-            <p className="v32-meta">Workouts per month</p>
+            <p className="v32p-meta">Workouts per month</p>
             <MonthBars months={facts.months} year={year} />
           </div>
         </div>

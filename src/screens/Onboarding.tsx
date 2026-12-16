@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import './onboarding/welcomeTagline.css'
+import '../styles/v32-onboarding.css'
 import { Button } from '../components/Button'
 import { CoachAvatar, CoachDuoAvatar } from '../components/CoachAvatar'
 import { CoachVoiceCard } from '../components/CoachVoiceCard'
@@ -756,7 +757,7 @@ function OnboardingContent({
               </div>
 
               <div className="flex w-full gap-1.5" aria-hidden="true" data-testid="onboarding-progress-tracks">
-                <div className="recessed-well h-1.5 overflow-hidden rounded-full" style={{ flex: planTotalSteps }}>
+                <div className="recessed-well v32-prog-track h-1.5 overflow-hidden rounded-full" style={{ flex: planTotalSteps }}>
                   {planPct > 0 && (
                     <span
                       key={dir === 'next' && currentStep.phase === 'plan' ? `bar-plan-${stepIndex}` : 'bar-plan'}
@@ -767,7 +768,7 @@ function OnboardingContent({
                     />
                   )}
                 </div>
-                <div className="recessed-well h-1.5 flex-[3] overflow-hidden rounded-full">
+                <div className="recessed-well v32-prog-track h-1.5 flex-[3] overflow-hidden rounded-full">
                   {personalizePct > 0 && (
                     <span
                       key={dir === 'next' && currentStep.phase === 'personalize' ? `bar-pers-${stepIndex}` : 'bar-pers'}

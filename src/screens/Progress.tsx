@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import '../styles/v32-progress.css'
 import { getSettings, listLifts, listLoggedSetsSince, listRoutines, useLive } from '../db'
 import { listLiftSets, listLiftsWithHistory, listWorkoutDates } from '../db/history'
 import { Segmented } from '../components/Segmented'
@@ -98,12 +99,12 @@ export function Progress() {
 
           {lift && series.length > 0 ? (
             <>
-              <div className="mt-5 flex items-end justify-between gap-3">
+              <p className="v32p-meta mt-5">
+                {metric === 'seconds' ? 'Longest hold, best set each session' : metric === 'e1rm' ? `Estimated one-rep max (${unit}), best set each session` : 'Most reps in a set each session'}
+              </p>
+              <div className="mt-1 flex items-end justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="v32-meta">
-                    {metric === 'seconds' ? 'Longest hold, best set each session' : metric === 'e1rm' ? `Estimated one-rep max (${unit}), best set each session` : 'Most reps in a set each session'}
-                  </p>
-                  <p className="mt-1 flex items-baseline gap-2" data-testid="progress-headline">
+                  <p className="flex items-baseline gap-1.5" data-testid="progress-headline">
                     <span className="v32-big">{bigValue}</span>
                     {metric !== 'seconds' && <span className="v32-big-unit">{unitLabel}</span>}
                   </p>
@@ -113,7 +114,7 @@ export function Progress() {
                     </p>
                   )}
                 </div>
-                <Segmented label="Chart or table" hideLabel track="bg-surface" className="w-44 shrink-0" value={view} options={VIEWS} onChange={setView} />
+                <Segmented label="Chart or table" hideLabel track="bg-surface" className="w-40 shrink-0" value={view} options={VIEWS} onChange={setView} />
               </div>
 
               {shown.length > 0 ? (
@@ -180,7 +181,7 @@ export function Progress() {
                   <li key={v.muscle} className="flex min-h-14 items-center gap-3 border-b border-line py-2">
                     <span className="min-w-0 flex-1 t-strong">{MUSCLES.find((m) => m.id === v.muscle)?.name}</span>
                     <VolumeBar done={v.done} target={v.target > 0 ? v.target : barMax} />
-                    <span className="v32-mono w-14 text-right" aria-label={v.target > 0 ? `${formatSets(v.done)} of ${formatSets(v.target)} sets` : `${formatSets(v.done)} sets`}>
+                    <span className="v32p-mono w-14 text-right" aria-label={v.target > 0 ? `${formatSets(v.done)} of ${formatSets(v.target)} sets` : `${formatSets(v.done)} sets`}>
                       {v.target > 0 ? `${formatSets(v.done)}/${formatSets(v.target)}` : formatSets(v.done)}
                     </span>
                   </li>

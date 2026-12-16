@@ -52,7 +52,7 @@ test('7-step flow with Showcase B muscle map, mixed lb + cm stats, Plan Preview 
   await expect(dialog).toBeVisible()
 
   // Part 1 · 1 of 4: Days with split & rhythm descriptions.
-  await expect(dialog.getByText('Your plan · 1 of 4')).toBeVisible()
+  await expect(dialog.getByText('Your plan / 1 of 4')).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'How many days a week can you lift?' })).toBeVisible()
   await expect(dialog.getByText('Upper / Lower · balanced strength and recovery')).toBeVisible()
   await assertNoOverflow(page, dialog)
@@ -60,13 +60,13 @@ test('7-step flow with Showcase B muscle map, mixed lb + cm stats, Plan Preview 
   await dialog.getByRole('button', { name: 'Next' }).click()
 
   // Part 1 · 2 of 4: Experience tenure tiers.
-  await expect(dialog.getByText('Your plan · 2 of 4')).toBeVisible()
+  await expect(dialog.getByText('Your plan / 2 of 4')).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'How long have you been lifting consistently?' })).toBeVisible()
   await dialog.getByRole('button', { name: /^Starting out, or returning/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
 
   // Part 1 · 3 of 4: Main Goal (Build muscle / Get stronger / Lose weight) + inline optional focus strip.
-  await expect(dialog.getByText('Your plan · 3 of 4')).toBeVisible()
+  await expect(dialog.getByText('Your plan / 3 of 4')).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'What is your main goal?' })).toBeVisible()
   // Get stronger hides the muscle-focus strip; Lose weight shows focus strip + honest lifting-only note.
   await dialog.getByRole('button', { name: /^Get stronger/ }).click()
@@ -82,13 +82,13 @@ test('7-step flow with Showcase B muscle map, mixed lb + cm stats, Plan Preview 
   await dialog.getByRole('button', { name: 'Next' }).click()
 
   // Part 1 · 4 of 4: Gym -> Next · Personalize.
-  await expect(dialog.getByText('Your plan · 4 of 4')).toBeVisible()
+  await expect(dialog.getByText('Your plan / 4 of 4')).toBeVisible()
   await expect(dialog.getByText('Fine-tune your exact equipment anytime under the gym name on Today.')).toBeVisible()
   await dialog.getByRole('button', { name: /^Commercial Gym/ }).click()
   await dialog.getByRole('button', { name: 'Next · Personalize' }).click()
 
   // Part 2 · 1 of 3: Showcase B 3-column Muscle Map (Male | Prefer not to say | Female).
-  await expect(dialog.getByText('Personalize · 1 of 3')).toBeVisible()
+  await expect(dialog.getByText('Personalize / 1 of 3')).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'Which body should the muscle map show?' })).toBeVisible()
   const figureButtons = dialog.getByRole('group', { name: 'Which body should the muscle map show?' }).getByRole('button')
   await expect(figureButtons).toHaveCount(3)
@@ -102,7 +102,7 @@ test('7-step flow with Showcase B muscle map, mixed lb + cm stats, Plan Preview 
   await dialog.getByRole('button', { name: 'Next' }).click()
 
   // Part 2 · 2 of 3: Mixed independent units (lb + cm).
-  await expect(dialog.getByText('Personalize · 2 of 3')).toBeVisible()
+  await expect(dialog.getByText('Personalize / 2 of 3')).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'Your weight and height' })).toBeVisible()
   const weightUnitGroup = dialog.getByRole('group', { name: 'Body weight unit' })
   const heightUnitGroup = dialog.getByRole('group', { name: 'Height unit' })
@@ -117,7 +117,7 @@ test('7-step flow with Showcase B muscle map, mixed lb + cm stats, Plan Preview 
   await dialog.getByRole('button', { name: 'Next' }).click()
 
   // Part 2 · 3 of 3: Name & Choose your coach -> Direction 2 Editorial Briefing Spotlight welcome.
-  await expect(dialog.getByText('Personalize · 3 of 3')).toBeVisible()
+  await expect(dialog.getByText('Personalize / 3 of 3')).toBeVisible()
   await dialog.getByPlaceholder('First name').fill('Kelvin')
   await dialog.getByRole('group', { name: 'Choose your coach' }).getByRole('button', { name: 'Tess', exact: true }).click()
   await dialog.getByRole('button', { name: 'Continue' }).click()
@@ -195,7 +195,7 @@ test('7-step flow with Showcase B muscle map, mixed lb + cm stats, Plan Preview 
   await page.getByRole('button', { name: 'Open week plan' }).click()
   const planner = page.getByRole('dialog', { name: 'Week plan' })
   await planner.getByRole('button', { name: 'Build a plan with the matcher' }).click()
-  await expect(dialog.getByText('Your plan · 1 of 4')).toBeVisible()
+  await expect(dialog.getByText('Your plan / 1 of 4')).toBeVisible()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
@@ -241,9 +241,9 @@ test('Mixed kg + ft/in independent units save cleanly and skipping all Personali
   await dialog.getByRole('button', { name: 'Next · Personalize' }).click()
 
   // Skip Step 5 (figure) -> lands on Step 6 (stats).
-  await expect(dialog.getByText('Personalize · 1 of 3')).toBeVisible()
+  await expect(dialog.getByText('Personalize / 1 of 3')).toBeVisible()
   await dialog.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(dialog.getByText('Personalize · 2 of 3')).toBeVisible()
+  await expect(dialog.getByText('Personalize / 2 of 3')).toBeVisible()
 
   // Toggle weight to kg while keeping height at ft / in.
   await dialog.getByRole('group', { name: 'Body weight unit' }).getByRole('button', { name: 'kg', exact: true }).click()
@@ -254,7 +254,7 @@ test('Mixed kg + ft/in independent units save cleanly and skipping all Personali
   await dialog.getByRole('button', { name: 'Next' }).click()
 
   // Skip Step 7 (name) -> lands directly on Plan Preview.
-  await expect(dialog.getByText('Personalize · 3 of 3')).toBeVisible()
+  await expect(dialog.getByText('Personalize / 3 of 3')).toBeVisible()
   await dialog.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(dialog.getByText('3-Day Full Body')).toBeVisible()
 

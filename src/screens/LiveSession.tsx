@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
+import '../styles/v32-live.css'
 import { BodyMap } from '../components/BodyMap'
 import { Button } from '../components/Button'
 import { CoachFigure } from '../components/CoachFigure'
@@ -145,9 +146,21 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     failed: Set<string>
   }>(() => ({ sessionKey: '', overrides: new Map(), failed: new Set() }))
   const [restExpiredAt, setRestExpiredAt] = useState<string | null>(null)
+  const [isWidePane, setIsWidePane] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 960px)').matches,
+  )
+  const [cuesFoldState, setCuesFoldState] = useState<{ key: string; open: boolean } | null>(null)
   const initRunningRef = useRef(false)
   const bodyRef = useRef<HTMLDivElement>(null)
   const muscleCueId = useId()
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const mq = window.matchMedia('(min-width: 960px)')
+    const onChange = (e: MediaQueryListEvent) => setIsWidePane(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
 
   // Start a fresh active session only after both activeSession and active gym have finished loading.
   useEffect(() => {
@@ -607,6 +620,8 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   const cueLines = currentExercise?.cues
     ? [currentExercise.cues.setup, currentExercise.cues.execution, currentExercise.cues.mistake].filter((c) => c.trim() !== '')
     : []
+  const cuesFoldKey = `${currentExercise?.id ?? ''}-${isWidePane ? 'wide' : 'narrow'}`
+  const cuesFoldOpen = cuesFoldState?.key === cuesFoldKey ? cuesFoldState.open : isWidePane
   const workingDoneInSlot = currentSlotSets.filter((s) => s.setType !== 'warmup' && s.completed).length
   const workingTotalInSlot = currentSlotSets.filter((s) => s.setType !== 'warmup').length
 
@@ -841,24 +856,24 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                   <div className="pane-sticky lv-stage-host min-w-0">
                     <h3 className="lv-lift-title">{currentExercise.name}</h3>
                     {/* Set N of M + muted rep range, with the Form | Load switch (or Form cues when no clip / coach off / Data Saver) */}
-                    <div className="mt-2 flex items-center justify-between gap-3">
-                      <p className="lv-setline" data-testid="live-set-subtitle">
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <p
+                        className={`lv-setline${currentSupersetLabel && !offDayActive ? ' lv-setline-paired' : ''}`}
+                        data-testid="live-set-subtitle"
+                      >
                         {currentSupersetLabel && (
-                          <span
-                            data-testid="live-superset-badge"
-                            className="inline-flex h-[20px] shrink-0 items-center rounded-md px-1.5 text-[12px] font-bold leading-none whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--line-strong)]"
-                          >
+                          <span data-testid="live-superset-badge" className="lv-ss-badge">
                             {currentSupersetLabel} · Superset
                           </span>
                         )}
-                        <span className="font-semibold whitespace-nowrap text-ink">
+                        <span className="shrink-0 font-semibold whitespace-nowrap text-ink">
                           {activeSet
                             ? activeSet.setType === 'warmup'
                               ? 'Warm-up ramp'
                               : `Set ${Math.min(workingDoneInSlot + 1, workingTotalInSlot)} of ${workingTotalInSlot}`
                             : `Completed ${workingDoneInSlot} of ${workingTotalInSlot} sets`}
                         </span>
-                        {activeSet && activeSet.setType !== 'warmup' && <span className="whitespace-nowrap text-muted">{repRange}</span>}
+                        {activeSet && activeSet.setType !== 'warmup' && <span className="min-w-0 truncate whitespace-nowrap text-muted">{repRange}</span>}
                         {offDayActive && <span className="t-small text-muted">Off day (progression frozen)</span>}
                       </p>
                       {showStageForm ? (
@@ -922,18 +937,49 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                       )}
                     </div>
 
-                    {/* Numbered cues from the lift's setup, execution and mistake lines */}
+                    {/* Numbered cues from the lift's setup, execution and mistake lines (collapsed on <960px so the active set stays above the fold) */}
                     {cueLines.length > 0 && (
-                      <ol className="lv-cues" aria-label="Key cues" data-testid="live-cues">
-                        {cueLines.map((cue, i) => (
-                          <li key={i}>
-                            <span aria-hidden="true" className="lv-cue-n">
-                              {String(i + 1).padStart(2, '0')}
-                            </span>
-                            <span className="min-w-0">{cue}</span>
-                          </li>
-                        ))}
-                      </ol>
+                      <details
+                        className="lv-cues-fold"
+                        open={cuesFoldOpen}
+                        onToggle={(e) => {
+                          const next = e.currentTarget.open
+                          setCuesFoldState((prev) =>
+                            prev?.key === cuesFoldKey && prev.open === next ? prev : { key: cuesFoldKey, open: next },
+                          )
+                        }}
+                      >
+                        <summary className="lv-cues-summary">
+                          <span>Key cues</span>
+                          <span className="lv-cues-count" aria-hidden="true">
+                            {cueLines.length}
+                          </span>
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 16 16"
+                            aria-hidden="true"
+                            className="lv-cues-chev"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M4 6L8 10L12 6" />
+                          </svg>
+                        </summary>
+                        <ol className="lv-cues" aria-label="Key cues" data-testid="live-cues">
+                          {cueLines.map((cue, i) => (
+                            <li key={i}>
+                              <span aria-hidden="true" className="lv-cue-n">
+                                {String(i + 1).padStart(2, '0')}
+                              </span>
+                              <span className="min-w-0">{cue}</span>
+                            </li>
+                          ))}
+                        </ol>
+                      </details>
                     )}
                   </div>
 

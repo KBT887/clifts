@@ -71,26 +71,26 @@ test('multi-step Onboarding: left-edge swipe steps back one step at a time, then
 
   await page.getByRole('button', { name: 'Build my plan' }).click()
   const dlg = page.getByRole('dialog', { name: 'Build my plan' })
-  await expect(dlg.getByText('Your plan · 1 of 4')).toBeVisible()
+  await expect(dlg.getByText('Your plan / 1 of 4')).toBeVisible()
 
   // Advance Step 1 -> Step 2 -> Step 3
   await dlg.getByRole('button', { name: /4 days/ }).click()
   await dlg.getByRole('button', { name: 'Next' }).click()
-  await expect(dlg.getByText('Your plan · 2 of 4')).toBeVisible()
+  await expect(dlg.getByText('Your plan / 2 of 4')).toBeVisible()
 
   await dlg.getByRole('button', { name: /^Starting out, or returning/ }).click()
   await dlg.getByRole('button', { name: 'Next' }).click()
-  await expect(dlg.getByText('Your plan · 3 of 4')).toBeVisible()
+  await expect(dlg.getByText('Your plan / 3 of 4')).toBeVisible()
 
   // Left-edge swipe steps back Step 3 -> Step 2 without closing sheet
   await edgeSwipe(page, { startX: 10, endX: 180, startY: 460, endY: 462 })
   await expect(dlg).toBeVisible()
-  await expect(dlg.getByText('Your plan · 2 of 4')).toBeVisible()
+  await expect(dlg.getByText('Your plan / 2 of 4')).toBeVisible()
 
   // Left-edge swipe steps back Step 2 -> Step 1
   await edgeSwipe(page, { startX: 10, endX: 180, startY: 460, endY: 462 })
   await expect(dlg).toBeVisible()
-  await expect(dlg.getByText('Your plan · 1 of 4')).toBeVisible()
+  await expect(dlg.getByText('Your plan / 1 of 4')).toBeVisible()
 
   // Left-edge swipe on Step 1 (reopened from Today) closes Onboarding cleanly
   await edgeSwipe(page, { startX: 10, endX: 195, startY: 460, endY: 462 })

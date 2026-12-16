@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import '../styles/v32-progress.css'
 import { Button } from '../components/Button'
 import { EquipmentIcon } from '../components/EquipmentIcon'
 import type { RequireLegal } from '../components/Legal'
@@ -322,7 +323,7 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
                                 </span>
                               )}
                             </span>
-                            <span className="v32-meta mt-1 block">{meta}</span>
+                            <span className="v32p-meta mt-1 block">{meta}</span>
                             {dimmed && missing && <span className="mt-0.5 block t-small text-muted">{missing}</span>}
                           </span>
                         </button>
@@ -357,7 +358,7 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
                               </span>
                             )}
                           </span>
-                          <span className="v32-meta mt-1 block">{meta}</span>
+                          <span className="v32p-meta mt-1 block">{meta}</span>
                           {dimmed && missing && <span className="mt-0.5 block t-small text-muted">{missing}</span>}
                         </span>
                         <svg

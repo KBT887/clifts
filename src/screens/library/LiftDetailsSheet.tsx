@@ -1,4 +1,5 @@
 import { lazy, Suspense, useId, useMemo, useState } from 'react'
+import '../../styles/v32-progress.css'
 import { BodyMap } from '../../components/BodyMap'
 import { Button } from '../../components/Button'
 import { CoachAvatar } from '../../components/CoachAvatar'
@@ -70,7 +71,7 @@ function ProgressionRuleBlock({
         <h3 id={headingId} className="t-title">
           Progression rule
         </h3>
-        <span className="v32-meta text-right">{meta.label}</span>
+        <span className="v32p-meta text-right">{meta.label}</span>
       </div>
       <Segmented
         label="Progression rule"
@@ -312,11 +313,11 @@ export function LiftDetailsSheet({
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-2.5">
                 <div className="flex flex-col gap-0.5">
-                  <dt className="v32-meta">Primary muscles</dt>
+                  <dt className="v32p-meta">Primary muscles</dt>
                   <dd className="t-strong">{lift.primaryMuscles.map(muscleName).join(', ')}</dd>
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <dt className="v32-meta">Secondary muscles</dt>
+                  <dt className="v32p-meta">Secondary muscles</dt>
                   <dd className="t-body">
                     {lift.secondaryMuscles.length > 0 ? lift.secondaryMuscles.map(muscleName).join(', ') : 'None'}
                   </dd>
@@ -324,7 +325,7 @@ export function LiftDetailsSheet({
               </div>
             </div>
             <div className="flex flex-col gap-1 border-t border-line pt-2.5">
-              <dt className="v32-meta">Equipment</dt>
+              <dt className="v32p-meta">Equipment</dt>
               <dd className="t-body">
                 {lift.requiredEquipment.length > 0 ? (
                   <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
@@ -341,7 +342,7 @@ export function LiftDetailsSheet({
               </dd>
             </div>
             <div className="flex flex-col gap-0.5 border-t border-line pt-2.5">
-              <dt className="v32-meta">Default guidance</dt>
+              <dt className="v32p-meta">Default guidance</dt>
               <dd className="t-body">{formatGuidance(lift)}</dd>
             </div>
           </dl>
