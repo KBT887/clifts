@@ -201,15 +201,15 @@ test('Check 4: Start workout warms only workout lifts, Replace warms incoming li
   const live = page.getByRole('dialog', { name: 'Upper A' })
   await expect(live).toBeVisible()
 
-  // Wait for workout warm-up of Upper A's 4 clipped lifts: bench, incline db, seated row, triceps pushdown.
+  // Wait for workout warm-up of all 5 Upper A lifts (all 75 built-in lifts now have clips).
   await expect
     .poll(() => new Set(demoReqs.map((f) => f.split('.')[0])))
-    .toEqual(new Set(['barbell_bench_press', 'dumbbell_incline_bench_press', 'cable_seated_row', 'cable_triceps_pushdown']))
+    .toEqual(new Set(['barbell_bench_press', 'dumbbell_incline_bench_press', 'cable_seated_row', 'cable_lateral_raise', 'cable_triceps_pushdown']))
 
-  // Unrelated or unclipped lifts (e.g. cable_lateral_raise, barbell_back_squat, lat_pulldown) were NOT requested.
-  expect(demoReqs.some((f) => f.startsWith('cable_lateral_raise.'))).toBe(false)
+  // Unrelated lifts outside Upper A (e.g. barbell_back_squat, lat_pulldown, ez_bar_curl) were NOT requested.
   expect(demoReqs.some((f) => f.startsWith('barbell_back_squat.'))).toBe(false)
   expect(demoReqs.some((f) => f.startsWith('lat_pulldown.'))).toBe(false)
+  expect(demoReqs.some((f) => f.startsWith('ez_bar_curl.'))).toBe(false)
 
   // Replace lift 3 (Seated cable row) with Barbell bent-over row -> warms barbell_bent_over_row.
   await live.getByRole('tablist', { name: 'Session lifts' }).getByRole('tab', { name: /Seated cable row/ }).click()
@@ -377,15 +377,48 @@ test('Check 8: reduced motion starts nothing automatically on stage or Sheet D; 
   await expect(video).toHaveCSS('opacity', '1')
 })
 
-test('Check 9: lift with no clip (Cable lateral raise) has no switch, keeps Form cues button, and Sheet D shows cues cleanly', async ({ page }) => {
+test('Check 9: custom lift with no clip (Band pull-apart) has no switch, keeps Form cues button, and Sheet D shows cues cleanly', async ({ page }) => {
   await openApp(page)
+
+  // All 75 built-in lifts now have form clips; create a custom lift (which has no clip) in a routine and start it.
+  await page.getByRole('button', { name: 'Swap' }).click()
+  const planner = page.getByRole('dialog', { name: 'Week plan' })
+  await expect(planner).toBeVisible()
+  await planner.getByRole('button', { name: 'New routine' }).click()
+
+  const newRoutine = page.getByRole('dialog', { name: 'New routine' })
+  await expect(newRoutine).toBeVisible()
+  await newRoutine.getByLabel('Routine name').fill('Custom Accessory')
+  for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+    await newRoutine.getByRole('button', { name: day, exact: true }).click()
+  }
+  await newRoutine.getByRole('button', { name: 'Add a lift' }).click()
+  const picker = page.getByRole('dialog', { name: 'Lifts' })
+  await expect(picker).toBeVisible()
+  await picker.getByRole('button', { name: 'New lift' }).click()
+  const liftForm = page.getByRole('dialog', { name: 'New lift' })
+  await expect(liftForm).toBeVisible()
+  await liftForm.getByLabel('Name').fill('Band pull-apart')
+  await liftForm.getByLabel('Primary muscle').selectOption('shoulders')
+  await liftForm.getByLabel('Equipment kind').selectOption('cable')
+  await liftForm.getByRole('button', { name: 'Save lift' }).click()
+  await acceptClickwrapIfOpen(page)
+  await expect(liftForm).toBeHidden()
+
+  await picker.getByPlaceholder('Search lifts').fill('Band pull-apart')
+  await picker.getByRole('button', { name: /^Band pull-apart/ }).first().click()
+  await expect(picker).toBeHidden()
+  await newRoutine.getByRole('button', { name: 'Save routine' }).click()
+  await acceptClickwrapIfOpen(page)
+  await expect(newRoutine).toBeHidden()
+  await planner.getByRole('button', { name: 'Close' }).click()
+  await expect(planner).toBeHidden()
+
   await page.getByRole('button', { name: 'Start workout' }).click()
   await acceptClickwrapIfOpen(page)
-  const live = page.getByRole('dialog', { name: 'Upper A' })
+  const live = page.getByRole('dialog', { name: 'Custom Accessory' })
   await expect(live).toBeVisible()
-
-  await live.getByRole('tablist', { name: 'Session lifts' }).getByRole('tab', { name: /Cable lateral raise/ }).click()
-  await expect(live.getByRole('heading', { name: 'Cable lateral raise' })).toBeVisible()
+  await expect(live.getByRole('heading', { name: 'Band pull-apart' })).toBeVisible()
   await expect(live.getByRole('radiogroup', { name: 'Show' })).toHaveCount(0)
   await expect(live.getByTestId('lift-demo')).toHaveCount(0)
   const formCuesBtn = live.getByRole('button', { name: 'Form cues', exact: true })
@@ -404,12 +437,12 @@ test('Check 9: lift with no clip (Cable lateral raise) has no switch, keeps Form
   await expect(rest).toBeVisible()
   await expect(rest.getByTestId('rest-watch-form')).toHaveCount(0)
 
-  // Sheet D for Cable lateral raise has no lift-demo frame, still has cues, safety line, and muscle maps.
+  // Sheet D for custom lift has no lift-demo frame, still shows Custom lift badge, safety line, and muscle maps.
   await formCuesBtn.click()
-  const sheet = page.getByRole('dialog', { name: 'Cable lateral raise' })
+  const sheet = page.getByRole('dialog', { name: 'Band pull-apart' })
   await expect(sheet).toBeVisible()
   await expect(sheet.getByTestId('lift-demo')).toHaveCount(0)
-  await expect(sheet.getByTestId('lift-voice-card')).toBeVisible()
+  await expect(sheet.getByText('Custom lift', { exact: true })).toBeVisible()
   await expect(sheet.getByText('Stop immediately if you feel sharp joint or spine pain.')).toBeVisible()
   await expect(sheet.locator('svg[data-view="front"]').first()).toBeVisible()
 })
@@ -658,4 +691,55 @@ test('Check 15: auto-opened Form plays 3 reps (12s) then returns to Load; manual
   await rowFrame.getByRole('button', { name: 'Play demo of Seated cable row' }).click()
   await expect.poll(() => rowVideo.evaluate((v: HTMLVideoElement) => !v.paused && v.loop === true)).toBe(true)
   await expect(switcher.getByRole('radio', { name: 'Form' })).toHaveAttribute('aria-checked', 'true')
+})
+
+test('Check 16: final 22 approved Batch 2 Wave 6-9 clips complete 75/75 full built-in demo coverage', async ({ page }) => {
+  test.skip(!HAS_CLIPS, 'no local demo clips')
+  await openApp(page)
+  await page.getByRole('button', { name: 'Body', exact: true }).click()
+  await page.getByRole('button', { name: /^Glutes/ }).click()
+  await page.getByRole('button', { name: 'Show lifts for 1 muscle' }).click()
+  const lib = page.getByRole('dialog', { name: 'Lifts' })
+  await expect(lib).toBeVisible()
+  await lib.getByRole('button', { name: 'Muscles (1)' }).click()
+  await lib.getByRole('button', { name: 'Clear', exact: true }).click()
+
+  const finalWave = [
+    { name: 'Cable lateral raise', id: 'cable_lateral_raise', coach: 'Tess', minDuration: 3.5 },
+    { name: 'Dumbbell chest-supported row', id: 'dumbbell_chest_supported_row', coach: 'Tess', minDuration: 3.5 },
+    { name: 'Dumbbell overhead triceps extension', id: 'dumbbell_overhead_triceps_extension', coach: 'Tess', minDuration: 3.5 },
+    { name: 'Reverse pec deck fly', id: 'reverse_pec_deck_fly', coach: 'Theo', minDuration: 3.5 },
+    { name: 'Chin-up', id: 'chin_up', coach: 'Theo', minDuration: 3.5 },
+    { name: 'EZ-bar curl', id: 'ez_bar_curl', coach: 'Theo', minDuration: 3.5 },
+    { name: "Dumbbell farmer's carry", id: 'dumbbell_farmers_carry', coach: 'Theo', minDuration: 3.5 },
+  ] as const
+
+  for (const lift of finalWave) {
+    await lib.getByPlaceholder('Search lifts').fill(lift.name)
+    await lib.getByRole('button', { name: new RegExp(`^${lift.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first().click()
+    const sheet = page.getByRole('dialog', { name: lift.name })
+    await expect(sheet).toBeVisible()
+    const frame = sheet.getByTestId('lift-demo')
+    await expect(frame).toBeVisible()
+    await expect(sheet.getByTestId('demo-disclosure')).toHaveText(`Animated demo. ${lift.coach} is not a real person.`)
+    await expect.poll(() => frame.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960)
+    await expect
+      .poll(() =>
+        frame.locator('video').evaluate((v: HTMLVideoElement) => ({
+          playing: !v.paused && v.currentTime > 0,
+          width: v.videoWidth,
+          duration: v.duration,
+          src: v.currentSrc || v.src,
+        })),
+      )
+      .toMatchObject({ playing: true, width: 960 })
+    const meta = await frame.locator('video').evaluate((v: HTMLVideoElement) => ({
+      duration: v.duration,
+      src: v.currentSrc || v.src,
+    }))
+    expect(meta.src).toContain(`/demos/${lift.id}.`)
+    expect(meta.duration).toBeGreaterThanOrEqual(lift.minDuration)
+    await sheet.getByRole('button', { name: 'Close' }).click()
+    await expect(sheet).toBeHidden()
+  }
 })

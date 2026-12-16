@@ -50,9 +50,12 @@ const liftDemos: Plugin = {
     const manifest = syncDemos(root)
     const ids = Object.keys(manifest)
     console.log(`Lift demos: ${ids.length} clips (${ids.length ? ids.join(', ') : 'none'})`)
+    const compactDemos = Object.fromEntries(
+      Object.entries(manifest).map(([id, e]) => [id, `${e.coach === 'tess' ? 'f' : 'm'}${e.hash}`]),
+    )
     return {
       define: {
-        __LIFT_DEMOS__: JSON.stringify(manifest),
+        __LIFT_DEMOS__: JSON.stringify(compactDemos),
         __COACH_ART__: JSON.stringify(coachArt),
         __LIFT_CATALOG_VERSION__: JSON.stringify(catalogVersion),
         __NATIVE_SHELL__: JSON.stringify(isNativeBuild),
