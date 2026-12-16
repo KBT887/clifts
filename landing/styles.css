@@ -24,6 +24,21 @@
   --plate-blue: #1f5fbf;
   --plate-green: #2e8b4f;
   --plate-red: #d7262e;
+  /* The app's hardware and progress tokens (src/index.css), for the scenes drawn in its style. */
+  --hw-steel-hi: #f2f4f7;
+  --hw-steel-mid: #9ba0a8;
+  --hw-steel-lo: #3f434a;
+  --hw-steel-rim: #787d86;
+  --hw-edge: rgb(255 255 255 / 0.22);
+  --hw-groove: rgb(0 0 0 / 0.58);
+  --emerald-start: #278b4c;
+  --emerald-end: #45c672;
+  --progress-bg: linear-gradient(90deg, var(--emerald-start) 0%, var(--emerald-end) 100%);
+  --progress-ink: #141517;
+  --line-default: #393c40;
+  --well: #17181b;
+  --pill-bg: rgb(255 255 255 / 0.07);
+  --pill-line: rgb(255 255 255 / 0.16);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --pad: clamp(20px, 5vw, 64px);
   --gap: clamp(72px, 11vw, 176px);
@@ -42,6 +57,19 @@
     --btn-grad: linear-gradient(180deg, #2b2e33 0%, #151618 100%);
     --btn-ink: #f6f6f4;
     --btn-hover: #000000;
+    --hw-steel-hi: #fafbfc;
+    --hw-steel-mid: #a4a9b1;
+    --hw-steel-lo: #4a4e56;
+    --hw-steel-rim: #878c94;
+    --hw-edge: rgb(255 255 255 / 0.34);
+    --hw-groove: rgb(0 0 0 / 0.45);
+    --emerald-start: #1d6e3b;
+    --emerald-end: #217840;
+    --progress-ink: #f6f6f4;
+    --line-default: #cbcdc9;
+    --well: #d7d9d4;
+    --pill-bg: rgb(255 255 255 / 0.78);
+    --pill-line: rgb(26 27 29 / 0.13);
   }
 }
 
@@ -386,7 +414,7 @@ h2 {
   .privacy-inner {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     column-gap: clamp(40px, 6vw, 96px);
-    align-items: start;
+    align-items: center;
   }
 }
 
@@ -423,6 +451,515 @@ h2 {
 
   .built h2 {
     grid-row: 1 / span 2;
+  }
+}
+
+/* Scenes: one workout drawn the way the app draws it (bar, set rows, rest timer, lock).
+   This is the still, finished state. motion.js plays them on scroll; without it, or with reduced motion, this is what shows. */
+.scene {
+  padding-block: 0 var(--gap);
+}
+
+.scene-head h2 {
+  font-stretch: 125%;
+  font-size: clamp(2.25rem, 1.3rem + 4vw, 4.75rem);
+  line-height: 0.98;
+}
+
+.scene-head p {
+  margin-top: 16px;
+  max-width: 30rem;
+  font-size: 1.1875rem;
+}
+
+/* Bar */
+.scene-bar {
+  display: grid;
+  gap: 20px 40px;
+  overflow-x: clip;
+}
+
+.bar-total {
+  font-weight: 800;
+  font-stretch: 125%;
+  font-size: clamp(4.5rem, 3rem + 8vw, 10.5rem);
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+}
+
+.bar-unit {
+  font-size: 0.3em;
+  font-weight: 700;
+  font-stretch: 100%;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.bar-figure {
+  width: 100%;
+  max-width: 980px;
+  justify-self: center;
+}
+
+.bar-figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.bar-labels text {
+  fill: var(--muted);
+  font: 700 10.5px "Archivo", system-ui, sans-serif;
+  font-stretch: 115%;
+  text-anchor: middle;
+}
+
+.bar-caption {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  color: var(--muted);
+  font-size: clamp(1.0625rem, 1rem + 0.4vw, 1.3125rem);
+}
+
+.bar-caption > span {
+  grid-area: 1 / 1;
+}
+
+.bar-caption strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Set log, after src/screens/live/SetTimeline.tsx */
+.scene-log {
+  display: grid;
+  gap: 40px;
+}
+
+.log-phone {
+  justify-self: center;
+  width: min(100%, 340px);
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 44px;
+  background-color: var(--field);
+}
+
+.log-screen {
+  padding: 26px 20px 20px;
+  border-radius: 37px;
+  background-color: var(--ground);
+}
+
+.segs {
+  display: flex;
+  gap: 6px;
+}
+
+.seg {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--line-default);
+}
+
+.seg.on {
+  background-color: var(--ink);
+}
+
+.log-lift {
+  margin-top: 22px;
+  font-weight: 800;
+  font-stretch: 112%;
+  font-size: 1.375em;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.log-meta {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.log-meta strong {
+  margin-inline-end: 6px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.sets {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.75em minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+
+.set:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(0.875em - 1px);
+  top: 2.1em;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background-color: var(--line-default);
+}
+
+.dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1.75em;
+  height: 1.75em;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.dot-num {
+  font-size: 0.75em;
+}
+
+.dot-fill {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background-image: var(--progress-bg);
+  color: var(--progress-ink);
+}
+
+.dot-fill svg,
+.set-track svg {
+  width: 0.875em;
+  height: 0.875em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.set-row {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.set-track {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 14px;
+  border-radius: 12px;
+  background-image: var(--progress-bg);
+  color: var(--progress-ink);
+  font-size: 0.875em;
+  font-weight: 600;
+}
+
+.set-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 2.9em;
+  padding-inline: 8px;
+  border-radius: 12px;
+  background-color: var(--ground);
+}
+
+.set-val {
+  display: grid;
+  justify-items: end;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.set-val > span {
+  grid-area: 1 / 1;
+}
+
+.v-plan {
+  color: var(--muted);
+  font-size: 0.9375em;
+  font-weight: 600;
+}
+
+/* The app's primary "Log set" button, drawn with the page's button tokens. */
+.log-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.1em;
+  margin-top: 6px;
+  padding-inline: 1.25em 1em;
+  border-radius: 1em;
+  background-color: var(--btn-bg);
+  background-image: var(--btn-grad);
+  color: var(--btn-ink);
+  font-size: 1.0625em;
+  font-weight: 700;
+}
+
+.log-btn [data-next] {
+  margin-inline-start: 0.3em;
+  margin-inline-end: auto;
+}
+
+.log-btn svg {
+  width: 1.2em;
+  height: 1.2em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Rest timer, after src/screens/live/RestTimerDock.tsx */
+.scene-timer {
+  display: grid;
+  gap: 40px;
+}
+
+.timer-figure {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 340px);
+  aspect-ratio: 1;
+}
+
+.timer-ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ring-track,
+.ring-arc {
+  fill: none;
+  stroke-width: 12;
+}
+
+.ring-track {
+  stroke: var(--well);
+}
+
+.ring-arc {
+  stroke: url(#em);
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: -0.5;
+}
+
+.face-num {
+  fill: rgb(255 255 255 / 0.88);
+  font: 800 24px "Archivo", system-ui, sans-serif;
+  font-stretch: 125%;
+  text-anchor: middle;
+}
+
+.timer-read {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+
+/* The app's own mono "REST / 2:00" label: an interface fragment, kept as the app sets it. */
+.timer-label {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.timer-count {
+  font-weight: 800;
+  font-size: clamp(3.5rem, 2.8rem + 3vw, 5rem);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.timer-next {
+  justify-self: center;
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+
+/* Lock, after src/components/AppLockGate.tsx */
+.privacy-copy {
+  margin-top: 32px;
+}
+
+.lock-stage {
+  position: relative;
+  padding: 20px 16px;
+  border-radius: 28px;
+  background-color: var(--ground);
+}
+
+.lock-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lock-log li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background-color: var(--field);
+  font-weight: 600;
+  opacity: 0.3;
+}
+
+.lock-log li + li {
+  margin-top: 8px;
+}
+
+.lock-panel {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  width: min(86%, 22rem);
+  height: fit-content;
+  margin: auto;
+  padding: 24px 20px;
+  border-radius: 20px;
+  background-color: var(--field);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+  text-align: center;
+}
+
+.lock-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--pill-line);
+  border-radius: 50%;
+  background-color: var(--pill-bg);
+  color: var(--ink);
+}
+
+.lock-icon svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+
+.lock-title {
+  margin-top: 16px;
+  font-weight: 800;
+  font-stretch: 125%;
+  font-size: 1.125rem;
+}
+
+.lock-sub {
+  margin-top: 4px;
+  max-width: 20rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* In-between states exist only while the scenes play. */
+html:not(.js-motion) .alt {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alt {
+    display: none;
+  }
+}
+
+/* With motion, the two pinned scenes each fill the screen as a stage. */
+@media (prefers-reduced-motion: no-preference) {
+  .js-motion .scene-bar,
+  .js-motion .scene-log {
+    min-height: 100vh;
+    min-height: 100svh;
+    align-content: center;
+    padding-block: 40px;
+  }
+}
+
+@media (min-width: 768px) {
+  .scene-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .bar-figure,
+  .bar-caption {
+    grid-column: 1 / -1;
+  }
+
+  .bar-figure {
+    margin-top: 24px;
+  }
+
+  .scene-log,
+  .scene-timer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    column-gap: clamp(40px, 6vw, 96px);
+  }
+
+  .timer-next {
+    grid-column: 2;
+    margin-top: -16px;
+  }
+}
+
+@media (min-width: 960px) {
+  .log-phone {
+    width: 420px;
+  }
+
+  .log-screen {
+    padding: 34px 28px 18px;
+    font-size: 1.1875rem;
+  }
+
+  .timer-figure {
+    width: 420px;
+  }
+}
+
+/* On a phone the bar runs off both edges, so the plates stay big. */
+@media (max-width: 767px) {
+  .bar-figure {
+    width: 124%;
+    max-width: none;
+    margin-inline: -12%;
   }
 }
 

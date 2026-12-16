@@ -14,6 +14,9 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon-180.png" />
     <link rel="preload" href="/fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/styles.css" />
+    <script src="/vendor/gsap.min.js" defer></script>
+    <script src="/vendor/ScrollTrigger.min.js" defer></script>
+    <script src="/motion.js" defer></script>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="C' Lifts" />
     <meta property="og:title" content="C' Lifts: offline strength training log" />
@@ -47,6 +50,182 @@
           <img src="/img/hero.webp" width="780" height="1688" alt="The C' Lifts Today screen: an Upper A day with five lifts, starting weights and a Start workout button." fetchpriority="high" />
         </figure>
       </section>
+
+      <!-- One workout told in three scenes, drawn the way the app draws it. Static here; motion.js plays them on scroll. -->
+      <div class="workout">
+        <section class="scene scene-bar wrap" data-scene="bar" aria-labelledby="s-bar">
+          <div class="scene-head">
+            <h2 id="s-bar">Load the bar.</h2>
+            <p>Set the weight and C' Lifts loads it for you: heaviest plates on first, in standard bumper colours.</p>
+          </div>
+          <p class="bar-total"><span data-count>185</span> <span class="bar-unit">lb</span></p>
+          <div class="bar-figure" role="img" aria-label="A 45 lb bar with a blue 45 and a green 25 on each side, 185 lb in all.">
+            <svg viewBox="0 0 340 124" aria-hidden="true" focusable="false">
+              <defs>
+                <linearGradient id="sv" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="var(--hw-steel-mid)" />
+                  <stop offset="0.26" stop-color="var(--hw-steel-hi)" />
+                  <stop offset="0.54" stop-color="var(--hw-steel-mid)" />
+                  <stop offset="0.84" stop-color="var(--hw-steel-lo)" />
+                  <stop offset="1" stop-color="var(--hw-steel-rim)" />
+                </linearGradient>
+                <linearGradient id="sd" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#fff" stop-opacity="0.34" />
+                  <stop offset="0.18" stop-color="#fff" stop-opacity="0.1" />
+                  <stop offset="0.48" stop-color="#000" stop-opacity="0" />
+                  <stop offset="0.78" stop-color="#000" stop-opacity="0.2" />
+                  <stop offset="0.94" stop-color="#000" stop-opacity="0.44" />
+                  <stop offset="1" stop-color="#fff" stop-opacity="0.14" />
+                </linearGradient>
+                <pattern id="kn" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <path d="M0 0V2.2M0 0H2.2" stroke="rgb(0 0 0 / 0.42)" stroke-width="0.7" />
+                </pattern>
+              </defs>
+              <g class="rig">
+                <!-- Bar hardware, ported from src/components/LoadedBarbell.tsx (OlympicBarHardware) at 185 lb -->
+                <ellipse cx="170" cy="106" rx="153" ry="2.6" fill="rgb(0 0 0 / 0.16)" />
+                <rect x="11" y="47" width="88" height="14" rx="2.8" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                <rect x="241" y="47" width="88" height="14" rx="2.8" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                <path d="M19 47.9V60.1M88 47.9V60.1M252 47.9V60.1M321 47.9V60.1" stroke="rgb(0 0 0 / 0.28)" stroke-width="0.85" />
+                <path d="M13 49.1H96M244 49.1H327" stroke="var(--hw-edge)" stroke-width="1.1" stroke-linecap="round" />
+                <rect x="7.5" y="48.5" width="4.5" height="11" rx="1.8" fill="var(--hw-steel-lo)" stroke="var(--hw-groove)" stroke-width="0.85" />
+                <rect x="328" y="48.5" width="4.5" height="11" rx="1.8" fill="var(--hw-steel-lo)" stroke="var(--hw-groove)" stroke-width="0.85" />
+                <rect x="104" y="49.5" width="132" height="9" rx="1.8" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                <rect x="113" y="50.2" width="38" height="7.6" fill="url(#kn)" />
+                <rect x="163" y="50.2" width="14" height="7.6" fill="url(#kn)" />
+                <rect x="189" y="50.2" width="38" height="7.6" fill="url(#kn)" />
+                <rect x="130.8" y="50.2" width="2.4" height="7.6" fill="url(#sv)" />
+                <rect x="206.8" y="50.2" width="2.4" height="7.6" fill="url(#sv)" />
+                <path d="M106 51.4H234" stroke="var(--hw-edge)" stroke-width="0.8" stroke-linecap="round" opacity="0.72" />
+                <rect x="97" y="39" width="8" height="30" rx="2.3" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                <rect x="235" y="39" width="8" height="30" rx="2.3" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                <path d="M98.8 41H103.2M236.8 41H241.2" stroke="var(--hw-edge)" stroke-width="1.1" stroke-linecap="round" />
+                <path d="M102.2 41.8V66.2M237.8 41.8V66.2" stroke="rgb(0 0 0 / 0.22)" stroke-width="0.8" />
+
+                <!-- Plates, inside out: [25][45]---[45][25]. Blue 45s first, green 25s outside. -->
+                <g class="plate p45 l" data-plate="45">
+                  <rect x="79" y="7" width="17" height="94" rx="3.2" fill="var(--plate-blue)" stroke="rgb(0 0 0 / 0.38)" stroke-width="0.9" />
+                  <rect x="79" y="7" width="17" height="94" rx="3.2" fill="url(#sd)" />
+                  <path d="M81.4 12V96" stroke="rgb(255 255 255 / 0.22)" stroke-width="1.45" stroke-linecap="round" />
+                  <path d="M94 12V96" stroke="rgb(0 0 0 / 0.16)" stroke-width="1.05" stroke-linecap="round" />
+                </g>
+                <g class="plate p45 r" data-plate="45">
+                  <rect x="244" y="7" width="17" height="94" rx="3.2" fill="var(--plate-blue)" stroke="rgb(0 0 0 / 0.38)" stroke-width="0.9" />
+                  <rect x="244" y="7" width="17" height="94" rx="3.2" fill="url(#sd)" />
+                  <path d="M246.4 12V96" stroke="rgb(255 255 255 / 0.22)" stroke-width="1.45" stroke-linecap="round" />
+                  <path d="M259 12V96" stroke="rgb(0 0 0 / 0.16)" stroke-width="1.05" stroke-linecap="round" />
+                </g>
+                <g class="plate p25 l" data-plate="25">
+                  <rect x="63.5" y="18" width="13" height="72" rx="3.12" fill="var(--plate-green)" stroke="rgb(0 0 0 / 0.38)" stroke-width="0.9" />
+                  <rect x="63.5" y="18" width="13" height="72" rx="3.12" fill="url(#sd)" />
+                  <path d="M65.9 23V85" stroke="rgb(255 255 255 / 0.22)" stroke-width="1.45" stroke-linecap="round" />
+                  <path d="M74.5 23V85" stroke="rgb(0 0 0 / 0.16)" stroke-width="1.05" stroke-linecap="round" />
+                </g>
+                <g class="plate p25 r" data-plate="25">
+                  <rect x="263.5" y="18" width="13" height="72" rx="3.12" fill="var(--plate-green)" stroke="rgb(0 0 0 / 0.38)" stroke-width="0.9" />
+                  <rect x="263.5" y="18" width="13" height="72" rx="3.12" fill="url(#sd)" />
+                  <path d="M265.9 23V85" stroke="rgb(255 255 255 / 0.22)" stroke-width="1.45" stroke-linecap="round" />
+                  <path d="M274.5 23V85" stroke="rgb(0 0 0 / 0.16)" stroke-width="1.05" stroke-linecap="round" />
+                </g>
+
+                <!-- Lockjaw collars -->
+                <g class="collar l">
+                  <rect x="55.05" y="37" width="4.8" height="5" rx="1.4" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.8" />
+                  <rect x="53.2" y="41" width="8.5" height="26" rx="2.3" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                  <path d="M54.7 42.8H60.2" stroke="var(--hw-edge)" stroke-width="1" stroke-linecap="round" />
+                  <path d="M57.45 43.5V64.5" stroke="rgb(0 0 0 / 0.34)" stroke-width="1" />
+                </g>
+                <g class="collar r">
+                  <rect x="280.15" y="37" width="4.8" height="5" rx="1.4" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.8" />
+                  <rect x="278.3" y="41" width="8.5" height="26" rx="2.3" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="0.9" />
+                  <path d="M279.8 42.8H285.3" stroke="var(--hw-edge)" stroke-width="1" stroke-linecap="round" />
+                  <path d="M282.55 43.5V64.5" stroke="rgb(0 0 0 / 0.34)" stroke-width="1" />
+                </g>
+              </g>
+              <g class="bar-labels">
+                <text class="lab25" x="69.5" y="120">25</text>
+                <text class="lab45" x="87.5" y="120">45</text>
+                <text class="lab45" x="252.5" y="120">45</text>
+                <text class="lab25" x="270.5" y="120">25</text>
+              </g>
+            </svg>
+          </div>
+          <p class="bar-caption">
+            <span class="cap-full"><strong>45 + 25 lb per side</strong> on a 45 lb bar</span>
+            <span class="cap-45 alt" aria-hidden="true"><strong>45 lb per side</strong> on a 45 lb bar</span>
+            <span class="cap-empty alt" aria-hidden="true">Empty 45 lb bar</span>
+          </p>
+        </section>
+
+        <section class="scene scene-log wrap" data-scene="log" aria-labelledby="s-log">
+          <div class="scene-head">
+            <h2 id="s-log">Log the set.</h2>
+            <p>Swipe a set or tap Log set. It's saved on your phone the moment you do.</p>
+          </div>
+          <div class="log-phone" role="img" aria-label="Barbell bench press: sets 1 and 2 logged at 185 lb for 6, set 3 still to do, and a Log set 3 button.">
+            <div class="log-screen" aria-hidden="true">
+              <div class="segs"><span class="seg on"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span></div>
+              <p class="log-lift">Barbell bench press</p>
+              <p class="log-meta"><strong>3 sets</strong> 6–8 reps</p>
+              <ol class="sets">
+                <li class="set is-done" data-set>
+                  <span class="dot"><span class="dot-num">1</span><span class="dot-fill"><svg viewBox="0 0 14 14"><path d="M2.5 7.5L5.5 10.5L11.5 3.5" /></svg></span></span>
+                  <span class="set-row">
+                    <span class="set-track alt"><svg viewBox="0 0 14 14"><path d="M2.5 7.5L5.5 10.5L11.5 3.5" /></svg>Done</span>
+                    <span class="set-card"><span>Set 1</span><span class="set-val"><span class="v-plan alt">185 × 6–8</span><span class="v-done">185 × 6</span></span></span>
+                  </span>
+                </li>
+                <li class="set is-done" data-set>
+                  <span class="dot"><span class="dot-num">2</span><span class="dot-fill"><svg viewBox="0 0 14 14"><path d="M2.5 7.5L5.5 10.5L11.5 3.5" /></svg></span></span>
+                  <span class="set-row">
+                    <span class="set-card"><span>Set 2</span><span class="set-val"><span class="v-plan alt">185 × 6–8</span><span class="v-done">185 × 6</span></span></span>
+                  </span>
+                </li>
+                <li class="set" data-set>
+                  <span class="dot"><span class="dot-num">3</span></span>
+                  <span class="set-row">
+                    <span class="set-card"><span>Set 3</span><span class="set-val"><span class="v-plan">185 × 6–8</span></span></span>
+                  </span>
+                </li>
+              </ol>
+              <span class="log-btn">Log set <span data-next>3</span><svg viewBox="0 0 20 20"><path d="M4 10h11M11 5l5 5-5 5" /></svg></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene scene-timer wrap" data-scene="timer" aria-labelledby="s-timer">
+          <div class="scene-head">
+            <h2 id="s-timer">Rest.</h2>
+            <p>The rest timer starts on its own when you log a set, and shows what's next.</p>
+          </div>
+          <div class="timer-figure">
+            <svg class="timer-ring" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+              <defs>
+                <linearGradient id="em" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="var(--emerald-start)" />
+                  <stop offset="1" stop-color="var(--emerald-end)" />
+                </linearGradient>
+              </defs>
+              <!-- A blue 45 seen face-on; its rim becomes the timer ring. -->
+              <g class="plate-face alt">
+                <circle cx="120" cy="120" r="116" fill="var(--plate-blue)" stroke="rgb(0 0 0 / 0.38)" stroke-width="1.5" />
+                <circle cx="120" cy="120" r="92" fill="none" stroke="rgb(0 0 0 / 0.22)" stroke-width="2" />
+                <circle cx="120" cy="120" r="44" fill="rgb(0 0 0 / 0.16)" />
+                <circle cx="120" cy="120" r="27" fill="url(#sv)" stroke="var(--hw-groove)" stroke-width="1" />
+                <circle cx="120" cy="120" r="13" fill="var(--ground)" />
+                <text class="face-num" x="120" y="62">45</text>
+              </g>
+              <circle class="ring-track" cx="120" cy="120" r="104" />
+              <circle class="ring-arc" cx="120" cy="120" r="104" pathLength="1" transform="rotate(-90 120 120)" />
+            </svg>
+            <div class="timer-read">
+              <p class="timer-label">Rest / 2:00</p>
+              <p class="timer-count"><span data-count>1:00</span></p>
+            </div>
+          </div>
+          <p class="timer-next">Next: Set 3 · 185 lb × 6</p>
+        </section>
+      </div>
 
       <section class="proof wrap" aria-labelledby="p-set">
         <figure class="phone">
@@ -92,13 +271,28 @@
         </div>
       </section>
 
-      <section class="privacy" aria-labelledby="privacy">
+      <section class="privacy" data-scene="lock" aria-labelledby="privacy">
         <div class="wrap privacy-inner">
-          <h2 id="privacy">Your training stays on your phone.</h2>
-          <div class="privacy-copy">
-            <p>There is no account to make, so there is nothing to sign into and no password to steal. No analytics, no tracking.</p>
-            <p>Your log and photos are stored on the phone itself. Apart from rest alerts, they leave it only when you export a backup.</p>
-            <p class="muted">Turn on rest alerts and the phone sends an anonymous push address, the countdown and the alert's text (the lift and your next set). All of it is deleted once the alert fires.</p>
+          <div class="privacy-text">
+            <h2 id="privacy">Your training stays on your phone.</h2>
+            <div class="privacy-copy">
+              <p>There is no account to make, so there is nothing to sign into and no password to steal. No analytics, no tracking.</p>
+              <p>Your log and photos are stored on the phone itself. Apart from rest alerts, they leave it only when you export a backup.</p>
+              <p class="muted">Turn on rest alerts and the phone sends an anonymous push address, the countdown and the alert's text (the lift and your next set). All of it is deleted once the alert fires.</p>
+            </div>
+          </div>
+          <div class="lock-stage" role="img" aria-label="The app lock over a workout log: C' Lifts is locked. Unlock on this device to view your log and photos.">
+            <ol class="lock-log" aria-hidden="true">
+              <li><span>Barbell bench press</span><span>185 × 6</span></li>
+              <li><span>Barbell row</span><span>155 × 8</span></li>
+              <li><span>Overhead press</span><span>95 × 8</span></li>
+              <li><span>Lat pulldown</span><span>120 × 10</span></li>
+            </ol>
+            <div class="lock-panel" aria-hidden="true">
+              <span class="lock-icon"><svg viewBox="0 0 24 24" width="24" height="24" focusable="false"><rect x="5" y="11" width="14" height="10" rx="3" /><path class="shackle" d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span>
+              <p class="lock-title">C' Lifts is locked</p>
+              <p class="lock-sub">Unlock on this device to view your log and photos.</p>
+            </div>
           </div>
         </div>
       </section>
