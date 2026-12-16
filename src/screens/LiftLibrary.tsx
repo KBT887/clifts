@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import '../styles/v32-progress.css'
 import { Button } from '../components/Button'
 import { EquipmentIcon } from '../components/EquipmentIcon'
 import type { RequireLegal } from '../components/Legal'
@@ -317,12 +318,12 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
                             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <span className="t-strong">{lift.name}</span>
                               {lift.isCustom && (
-                                <span className="shrink-0 rounded-md border border-line-strong px-1.5 py-0.5 t-tab text-muted">
+                                <span className="v32-chip shrink-0">
                                   Custom
                                 </span>
                               )}
                             </span>
-                            <span className="mt-0.5 block t-small text-muted">{meta}</span>
+                            <span className="v32p-meta mt-1 block">{meta}</span>
                             {dimmed && missing && <span className="mt-0.5 block t-small text-muted">{missing}</span>}
                           </span>
                         </button>
@@ -352,12 +353,12 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="t-strong">{lift.name}</span>
                             {lift.isCustom && (
-                              <span className="shrink-0 rounded-md border border-line-strong px-1.5 py-0.5 t-tab text-muted">
+                              <span className="v32-chip shrink-0">
                                 Custom
                               </span>
                             )}
                           </span>
-                          <span className="mt-0.5 block t-small text-muted">{meta}</span>
+                          <span className="v32p-meta mt-1 block">{meta}</span>
                           {dimmed && missing && <span className="mt-0.5 block t-small text-muted">{missing}</span>}
                         </span>
                         <svg

@@ -162,6 +162,17 @@ export default defineConfig({
             },
           },
           {
+            // v3.2 studio barbell photos (Today hero, Welcome): kept out of install precache to stay
+            // under the precache budget, cached on first view so they work offline after that.
+            urlPattern: /\/v32\/[a-z0-9-]+\.webp$/,
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'v32-art',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 8, maxAgeSeconds: 365 * 86_400, purgeOnQuotaError: true },
+            },
+          },
+          {
             urlPattern: /\/assets\/archivo-.*\.woff2$/,
             handler: 'CacheFirst',
             options: {
@@ -177,5 +188,28 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              // Consolidate tiny lazy-only leaf helpers into one small lazy chunk to keep precache entries <= 86.
+              name: 'lazy-helpers',
+              priority: 20,
+              includeDependenciesRecursively: false,
+              test: /[\\/]src[\\/](config[\\/]links|lib[\\/](liftEquipment|effort|similarLifts|coachVoice)|screens[\\/](routine[\\/]days|live[\\/]hiddenSwaps)|db[\\/]liftNotes|components[\\/](Segmented|miniLoadMath))\.tsx?$/,
+            },
+            {
+              // Keep static entry modules in one chunk (matches default Vite entry packing).
+              name: 'entry',
+              priority: 10,
+              tags: ['$initial'],
+            },
+          ],
+        },
+      },
+    },
+  },
   preview: { headers: pagesHeaders },
 })

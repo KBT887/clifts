@@ -209,7 +209,7 @@ function LiftDemoPlayer({
           aria-label={effectivePlaying ? `Pause demo of ${liftName}` : `Play demo of ${liftName}`}
           aria-describedby={describedById}
           // The frame is light paper in both themes, so the focus ring uses fixed dark ink.
-          className="absolute inset-0 size-full rounded-xl focus-visible:outline-[#1a1b1d] focus-visible:-outline-offset-4"
+          className="absolute inset-0 size-full rounded-[14px] focus-visible:outline-[#1a1b1d] focus-visible:-outline-offset-4"
         >
           {videoSrc && (
             <video
@@ -248,16 +248,16 @@ function LiftDemoPlayer({
             </svg>
           </span>
 
-          {/* Bottom-right 36 px circular Pause chip inside a 48 px hit area while playing */}
+          {/* Bottom-right 44 px rounded-square Pause chip while playing (the whole frame is the tap target) */}
           <span
             aria-hidden="true"
             data-testid="demo-pause-chip"
-            className={`pointer-events-none absolute right-1 bottom-1 grid size-12 place-items-center transition-opacity duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${
+            className={`pointer-events-none absolute right-2 bottom-2 grid size-11 place-items-center transition-opacity duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${
               effectivePlaying ? 'opacity-100' : 'opacity-0'
             }`}
           >
-            <span className="grid size-9 place-items-center rounded-full bg-[#1a1b1d] text-[#f6f6f4] shadow-md">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+            <span className="grid size-11 place-items-center rounded-[11px] bg-[#232427] text-[#f6f6f4] shadow-md">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
                 <rect x="3.2" y="2.5" width="3.2" height="11" rx="1" />
                 <rect x="9.6" y="2.5" width="3.2" height="11" rx="1" />
               </svg>

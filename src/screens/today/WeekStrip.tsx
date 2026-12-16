@@ -1,38 +1,38 @@
-import { DAY_NAMES } from '../../lib/week'
+import { DAY_NAMES, weekStart } from '../../lib/week'
 
 export interface WeekStripProps {
   todayIndex: number
   trainingDays: ReadonlySet<number>
   onOpenPlan: () => void
+  /** Used for the date numbers; omit for a names-only strip. */
+  now?: Date
+  /** Day indexes (Mon = 0) with a finished workout this week. */
+  doneDays?: ReadonlySet<number>
 }
 
-/** Compact Monday to Sunday overview above Today's session; tapping anywhere opens the week planner. */
-export function WeekStrip({ todayIndex, trainingDays, onOpenPlan }: WeekStripProps) {
+/** Monday to Sunday overview: day name, date, and a dot (training), check (done) or dash (rest). Tapping anywhere opens the week planner. */
+export function WeekStrip({ todayIndex, trainingDays, onOpenPlan, now, doneDays }: WeekStripProps) {
+  const start = now ? weekStart(now) : null
   return (
-    <button
-      type="button"
-      onClick={onOpenPlan}
-      aria-label="Open week plan"
-      className="press hover-surface mt-4 grid min-h-12 w-full grid-cols-7 gap-1 rounded-xl border border-line bg-surface p-1.5"
-    >
+    <button type="button" onClick={onOpenPlan} aria-label="Open week plan" className="press v32-week">
       {DAY_NAMES.map((day, idx) => {
         const isToday = idx === todayIndex
         const isTraining = trainingDays.has(idx)
-        const tile = isToday
-          ? isTraining
-            ? 'border-transparent bg-ink text-on-ink'
-            : 'border-ink text-ink'
-          : isTraining
-            ? 'border-transparent text-ink'
-            : 'border-transparent text-muted'
+        const done = doneDays?.has(idx) ?? false
+        const date = start ? new Date(start.getFullYear(), start.getMonth(), start.getDate() + idx).getDate() : null
         return (
-          <span key={day} aria-hidden="true" className={`flex flex-col items-center justify-center gap-1 rounded-lg border-[1.5px] py-1 ${tile}`}>
-            <span className="t-tab">{day}</span>
-            <span className="flex h-1.5 items-center justify-center">
-              {isTraining ? (
-                <span className={`size-1.5 rounded-full ${isToday ? 'bg-on-ink' : 'bg-ink'}`} />
+          <span key={day} aria-hidden="true" className={`v32-day${isToday ? ' v32-day-today' : ''}`}>
+            <span className="v32-day-name">{day}</span>
+            {date !== null && <span className="v32-day-num">{date}</span>}
+            <span className="v32-day-mark">
+              {done ? (
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2.5 7.5L5.5 10.5L11.5 3.5" />
+                </svg>
+              ) : isTraining ? (
+                <span className="size-1.5 rounded-full bg-current opacity-70" />
               ) : (
-                <span className={`h-[1.5px] w-2 rounded-full ${isToday ? 'bg-ink' : 'bg-line-strong'}`} />
+                <span className="h-[1.5px] w-2 rounded-full bg-current opacity-40" />
               )}
             </span>
           </span>

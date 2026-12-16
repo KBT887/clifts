@@ -40,8 +40,8 @@ test('Experienced lifter keeps 5-day Body Part Split on custom weekdays and rece
   await dialog.getByRole('button', { name: /^Experienced/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
 
-  // Step 3 (Your plan · 3 of 5) -> How do you train right now?
-  await expect(dialog.getByText('Your plan · 3 of 5')).toBeVisible()
+  // Step 3 (Your plan / 3 of 5) -> How do you train right now?
+  await expect(dialog.getByText('Your plan / 3 of 5')).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'How do you train right now?' })).toBeVisible()
   await dialog.locator('[data-split-option="body_part"]').click()
   await expect(dialog.locator('[data-testid="day-focus-0"]')).toHaveValue('chest')
@@ -49,10 +49,10 @@ test('Experienced lifter keeps 5-day Body Part Split on custom weekdays and rece
   await dialog.getByRole('button', { name: 'Next' }).click()
 
   // Goal + Gym
-  await expect(dialog.getByText('Your plan · 4 of 5')).toBeVisible()
+  await expect(dialog.getByText('Your plan / 4 of 5')).toBeVisible()
   await dialog.getByRole('button', { name: /^Build muscle & physique/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
-  await expect(dialog.getByText('Your plan · 5 of 5')).toBeVisible()
+  await expect(dialog.getByText('Your plan / 5 of 5')).toBeVisible()
   await dialog.getByRole('button', { name: /^Commercial Gym/ }).click()
   await dialog.getByRole('button', { name: 'Next · Personalize' }).click()
 
@@ -154,7 +154,7 @@ test('Beginners skip the currentSplit step with zero extra taps', async ({ page 
   await dialog.getByRole('button', { name: /^Starting out, or returning/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
 
-  await expect(dialog.getByText('Your plan · 3 of 4')).toBeVisible()
+  await expect(dialog.getByText('Your plan / 3 of 4')).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'What is your main goal?' })).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'How do you train right now?' })).toHaveCount(0)
 })

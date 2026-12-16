@@ -16,7 +16,7 @@ export function DemoFrame({ src, children, className = '' }: DemoFrameProps) {
     <div
       data-testid="lift-demo"
       onContextMenu={(e) => e.preventDefault()}
-      className={`demo-media relative aspect-video w-full overflow-hidden rounded-xl border border-line bg-[#ececec] ${className}`}
+      className={`demo-media relative aspect-video w-full overflow-hidden rounded-[14px] border border-line bg-[#ececec] ${className}`}
     >
       <img src={src.poster} alt="" decoding="async" draggable={false} className="absolute inset-0 size-full object-cover" />
       {children}

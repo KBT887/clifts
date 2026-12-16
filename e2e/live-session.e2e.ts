@@ -5,6 +5,7 @@ const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer,
 
 async function acceptClickwrapIfOpen(page: Page) {
   const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  await gate.waitFor({ state: 'visible', timeout: 2500 }).catch(() => {})
   if (await gate.isVisible().catch(() => false)) {
     await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
     await gate.getByRole('button', { name: 'Accept and continue' }).click()
@@ -313,6 +314,7 @@ test('completing a saved routine updates Today weekly sets and prescribes +5 lb 
   // Today immediately shows 185 lb (+5 lb), LoadedBarbell/MiniLoad plates (45, 25), and 3/21 weekly Chest sets (3 sets x 7 scheduled days)!
   await expect(page.getByRole('img', { name: 'Per side: 45, 25 lb' })).toBeVisible()
   await expect(page.getByText(/\+5 lb/)).toBeVisible()
+  await page.getByRole('button', { name: /Sets this week/ }).click()
   await expect(page.getByLabel('3 of 21 sets')).toBeVisible()
 })
 

@@ -154,7 +154,7 @@ export function StatsStep({
               <h4 id="stats-weight-heading" className="t-strong leading-[19px] text-ink">
                 Body weight
               </h4>
-              <p className="mt-0.5 text-[11.5px] leading-[15px] text-muted">Also sets lifting units &middot; strength ratio</p>
+              <p className="mt-0.5 text-xs leading-4 text-muted">Also sets lifting units &middot; strength ratio</p>
             </div>
           </div>
           <UnitPill
@@ -205,7 +205,7 @@ export function StatsStep({
               <h4 id="stats-height-heading" className="t-strong leading-[19px] text-ink">
                 Height
               </h4>
-              <p className="mt-0.5 text-[11.5px] leading-[15px] text-muted">Body profile only</p>
+              <p className="mt-0.5 text-xs leading-4 text-muted">Body profile only</p>
             </div>
           </div>
           <UnitPill

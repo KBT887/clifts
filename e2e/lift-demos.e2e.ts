@@ -7,6 +7,7 @@ const HAS_CLIPS = existsSync('public/demos') && readdirSync('public/demos').some
 
 async function acceptClickwrapIfOpen(page: Page) {
   const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  await gate.waitFor({ state: 'visible', timeout: 2500 }).catch(() => {})
   if (await gate.isVisible().catch(() => false)) {
     await gate.getByRole('checkbox', { name: CLICKWRAP }).check()
     await gate.getByRole('button', { name: 'Accept and continue' }).click()

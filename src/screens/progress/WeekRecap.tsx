@@ -33,15 +33,15 @@ export function WeekRecap({ lifts, routines, dates, unit }: { lifts: readonly Ex
   const years = useMemo(() => yearsWithWorkouts(dates), [dates])
 
   return (
-    <section className="mt-8" aria-labelledby="recap-title">
+    <section className="v32-recap mt-8 border-t border-line pt-5" aria-labelledby="recap-title">
       <div className="flex items-center justify-between gap-3">
         <h2 id="recap-title" className="t-title">{last ? 'Last week' : 'This week'}</h2>
-        <button type="button" onClick={() => setLast(!last)} className="hover-dim -mr-3 min-h-12 px-3 t-strong underline underline-offset-4">
+        <button type="button" onClick={() => setLast(!last)} className="v32-link press -mr-3 min-h-12 px-3 t-strong">
           {last ? 'This week' : 'Last week'}
         </button>
       </div>
       {/* Keyed so the sentences fade in when the week changes. */}
-      <p key={String(last)} className="cal-in mt-1 t-body" data-testid="week-recap">{sentences}</p>
+      <p key={String(last)} className="cal-in mt-1 t-body text-muted" data-testid="week-recap">{sentences}</p>
       {years.length > 0 && (
         <>
           <Button variant="secondary" className="mt-4 md:w-auto" onClick={() => {

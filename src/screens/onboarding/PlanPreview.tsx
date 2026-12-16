@@ -223,7 +223,7 @@ export function PlanPreview({
               {dayMuscles.length > 0 && (
                 <div className="mt-2.5 flex flex-wrap gap-1.5" aria-hidden="true">
                   {dayMuscles.slice(0, 5).map((m) => (
-                    <span key={m} className="glass-pill rounded-full px-2.5 py-0.5 text-[11.5px] leading-4 font-medium text-muted">
+                    <span key={m} className="glass-pill rounded-full px-2.5 py-0.5 text-xs leading-4 font-medium text-muted">
                       {m}
                     </span>
                   ))}

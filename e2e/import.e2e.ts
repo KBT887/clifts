@@ -126,7 +126,7 @@ test('step 1 of the plan builder offers the import and keeps the builder behind 
   await openApp(page)
   await page.getByRole('button', { name: 'Build my plan' }).click()
   const build = page.getByRole('dialog', { name: 'Build my plan' })
-  await expect(build.getByText('Your plan · 1 of 4')).toBeVisible()
+  await expect(build.getByText('Your plan / 1 of 4')).toBeVisible()
   await build.getByRole('button', { name: 'Coming from Strong or Hevy? Import your log' }).click()
   await acceptGate(page)
   const sheet = page.getByRole('dialog', { name: 'Import from Strong or Hevy' })

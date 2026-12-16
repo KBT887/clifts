@@ -92,7 +92,7 @@ test('timed lifts: create custom Wall sit, build routine with Forearm plank, run
   const live = page.getByRole('dialog', { name: 'Core & Holds' })
   await expect(live).toBeVisible()
   await expect(live.getByRole('heading', { name: 'Forearm plank' })).toBeVisible()
-  await expect(live.getByText('Target 30–60s')).toBeVisible()
+  await expect(live.getByTestId('live-set-subtitle')).toContainText('30–60s')
   await expect(live.getByText('Seconds', { exact: true })).toBeVisible()
 
   const plusFive = live.getByRole('button', { name: '5 seconds more' })
@@ -126,7 +126,7 @@ test('timed lifts: create custom Wall sit, build routine with Forearm plank, run
   await expect(live).toBeHidden()
 
   await tab(page, 'Progress').click()
-  await expect(page.getByText('Longest hold (sec), best set each session')).toBeVisible()
+  await expect(page.getByText('Longest hold, best set each session')).toBeVisible()
   await expect(page.getByRole('img', { name: /Forearm plank: 1 session, latest \d+ sec/ })).toBeVisible()
   await expect(page.getByText('Longest hold', { exact: true })).toBeVisible()
   await expect(page.getByTestId('strength-ratio')).toHaveCount(0)

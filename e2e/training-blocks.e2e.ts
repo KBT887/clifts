@@ -100,7 +100,7 @@ test('Training blocks: 4-week block, Take easy week now, Live & Log badges, prog
   // Default Off state: zero training-block clutter, full 4x6-8 @ 200 lb & 3x8-12 @ 50 lb.
   await expect(page.getByTestId('today-block-chip')).toHaveCount(0)
   await expect(page.getByTestId('today-easy-week-banner')).toHaveCount(0)
-  const facts = page.getByRole('list', { name: 'Session facts' })
+  const facts = page.locator('.v32-meta').first()
   const factsBoxOff = await facts.boundingBox()
   expect(factsBoxOff).not.toBeNull()
   const benchRow = page.getByRole('button', { name: /Barbell bench press/ })
@@ -112,7 +112,7 @@ test('Training blocks: 4-week block, Take easy week now, Live & Log badges, prog
   await expect(dbRow).toContainText('50')
   await expect(dbRow.getByTestId('lift-easy-label')).toHaveCount(0)
 
-  // 1) Open Week plan and start a 4-week block -> Today shows Wk 1/4 pill with zero extra height.
+  // 1) Open Week plan and start a 4-week block -> Today shows Week 1 of 4 chip with zero extra height.
   await page.getByRole('button', { name: 'Swap' }).click()
   const planner = page.getByRole('dialog', { name: 'Week plan' })
   await expect(planner).toBeVisible()
@@ -126,13 +126,13 @@ test('Training blocks: 4-week block, Take easy week now, Live & Log badges, prog
   await expect(planner).toBeHidden()
 
   const blockChip = page.getByTestId('today-block-chip')
-  await expect(blockChip).toHaveText('Wk 1/4')
+  await expect(blockChip).toHaveText('Week 1 of 4')
   await expect(page.getByTestId('today-easy-week-banner')).toHaveCount(0)
   const factsBoxBuild = await facts.boundingBox()
   expect(Math.abs(factsBoxBuild!.height - factsBoxOff!.height)).toBeLessThanOrEqual(1)
   await assertNoHorizontalOverflow(page)
 
-  // 2) Tap Wk 1/4 pill -> click Take easy week now -> Today shows Easy week · Wk 1/4 + banner + lightened weights & trimmed sets.
+  // 2) Tap Week 1 of 4 chip -> click Take easy week now -> Today shows Week 1 of 4 · Easy week + banner + lightened weights & trimmed sets.
   await blockChip.click()
   await expect(planner).toBeVisible()
   await card.getByRole('button', { name: 'Take easy week now' }).click()
@@ -141,8 +141,8 @@ test('Training blocks: 4-week block, Take easy week now, Live & Log badges, prog
   await planner.getByRole('button', { name: 'Close' }).click()
   await expect(planner).toBeHidden()
 
-  await expect(blockChip).toHaveText('Easy week · Wk 1/4')
-  await expect(page.getByTestId('today-easy-week-banner')).toContainText('Easy week — lighter weights (~85%) and one fewer set.')
+  await expect(blockChip).toHaveText('Week 1 of 4 · Easy week')
+  await expect(page.getByTestId('today-easy-week-banner')).toContainText('Easy week. Lighter weights (~85%) and one fewer set.')
   await expect(benchRow).toContainText('3 × 6–8')
   await expect(benchRow).toContainText('170')
   await expect(benchRow.getByTestId('lift-easy-label')).toHaveText('~85% easy')
@@ -207,7 +207,7 @@ test('Training blocks: 4-week block, Take easy week now, Live & Log badges, prog
   await expect(card.getByTestId('training-block-status')).toHaveText('Build')
   await planner.getByRole('button', { name: 'Close' }).click()
 
-  await expect(blockChip).toHaveText('Wk 1/4')
+  await expect(blockChip).toHaveText('Week 1 of 4')
   await expect(page.getByTestId('today-easy-week-banner')).toHaveCount(0)
   await expect(benchRow).toContainText('4 × 6–8')
   await expect(benchRow).toContainText('200')
