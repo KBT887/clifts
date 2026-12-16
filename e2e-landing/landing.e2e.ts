@@ -114,11 +114,63 @@ test('light scheme contrast', async ({ browser }) => {
   await context.close()
 })
 
-test('install hint present', async ({ page }) => {
+for (const [id, labels] of [
+  ['iphone', ['Page Menu', 'Share', 'Add to Home Screen', 'Open as Web App']],
+  ['android', ['Get started', "Install C' Lifts", 'Install']],
+] as const) {
+  test(`${id} instructions follow the phone on scroll and rewind`, async ({ page }) => {
+    await page.goto('/')
+    const guide = page.locator('#' + id)
+    await page.locator(`.hero a[href="#${id}"]`).click()
+    await expect(guide.locator('a')).toHaveAttribute('href', APP_URL)
+    await expect(guide.locator('li')).toHaveCount(labels.length)
+    await expect(guide).toHaveAttribute('data-step', '1')
+    await expect(guide.locator('.device')).toBeInViewport()
+    for (const step of [...labels.keys(), 0]) {
+      await guide.evaluate((el, fraction) => {
+        const start = el.getBoundingClientRect().top + scrollY
+        const distance = el.clientHeight - (el.firstElementChild as HTMLElement).offsetHeight
+        scrollTo(0, start + distance * fraction)
+      }, (step + 0.5) / labels.length)
+      await expect(guide.locator('[aria-current="step"]')).toContainText(labels[step])
+      await expect(guide.locator(step ? '.screen-' + (step + 1) : 'svg > .target')).toHaveCSS('opacity', '1')
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(guide.locator('.walkthrough')).toHaveCSS('position', 'static')
+    await expect(guide.locator('[aria-current]')).toHaveCount(0)
+  })
+}
+
+test('enlarged steps work on a short phone and return focus', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('/')
-  const text = await page.locator('body').innerText()
-  expect(text).toContain('Add to Home Screen')
-  expect(text).toContain('Install app')
+  const dialog = page.getByRole('dialog')
+  for (const id of ['iphone', 'android']) {
+    const guide = page.locator('#' + id)
+    await page.locator(`.hero a[href="#${id}"]`).click()
+    await expect(guide.locator('.walkthrough')).toHaveCSS('position', 'static')
+    const zoom = guide.locator('.zoom')
+    await zoom.focus()
+    await page.keyboard.press('Enter')
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: 'Next step' }).click()
+    await expect(dialog.locator('.screen-2')).toHaveCSS('opacity', '1')
+    await dialog.getByRole('button', { name: 'Previous step' }).click()
+    await expect(dialog.locator('svg > .target')).toHaveCSS('opacity', '1')
+    await page.keyboard.press('Escape')
+    await expect(zoom).toBeFocused()
+    await expect(guide.locator('.device svg')).toHaveCount(1)
+  }
+})
+
+test('install guides work without JavaScript', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false })
+  await page.goto('/')
+  await expect(page.locator('#iphone .screen-3')).toHaveCSS('opacity', '1')
+  await expect(page.locator('#android .screen-2')).toHaveCSS('opacity', '1')
+  await expect(page.locator('#iphone ol')).toContainText('Add to Home Screen')
+  await expect(page.locator('#android .install-note')).toContainText('Install and create shortcut')
+  await page.close()
 })
 
 test('only self-hosted scripts, no errors, no outside requests', async ({ page, baseURL }) => {
@@ -301,7 +353,7 @@ test('Star on GitHub is in the first viewport on phones and desktop', async ({ p
 test('keyboard reaches the app and GitHub with a visible focus ring', async ({ page }) => {
   await page.goto('/')
   await page.locator('.mark').focus()
-  for (const link of ['.bar .star-link', '.hero .btn', '.bar-link', '.built .star-link'].map((s) => page.locator(s))) {
+  for (const link of ['.bar .star-link', '.hero .btn', '.bar-link', '.hint a:first-child', '.hint a:last-child', '#iphone a', '#iphone .zoom', '#android a', '#android .zoom', '.built .star-link'].map((s) => page.locator(s))) {
     await page.keyboard.press('Tab')
     await expect(link).toBeFocused()
     await expect(link).toHaveCSS('outline-style', 'solid')
