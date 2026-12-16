@@ -471,7 +471,7 @@ export function Sheet({
       </div>
       <div
         ref={bodyRef}
-        className={`px-6 pb-[max(24px,env(safe-area-inset-bottom))] ${full ? `mx-auto ${wide ? 'sheet-wide-body' : 'max-w-[520px]'} pt-[max(8px,env(safe-area-inset-top))]` : 'pt-2'}`}
+        className={`pb-[max(24px,env(safe-area-inset-bottom))] ${full ? `mx-auto px-6 ${wide ? 'sheet-wide-body' : 'max-w-[520px]'} pt-[max(8px,env(safe-area-inset-top))]` : 'px-[24px] pt-2'}`}
       >
         {!full && (
           <div
@@ -487,14 +487,14 @@ export function Sheet({
             />
           </div>
         )}
-        <div className="sheet-head flex items-center justify-between gap-3">
+        <div className="sheet-head flex items-center justify-between gap-[12px]">
           <div className="flex min-w-0 items-baseline gap-2.5">
             <h2 id={titleId} className={hideTitle ? 'sr-only' : 't-title'}>
               {title}
             </h2>
             {!hideTitle && titleAside}
           </div>
-          <button type="button" onClick={onClose} className="press hover-dim -mr-3 grid size-12 shrink-0 place-items-center rounded-xl" aria-label="Close">
+          <button type="button" onClick={onClose} className="press hover-dim -mr-[12px] grid size-[48px] shrink-0 place-items-center rounded-xl" aria-label="Close">
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M5 5L15 15M15 5L5 15" />
             </svg>
