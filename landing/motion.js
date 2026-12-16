@@ -214,7 +214,7 @@
       .to(shut, { opacity: 1, duration: 0.16, ease: 'power1.out' }, 0.28)
       .to(icon, { scale: 0.9, duration: 0.07, ease: 'power2.out' }, 0.4)
       .to(icon, { scale: 1, duration: 0.24, ease: 'back.out(1.5)' }, 0.47)
-    // once: a jump past the stage (the header's "Who built it" link) still fires onEnter and plays it.
+    // once: a jump past the stage (the hero's "Who built it" link) still fires onEnter and plays it.
     ScrollTrigger.create({ trigger: '.lock-stage', start: 'top 75%', once: true, onEnter: () => tl.play() })
     return () => delete lockScene.dataset.done
   }

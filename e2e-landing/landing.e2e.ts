@@ -196,7 +196,7 @@ test.describe('at 1440', () => {
 })
 
 test('lock still closes after a jump past it', async ({ page }) => {
-  // The header link "Who built it" lands below the privacy section in one jump.
+  // The hero link "Who built it" lands below the privacy section in one jump.
   await page.goto('/#built')
   await page.locator('#privacy').scrollIntoViewIfNeeded()
   await expect(page.locator('[data-scene="lock"]')).toHaveAttribute('data-done', 'true')
@@ -284,12 +284,24 @@ test('textures stay light', async ({ page }) => {
   expect(total).toBeLessThan(227_683 + 60_000)
 })
 
+test('Star on GitHub is in the first viewport on phones and desktop', async ({ page }) => {
+  for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    const star = page.getByRole('banner').getByRole('link', { name: 'Star on GitHub' })
+    await expect(star).toHaveAttribute('href', 'https://github.com/KBT887/clifts')
+    await expect(star).toBeInViewport({ ratio: 1 })
+    await page.evaluate(() => document.fonts.ready)
+    // Both labels fit on a single row, including at 320px.
+    expect((await page.locator('.bar').boundingBox())!.height).toBeLessThanOrEqual(88)
+    await expect(page.locator('.hero .btn')).toBeInViewport({ ratio: 1 })
+  }
+})
+
 test('keyboard reaches the app and GitHub with a visible focus ring', async ({ page }) => {
   await page.goto('/')
-  const star = page.getByRole('link', { name: 'Star on GitHub' })
-  await expect(star).toHaveAttribute('href', 'https://github.com/KBT887/clifts')
-  await page.locator('.bar-link').focus()
-  for (const link of [page.locator('.hero .btn'), star]) {
+  await page.locator('.mark').focus()
+  for (const link of ['.bar .star-link', '.hero .btn', '.bar-link', '.built .star-link'].map((s) => page.locator(s))) {
     await page.keyboard.press('Tab')
     await expect(link).toBeFocused()
     await expect(link).toHaveCSS('outline-style', 'solid')

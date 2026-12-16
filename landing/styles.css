@@ -209,6 +209,14 @@ a {
   font-size: 1.125rem;
 }
 
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px clamp(12px, 4vw, 28px);
+  margin-top: 32px;
+}
+
 .bar-link {
   display: inline-flex;
   align-items: center;
@@ -258,7 +266,6 @@ h1 {
   align-items: center;
   justify-content: center;
   min-height: 56px;
-  margin-top: 32px;
   padding: 0 32px;
   border: 1px solid var(--btn-line);
   border-radius: 999px;
@@ -286,6 +293,28 @@ h1 {
   font-weight: 700;
   text-decoration: none;
   transition: transform 160ms var(--ease-out);
+}
+
+@media (max-width: 480px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .mark {
+    gap: 5px;
+    font-size: 1rem;
+  }
+
+  .bar .star-link {
+    gap: 7px;
+    padding-inline: 10px;
+    font-size: 0.9375rem;
+  }
+
+  .bar-link {
+    font-size: 0.9375rem;
+  }
 }
 
 .btn:active,
