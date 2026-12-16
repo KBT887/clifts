@@ -95,8 +95,8 @@
     --dock-rim: rgb(255 255 255 / 0.9);
     --pill-bg: rgb(255 255 255 / 0.78);
     --pill-line: rgb(26 27 29 / 0.13);
-    --floor-light: rgb(255 255 255 / 0.5);
-    --floor-light-half: rgb(255 255 255 / 0.2);
+    --floor-light: rgb(255 255 255 / 0.38);
+    --floor-light-half: rgb(255 255 255 / 0.15);
     --surface-bg: #f6f6f4;
     --surface-grad: linear-gradient(180deg, #fafaf8 0%, #f3f3f0 100%);
     --surface-line: rgb(26 27 29 / 0.09);

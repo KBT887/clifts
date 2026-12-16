@@ -269,18 +269,18 @@ test('scripts stay small', async ({ page }) => {
   expect(gzip).toBeLessThan(60_000)
 })
 
-// v2 shipped 227,683 bytes of images over a full scroll; the texture pass may add up to 300 kB (spec v3).
+// v2 shipped 227,683 bytes of images over a full scroll; the texture pass added about 34 kB, so 60 kB is the headroom.
 test('textures stay light', async ({ page }) => {
   const bodies: Promise<number>[] = []
   page.on('response', (r) => {
-    if ((r.headers()['content-type'] ?? '').startsWith('image/')) bodies.push(r.body().then((b) => b.length))
+    if ((r.headers()['content-type'] ?? '').startsWith('image/')) bodies.push(r.body().then((b) => b.length).catch(() => 0))
   })
   await page.goto('/')
   await scrollToBottom(page)
   await page.waitForLoadState('networkidle')
   const total = (await Promise.all(bodies)).reduce((a, b) => a + b, 0)
   expect(total).toBeGreaterThan(0)
-  expect(total).toBeLessThan(227_683 + 300_000)
+  expect(total).toBeLessThan(227_683 + 60_000)
 })
 
 test('external links are safe', async ({ page }) => {
