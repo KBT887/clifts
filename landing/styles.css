@@ -137,6 +137,17 @@ body {
   overflow-wrap: break-word;
 }
 
+/* On dense screens the floor flecks need no smoothing. Keep normal sampling for the screenshots. */
+@media (min-resolution: 2dppx) {
+  body {
+    image-rendering: pixelated;
+  }
+
+  body > * {
+    image-rendering: auto;
+  }
+}
+
 /* Overhead studio light: one soft pool on the floor per section, over its main object.
    The ellipse fades out inside the section's own box (x ± rx stays within 0-100%), so no edge ever shows. */
 .hero,
@@ -344,6 +355,13 @@ h1 {
   background-color: var(--surface-bg);
   background-image: var(--surface-grad);
   box-shadow: var(--lift-shadow);
+}
+
+@media (min-resolution: 2dppx) {
+  .phone,
+  .log-phone {
+    box-shadow: var(--surface-shadow);
+  }
 }
 
 .phone {
