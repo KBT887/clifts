@@ -99,9 +99,39 @@ const recordPrecache = async (entries: { url: string; size: number; revision: st
   return { manifest: entries, warnings: [] }
 }
 
+// Local dev/preview stub matching functions/api/rest-push.ts when VAPID/DO bindings are absent.
+const restPushLocalStub: Plugin = {
+  name: 'rest-push-local-stub',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      if (req.method === 'GET' && req.url?.split('?', 1)[0] === '/api/rest-push') {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end('{"enabled":false,"publicKey":null}')
+        return
+      }
+      next()
+    })
+  },
+  configurePreviewServer(server) {
+    server.middlewares.use((req, res, next) => {
+      if (req.method === 'GET' && req.url?.split('?', 1)[0] === '/api/rest-push') {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end('{"enabled":false,"publicKey":null}')
+        return
+      }
+      next()
+    })
+  },
+}
+
 export default defineConfig({
   plugins: [
     liftDemos,
+    restPushLocalStub,
     entryGraph,
     react(),
     tailwindcss(),

@@ -5,9 +5,11 @@ import {
   enableWebRestPush,
   isIosNonStandalone,
   isWebPushSupported,
+  resetRestPushCache,
   scheduleWebRestPush,
   showLocalRestDoneFallback,
   urlBase64ToUint8Array,
+  warmWebRestPush,
 } from './restPush'
 
 // Valid URL-safe base64 string containing '-' and '_' and no '=' padding.
@@ -50,6 +52,8 @@ function stubBrowser(opts: {
     }
     showNotification?: (title: string, options?: NotificationOptions) => Promise<void>
   } | null
+  readyPromise?: Promise<unknown>
+  getRegistration?: () => Promise<unknown>
   visibilityState?: DocumentVisibilityState
 } = {}) {
   const {
@@ -70,6 +74,8 @@ function stubBrowser(opts: {
       },
       showNotification: vi.fn(async () => undefined),
     },
+    readyPromise,
+    getRegistration,
     visibilityState = 'visible',
   } = opts
 
@@ -92,8 +98,8 @@ function stubBrowser(opts: {
   }
   if (hasServiceWorker) {
     nav.serviceWorker = {
-      ready: Promise.resolve(registration),
-      getRegistration: vi.fn(async () => registration ?? undefined),
+      ready: readyPromise ?? Promise.resolve(registration),
+      getRegistration: getRegistration ?? vi.fn(async () => registration ?? undefined),
     }
   }
 
@@ -111,9 +117,11 @@ function stubBrowser(opts: {
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  resetRestPushCache()
 })
 
 afterEach(() => {
+  resetRestPushCache()
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
@@ -250,15 +258,128 @@ describe('enableWebRestPush', () => {
 
     expect(await enableWebRestPush()).toEqual({ ok: true })
     expect(callOrder).toEqual(['requestPermission', 'fetch', 'subscribe'])
-    expect(fetchSpy).toHaveBeenCalledWith('/api/rest-push', {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-    })
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/rest-push',
+      expect.objectContaining({
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      }),
+    )
   })
 
-  it('reuses an existing push subscription without calling subscribe again', async () => {
+  it('pre-warmed fast path caches swReg + VAPID key and subscribes with ZERO fetch or getSubscription calls during the tap', async () => {
+    const callOrder: string[] = []
+    const getSubscription = vi.fn(async () => {
+      callOrder.push('getSubscription')
+      return null
+    })
+    const subscribe = vi.fn(async (opts: PushSubscriptionOptionsInit) => {
+      callOrder.push('subscribe')
+      expect(opts.userVisibleOnly).toBe(true)
+      expect(opts.applicationServerKey).toBeInstanceOf(Uint8Array)
+      expect((opts.applicationServerKey as Uint8Array).length).toBe(65)
+      return makeSubscription()
+    })
+    const requestPermission = vi.fn(async () => {
+      callOrder.push('requestPermission')
+      return 'granted' as NotificationPermission
+    })
+    const fetchSpy = vi.fn(async () => {
+      callOrder.push('fetch')
+      return new Response(JSON.stringify({ enabled: true, publicKey: SAMPLE_B64URL }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+    vi.stubGlobal('fetch', fetchSpy)
+    const getRegistration = vi.fn(async () => {
+      callOrder.push('getRegistration')
+      return {
+        pushManager: { getSubscription, subscribe },
+      }
+    })
+    stubBrowser({
+      permission: 'default',
+      requestPermission,
+      getRegistration,
+      registration: {
+        pushManager: { getSubscription, subscribe },
+      },
+    })
+
+    // Background warm on mount populates SW registration + decoded VAPID key.
+    await warmWebRestPush()
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    callOrder.length = 0
+    fetchSpy.mockClear()
+    getRegistration.mockClear()
+
+    // User tap hits the synchronous pre-warmed fast path: permission -> subscribe directly.
+    expect(await enableWebRestPush()).toEqual({ ok: true })
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(getRegistration).not.toHaveBeenCalled()
+    expect(getSubscription).not.toHaveBeenCalled()
+    expect(callOrder).toEqual(['requestPermission', 'subscribe'])
+  })
+
+  it('cold path NotAllowedError returns retry-tap while populating cache so the 2nd tap succeeds with zero fetches', async () => {
+    const existingSub = makeSubscription()
+    const notAllowed = Object.assign(new Error('User gesture required'), { name: 'NotAllowedError' })
+    const subscribe = vi
+      .fn<(_: PushSubscriptionOptionsInit) => Promise<ReturnType<typeof makeSubscription>>>()
+      .mockRejectedValueOnce(notAllowed)
+      .mockResolvedValueOnce(existingSub)
+    const fetchSpy = vi.fn(async () =>
+      new Response(JSON.stringify({ enabled: true, publicKey: SAMPLE_B64URL }), { status: 200 }),
+    )
+    vi.stubGlobal('fetch', fetchSpy)
+    const { NotificationMock } = stubBrowser({
+      permission: 'default',
+      requestPermission: vi.fn(async () => {
+        NotificationMock.permission = 'granted'
+        return 'granted' as NotificationPermission
+      }),
+      registration: {
+        pushManager: {
+          getSubscription: vi.fn(async () => null),
+          subscribe,
+        },
+      },
+    })
+
+    // 1st tap (cold): iOS strips gesture token during fetch/SW wait -> retry-tap, cache now warm.
+    expect(await enableWebRestPush()).toEqual({ ok: false, reason: 'retry-tap' })
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+
+    // 2nd tap: permission is already granted and cache is warm -> zero fetch(), subscribe succeeds immediately.
+    fetchSpy.mockClear()
+    expect(await enableWebRestPush()).toEqual({ ok: true })
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(subscribe).toHaveBeenCalledTimes(2)
+  })
+
+  it('returns sw-not-ready when navigator.serviceWorker.ready hangs past the 4 s timeout', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ enabled: true, publicKey: SAMPLE_B64URL }), { status: 200 })),
+    )
+    stubBrowser({
+      permission: 'granted',
+      getRegistration: vi.fn(async () => undefined),
+      readyPromise: new Promise(() => {}),
+    })
+
+    const pending = enableWebRestPush()
+    await vi.advanceTimersByTimeAsync(4100)
+    expect(await pending).toEqual({ ok: false, reason: 'sw-not-ready' })
+  })
+
+  it('falls back to an existing push subscription if subscribe rejects while already subscribed', async () => {
     const existing = makeSubscription()
-    const subscribe = vi.fn(async () => makeSubscription())
+    const subscribe = vi.fn(async () => {
+      throw Object.assign(new Error('Already subscribed'), { name: 'InvalidStateError' })
+    })
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response(JSON.stringify({ enabled: true, publicKey: SAMPLE_B64URL }), { status: 200 })),
@@ -274,7 +395,7 @@ describe('enableWebRestPush', () => {
     })
 
     expect(await enableWebRestPush()).toEqual({ ok: true })
-    expect(subscribe).not.toHaveBeenCalled()
+    expect(subscribe).toHaveBeenCalledTimes(1)
   })
 
   it('returns denied when Notification permission is declined', async () => {
@@ -294,11 +415,12 @@ describe('enableWebRestPush', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ enabled: false }), { status: 200 })))
     expect(await enableWebRestPush()).toEqual({ ok: false, reason: 'server-unavailable' })
 
+    resetRestPushCache()
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('offline'))))
     expect(await enableWebRestPush()).toEqual({ ok: false, reason: 'server-unavailable' })
   })
 
-  it('returns failed when PushManager.subscribe throws', async () => {
+  it('returns failed with detail when PushManager.subscribe throws an unexpected error', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response(JSON.stringify({ enabled: true, publicKey: SAMPLE_B64URL }), { status: 200 })),
@@ -315,7 +437,11 @@ describe('enableWebRestPush', () => {
       },
     })
 
-    expect(await enableWebRestPush()).toEqual({ ok: false, reason: 'failed' })
+    expect(await enableWebRestPush()).toEqual({
+      ok: false,
+      reason: 'failed',
+      detail: 'push service error',
+    })
   })
 })
 
