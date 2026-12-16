@@ -97,31 +97,6 @@
   color: var(--text-muted);
 }
 
-/* Choreographed first-open sequence (runs right after the 1.4 s medallion settle, finishes before dock lands at 2.34 s). */
-.welcome-screen[data-intro='run'] .welcome-rule-bar {
-  animation: welcome-rule-draw 340ms cubic-bezier(0.22, 1, 0.36, 1) 1520ms both;
-}
-
-.welcome-screen[data-intro='run'] .welcome-rule-dot {
-  animation: welcome-dot-lock 240ms cubic-bezier(0.22, 1, 0.36, 1) 1620ms both;
-}
-
-.welcome-screen[data-intro='run'] .welcome-rule-sheen {
-  animation: welcome-rule-sheen 360ms cubic-bezier(0.22, 1, 0.36, 1) 1960ms both;
-}
-
-.welcome-screen[data-intro='run'] .welcome-line-lead {
-  animation: welcome-line-rise 360ms cubic-bezier(0.22, 1, 0.36, 1) 1600ms both;
-}
-
-.welcome-screen[data-intro='run'] .welcome-clause-1 {
-  animation: welcome-clause-rise 330ms cubic-bezier(0.22, 1, 0.36, 1) 1760ms both;
-}
-
-.welcome-screen[data-intro='run'] .welcome-clause-2 {
-  animation: welcome-clause-rise 330ms cubic-bezier(0.22, 1, 0.36, 1) 1910ms both;
-}
-
 /* Returning cold-launch splash choreography (plays right as the medallion finishes loading, before cross-blending at 1.92 s). */
 .launch-splash[data-phase='play'] .welcome-rule-bar {
   animation: welcome-rule-draw 320ms cubic-bezier(0.22, 1, 0.36, 1) 700ms both;
@@ -206,12 +181,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .welcome-screen[data-intro='run'] .welcome-rule-bar,
-  .welcome-screen[data-intro='run'] .welcome-rule-dot,
-  .welcome-screen[data-intro='run'] .welcome-rule-sheen,
-  .welcome-screen[data-intro='run'] .welcome-line-lead,
-  .welcome-screen[data-intro='run'] .welcome-clause-1,
-  .welcome-screen[data-intro='run'] .welcome-clause-2,
   .launch-splash[data-phase='play'] .welcome-rule-bar,
   .launch-splash[data-phase='play'] .welcome-rule-dot,
   .launch-splash[data-phase='play'] .welcome-rule-sheen,
@@ -222,7 +191,7 @@
   }
   .coach-welcome-hero-in,
   .coach-welcome-card-in {
-    animation: coach-voice-fade 150ms linear 0ms backwards;
+    animation: bodyart-in 150ms linear 0ms backwards;
   }
   .coach-spotlight-card,
   .coach-fit-chevron {

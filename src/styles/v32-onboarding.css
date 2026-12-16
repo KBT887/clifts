@@ -1,0 +1,604 @@
+/* v3.2 onboarding styles. Lazy-loaded with Onboarding.tsx. */
+
+/* Onboarding-only tokens (FigureStep high-contrast BodyMap, StatsStep hardware wells). */
+.v32-onb {
+  --body-contrast-halo: #16171a;
+  --body-contrast-base: #5a616c;
+  --body-contrast-muscle: #e7e9e6;
+  --body-contrast-detail: #444952;
+  --figure-male-accent: #3b82f6;
+  --figure-female-accent: #ec4899;
+  --figure-well-bg: #16171a;
+  --hw-badge-bg: linear-gradient(180deg, #35383e 0%, #24262b 100%);
+  --hw-badge-border: rgb(255 255 255 / 0.14);
+  --hw-badge-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 2px 6px rgb(0 0 0 / 0.35);
+  --stat-well-bg: #17181b;
+  --stat-well-border: rgb(255 255 255 / 0.10);
+  --stat-well-focus: rgb(255 255 255 / 0.45);
+  --stat-tick: rgb(255 255 255 / 0.22);
+  --stat-tick-major: rgb(255 255 255 / 0.36);
+}
+[data-theme="light"] .v32-onb {
+  --body-contrast-halo: #f4f4f1;
+  --body-contrast-base: #757b84;
+  --body-contrast-muscle: #1e2126;
+  --body-contrast-detail: #cfd2cd;
+  --figure-male-accent: #1d63ed;
+  --figure-female-accent: #db2777;
+  --figure-well-bg: #f4f4f1;
+  --hw-badge-bg: linear-gradient(180deg, #ffffff 0%, #eaebe7 100%);
+  --hw-badge-border: rgb(26 27 29 / 0.12);
+  --hw-badge-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 2px 5px rgb(26 27 29 / 0.08);
+  --stat-well-bg: #eaece8;
+  --stat-well-border: rgb(26 27 29 / 0.12);
+  --stat-well-focus: #1a1b1d;
+  --stat-tick: rgb(26 27 29 / 0.18);
+  --stat-tick-major: rgb(26 27 29 / 0.34);
+}
+
+/* Beveled hardware badge, machined stat input wells (StatsStep) & recessed figure well (FigureStep). */
+.hw-badge {
+  background-image: var(--hw-badge-bg);
+  border: 1px solid var(--hw-badge-border);
+  box-shadow: var(--hw-badge-shadow);
+}
+.stat-well {
+  background-color: var(--stat-well-bg);
+  border: 1.5px solid var(--stat-well-border);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.42), 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: border-color 160ms var(--ease-out);
+}
+[data-theme="light"] .stat-well {
+  box-shadow: inset 0 1.5px 4px rgb(26 27 29 / 0.10), 0 1px 0 rgb(255 255 255 / 0.85);
+}
+.stat-well:focus-within {
+  border-color: var(--stat-well-focus);
+}
+.stat-well:has(:focus-visible) {
+  outline: 2.5px solid var(--text-ink);
+  outline-offset: 2px;
+}
+.figure-well {
+  background-color: var(--figure-well-bg);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.55);
+}
+[data-theme="light"] .figure-well {
+  box-shadow: inset 0 1.5px 6px rgb(26 27 29 / 0.08);
+}
+
+/* Welcome screen intro & sheet-head coordination. */
+.welcome-screen[data-intro='wait'],
+dialog.sheet:has(.welcome-screen[data-intro='wait']) .sheet-head {
+  opacity: 0;
+}
+dialog.sheet:has(.welcome-screen[data-intro='run']) .sheet-head {
+  animation: intro-fade 280ms var(--ease-out) 2060ms both;
+}
+
+/* Survey step entrance. Transform and opacity only; backwards keeps press feedback working. */
+.step-head {
+  animation: step-head-next 200ms var(--ease-out) backwards;
+}
+[data-dir='back'] .step-head {
+  animation-name: step-head-back;
+}
+.step-list > * {
+  animation: step-rise 200ms var(--ease-out) 30ms backwards;
+}
+.step-list > :nth-child(1) {
+  animation-delay: 0ms;
+}
+.step-list > :nth-child(3) {
+  animation-delay: 60ms;
+}
+.step-list > :nth-child(4) {
+  animation-delay: 90ms;
+}
+.step-list > :nth-child(n + 5) {
+  animation-delay: 120ms;
+}
+.bar-fill {
+  transform-origin: left;
+  animation: bar-fill 240ms var(--ease-out) backwards;
+}
+@keyframes step-head-next {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@keyframes step-head-back {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@keyframes step-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes bar-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes step-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- Welcome (Direction D): app-icon tile, studio barbell, stats, dock ---------- */
+.wv-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 0 16px;
+  text-align: center;
+}
+.wv-tile {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 20px;
+  background: #2a2c2f; /* app icon tile: brand colour, same in both themes */
+  color: #ededea;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 8px 20px rgb(0 0 0 / 0.28);
+}
+.wv-tile svg {
+  display: block;
+  width: 56px;
+  height: 56px;
+  overflow: visible;
+}
+.wv-c {
+  stroke-dasharray: 1;
+  transform-box: view-box;
+  transform-origin: 45.5px 50px; /* circle centre in viewBox units */
+}
+.wv-title {
+  margin-top: 22px;
+}
+.wv-tag {
+  margin-top: 8px;
+  max-width: 320px;
+  color: var(--text-muted);
+}
+.wv-bb {
+  position: relative;
+  width: 100%;
+  max-width: 390px;
+  aspect-ratio: 700 / 293;
+  margin-top: 18px;
+  background: url('/v32/full-barbell-hero-dark-2x.webp') center / 100% 100% no-repeat;
+}
+[data-theme='light'] .wv-bb {
+  background-image: url('/v32/full-barbell-hero-light-2x.webp');
+}
+.wv-sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask: url('/v32/full-barbell-hero-dark-2x.webp') center / 100% 100% no-repeat;
+  mask: url('/v32/full-barbell-hero-dark-2x.webp') center / 100% 100% no-repeat;
+}
+[data-theme='light'] .wv-sheen {
+  -webkit-mask-image: url('/v32/full-barbell-hero-light-2x.webp');
+  mask-image: url('/v32/full-barbell-hero-light-2x.webp');
+}
+.wv-sheen i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  background: linear-gradient(100deg, transparent 0%, rgb(255 255 255 / 0.55) 50%, transparent 100%);
+  opacity: 0; /* only visible while the sweep runs */
+  transform: translateX(-120%);
+}
+.wv-load {
+  margin-top: 10px;
+  font-size: 0.9375rem;
+  color: var(--text-muted);
+}
+.wv-load b {
+  color: var(--text-ink);
+  font-weight: 700;
+}
+.wv-rule {
+  width: 100%;
+  height: 1px;
+  margin-top: 20px;
+  background: var(--line-default);
+  transform-origin: center;
+}
+.wv-stats {
+  display: flex;
+  width: 100%;
+  margin-top: 18px;
+}
+.wv-stats li {
+  flex: 1;
+  border-left: 1px solid var(--line-default);
+}
+.wv-stats li:first-child {
+  border-left: 0;
+}
+.wv-stats b {
+  display: block;
+  font-size: 1.3125rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+  color: var(--text-ink);
+}
+.wv-stats span {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+.wv-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+}
+.wv-dock .btn-primary {
+  justify-content: space-between;
+  font-size: 1.125rem;
+}
+.wv-dock .btn-primary,
+.wv-dock .glass-pill {
+  border-radius: 14px;
+}
+
+/* Launch timeline (approved launch-preview.html). Transform and opacity only; the ring draw is stroke-dashoffset on one path. */
+.welcome-screen[data-intro='run'] .wv-tile {
+  animation: wv-tile-in 260ms var(--ease-out) 80ms both;
+}
+.welcome-screen[data-intro='run'] .wv-c {
+  animation: wv-ring 420ms var(--ease-out) 200ms both;
+}
+.welcome-screen[data-intro='run'] .wv-plate {
+  animation: wv-plate 240ms var(--ease-out) 500ms both;
+}
+.welcome-screen[data-intro='run'] .wv-l {
+  animation: wv-ldrop 240ms cubic-bezier(0.34, 1.3, 0.64, 1) 660ms both;
+}
+.welcome-screen[data-intro='run'] .wv-title {
+  animation: wv-rise 240ms var(--ease-out) 900ms both;
+}
+.welcome-screen[data-intro='run'] .wv-tag {
+  animation: wv-rise 240ms var(--ease-out) 960ms both;
+}
+.welcome-screen[data-intro='run'] .wv-bb {
+  animation: wv-seat 380ms var(--ease-out) 1060ms both;
+}
+.welcome-screen[data-intro='run'] .wv-sheen i {
+  animation: wv-sweep 700ms cubic-bezier(0.45, 0, 0.2, 1) 1380ms both;
+}
+.welcome-screen[data-intro='run'] .wv-load {
+  animation: bodyart-in 220ms var(--ease-out) 1400ms both;
+}
+.welcome-screen[data-intro='run'] .wv-rule {
+  animation: wv-draw 300ms var(--ease-out) 1500ms both;
+}
+.welcome-screen[data-intro='run'] .wv-stats li:nth-child(1) {
+  animation: wv-rise 220ms var(--ease-out) 1560ms both;
+}
+.welcome-screen[data-intro='run'] .wv-stats li:nth-child(2) {
+  animation: wv-rise 220ms var(--ease-out) 1600ms both;
+}
+.welcome-screen[data-intro='run'] .wv-stats li:nth-child(3) {
+  animation: wv-rise 220ms var(--ease-out) 1640ms both;
+}
+.welcome-screen[data-intro='run'] .wv-dock > :nth-child(1) {
+  animation: wv-rise 280ms var(--ease-out) 1800ms both;
+}
+.welcome-screen[data-intro='run'] .wv-dock > :nth-child(2) {
+  animation: wv-rise 280ms var(--ease-out) 1850ms both;
+}
+.welcome-screen[data-intro='run'] .wv-dock > :nth-child(3) {
+  animation: wv-dock-end 280ms var(--ease-out) 1900ms both;
+}
+@keyframes wv-tile-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes wv-ring {
+  from {
+    stroke-dashoffset: 1;
+    transform: rotate(-20deg);
+  }
+  to {
+    stroke-dashoffset: 0;
+    transform: rotate(0);
+  }
+}
+@keyframes wv-plate {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes wv-ldrop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@keyframes wv-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes wv-dock-end {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wv-seat {
+  0% {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes wv-sweep {
+  0% {
+    opacity: 1;
+    transform: translateX(-120%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(280%);
+  }
+}
+@keyframes wv-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* ---------- Survey steps, install, coach, preview: Direction D chrome ---------- */
+.v32-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Buttons: 14 px machined rectangles instead of pills. */
+.v32-onb .btn-primary,
+.v32-onb .onb-dock .glass-pill {
+  border-radius: 14px;
+}
+.v32-onb .btn-primary {
+  font-size: 1.0625rem;
+}
+
+/* Option cards: flat studio panel, emerald edge when selected. */
+.onb-card {
+  border-radius: 14px;
+  background-color: #222427;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.01));
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  color: var(--text-ink);
+  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+[data-theme="light"] .onb-card {
+  background-color: #f6f7f4;
+  background-image: none;
+  border-color: rgb(26 27 29 / 0.1);
+  box-shadow: 0 1px 2px rgb(26 27 29 / 0.05);
+}
+.onb-card-selected {
+  background-color: #20282a;
+  background-image: linear-gradient(180deg, rgb(69 198 114 / 0.09), rgb(69 198 114 / 0.03));
+  border-width: 2px;
+  border-color: var(--emerald-end);
+  box-shadow: 0 0 0 1px rgb(69 198 114 / 0.18);
+}
+[data-theme="light"] .onb-card-selected {
+  background-color: #eef5f0;
+  background-image: none;
+  border-color: var(--emerald-start);
+  box-shadow: 0 0 0 1px rgb(29 110 59 / 0.14);
+}
+@media (hover: hover) and (pointer: fine) {
+  .onb-card:hover:not(:disabled):not(.onb-card-selected) {
+    border-color: rgb(255 255 255 / 0.20);
+  }
+  [data-theme="light"] .onb-card:hover:not(:disabled):not(.onb-card-selected) {
+    border-color: rgb(26 27 29 / 0.18);
+  }
+}
+
+/* Icon and number tiles: rounded squares. */
+.onb-badge,
+.onb-badge-selected {
+  border-radius: 10px;
+}
+.onb-badge {
+  background-color: rgb(255 255 255 / 0.05);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  color: var(--text-ink);
+}
+[data-theme="light"] .onb-badge {
+  background-color: rgb(26 27 29 / 0.05);
+  border-color: rgb(26 27 29 / 0.1);
+}
+.onb-badge-selected {
+  background-color: #f6f6f2;
+  border: 1.5px solid #f6f6f2;
+  color: #141517;
+}
+[data-theme="light"] .onb-badge-selected {
+  background-color: #1f2125;
+  border-color: #1f2125;
+  color: #f6f6f4;
+}
+
+/* Radio: outline ring, emerald disc when checked. */
+.onb-radio {
+  background: transparent;
+  border: 2px solid var(--line-strong);
+}
+.onb-radio-checked {
+  background-color: var(--emerald-end);
+  border: 0;
+  color: #0f1a13;
+}
+[data-theme="light"] .onb-radio-checked {
+  background-color: var(--emerald-start);
+  color: #f6f6f4;
+}
+
+/* Mono "Default voice" tag inside Step 2 experience cards. */
+.onb-voice-pill {
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 0.75rem;
+  background-color: rgb(255 255 255 / 0.04);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  color: var(--text-muted);
+}
+[data-theme="light"] .onb-voice-pill {
+  background-color: rgb(26 27 29 / 0.04);
+  border-color: rgb(26 27 29 / 0.12);
+}
+.onb-voice-pill-selected {
+  background-color: rgb(46 139 79 / 0.15);
+  border-color: rgb(69 198 114 / 0.45);
+  color: var(--emerald-end);
+}
+[data-theme="light"] .onb-voice-pill-selected {
+  background-color: rgb(29 110 59 / 0.10);
+  border-color: rgb(29 110 59 / 0.38);
+  color: var(--emerald-start);
+}
+
+/* Active segment inside Extra muscle focus track. */
+.onb-seg-active {
+  border-radius: 10px;
+  background-color: #ecece8;
+  background-image: linear-gradient(180deg, #f8f8f5, #dfdfda);
+  color: #141517;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 2px 6px rgb(0 0 0 / 0.28);
+}
+[data-theme="light"] .onb-seg-active {
+  background-color: #1f2125;
+  background-image: linear-gradient(180deg, #2b2e33, #151618);
+  color: #f6f6f4;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 2px 6px rgb(26 27 29 / 0.14);
+}
+
+/* Selected state for Plan Preview schedule chips. */
+.onb-chip-selected {
+  border-radius: 10px;
+  background-color: rgb(46 139 79 / 0.18);
+  background-image: linear-gradient(180deg, rgb(46 139 79 / 0.24) 0%, rgb(46 139 79 / 0.12) 100%);
+  border: 1.5px solid var(--emerald-end);
+  box-shadow: inset 0 1px 0 rgb(69 198 114 / 0.26);
+  color: var(--text-ink);
+}
+[data-theme="light"] .onb-chip-selected {
+  background-color: rgb(29 110 59 / 0.11);
+  background-image: linear-gradient(180deg, rgb(29 110 59 / 0.14) 0%, rgb(29 110 59 / 0.07) 100%);
+  border-color: var(--emerald-start);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.72);
+}
+
+/* Scoped overrides on shared entry classes inside onboarding. */
+.v32-onb .onb-info,
+.v32-onb .satin-card {
+  border-radius: 14px;
+  box-shadow: none;
+}
+.v32-onb .v32-prog-track {
+  height: 4px;
+  box-shadow: none;
+  background-color: rgb(255 255 255 / 0.1);
+}
+[data-theme="light"] .v32-onb .v32-prog-track {
+  background-color: rgb(26 27 29 / 0.12);
+}
+.v32-onb .onb-dock {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background-color: transparent;
+  background-image: linear-gradient(to top, var(--bg-canvas) 72%, transparent);
+}
+.v32-onb .install-step-badge {
+  background: none;
+  box-shadow: none;
+  color: var(--emerald-end);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  border-radius: 0;
+  width: 1.5rem;
+}
+[data-theme="light"] .v32-onb .install-step-badge {
+  background: none;
+  color: var(--emerald-start);
+  box-shadow: none;
+}
+
+/* Reduced motion: everything fades in quickly, nothing moves. */
+@media (prefers-reduced-motion: reduce) {
+  .welcome-screen[data-intro='run'] .wv-tile,
+  .welcome-screen[data-intro='run'] .wv-c,
+  .welcome-screen[data-intro='run'] .wv-plate,
+  .welcome-screen[data-intro='run'] .wv-l,
+  .welcome-screen[data-intro='run'] .wv-title,
+  .welcome-screen[data-intro='run'] .wv-tag,
+  .welcome-screen[data-intro='run'] .wv-bb,
+  .welcome-screen[data-intro='run'] .wv-load,
+  .welcome-screen[data-intro='run'] .wv-rule,
+  .welcome-screen[data-intro='run'] .wv-stats li,
+  .welcome-screen[data-intro='run'] .wv-dock > :nth-child(1),
+  .welcome-screen[data-intro='run'] .wv-dock > :nth-child(2) {
+    animation: bodyart-in 160ms linear 0ms both;
+  }
+  .welcome-screen[data-intro='run'] .wv-sheen i,
+  .bar-fill {
+    animation: none;
+  }
+  .welcome-screen[data-intro='run'] .wv-dock > :nth-child(3) {
+    animation: wv-dock-end 160ms linear 80ms both;
+  }
+  .welcome-screen[data-intro='run'],
+  dialog.sheet:has(.welcome-screen[data-intro='run']) .sheet-head {
+    animation: intro-fade 180ms linear both;
+  }
+  .step-head,
+  [data-dir='back'] .step-head,
+  .step-list > *,
+  .step-list > :nth-child(n) {
+    animation: step-fade 150ms linear 0ms backwards;
+  }
+}
+
+@media (forced-colors: active) {
+  .onb-card-selected {
+    border: 2px solid ButtonText;
+  }
+}

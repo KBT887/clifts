@@ -107,7 +107,7 @@ test('native Capacitor shell suppresses PWA InstallGuide on Today, Settings, and
   await expect(welcome).not.toHaveAttribute('data-intro', /.+/)
   const getStarted = page.getByRole('button', { name: 'Get started' })
   await getStarted.click()
-  await expect(page.getByText('Your plan · 1 of 4')).toBeVisible()
+  await expect(page.getByText('Your plan / 1 of 4')).toBeVisible()
   await expect(page.getByText('Continue in browser')).toHaveCount(0)
 
   // Close Onboarding -> Today has zero PWA "Install on your phone" card.

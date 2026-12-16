@@ -144,7 +144,7 @@ export function FigureStep({ questionId, value, onSelect }: FigureStepProps) {
                 <span className={`text-[13px] leading-[16px] text-ink ${selected ? 'font-bold' : 'font-semibold'}`}>
                   {opt.label}
                 </span>
-                {opt.subLabel && <span className="mt-0.5 text-[11px] leading-[14px] text-muted">{opt.subLabel}</span>}
+                {opt.subLabel && <span className="mt-0.5 text-xs leading-4 text-muted">{opt.subLabel}</span>}
               </span>
             </button>
           )

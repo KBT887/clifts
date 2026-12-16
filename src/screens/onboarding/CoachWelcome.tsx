@@ -159,16 +159,16 @@ export function CoachWelcome({
     >
       {/* Personalized setup recap chips */}
       <ul aria-label="Your personalized setup" className="flex flex-wrap gap-1.5">
-        <li className="recessed-track inline-flex h-7 items-center rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap text-ink">
+        <li className="recessed-track inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-ink">
           {daysPerWeek} days / week
         </li>
         {goalChip && (
-          <li className="recessed-track inline-flex h-7 items-center rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap text-ink">
+          <li className="recessed-track inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-ink">
             {goalChip}
           </li>
         )}
         {gymName && (
-          <li className="recessed-track inline-flex h-7 items-center rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap text-ink">
+          <li className="recessed-track inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-ink">
             {gymName}
           </li>
         )}

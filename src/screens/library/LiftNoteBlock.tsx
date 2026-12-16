@@ -32,7 +32,7 @@ export function LiftNoteBlock({ exerciseId }: { exerciseId: string }) {
   }
 
   return (
-    <div className="rounded-xl border border-line bg-canvas p-3.5">
+    <div className="v32-note">
       {showForm ? (
         <form
           onSubmit={(e) => {
@@ -52,7 +52,7 @@ export function LiftNoteBlock({ exerciseId }: { exerciseId: string }) {
             placeholder="e.g. seat height 4"
             onChange={(e) => setDraft(e.target.value)}
             aria-describedby={`${id}-count`}
-            className="mt-2 w-full resize-none rounded-xl border-[1.5px] border-line-strong bg-surface p-3 t-body text-ink placeholder:text-muted"
+            className="v32-note-field mt-2 w-full resize-none rounded-xl border border-line bg-surface p-3.5 t-body text-ink placeholder:text-muted"
           />
           <p id={`${id}-count`} className="mt-1 min-h-[17px] t-small text-muted">
             {draft.length >= COUNT_FROM && `${draft.length} / ${MAX_NOTE}`}

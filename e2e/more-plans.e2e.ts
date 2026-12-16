@@ -60,7 +60,9 @@ test('browsing ready-made plans filters by days, previews days, applies via clic
 
   const heading = (await page.locator('#session-title').textContent())?.trim() ?? ''
   if (heading === 'Rest day') {
-    await expect(page.getByText(/Next: (Push|Pull) [AB] on /)).toBeVisible()
+    const nextCard = page.locator('.v32-next')
+    await expect(nextCard).toContainText(/Next up \/ /)
+    await expect(nextCard.locator('.v32-next-title')).toHaveText(/^(Push|Pull) [AB]$/)
   } else {
     expect(['Push A', 'Pull A', 'Push B', 'Pull B']).toContain(heading)
   }
