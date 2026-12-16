@@ -226,6 +226,75 @@
     )
   }
 
+  // Move the same SVG into the dialog so its icon references stay unique.
+  const detail = $('#detail')
+  $$('.zoom').forEach((zoom) => {
+    zoom.hidden = false
+    zoom.onclick = () => {
+      const guide = zoom.closest('.install')
+      const device = zoom.parentElement
+      const screen = $('svg', device)
+      const steps = $$('li', guide)
+      const back = $('[data-back]', detail)
+      const next = $('[data-next]', detail)
+      let step = Number(guide.dataset.step || (guide.id === 'iphone' ? 3 : 2))
+      function update() {
+        detail.dataset.step = step
+        $('span', detail).textContent = `Step ${step} of ${steps.length}`
+        $('.step-copy', detail).textContent = steps[step - 1].textContent
+        back.disabled = step === 1
+        next.disabled = step === steps.length
+      }
+      back.onclick = () => {
+        step--
+        update()
+      }
+      next.onclick = () => {
+        step++
+        update()
+      }
+      detail.onclose = () => {
+        device.append(screen)
+        device.style.height = ''
+        ScrollTrigger.refresh()
+      }
+      device.style.height = device.offsetHeight + 'px'
+      $('.detail-screen', detail).append(screen)
+      update()
+      detail.showModal()
+    }
+  })
+
+  function installGuide(guide) {
+    const stage = $('.walkthrough', guide)
+    const steps = $$('li', guide)
+    function show({ progress }) {
+      const index = Math.min(steps.length - 1, Math.floor(progress * steps.length))
+      if (steps[index].hasAttribute('aria-current')) return
+      $('[aria-current]', guide)?.removeAttribute('aria-current')
+      steps[index].setAttribute('aria-current', 'step')
+      guide.dataset.step = index + 1
+    }
+
+    // When zoom or a short screen leaves too little room, let the steps scroll normally.
+    const fit = () => guide.classList.toggle('hold', stage.offsetHeight <= innerHeight)
+    fit()
+    show({ progress: 0 })
+    ScrollTrigger.create({
+      trigger: guide,
+      start: 'top top',
+      end: () => '+=' + (guide.clientHeight - stage.offsetHeight || $('.device', guide).offsetHeight * 0.8),
+      onRefreshInit: fit,
+      onUpdate: show,
+      onRefresh: show,
+    })
+    return () => {
+      guide.classList.remove('hold')
+      delete guide.dataset.step
+      $('[aria-current]', guide)?.removeAttribute('aria-current')
+    }
+  }
+
   // Let the hero paint before measuring and pinning the offscreen scenes.
   function setup() {
     gsap.registerPlugin(ScrollTrigger)
@@ -244,9 +313,11 @@
         }
         timer(conditions.phone)
         const undoLock = lock()
+        const guides = $$('.install').map(installGuide)
         // After the pins, so their spacing is counted in where each headline starts.
         headlines()
         return () => {
+          guides.forEach((undo) => undo())
           undoLock()
           finish()
         }
