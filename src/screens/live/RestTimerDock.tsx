@@ -149,12 +149,15 @@ export function RestTimerDock({
                 aria-pressed={restAlertsEnabled}
                 disabled={restAlertsBusy}
                 onClick={onToggleRestAlerts}
-                className={`press relative inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold leading-none whitespace-nowrap transition-colors before:absolute before:inset-x-0 before:-inset-y-2 before:content-[''] disabled:opacity-50 ${
+                className={`press relative inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] leading-none whitespace-nowrap transition-colors before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] disabled:opacity-70 ${
                   restAlertsEnabled
-                    ? 'border-line-strong bg-surface-2 text-ink'
-                    : 'border-line bg-transparent text-muted'
+                    ? 'border-[var(--emerald-dot)] bg-surface-2 font-bold text-ink'
+                    : 'border-line-strong/80 bg-surface-2/60 font-semibold text-ink'
                 }`}
               >
+                {restAlertsEnabled && !restAlertsBusy && (
+                  <span className="size-2 shrink-0 rounded-full bg-[var(--emerald-dot)]" aria-hidden="true" />
+                )}
                 <svg
                   width="12"
                   height="12"
@@ -170,7 +173,15 @@ export function RestTimerDock({
                   <path d="M12.5 11.2H3.5c.9-.9 1.3-2 1.3-3.7V6.6a3.2 3.2 0 1 1 6.4 0v.9c0 1.7.4 2.8 1.3 3.7z" />
                   <path d="M6.6 13.4a1.6 1.6 0 0 0 2.8 0" />
                 </svg>
-                <span>{restAlertsEnabled ? 'Alerts on' : 'Rest alerts'}</span>
+                <span>
+                  {restAlertsBusy
+                    ? restAlertsEnabled
+                      ? 'Turning off…'
+                      : 'Enabling…'
+                    : restAlertsEnabled
+                      ? 'Alerts on'
+                      : 'Rest alerts'}
+                </span>
               </button>
             )}
           </div>
@@ -194,7 +205,7 @@ export function RestTimerDock({
           </div>
 
           {restAlertsHint && (
-            <p role="status" data-testid="rest-alerts-hint" className="mt-2 t-small text-muted">
+            <p role="status" data-testid="rest-alerts-hint" className="mt-2 t-small text-ink">
               {restAlertsHint}
             </p>
           )}

@@ -576,15 +576,17 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     }
   }, [hasActiveSession])
 
-  // Web PWA only (!__NATIVE_SHELL__): pre-warm lazy restPush module when LiveSession opens so
-  // clicking "Rest alerts" invokes Notification.requestPermission() synchronously inside user activation.
+  // Web PWA only (!__NATIVE_SHELL__): pre-warm lazy restPush module + SW/VAPID cache when LiveSession opens so
+  // clicking "Rest alerts" invokes Notification.requestPermission() -> pushManager.subscribe() inside user activation.
   useEffect(() => {
     if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) return
     if (!open) return
     let active = true
     void import('../lib/restPush')
       .then((m) => {
-        if (active) restPushModRef.current = m
+        if (!active) return
+        restPushModRef.current = m
+        void m.warmWebRestPush()
       })
       .catch(() => {})
     return () => {
@@ -658,6 +660,18 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
       const res = await mod.enableWebRestPush()
       if (res.ok) {
         await updateSettings({ restPushEnabled: true })
+        if (restEndAt) {
+          const endMs = Date.parse(restEndAt)
+          if (Number.isFinite(endMs) && endMs - Date.now() >= 2000) {
+            const sig = `${restEndAt}|${currentExerciseName}|${restNext ?? ''}`
+            scheduledWebPushSigRef.current = sig
+            scheduledWebPushEndAtRef.current = restEndAt
+            void mod
+              .scheduleWebRestPush({ endAt: restEndAt, exerciseName: currentExerciseName, nextLabel: restNext })
+              .catch(() => {})
+          }
+        }
+        setRestAlertsHint('Alert set — you will get a banner when rest ends.')
       } else {
         await updateSettings({ restPushEnabled: false })
         setRestAlertsHint(
@@ -665,11 +679,17 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
             ? "Add C' Lifts to Home Screen for lock-screen alerts."
             : res.reason === 'denied'
               ? 'Notifications blocked in browser settings.'
-              : res.reason === 'server-unavailable'
-                ? 'Alerts work offline in-app; background alerts unavailable right now.'
-                : res.reason === 'unsupported'
-                  ? 'Background alerts are not supported in this browser.'
-                  : 'Could not turn on rest alerts right now.',
+              : res.reason === 'retry-tap'
+                ? 'Ready now — tap Rest alerts once more.'
+                : res.reason === 'sw-not-ready'
+                  ? 'Still loading offline app — pull to refresh once, then tap again.'
+                  : res.reason === 'server-unavailable'
+                    ? 'Alerts work offline in-app; background alerts unavailable right now.'
+                    : res.reason === 'unsupported'
+                      ? 'Background alerts are not supported in this browser.'
+                      : res.detail
+                        ? `Could not turn on rest alerts right now (${res.detail}).`
+                        : 'Could not turn on rest alerts right now.',
         )
       }
     } catch {
