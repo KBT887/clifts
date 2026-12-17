@@ -1,4 +1,5 @@
 import { EQUIPMENT } from '../../data/equipment'
+import { cleanFirstName } from '../../lib/encourage'
 import { GYM_PRESETS } from '../../data/gymPresets'
 import { LIFTS } from '../../data/lifts'
 import type { BodyFigure, Exercise, RoutineSlot, Settings } from '../../db'
@@ -42,10 +43,11 @@ export interface SurveyStep {
     resolvedGymId: string | null,
     selectedFigure?: BodyFigure | null,
     statsValid?: boolean,
+    firstName?: string,
   ) => boolean
 }
 
-/** Ordered 7-step two-phase survey: 4 required plan inputs + 3 optional personalize steps. */
+/** Ordered 7-step two-phase survey: 4 required plan inputs + 3 personalize steps (body and stats optional, first name required). */
 export const SURVEY_STEPS: readonly SurveyStep[] = [
   {
     id: 'days',
@@ -106,7 +108,7 @@ export const SURVEY_STEPS: readonly SurveyStep[] = [
     phaseIndex: 3,
     phaseTotal: 3,
     question: 'What should your coach call you?',
-    isComplete: () => true,
+    isComplete: (_a, _g, _f, _s, firstName) => cleanFirstName(firstName) !== '',
   },
 ]
 
