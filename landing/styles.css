@@ -151,6 +151,7 @@ body {
 /* Overhead studio light: one soft pool on the floor per section, over its main object.
    The ellipse fades out inside the section's own box (x ± rx stays within 0-100%), so no edge ever shows. */
 .hero,
+.coaches,
 .scene,
 .proof,
 .built,
@@ -408,6 +409,55 @@ h2 {
 
 .proof-copy p.muted {
   margin-top: 12px;
+  font-size: 1.0625rem;
+}
+
+/* Coaches */
+.coaches {
+  display: grid;
+  gap: 40px;
+  padding-block: var(--gap);
+}
+
+.coaches-copy {
+  max-width: 34rem;
+}
+
+.coaches-copy p {
+  margin-top: 20px;
+  font-size: 1.1875rem;
+}
+
+.coaches-copy p.muted {
+  margin-top: 12px;
+  font-size: 1.0625rem;
+}
+
+.coaches-copy p.coaches-note {
+  margin-top: 24px;
+  font-size: 0.9375rem;
+}
+
+.coach-pair {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: clamp(20px, 5vw, 56px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Shortcut: the app's 460 px renders, so they stay at or under 320 px tall to stay sharp; re-export larger art before going bigger. */
+.coach-pair img {
+  width: auto;
+  height: clamp(240px, 40vw, 320px);
+}
+
+.coach-pair figcaption {
+  margin-top: 16px;
+  text-align: center;
+  font-weight: 700;
   font-size: 1.0625rem;
 }
 
@@ -800,6 +850,14 @@ svg > .target {
 
   .proof .phone {
     width: min(100%, 320px);
+  }
+
+  .coaches {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    column-gap: clamp(40px, 6vw, 96px);
+    --pool-x: 75%;
+    --pool-rx: 24%;
   }
 
   .proof-copy {
