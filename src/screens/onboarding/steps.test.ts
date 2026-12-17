@@ -135,8 +135,10 @@ describe('profile parsing and step completion', () => {
     // Optional weight & height step is complete when blank/valid, blocked only on invalid out-of-range input.
     expect(SURVEY_STEPS[5].isComplete(empty, null, null, true)).toBe(true)
     expect(SURVEY_STEPS[5].isComplete(empty, null, null, false)).toBe(false)
-    // Optional first-name step is always skippable / complete even when blank.
-    expect(SURVEY_STEPS[6].isComplete(empty, null)).toBe(true)
+    // First-name step needs a real name: blank or spaces only cannot continue.
+    expect(SURVEY_STEPS[6].isComplete(empty, null)).toBe(false)
+    expect(SURVEY_STEPS[6].isComplete(empty, null, null, true, '   ')).toBe(false)
+    expect(SURVEY_STEPS[6].isComplete(empty, null, null, true, ' Sam ')).toBe(true)
   })
 
   it('maps main training goals and optional muscle focus cleanly and restores legacy profiles', () => {
