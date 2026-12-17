@@ -397,7 +397,7 @@ function OnboardingContent({
   const heightError = 'error' in parsedHeight ? parsedHeight.error : null
   const statsValid = weightError === null && heightError === null
 
-  const canAdvance = currentStep.isComplete(answers, selectedGym?.id ?? null, bodyFigure, statsValid)
+  const canAdvance = currentStep.isComplete(answers, selectedGym?.id ?? null, bodyFigure, statsValid, firstName)
   const replaceNotice = replacePlanNotice(existingRoutines?.length ?? 0)
 
   const planTotalSteps = steps.find((s) => s.phase === 'plan')?.phaseTotal ?? 4
@@ -557,11 +557,6 @@ function OnboardingContent({
         setInchesText('')
         heightTouchedRef.current = false
       }
-    }
-    if (currentStep.id === 'name') {
-      setSaveError(null)
-      setView('plan')
-      return
     }
     if (stepIndex < steps.length - 1) {
       setDir('next')
@@ -726,7 +721,8 @@ function OnboardingContent({
           ? 'Continue'
           : 'See my plan'
         : 'Next'
-  const showTopSkip = currentStep.phase === 'personalize'
+  // The name step has no Skip: a first name is required to reach the plan.
+  const showTopSkip = currentStep.phase === 'personalize' && currentStep.id !== 'name'
   const activeCoachStyle = coachPref.explicitStyle ?? defaultCoachStyleForExperience(answers.experience)
   const welcomeDisclosure = coachWelcomeCopy(coachPref.choice, cleanFirstName(firstName)).disclosure
 
@@ -986,7 +982,7 @@ function OnboardingContent({
                     handleNext()
                   }}
                 >
-                  <p className="t-small text-muted">Optional. Stays on your phone.</p>
+                  <p className="t-small text-muted">Stays on your phone.</p>
                   <input
                     type="text"
                     value={firstName}
