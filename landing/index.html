@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>C' Lifts: offline strength training log</title>
-    <meta name="description" content="A free strength training log that lives on your phone. Works offline, no account, no tracking. Plan the day, log every set, see the plates to load." />
+    <title>C' Lifts: offline workout coach</title>
+    <meta name="description" content="A free workout coach that lives on your phone. Works offline, no account, no tracking. Plan the day, log every set, see the plates to load." />
     <link rel="canonical" href="https://get.clifts.ghostaistudio.dev/" />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#1c1d1f" media="(prefers-color-scheme: dark)" />
@@ -19,14 +19,14 @@
     <script src="/motion.js" defer></script>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="C' Lifts" />
-    <meta property="og:title" content="C' Lifts: offline strength training log" />
-    <meta property="og:description" content="Your lifting log. Offline. No account. Free, and your training data stays on your phone." />
+    <meta property="og:title" content="C' Lifts: offline workout coach" />
+    <meta property="og:description" content="Your workout coach. Offline. No account. Free, and your training data stays on your phone." />
     <meta property="og:url" content="https://get.clifts.ghostaistudio.dev/" />
     <meta property="og:image" content="https://clifts.ghostaistudio.dev/og-card.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="C' Lifts emblem beside the words: Offline strength training log. No account. No tracking. Stays on your phone." />
+    <meta property="og:image:alt" content="C' Lifts emblem beside the words: Offline workout coach. No account. No tracking. Stays on your phone." />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
@@ -44,8 +44,8 @@
     <main>
       <section class="hero wrap" aria-labelledby="title">
         <div class="hero-copy">
-          <h1 id="title" class="rise"><span class="line"><span>Your lifting log.</span></span> <span class="line"><span>Offline.</span></span> <span class="line"><span>No account.</span></span></h1>
-          <p class="lede rise">A free strength training log that lives on your phone and keeps working in a basement gym with no signal.</p>
+          <h1 id="title" class="rise"><span class="line"><span>Your workout coach.</span></span> <span class="line"><span>Offline.</span></span> <span class="line"><span>No account.</span></span></h1>
+          <p class="lede rise">A free workout coach that lives on your phone and keeps working in a basement gym with no signal.</p>
           <p class="hero-actions rise">
             <a class="btn" href="https://clifts.ghostaistudio.dev/">Open C' Lifts</a>
             <a class="bar-link" href="#built">Who built it</a>
@@ -56,6 +56,30 @@
           <img src="/img/hero.webp" width="780" height="1688" alt="The C' Lifts Today screen: an Upper A day with five lifts, starting weights and a Start workout button." fetchpriority="high" />
         </figure>
       </section>
+
+      <!-- A div, not a section: the proof sections alternate sides with section:nth-of-type, and one more section here would flip them all. -->
+      <div class="coaches wrap" role="region" aria-labelledby="c-title">
+        <div class="coaches-copy">
+          <h2 id="c-title"><span class="line"><span>Meet Theo and Tess.</span></span></h2>
+          <p>Pick one coach or both. They walk you through the form cues for each lift, check in on rest days and call out every new record.</p>
+          <p class="muted">Choose how they talk to you: straight, encouraging, or explaining why.</p>
+          <p class="muted coaches-note">Theo and Tess are invented coaches with scripted tips. Kit by Gym Buddies Athleisure.</p>
+        </div>
+        <ul class="coach-pair">
+          <li>
+            <figure>
+              <img src="/img/coach-theo.webp" width="336" height="640" alt="Theo, a cartoon coach in a black T-shirt and shorts, one open hand raised mid-explanation." loading="lazy" decoding="async" />
+              <figcaption>Theo</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <img src="/img/coach-tess.webp" width="296" height="640" alt="Tess, a cartoon coach in a black tank top and leggings, pointing up mid-explanation." loading="lazy" decoding="async" />
+              <figcaption>Tess</figcaption>
+            </figure>
+          </li>
+        </ul>
+      </div>
 
       <!-- One workout told in three scenes, drawn the way the app draws it. Static here; motion.js plays them on scroll. -->
       <div class="workout">
@@ -513,7 +537,7 @@
                 <rect y="48" width="320" height="680" rx="27" fill="white" stroke="#eee" stroke-width=".5"/>
                 <use href="#app-badge" transform="translate(24 72) scale(1.12)"/>
                 <text x="86" y="85" font-weight="600" font-size="14">C' Lifts by KB</text>
-                <text x="86" y="102" fill="#79797d" font-size="13">clifts.ghostaistudio.dev</text>
+                <text x="86" y="102" fill="#6c6c70" font-size="13">clifts.ghostaistudio.dev</text>
                 <rect x="85" y="115" width="75" height="25" rx="13" fill="#f8f8fa"/>
                 <text x="96" y="133" font-size="13">Options  ›</text>
                 <circle cx="289" cy="76" r="17" fill="white" stroke="#ccc"/>
@@ -626,7 +650,7 @@
                 <text x="77" y="151">C' Lifts</text>
                 <path d="M131 135v21" stroke="#007aff" stroke-width="2"/>
                 <path d="M77 165H320" stroke="#dedee1"/>
-                <text x="77" y="190" font-size="13" fill="#909096">https://clifts.ghostaistudio.dev/</text>
+                <text x="77" y="190" font-size="13" fill="#6c6c70">https://clifts.ghostaistudio.dev/</text>
                 <rect y="233" width="320" height="41" fill="white"/>
                 <text x="15" y="259" font-size="15">Open as Web App</text>
                 <rect x="251" y="242" width="53" height="24" rx="12" fill="#34c759"/>
