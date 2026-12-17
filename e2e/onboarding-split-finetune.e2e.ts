@@ -56,10 +56,13 @@ test('Experienced lifter keeps 5-day Body Part Split on custom weekdays and rece
   await dialog.getByRole('button', { name: /^Commercial Gym/ }).click()
   await dialog.getByRole('button', { name: 'Next · Personalize' }).click()
 
-  // Skip Personalize steps quickly -> lands on Coach Welcome -> Plan Preview
+  // Skip the optional Personalize steps, give a name -> Coach Welcome -> Plan Preview
   await dialog.getByRole('button', { name: 'Skip', exact: true }).click()
   await dialog.getByRole('button', { name: 'Skip', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Skip', exact: true }).click()
+  // The name step has no Skip: a first name is required.
+  await dialog.getByPlaceholder('First name').fill('Sam')
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await dialog.getByRole('button', { name: 'See my plan' }).click()
 
   await expect(dialog.getByTestId('plan-why-briefing')).toContainText('Your routine, tuned')
   const bullets = dialog.getByTestId('plan-finetune-list')
@@ -122,7 +125,10 @@ test('Lifting consistently lifter sets custom back-to-back overlapping days, see
 
   await dialog.getByRole('button', { name: 'Skip', exact: true }).click()
   await dialog.getByRole('button', { name: 'Skip', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Skip', exact: true }).click()
+  // The name step has no Skip: a first name is required.
+  await dialog.getByPlaceholder('First name').fill('Sam')
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await dialog.getByRole('button', { name: 'See my plan' }).click()
 
   // Plan preview shows spaced order and offers 1-tap autonomy toggle "Keep my exact day order"
   const keepOrderChip = dialog.getByRole('button', { name: 'Keep my exact day order' })
