@@ -448,7 +448,7 @@ h2 {
   list-style: none;
 }
 
-/* Shortcut: the app's 460 px renders, so they stay at or under 320 px tall to stay sharp; re-export larger art before going bigger. */
+/* shortcut: 640 px renders, sharp at 2x up to 320 px tall; re-export larger art before going bigger. */
 .coach-pair img {
   width: auto;
   height: clamp(240px, 40vw, 320px);
