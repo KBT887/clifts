@@ -111,7 +111,7 @@ test('Quit/relaunch greets for local time of day (morning -> afternoon -> evenin
   const logoSplash = checkinDialog.getByTestId('launch-logo-splash')
   await expect(logoSplash).toBeVisible()
   await expect(logoSplash).toContainText("C' Lifts")
-  await expect(logoSplash).toContainText('Offline strength log.')
+  await expect(logoSplash).toContainText('Offline workout coach.')
   await expect(logoSplash).toContainText('No account, no tracking.')
   await expect(logoSplash.locator('.welcome-rule-dot')).toBeVisible()
   const checkin = checkinDialog.getByTestId('daily-coach-checkin')
