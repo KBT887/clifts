@@ -1181,7 +1181,7 @@ function WelcomeScreen({
           </svg>
         </div>
         <h3 className="wv-title t-display text-ink">C&apos; Lifts</h3>
-        <p className="wv-tag t-body">Offline strength log. No account, no tracking.</p>
+        <p className="wv-tag t-body">Offline workout coach. No account, no tracking.</p>
         <div className="wv-bb" aria-hidden="true">
           <span className="wv-sheen">
             <i />

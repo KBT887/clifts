@@ -91,7 +91,7 @@ describe('index.html metadata', () => {
   it('has complete Open Graph and Twitter card tags', () => {
     expect(metaContent(html, 'property', 'og:type')).toBe('website')
     expect(metaContent(html, 'property', 'og:site_name')).toBe("C' Lifts")
-    expect(metaContent(html, 'property', 'og:title')).toBe("C' Lifts by KB — Offline Strength Training Log")
+    expect(metaContent(html, 'property', 'og:title')).toBe("C' Lifts by KB — Offline Workout Coach")
     expect(metaContent(html, 'property', 'og:description')).toBeTruthy()
     expect(metaContent(html, 'property', 'og:url')).toBe(`${ORIGIN}/`)
     expect(metaContent(html, 'property', 'og:image')).toBe(`${ORIGIN}/og-card.png`)

@@ -151,7 +151,7 @@ export default defineConfig({
       manifest: {
         name: "C' Lifts by KB",
         short_name: "C' Lifts",
-        description: 'Offline strength training log. No account, your data stays on your device.',
+        description: 'Offline workout coach. No account, your data stays on your device.',
         start_url: '/',
         scope: '/',
         display: 'standalone',

@@ -222,7 +222,7 @@ export function DailyCoachCheckin({
               </div>
               <p className="welcome-tagline t-body">
                 <span className="welcome-mask">
-                  <span className="welcome-line-lead">Offline strength log.</span>
+                  <span className="welcome-line-lead">Offline workout coach.</span>
                 </span>{' '}
                 <span className="welcome-line-row">
                   <span className="welcome-mask">
