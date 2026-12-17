@@ -57,6 +57,30 @@
         </figure>
       </section>
 
+      <!-- A div, not a section: the proof sections alternate sides with section:nth-of-type, and one more section here would flip them all. -->
+      <div class="coaches wrap" role="region" aria-labelledby="c-title">
+        <div class="coaches-copy">
+          <h2 id="c-title"><span class="line"><span>Meet Theo and Tess.</span></span></h2>
+          <p>Pick one coach or both. They walk you through the form cues for each lift, check in on rest days and call out every new record.</p>
+          <p class="muted">Choose how they talk to you: straight, encouraging, or explaining why.</p>
+          <p class="muted coaches-note">Theo and Tess are invented coaches with scripted tips. Kit by Gym Buddies Athleisure.</p>
+        </div>
+        <ul class="coach-pair">
+          <li>
+            <figure>
+              <img src="/img/coach-theo.webp" width="336" height="640" alt="Theo, a cartoon coach in a black T-shirt and shorts, one open hand raised mid-explanation." loading="lazy" decoding="async" />
+              <figcaption>Theo</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <img src="/img/coach-tess.webp" width="296" height="640" alt="Tess, a cartoon coach in a black tank top and leggings, pointing up mid-explanation." loading="lazy" decoding="async" />
+              <figcaption>Tess</figcaption>
+            </figure>
+          </li>
+        </ul>
+      </div>
+
       <!-- One workout told in three scenes, drawn the way the app draws it. Static here; motion.js plays them on scroll. -->
       <div class="workout">
         <section class="scene scene-bar wrap" data-scene="bar" aria-labelledby="s-bar">

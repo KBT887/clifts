@@ -333,7 +333,8 @@ test('textures stay light', async ({ page }) => {
   await page.waitForLoadState('networkidle')
   const total = (await Promise.all(bodies)).reduce((a, b) => a + b, 0)
   expect(total).toBeGreaterThan(0)
-  expect(total).toBeLessThan(227_683 + 60_000)
+  // 227_683 page images + 59_696 for the two coach figures, plus 60_000 for textures.
+  expect(total).toBeLessThan(227_683 + 59_696 + 60_000)
 })
 
 test('Star on GitHub is in the first viewport on phones and desktop', async ({ page }) => {
@@ -450,4 +451,16 @@ test('focus staging dims the rest', async ({ page }) => {
       ),
     )
     .toEqual([])
+})
+
+test('Theo and Tess are shown with the invented-coach and kit credit line', async ({ page }) => {
+  await page.goto('/')
+  const coaches = page.getByRole('region', { name: 'Meet Theo and Tess.' })
+  await coaches.scrollIntoViewIfNeeded()
+  await expect(coaches).toContainText('Theo and Tess are invented coaches with scripted tips. Kit by Gym Buddies Athleisure.')
+  for (const name of ['Theo', 'Tess']) {
+    const img = coaches.getByRole('img', { name: new RegExp(`^${name}, a cartoon coach`) })
+    await expect(img).toBeVisible()
+    expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
+  }
 })
