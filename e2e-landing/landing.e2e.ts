@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { expect, test, type Page } from '@playwright/test'
 
-const HEADLINE = 'Your lifting log. Offline. No account.'
+const HEADLINE = 'Your workout coach. Offline. No account.'
 const APP_URL = 'https://clifts.ghostaistudio.dev/'
 declare const ScrollTrigger: { getAll(): { pin?: Element; start: number; end: number }[] }
 
