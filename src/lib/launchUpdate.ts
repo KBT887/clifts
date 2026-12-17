@@ -8,6 +8,8 @@ export const LAUNCH_UPDATE_WINDOW_MS = 8_000
 export const RESUME_AFTER_HIDDEN_MS = 30_000
 /** Upper bound for `registration.update()` (fetching sw.js) on slow gym networks. */
 export const LAUNCH_UPDATE_CHECK_TIMEOUT_MS = 2_500
+/** How long a launch waits, with no screen, for a new build that is still downloading before leaving it for later. */
+export const LAUNCH_INSTALL_WAIT_MS = 1_500
 /** Reload anyway if `controllerchange` never arrives after SKIP_WAITING. */
 export const LAUNCH_RELOAD_FALLBACK_MS = 3_000
 /** Never auto-reload again within this time of the last automatic update reload. */
@@ -23,7 +25,7 @@ export type LaunchUpdateResult =
   | 'no-registration'
   | 'first-install'
   | 'no-update'
-  | 'install-timeout'
+  | 'downloading'
   | 'updated'
 
 export interface LaunchUpdateOptions {
@@ -44,6 +46,7 @@ export interface LaunchUpdateOptions {
   windowMs?: number
   resumeAfterHiddenMs?: number
   updateCheckTimeoutMs?: number
+  installWaitMs?: number
   reloadFallbackMs?: number
   loopGuardMs?: number
 }
@@ -67,8 +70,9 @@ function defaultStorage(): Pick<Storage, 'getItem' | 'setItem'> | null {
 /**
  * Cold launch / resume auto-update for the installed PWA:
  * within the first 8 s after a cold launch (or a resume after >= 30 s hidden), when online and no workout is live,
- * asks the browser for a newer sw.js. If a new build is waiting or installing (and an older one controls the page,
- * so never on first install), shows the launch update screen, activates it with SKIP_WAITING and reloads once.
+ * asks the browser for a newer sw.js. Once a new build is downloaded (waiting, or installed within 1.5 s, with no screen
+ * during the download) and an older one controls the page (so never on first install), shows the launch update screen,
+ * activates it with SKIP_WAITING and reloads once.
  * A sessionStorage timestamp stops any reload loop; a failed or slow check falls back to the Update ready banner.
  */
 export function createLaunchUpdater(options: LaunchUpdateOptions = {}): LaunchUpdateController {
@@ -88,6 +92,7 @@ export function createLaunchUpdater(options: LaunchUpdateOptions = {}): LaunchUp
   const windowMs = options.windowMs ?? LAUNCH_UPDATE_WINDOW_MS
   const resumeAfterHiddenMs = options.resumeAfterHiddenMs ?? RESUME_AFTER_HIDDEN_MS
   const updateCheckTimeoutMs = options.updateCheckTimeoutMs ?? LAUNCH_UPDATE_CHECK_TIMEOUT_MS
+  const installWaitMs = options.installWaitMs ?? LAUNCH_INSTALL_WAIT_MS
   const reloadFallbackMs = options.reloadFallbackMs ?? LAUNCH_RELOAD_FALLBACK_MS
   const loopGuardMs = options.loopGuardMs ?? LAUNCH_LOOP_GUARD_MS
   const launchedAt =
@@ -169,29 +174,22 @@ export function createLaunchUpdater(options: LaunchUpdateOptions = {}): LaunchUp
       }
     }
     if (disposed) return 'disposed'
-    const found = reg.waiting ?? reg.installing
-    if (!found) return 'no-update'
+    let worker: SwWorkerLike | null = reg.waiting
+    if (!worker && reg.installing) {
+      // The screen only ever covers the swap, never the download: a quick download is awaited with no screen, and a
+      // slow one finishes in the background (the next launch or the Update ready banner applies it).
+      const installed = await waitForInstalledWorker(reg.installing, Math.min(installWaitMs, deadline - now()))
+      if (disposed) return 'disposed'
+      if (!installed) return 'downloading'
+      worker = reg.waiting ?? reg.installing
+    }
+    if (!worker) return 'no-update'
     if (now() >= deadline) return 'expired'
     if (await blocked()) return 'blocked'
     if (disposed) return 'disposed'
 
     applying = true
     onApplying(true)
-    const stopApplying = (result: LaunchUpdateResult) => {
-      applying = false
-      onApplying(false)
-      return result
-    }
-
-    let worker: SwWorkerLike | null = reg.waiting
-    if (!worker && reg.installing) {
-      const installed = await waitForInstalledWorker(reg.installing, deadline - now())
-      worker = installed ? (reg.waiting ?? reg.installing) : null
-    }
-    if (disposed) return stopApplying('disposed')
-    if (!worker) return stopApplying('install-timeout')
-    if (await blocked()) return stopApplying('blocked')
-
     await activate(worker, sw)
     return 'updated'
   }

@@ -156,40 +156,41 @@ describe('createLaunchUpdater: cold launch', () => {
     expect(env.reload).toHaveBeenCalledTimes(1)
   })
 
-  it('waits for an installing worker, then activates it', async () => {
+  it('waits briefly, with no screen, for an installing worker, then shows the screen only for the swap', async () => {
     const installing = makeWorker('installing')
     const env = makeEnv({ onUpdate: (reg) => (reg.installing = installing) })
     const u = createLaunchUpdater(env.opts())
     const result = u.check(T0)
     await vi.advanceTimersByTimeAsync(0)
-    expect(env.applying).toEqual([true]) // screen up while the new build installs
+    expect(env.applying).toEqual([]) // no screen while the new build downloads
     expect(installing.messages).toEqual([])
     env.reg.waiting = installing
     env.reg.installing = null
     installing.setState('installed')
     await vi.advanceTimersByTimeAsync(0)
+    expect(env.applying).toEqual([true])
     expect(installing.messages).toEqual([{ type: 'SKIP_WAITING' }])
     env.fireControllerChange()
     await expect(result).resolves.toBe('updated')
     expect(env.reload).toHaveBeenCalledTimes(1)
   })
 
-  it('install not finished inside the 8 s window: hides the screen, no reload (banner takes over later)', async () => {
+  it('download not finished within 1.5 s: never shows the screen, no reload (next launch or the banner applies it)', async () => {
     const installing = makeWorker('installing')
     const env = makeEnv({ onUpdate: (reg) => (reg.installing = installing) })
     const u = createLaunchUpdater(env.opts())
     const result = u.check(T0)
     await vi.advanceTimersByTimeAsync(0)
-    env.advanceClock(8_000)
-    await vi.advanceTimersByTimeAsync(8_000)
-    await expect(result).resolves.toBe('install-timeout')
-    expect(env.applying).toEqual([true, false])
+    env.advanceClock(1_500)
+    await vi.advanceTimersByTimeAsync(1_500)
+    await expect(result).resolves.toBe('downloading')
+    expect(env.applying).toEqual([])
     expect(installing.messages).toEqual([])
     expect(env.reload).not.toHaveBeenCalled()
     expect(env.store.has(LAUNCH_UPDATE_KEY)).toBe(false)
   })
 
-  it('a new worker that turns redundant while installing hides the screen without reloading', async () => {
+  it('a new worker that turns redundant while installing never shows the screen and does not reload', async () => {
     const installing = makeWorker('installing')
     const env = makeEnv({ onUpdate: (reg) => (reg.installing = installing) })
     const u = createLaunchUpdater(env.opts())
@@ -197,8 +198,8 @@ describe('createLaunchUpdater: cold launch', () => {
     await vi.advanceTimersByTimeAsync(0)
     env.reg.installing = null
     installing.setState('redundant')
-    await expect(result).resolves.toBe('install-timeout')
-    expect(env.applying).toEqual([true, false])
+    await expect(result).resolves.toBe('downloading')
+    expect(env.applying).toEqual([])
     expect(env.reload).not.toHaveBeenCalled()
   })
 
@@ -383,7 +384,7 @@ describe('createLaunchUpdater: cold launch', () => {
     expect(env.reload).toHaveBeenCalledTimes(1)
   })
 
-  it('dispose during install wait hides the screen and never reloads', async () => {
+  it('dispose during install wait never shows the screen and never reloads', async () => {
     const installing = makeWorker('installing')
     const env = makeEnv({ onUpdate: (reg) => (reg.installing = installing) })
     const u = createLaunchUpdater(env.opts())
@@ -393,7 +394,7 @@ describe('createLaunchUpdater: cold launch', () => {
     env.reg.waiting = installing
     installing.setState('installed')
     await expect(result).resolves.toBe('disposed')
-    expect(env.applying).toEqual([true, false])
+    expect(env.applying).toEqual([])
     expect(env.reload).not.toHaveBeenCalled()
   })
 })
