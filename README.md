@@ -2,13 +2,94 @@
 
 A free strength training log that works offline. Plan a workout, load the bar and log each set on your phone, even in a basement gym with no signal. No account required.
 
-**[Open C' Lifts](https://clifts.ghostaistudio.dev/)** · [Install](#install) · [Privacy and backups](#privacy-and-backups) · [How your data stays safe](SECURITY-DATA.md) · [Run locally](#run-locally) · [Roadmap](#roadmap)
+**[Open C' Lifts](https://clifts.ghostaistudio.dev/)** · [How your data stays safe](#how-your-data-stays-safe) · [Install](#install) · [Privacy and backups](#privacy-and-backups) · [Run locally](#run-locally) · [Roadmap](#roadmap)
 
 <p align="center">
   <img src="landing/img/hero.webp" width="30%" alt="Today shows an Upper A workout with five lifts and starting weights.">
   <img src="landing/img/plates.webp" width="30%" alt="Load shows a 45 lb and a 25 lb plate on each side of the bar.">
   <img src="landing/img/set.webp" width="30%" alt="Bench press with the second set up next and the rest timer counting down.">
 </p>
+
+## How your data stays safe
+
+C' Lifts works offline with **no account, no ads, no analytics, and no cookies**. By default, everything you log stays on your phone.
+
+```mermaid
+flowchart TB
+  subgraph PHONE["Stays on your phone (default — offline, no account, no tracking)"]
+    direction TB
+    LOCK["App & Body Lock (optional)<br/>Face ID, fingerprint, or passcode<br/>Hides the screen · No disk encryption"]
+    APP["C' Lifts App<br/>Runs offline · No analytics or cookies<br/>Checks for app updates only when online"]
+    CRASH["Crash Report (only on crash)<br/>Error details only · No workout data<br/>Clipboard copy on tap · Never auto-sent"]
+
+    subgraph LOCAL["Saved on this phone"]
+      direction TB
+      DATA["Workout Log & Settings<br/>Sets, routines, body log, optional<br/>first name & quiet reminder notes"]
+      PHOTOS["Progress Photos<br/>Location & camera info stripped<br/>before saving"]
+      VAULT["Local Safety Mirror (iOS & Android)<br/>Protects your log if the phone<br/>clears browser storage"]
+
+      DATA -->|"copied locally"| VAULT
+      PHOTOS -->|"copied locally"| VAULT
+    end
+
+    DELETE["Delete All Data (type DELETE)<br/>Erases your log, photos, caches<br/>and local mirror on this phone"]
+
+    LOCK -.->|"locks app, Body tab & exports"| APP
+    APP -->|"saves locally"| DATA
+    APP -->|"strips photo info"| PHOTOS
+    APP -.->|"if app crashes"| CRASH
+    VAULT ~~~ DELETE
+    LOCAL ==>|"erased by"| DELETE
+  end
+
+  subgraph OPTIN["Optional exports & phone features"]
+    direction TB
+    BACKUP["Backups & CSV Import<br/>ZIP (with photos), JSON, or CSV you save<br/>Optional folder sync · Not encrypted"]
+    HEALTH["Apple Health / Health Connect (app)<br/>Off by default · Saves finished workouts<br/>Never reads health data · May sync via OS"]
+    VOICE["Voice Set Logging (app)<br/>Off by default · On-device when available<br/>OS fallback to Apple/Google · Audio not saved"]
+  end
+
+  subgraph SERVER["Only things that touch our servers (HTTPS)"]
+    direction TB
+    SHIELD["Strict Web Protections<br/>Blocks third-party scripts, trackers,<br/>and browser camera, mic & location"]
+    REST["Web Rest-Timer Alerts (web, opt-in)<br/>Sends push address, timer & next-set text<br/>Encrypted to your browser · Deleted after firing"]
+    FEEDBACK["Send Feedback (only when you tap Send)<br/>Sends topic, message & app version to developer<br/>IP hash kept 10 min for spam control only"]
+
+    SHIELD -->|"web opt-in"| REST
+    SHIELD -->|"manual tap"| FEEDBACK
+  end
+
+  DELETE ~~~ BACKUP
+  DELETE ~~~ HEALTH
+  CRASH ~~~ VOICE
+  DATA <-->|"export / restore / import"| BACKUP
+  PHOTOS -->|"optional in ZIP or Save"| BACKUP
+  APP -->|"if turned on"| HEALTH
+  APP -->|"when you tap mic"| VOICE
+
+  BACKUP ~~~ SHIELD
+  HEALTH ~~~ SHIELD
+  VOICE ~~~ SHIELD
+  APP -->|"only when opt-in or tapped"| SHIELD
+
+  style LOCK stroke:#10b981,stroke-width:2px
+  style APP stroke:#10b981,stroke-width:2px
+  style DATA stroke:#10b981,stroke-width:2px
+  style PHOTOS stroke:#10b981,stroke-width:2px
+  style VAULT stroke:#10b981,stroke-width:2px
+  style CRASH stroke:#10b981,stroke-width:2px
+  style DELETE stroke:#ef4444,stroke-width:2px
+  style BACKUP stroke:#3b82f6,stroke-width:2px
+  style HEALTH stroke:#3b82f6,stroke-width:2px
+  style VOICE stroke:#3b82f6,stroke-width:2px
+  style SHIELD stroke:#f59e0b,stroke-width:2px
+  style REST stroke:#f59e0b,stroke-width:2px
+  style FEEDBACK stroke:#f59e0b,stroke-width:2px
+```
+
+> **Two honest limits:** App Lock hides your screen from casual view — it does not encrypt stored files. Exported or synced backup files are also not encrypted, so keep them in a private folder.
+
+See **[SECURITY-DATA.md](SECURITY-DATA.md)** for the plain-English legend, deletion details, and exact file-by-file code proof for every box above.
 
 ## Your first workout
 
@@ -31,7 +112,7 @@ Your log and progress photos live in this browser on this device. There are no a
 
 If you enable web rest alerts, a relay receives your browser's anonymous push address, the countdown and the notification text, including the lift and next set. It deletes them after the alert fires. Sending feedback shares the message you choose to send.
 
-See **[How your data stays safe](SECURITY-DATA.md)** for the full data-flow diagram, protections, honest limits, and file-by-file code references.
+For the full legend and code references behind the diagram above, read **[SECURITY-DATA.md](SECURITY-DATA.md)**.
 
 ## Run locally
 
