@@ -2,7 +2,7 @@
 
 A free strength training log that works offline. Plan a workout, load the bar and log each set on your phone, even in a basement gym with no signal. No account required.
 
-**[Open C' Lifts](https://clifts.ghostaistudio.dev/)** · [Install](#install) · [Privacy and backups](#privacy-and-backups) · [Run locally](#run-locally) · [Roadmap](#roadmap)
+**[Open C' Lifts](https://clifts.ghostaistudio.dev/)** · [Install](#install) · [Privacy and backups](#privacy-and-backups) · [How your data stays safe](SECURITY-DATA.md) · [Run locally](#run-locally) · [Roadmap](#roadmap)
 
 <p align="center">
   <img src="landing/img/hero.webp" width="30%" alt="Today shows an Upper A workout with five lifts and starting weights.">
@@ -30,6 +30,8 @@ Your log and progress photos live in this browser on this device. There are no a
 **Before clearing site data or switching phones**, go to **Settings → Export backup (ZIP)**. Keep that file somewhere safe and import it on the new device. You can also export sets as CSV.
 
 If you enable web rest alerts, a relay receives your browser's anonymous push address, the countdown and the notification text, including the lift and next set. It deletes them after the alert fires. Sending feedback shares the message you choose to send.
+
+See **[How your data stays safe](SECURITY-DATA.md)** for the full data-flow diagram, protections, honest limits, and file-by-file code references.
 
 ## Run locally
 
