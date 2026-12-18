@@ -15,24 +15,52 @@ A free strength training log that works offline. Plan a workout, load the bar an
 C' Lifts works offline with **no account, no ads, no analytics, and no cookies**. By default, everything you log stays on your phone.
 
 ```mermaid
+%%{init: {
+  "theme": "base",
+  "themeVariables": {
+    "darkMode": true,
+    "background": "#18191b",
+    "primaryColor": "#26282b",
+    "primaryTextColor": "#ededea",
+    "primaryBorderColor": "#393c40",
+    "secondaryColor": "#303337",
+    "secondaryTextColor": "#ededea",
+    "tertiaryColor": "#1c1d1f",
+    "tertiaryTextColor": "#ededea",
+    "lineColor": "#8e9298",
+    "textColor": "#ededea",
+    "edgeLabelBackground": "#26282b",
+    "clusterBkg": "#1c1d1f",
+    "clusterBorder": "#393c40",
+    "fontFamily": "Archivo, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif",
+    "fontSize": "14px"
+  },
+  "flowchart": {
+    "curve": "basis",
+    "padding": 18,
+    "nodeSpacing": 32,
+    "rankSpacing": 44,
+    "subGraphTitleMargin": { "top": 10, "bottom": 14 }
+  }
+}}%%
 flowchart TB
-  subgraph PHONE["Stays on your phone (default — offline, no account, no tracking)"]
+  subgraph PHONE["1. Stays on your phone — default (offline · no account · no tracking)"]
     direction TB
-    LOCK["App & Body Lock (optional)<br/>Face ID, fingerprint, or passcode<br/>Hides the screen · No disk encryption"]
-    APP["C' Lifts App<br/>Runs offline · No analytics or cookies<br/>Checks for app updates only when online"]
-    CRASH["Crash Report (only on crash)<br/>Error details only · No workout data<br/>Clipboard copy on tap · Never auto-sent"]
+    LOCK("<b>App & Body Lock (optional)</b><br/>Face ID, fingerprint, or passcode<br/>Hides screen · Not disk encryption")
+    APP(["<b>C' Lifts App</b><br/>Offline · No analytics or cookies<br/>Updates only when online"])
+    CRASH("<b>Crash Report (on crash)</b><br/>Error details only · No workout data<br/>Copies on tap · Never auto-sent")
 
     subgraph LOCAL["Saved on this phone"]
       direction TB
-      DATA["Workout Log & Settings<br/>Sets, routines, body log, optional<br/>first name & quiet reminder notes"]
-      PHOTOS["Progress Photos<br/>Location & camera info stripped<br/>before saving"]
-      VAULT["Local Safety Mirror (iOS & Android)<br/>Protects your log if the phone<br/>clears browser storage"]
+      DATA[("<b>Workout Log & Settings</b><br/>Sets, routines, body log,<br/>optional name & quiet notes")]
+      PHOTOS("<b>Progress Photos</b><br/>GPS & camera info stripped<br/>before saving")
+      VAULT("<b>Local Safety Mirror (app)</b><br/>Protects your log if the phone<br/>clears browser storage")
 
       DATA -->|"copied locally"| VAULT
       PHOTOS -->|"copied locally"| VAULT
     end
 
-    DELETE["Delete All Data (type DELETE)<br/>Erases your log, photos, caches<br/>and local mirror on this phone"]
+    DELETE("<b>Delete All Data</b><br/>Type DELETE to erase your log,<br/>photos, caches & local mirror")
 
     LOCK -.->|"locks app, Body tab & exports"| APP
     APP -->|"saves locally"| DATA
@@ -42,18 +70,18 @@ flowchart TB
     LOCAL ==>|"erased by"| DELETE
   end
 
-  subgraph OPTIN["Optional exports & phone features"]
+  subgraph OPTIN["2. Optional exports & phone features"]
     direction TB
-    BACKUP["Backups & CSV Import<br/>ZIP (with photos), JSON, or CSV you save<br/>Optional folder sync · Not encrypted"]
-    HEALTH["Apple Health / Health Connect (app)<br/>Off by default · Saves finished workouts<br/>Never reads health data · May sync via OS"]
-    VOICE["Voice Set Logging (app)<br/>Off by default · On-device when available<br/>OS fallback to Apple/Google · Audio not saved"]
+    BACKUP("<b>Backups & CSV Import</b><br/>Unencrypted ZIP, JSON, or CSV<br/>Optional folder sync · Local import")
+    HEALTH("<b>Apple Health & Health Connect</b><br/>App opt-in · Write-only workouts<br/>No reads · May sync via OS")
+    VOICE("<b>Voice Set Logging (app)</b><br/>Off by default · On-device first<br/>Apple/Google fallback · Audio unsaved")
   end
 
-  subgraph SERVER["Only things that touch our servers (HTTPS)"]
+  subgraph SERVER["3. Only things that touch our servers (HTTPS)"]
     direction TB
-    SHIELD["Strict Web Protections<br/>Blocks third-party scripts, trackers,<br/>and browser camera, mic & location"]
-    REST["Web Rest-Timer Alerts (web, opt-in)<br/>Sends push address, timer & next-set text<br/>Encrypted to your browser · Deleted after firing"]
-    FEEDBACK["Send Feedback (only when you tap Send)<br/>Sends topic, message & app version to developer<br/>IP hash kept 10 min for spam control only"]
+    SHIELD("<b>Strict Web Protections</b><br/>Blocks third-party scripts, trackers,<br/>and browser camera, mic & location")
+    REST("<b>Web Rest-Timer Alerts</b><br/>Web opt-in · Push address, timer & next set<br/>Encrypted to browser · Deleted on fire")
+    FEEDBACK("<b>Send Feedback</b><br/>Only on tap · Topic, message & version<br/>IP hash kept 10 min · Never logged")
 
     SHIELD -->|"web opt-in"| REST
     SHIELD -->|"manual tap"| FEEDBACK
@@ -72,19 +100,24 @@ flowchart TB
   VOICE ~~~ SHIELD
   APP -->|"only when opt-in or tapped"| SHIELD
 
-  style LOCK stroke:#10b981,stroke-width:2px
-  style APP stroke:#10b981,stroke-width:2px
-  style DATA stroke:#10b981,stroke-width:2px
-  style PHOTOS stroke:#10b981,stroke-width:2px
-  style VAULT stroke:#10b981,stroke-width:2px
-  style CRASH stroke:#10b981,stroke-width:2px
-  style DELETE stroke:#ef4444,stroke-width:2px
-  style BACKUP stroke:#3b82f6,stroke-width:2px
-  style HEALTH stroke:#3b82f6,stroke-width:2px
-  style VOICE stroke:#3b82f6,stroke-width:2px
-  style SHIELD stroke:#f59e0b,stroke-width:2px
-  style REST stroke:#f59e0b,stroke-width:2px
-  style FEEDBACK stroke:#f59e0b,stroke-width:2px
+  classDef hero fill:#ededea,stroke:#ffffff,color:#1a1b1d,stroke-width:1.5px
+  classDef safe fill:#26282b,stroke:#45c672,color:#ededea,stroke-width:1.5px
+  classDef mirror fill:#303337,stroke:#278b4c,color:#ededea,stroke-width:1.5px
+  classDef danger fill:#2b1e20,stroke:#d7262e,color:#ededea,stroke-width:1.5px
+  classDef optin fill:#26282b,stroke:#3b7ee6,color:#ededea,stroke-width:1.5px
+  classDef server fill:#26282b,stroke:#f2c230,color:#ededea,stroke-width:1.5px
+
+  class APP hero
+  class LOCK,DATA,PHOTOS,CRASH safe
+  class VAULT mirror
+  class DELETE danger
+  class BACKUP,HEALTH,VOICE optin
+  class SHIELD,REST,FEEDBACK server
+
+  style PHONE fill:#1c1d1f,stroke:#278b4c,color:#ededea,stroke-width:1.5px
+  style LOCAL fill:#18191b,stroke:#393c40,color:#a6a8ab,stroke-width:1px
+  style OPTIN fill:#1c1d1f,stroke:#1f5fbf,color:#ededea,stroke-width:1.5px
+  style SERVER fill:#1c1d1f,stroke:#b58f22,color:#ededea,stroke-width:1.5px
 ```
 
 > **Two honest limits:** App Lock hides your screen from casual view — it does not encrypt stored files. Exported or synced backup files are also not encrypted, so keep them in a private folder.
