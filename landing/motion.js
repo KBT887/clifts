@@ -1,3 +1,62 @@
+/* First-party anonymous aggregate visitor count for capacity planning (zero user IDs, cookies, or stored IPs).
+   Runs only on the live/staging landing hosts so local previews and tests make zero external requests. */
+;(() => {
+  const ENDPOINTS = {
+    'get.clifts.ghostaistudio.dev': 'https://clifts.ghostaistudio.dev/api/count',
+    'staging.clifts-landing.pages.dev': 'https://staging.clifts.pages.dev/api/count',
+  }
+  const endpoint = ENDPOINTS[location.hostname]
+  if (!endpoint || navigator.onLine === false || typeof fetch !== 'function') return
+
+  const KEY = 'clifts.landing.counter.v1'
+  const now = new Date()
+  const day = now.toISOString().slice(0, 10)
+  const month = day.slice(0, 7)
+  const target = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+  const dow = target.getUTCDay() || 7
+  target.setUTCDate(target.getUTCDate() + 4 - dow)
+  const isoYear = target.getUTCFullYear()
+  const weekNum = Math.ceil(((target.getTime() - Date.UTC(isoYear, 0, 1)) / 86_400_000 + 1) / 7)
+  const week = `${isoYear}-W${String(weekNum).padStart(2, '0')}`
+
+  let prev = {}
+  try {
+    prev = JSON.parse(localStorage.getItem(KEY) || '{}') || {}
+  } catch {
+    prev = {}
+  }
+  const newInstall = prev.installed !== true
+  const isNewDay = prev.day !== day
+  const isNewWeek = prev.week !== week
+  const isNewMonth = prev.month !== month
+  if (!newInstall && !isNewDay && !isNewWeek && !isNewMonth) return
+
+  fetch(endpoint, {
+    method: 'POST',
+    mode: 'cors',
+    credentials: 'omit',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      surface: 'landing',
+      platform: 'browser',
+      newInstall,
+      day: isNewDay,
+      week: isNewWeek,
+      month: isNewMonth,
+    }),
+    keepalive: true,
+  })
+    .then((res) => {
+      if (!res.ok) return
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ installed: true, day, week, month }))
+      } catch {
+        // Ignore storage failures in restricted browsing modes.
+      }
+    })
+    .catch(() => {})
+})()
+
 /* C' Lifts landing: the scroll scenes (GSAP + ScrollTrigger, self-hosted in /vendor/).
    The HTML already shows every scene finished. This file only rewinds them and plays them back on scroll,
    so without it, or with reduced motion, the page is complete. Transform and opacity only. */

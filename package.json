@@ -1,7 +1,7 @@
 {
   "name": "clifts",
   "private": true,
-  "version": "2.1.7",
+  "version": "2.1.8",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
@@ -19,7 +19,8 @@
     "test:e2e": "playwright test",
     "test:landing": "playwright test -c playwright.landing.config.ts",
     "icons": "node scripts/make-icons.mjs",
-    "startup": "node scripts/make-startup.mjs"
+    "startup": "node scripts/make-startup.mjs",
+    "stats": "node scripts/stats.mjs"
   },
   "dependencies": {
     "@capacitor/app": "^9.0.2",

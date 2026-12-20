@@ -9,6 +9,8 @@ export const COMMUNITY_URL = 'https://github.com/KBT887/clifts/discussions'
 export const SITE_ORIGIN = 'https://clifts.ghostaistudio.dev'
 /** The relay itself. Web builds post to the relative `/api/feedback`; native builds have no origin, so they need this. */
 export const FEEDBACK_URL = `${SITE_ORIGIN}/api/feedback`
+/** Anonymous aggregate usage counter endpoint for native builds (web builds post to the relative `/api/count`). */
+export const COUNT_URL = `${SITE_ORIGIN}/api/count`
 
 /** True when a link is filled in and safe to show. */
 export const hasLink = (url: string): boolean => url.startsWith('https://')
