@@ -8,6 +8,7 @@ import { LaunchUpdateScreen } from './LaunchUpdateScreen'
 import { AppLockGate, AppLockPrivacyGuard } from './AppLockGate'
 import { PullToRefresh as BasePullToRefresh } from './PullToRefresh'
 export { AppLockGate, AppLockPrivacyGuard, AppLockSettingsCard, BodyLockGate, InlineLockPrompt, PhotoLockGuard } from './AppLockGate'
+export { maybeReportUsage, USAGE_COUNTER_KEY } from '../lib/usageCounter'
 
 export function PullToRefresh(
   props: Parameters<typeof BasePullToRefresh>[0] & {

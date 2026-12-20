@@ -229,7 +229,7 @@ export function DailyCoachCheckin({
                     <span className="welcome-clause welcome-clause-1">No account,</span>
                   </span>{' '}
                   <span className="welcome-mask">
-                    <span className="welcome-clause welcome-clause-2">no tracking.</span>
+                    <span className="welcome-clause welcome-clause-2">no ads.</span>
                   </span>
                 </span>
               </p>
