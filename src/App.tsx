@@ -278,6 +278,28 @@ export default function App() {
     }
   }, [loaded])
 
+  // Anonymous daily/weekly/monthly aggregate user count (lives inside lazy UpdateBanner chunk: 0 kB entry JS).
+  useEffect(() => {
+    if (!loaded || settings.anonymousCountEnabled === false) return
+    let gone = false
+    const report = () => {
+      void import('./components/UpdateBanner').then((m) => {
+        if (!gone) void m.maybeReportUsage()
+      }, () => {})
+    }
+    report()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') report()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', report)
+    return () => {
+      gone = true
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', report)
+    }
+  }, [loaded, settings.anonymousCountEnabled])
+
   // Idle maintenance: prune/LRU-cap demo cache, warm chosen coach kit art, check storage pressure once a day, and request persistence in standalone mode.
   const coachChoice = settings.coachChoice ?? 'both'
   useEffect(() => {

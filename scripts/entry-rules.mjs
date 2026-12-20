@@ -8,9 +8,10 @@ export const BUDGETS = {
   entryJsGzipKb: 121,
   entryCssGzipKb: 16,
   lazyChunkGzipKb: 32,
-  // 1660 (was 1650): was 1650.15 kB before this PR. Cleaning untrusted backup/settings values on read
-  // (bodyFigure), the undo epoch and the legal disclosure added ~1-2 kB across precached chunks.
-  precacheKb: 1660,
+  // 1665 (was 1660): precache had <2 kB of headroom on origin/main; adding the anonymous user counter,
+  // Settings opt-out toggle, and Privacy Policy disclosure brings precache to 1661.91 kB while keeping
+  // the entry JS allowlist unchanged and precache entries at 84/86.
+  precacheKb: 1665,
   precacheEntries: 86,
 }
 

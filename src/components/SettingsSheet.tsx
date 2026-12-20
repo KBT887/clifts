@@ -33,7 +33,7 @@ import { LegalLinks } from './Legal'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
 import { Toggle } from './Toggle'
-import { AppLockSettingsCard, InlineLockPrompt, PhotoLockGuard } from './UpdateBanner'
+import { AppLockSettingsCard, InlineLockPrompt, PhotoLockGuard, USAGE_COUNTER_KEY } from './UpdateBanner'
 
 const ImportSheet = lazy(() => import('../screens/import/ImportSheet').then((m) => ({ default: m.ImportSheet })))
 const StarSheet = lazy(() => import('./PostWorkout').then((m) => ({ default: m.StarSheet })))
@@ -206,6 +206,7 @@ export function SettingsSheet({
     run(async () => {
       await wipeAllData()
       localStorage.removeItem(THEME_KEY)
+      localStorage.removeItem(USAGE_COUNTER_KEY)
       location.reload()
     })
 
@@ -435,6 +436,22 @@ export function SettingsSheet({
               </>
             )}
           </PhotoLockGuard>
+
+          <div className="mt-4 border-t border-line pt-3" data-testid="anonymous-count-row">
+            <div className={ROW}>
+              <span id="settings-anonymous-count-label" className="t-strong">
+                Anonymous user count
+              </span>
+              <Toggle
+                id="settings-anonymous-count-label"
+                checked={settings.anonymousCountEnabled !== false}
+                onChange={() => onChange({ anonymousCountEnabled: settings.anonymousCountEnabled === false })}
+              />
+            </div>
+            <p className={MUTED}>
+              Sends one anonymous daily count (no user ID, no cookies, no IP stored, no workout data) so the developer can plan server capacity.
+            </p>
+          </div>
 
           {!deleting ? (
             <Button variant={SEC} className="mt-4" onClick={() => requireUnlock('Unlock to erase your data', () => setDeleting(true))}>
