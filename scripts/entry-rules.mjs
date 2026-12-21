@@ -8,11 +8,13 @@ export const BUDGETS = {
   entryJsGzipKb: 121,
   entryCssGzipKb: 16,
   lazyChunkGzipKb: 32,
-  // 1720 (was 1705 on feature/form-guide-3d): adds Direction E FormGuideSheet (faint equator drag-to-360°,
-  // swipeable collapsible dock, Details BodyMap drawer, hold/hover icon tooltips) and the lazy KBTech Global
-  // launch-screen credit while keeping entry JS/CSS at +0 B and precache entries at 85/86.
-  precacheKb: 1720,
-  precacheEntries: 86,
+  // 1765 / 90 entries (was 1720 / 86): absorbs the UI audit fixes across LiveSession (mutation queue,
+  // undo/edit guards, compact rest timer), FormGuideSheet (offline/error states, JSON validation),
+  // Progress/Log/Body, guards/consent/app-lock, Today/App (lazy TodaySheets host), and Settings polish.
+  // Actual build is ~1758 kB across 89 entries while keeping entry JS (<=121 kB) and entry CSS (<=16 kB)
+  // within their existing budgets.
+  precacheKb: 1765,
+  precacheEntries: 90,
 }
 
 export const FORBIDDEN_ENTRY_MODULES = [
