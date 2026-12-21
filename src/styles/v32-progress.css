@@ -380,7 +380,7 @@ dialog.fg-dialog{max-width:none}
 .fg-top-bar{grid-area:top;padding:max(6px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 4px 12px}
 .fg-title{font-size:1.25rem}
 .fg-canvas{grid-area:canvas;min-height:0;height:100%}
-.fg-dock{grid-area:dock;align-self:start;max-height:100%;margin:4px max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) 0}
+.fg-dock{grid-area:dock;align-self:start;max-height:calc(100% - 4px - max(8px,env(safe-area-inset-bottom)));margin:4px max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) 0}
 }
 /* Loading, offline and error states. */
 dialog.fg-dialog-notice{align-items:center;justify-content:center}
