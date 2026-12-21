@@ -13,7 +13,7 @@ export interface ShareAppButtonProps {
 }
 
 /**
- * Bare Apple-native Share button that shares the canonical C' Lifts link on all devices:
+ * Bare Apple-native Share button that shares the C' Lifts landing page link on all devices:
  * uses the OS share sheet (Web Share API) when available, and falls back to copying the link with inline confirmation.
  */
 export function ShareAppButton({ variant, testId, hidden = false, resetKey = '', onPress, haptic = false }: ShareAppButtonProps) {
