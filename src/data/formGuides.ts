@@ -48,6 +48,8 @@ export function clearFormGuideCache(): void {
 }
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0
+// Coach copy calls string methods on these (e.g. mistake.toLowerCase()), so a wrong type must fail validation, not crash render.
+const isOptionalText = (v: unknown): boolean => v === undefined || typeof v === 'string'
 const isMediaPair = (v: unknown): v is FormGuideMediaPair => {
   const m = v as Partial<FormGuideMediaPair> | null
   return typeof m === 'object' && m !== null && isText(m.video) && isText(m.poster)
@@ -62,7 +64,10 @@ const isCheckpoint = (v: unknown): v is FormCheckpoint => {
     isText(c.correctImage) &&
     (c.mistakeImage === undefined || isText(c.mistakeImage)) &&
     typeof c.do === 'string' &&
-    typeof c.feel === 'string'
+    typeof c.feel === 'string' &&
+    isOptionalText(c.watchFor) &&
+    isOptionalText(c.mistake) &&
+    isOptionalText(c.why)
   )
 }
 
@@ -76,6 +81,7 @@ export function isValidFormGuide(data: unknown, liftId: string): data is FormGui
     isMediaPair(g.rep) &&
     isMediaPair(g.orbit) &&
     typeof g.overviewCue === 'string' &&
+    typeof g.overviewNote === 'string' &&
     Array.isArray(g.checkpoints) &&
     g.checkpoints.length > 0 &&
     g.checkpoints.every(isCheckpoint)
