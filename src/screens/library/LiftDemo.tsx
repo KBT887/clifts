@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LiftDemoSource } from '../../data/demos'
 import { demoDisclosureText, isDataSaverOn, shouldContinueAfterRep, warmLiftDemo } from '../../lib/demoCache'
@@ -25,6 +26,10 @@ export interface LiftDemoProps {
   /** Called once when initial auto-open playback finishes 3 reps or `autoReturnMs`, to return the stage to Load. */
   onAutoReturn?: () => void
   className?: string
+  /** Optional lazy CSS class on the stage container (e.g. taller framing for 3D anatomy). */
+  frameClassName?: string
+  /** Optional sibling overlay rendered above the frame button (never nested inside `<button>`). */
+  overlay?: ReactNode
 }
 
 function LiftDemoPlayer({
@@ -38,6 +43,8 @@ function LiftDemoPlayer({
   autoReturnMs,
   onAutoReturn,
   className = '',
+  frameClassName = '',
+  overlay,
 }: LiftDemoProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -233,7 +240,9 @@ function LiftDemoPlayer({
   if (failed) {
     return (
       <div className={className}>
-        <DemoFrame src={src} />
+        <DemoFrame src={src} frameClassName={frameClassName}>
+          {overlay}
+        </DemoFrame>
         <p data-testid="demo-disclosure" className="mt-1.5 t-small text-muted">
           {disclosure}
         </p>
@@ -241,20 +250,23 @@ function LiftDemoPlayer({
     )
   }
 
+  const isAnatomy = src.coach === 'anatomy'
   const effectivePlaying = active && playing
   const effectiveReady = active && ready
   const showPlayOverlay = !effectivePlaying && (waitingTap || effectiveReady || userPaused)
 
   return (
     <div ref={containerRef} className={className}>
-      <DemoFrame src={src}>
+      <DemoFrame src={src} frameClassName={frameClassName}>
         <button
           type="button"
           onClick={handleToggle}
           aria-label={effectivePlaying ? `Pause demo of ${liftName}` : `Play demo of ${liftName}`}
           aria-describedby={describedById}
-          // The frame is light paper in both themes, so the focus ring uses fixed dark ink.
-          className="absolute inset-0 size-full rounded-[14px] focus-visible:outline-[#1a1b1d] focus-visible:-outline-offset-4"
+          // Paper frame uses fixed dark ink focus ring; dark anatomy stage uses fixed light ink.
+          className={`absolute inset-0 size-full rounded-[14px] focus-visible:-outline-offset-4 ${
+            isAnatomy ? 'fg-demo-focus' : 'focus-visible:outline-[#1a1b1d]'
+          }`}
         >
           {videoSrc && (
             <video
@@ -275,7 +287,7 @@ function LiftDemoPlayer({
               onPause={() => setPlaying(false)}
               onEnded={handleEnded}
               onError={handleFailure}
-              className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${
+              className={`absolute inset-0 size-full ${isAnatomy ? 'object-contain' : 'object-cover'} transition-opacity duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${
                 effectiveReady ? 'opacity-100' : 'opacity-0'
               }`}
             />
@@ -285,7 +297,9 @@ function LiftDemoPlayer({
           <span
             aria-hidden="true"
             data-testid="demo-play-chip"
-            className={`pointer-events-none absolute top-1/2 left-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#1a1b1d] text-[#f6f6f4] shadow-md transition-opacity duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${
+            className={`pointer-events-none absolute top-1/2 left-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full shadow-md transition-opacity duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${
+              isAnatomy ? 'fg-demo-play' : 'bg-[#1a1b1d] text-[#f6f6f4]'
+            } ${
               showPlayOverlay ? 'opacity-100' : 'opacity-0'
             }`}
           >
@@ -310,6 +324,7 @@ function LiftDemoPlayer({
             </span>
           </span>
         </button>
+        {overlay}
       </DemoFrame>
       <p data-testid="demo-disclosure" className="mt-1.5 t-small text-muted">
         {disclosure}

@@ -42,7 +42,7 @@ import {
   type SetType,
   type UnitSystem,
 } from '../db'
-import { demoDisclosureText, demoFor } from '../data/demos'
+import { demoDisclosureText, demoFor, hasFormGuide } from '../data/demos'
 import { listLiftSets, listLiftsWithHistory, listWorkoutDates } from '../db/history'
 import { getLiftNote } from '../db/liftNotes'
 import { LIFTS } from '../data/lifts'
@@ -82,6 +82,7 @@ import { cleanBodyFigure } from '../lib/bodyFigure'
 const StarSheet = lazy(() => import('../components/PostWorkout').then((m) => ({ default: m.StarSheet })))
 const LiftLibrary = lazy(() => import('./LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
 const LiftDemo = lazy(() => import('./library/LiftDemo'))
+const FormGuideSheet = lazy(() => import('./library/FormGuideSheet'))
 // Native shell only: voice set logging sits beside Log set (0 B in Web PWA builds).
 const NativeVoiceSetControl = __NATIVE_SHELL__
   ? lazy(() => import('./live/NativeVoiceSetControl').then((m) => ({ default: m.NativeVoiceSetControl })))
@@ -148,6 +149,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   const [error, setError] = useState<string | null>(null)
   const [weightError, setWeightError] = useState<string | null>(null)
   const [cuesOpen, setCuesOpen] = useState(false)
+  const [formGuideOpen, setFormGuideOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [replaceOpen, setReplaceOpen] = useState(false)
   const [manageOpen, setManageOpen] = useState(false)
@@ -292,6 +294,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   const currentDemo = currentExercise && !currentExercise.isCustom ? demoFor(currentExercise.id) : undefined
   const clipFailed = currentExercise ? Boolean(activeFailedClips?.has(currentExercise.id)) : false
   const showStageForm = canShowStageForm(Boolean(currentDemo) && !clipFailed, resolvedShowCoach, dataSaver)
+  const showFormGuide = Boolean(currentExercise && !currentExercise.isCustom && hasFormGuide(currentExercise.id))
   const defaultStageView: 'load' | 'form' =
     showStageForm && currentExercise && historySet && isNewLiftForDemo(currentExercise.id, historySet) ? 'form' : 'load'
   const stageView: 'load' | 'form' =
@@ -765,7 +768,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   const offDayActive = Boolean(activeSession?.isOffDayFrozen || currentSlot?.isOffDayFrozen)
   const liveControls = Boolean(activeSession && !allDone && slots.length > 0 && currentExercise)
   const stageMounted = Boolean(liveControls && liftsWithHistory !== undefined && currentSlot)
-  const nestedSheetOpen = cuesOpen || historyOpen || replaceOpen || manageOpen || pickerOpen || liftsOverviewOpen || feedbackOpen === true
+  const nestedSheetOpen = cuesOpen || formGuideOpen || historyOpen || replaceOpen || manageOpen || pickerOpen || liftsOverviewOpen || feedbackOpen === true
 
   const swipeStateRef = useRef({
     disabled: true,
@@ -1255,7 +1258,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                           <Suspense
                             fallback={
                               <div>
-                                <DemoFrame src={currentDemo} />
+                                <DemoFrame src={currentDemo} frameClassName={currentDemo.coach === 'anatomy' ? 'lv-fg-demo-hero' : ''} />
                                 <p data-testid="demo-disclosure" className="mt-1.5 t-small text-muted">
                                   {demoDisclosureText(currentDemo.coach)}
                                 </p>
@@ -1267,11 +1270,28 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                               src={currentDemo}
                               liftName={currentExercise.name}
                               describedById={muscleCueId}
-                              active={open && !cuesOpen && stageView === 'form'}
+                              active={open && !cuesOpen && !formGuideOpen && stageView === 'form'}
                               cacheFirst
-                              autoReturnMs={isAutoForm ? 12_000 : undefined}
+                              autoReturnMs={isAutoForm ? 15_000 : undefined}
                               onAutoReturn={isAutoForm ? () => setCurrentStageView('load') : undefined}
                               onLoadError={() => markClipFailed(currentExercise.id)}
+                              frameClassName={currentDemo.coach === 'anatomy' ? 'lv-fg-demo-hero' : ''}
+                              overlay={
+                                showFormGuide && currentDemo.coach === 'anatomy' ? (
+                                  <button
+                                    type="button"
+                                    data-testid="live-form-guide-btn"
+                                    onClick={() => setFormGuideOpen(true)}
+                                    aria-label={`Open full-screen 3D Form Guide for ${currentExercise.name}`}
+                                    className="press lv-fg-stage-btn"
+                                  >
+                                    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                      <path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9" />
+                                    </svg>
+                                    <span>Full screen · 360°</span>
+                                  </button>
+                                ) : undefined
+                              }
                             />
                           </Suspense>
                         </div>
@@ -1288,47 +1308,63 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
 
                     {/* Numbered cues from the lift's setup, execution and mistake lines (collapsed on <960px so the active set stays above the fold) */}
                     {cueLines.length > 0 && (
-                      <details
-                        className="lv-cues-fold"
-                        open={cuesFoldOpen}
-                        onToggle={(e) => {
-                          const next = e.currentTarget.open
-                          setCuesFoldState((prev) =>
-                            prev?.key === cuesFoldKey && prev.open === next ? prev : { key: cuesFoldKey, open: next },
-                          )
-                        }}
-                      >
-                        <summary className="lv-cues-summary">
-                          <span>Key cues</span>
-                          <span className="lv-cues-count" aria-hidden="true">
-                            {cueLines.length}
-                          </span>
-                          <svg
-                            width="14"
-                            height="14"
-                            viewBox="0 0 16 16"
-                            aria-hidden="true"
-                            className="lv-cues-chev"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
+                      <div className="relative">
+                        <details
+                          className="lv-cues-fold"
+                          open={cuesFoldOpen}
+                          onToggle={(e) => {
+                            const next = e.currentTarget.open
+                            setCuesFoldState((prev) =>
+                              prev?.key === cuesFoldKey && prev.open === next ? prev : { key: cuesFoldKey, open: next },
+                            )
+                          }}
+                        >
+                          <summary className={`lv-cues-summary${showFormGuide && stageView !== 'form' ? ' lv-cues-summary-fg' : ''}`}>
+                            <span>Key cues</span>
+                            <span className="lv-cues-count" aria-hidden="true">
+                              {cueLines.length}
+                            </span>
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 16 16"
+                              aria-hidden="true"
+                              className="lv-cues-chev"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M4 6L8 10L12 6" />
+                            </svg>
+                          </summary>
+                          <ol className="lv-cues" aria-label="Key cues" data-testid="live-cues">
+                            {cueLines.map((cue, i) => (
+                              <li key={i}>
+                                <span aria-hidden="true" className="lv-cue-n">
+                                  {String(i + 1).padStart(2, '0')}
+                                </span>
+                                <span className="min-w-0">{cue}</span>
+                              </li>
+                            ))}
+                          </ol>
+                        </details>
+                        {showFormGuide && currentExercise && stageView !== 'form' && (
+                          <button
+                            type="button"
+                            data-testid="live-form-guide-btn"
+                            onClick={() => setFormGuideOpen(true)}
+                            aria-label={`Open 3D Form Guide for ${currentExercise.name}`}
+                            className="press lv-fg-link"
                           >
-                            <path d="M4 6L8 10L12 6" />
-                          </svg>
-                        </summary>
-                        <ol className="lv-cues" aria-label="Key cues" data-testid="live-cues">
-                          {cueLines.map((cue, i) => (
-                            <li key={i}>
-                              <span aria-hidden="true" className="lv-cue-n">
-                                {String(i + 1).padStart(2, '0')}
-                              </span>
-                              <span className="min-w-0">{cue}</span>
-                            </li>
-                          ))}
-                        </ol>
-                      </details>
+                            <span>3D Guide</span>
+                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M6 3.5L10.5 8L6 12.5" />
+                            </svg>
+                          </button>
+                        )}
+                      </div>
                     )}
                     </div>
                   </div>
@@ -1596,6 +1632,23 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
         showCoach={resolvedShowCoach}
         onChangeCoachStyle={onChangeCoachStyle}
       />
+
+      {showFormGuide && currentExercise && formGuideOpen && (
+        <Suspense fallback={null}>
+          <FormGuideSheet
+            open={formGuideOpen}
+            onClose={() => setFormGuideOpen(false)}
+            liftId={currentExercise.id}
+            liftName={currentExercise.name}
+            lift={currentExercise}
+            figure={figure}
+            coachChoice={resolvedCoachChoice}
+            coachStyle={resolvedCoachStyle}
+            showCoach={resolvedShowCoach}
+            onChangeCoachStyle={onChangeCoachStyle}
+          />
+        </Suspense>
+      )}
 
       <HistorySheet
         open={historyOpen}

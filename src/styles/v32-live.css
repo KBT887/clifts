@@ -334,6 +334,69 @@ dialog.sheet:has(.lv-root) .sheet-head h2 {
 .lv-cues-fold[open] .lv-cues-chev {
   transform: rotate(180deg);
 }
+.lv-cues-summary-fg {
+  padding-right: 112px;
+}
+.lv-fg-demo-hero {
+  aspect-ratio: 3 / 2;
+  max-height: 29dvh;
+}
+.lv-fg-stage-btn {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgb(69 198 114 / 0.55);
+  background: rgb(16 18 20 / 0.84);
+  color: #f6f6f4;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.lv-fg-stage-btn::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+.lv-fg-stage-btn svg {
+  color: #56d682;
+}
+.lv-fg-stage-btn:focus-visible {
+  outline: 2px solid #f6f6f4;
+  outline-offset: -2px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .lv-fg-stage-btn {
+    background: #141517;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+.lv-fg-link {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-default);
+  background: var(--bg-surface);
+  color: var(--text-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .lv-cues {
   margin-top: 0;
 }

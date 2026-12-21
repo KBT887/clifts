@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { syncDemos } from './scripts/make-demos.mjs'
+import { syncDemos, syncFormGuideMeta, syncFormGuides } from './scripts/make-demos.mjs'
 
 // `vite preview` serves the same headers as Cloudflare Pages (public/_headers), so e2e runs under the real CSP.
 // Only the global `/*` block is mirrored: per-path blocks (cache rules) would otherwise leak onto every response.
@@ -48,14 +48,20 @@ const liftDemos: Plugin = {
   name: 'lift-demos',
   config() {
     const manifest = syncDemos(root)
+    const formGuides = syncFormGuides(root)
+    const fgMeta = syncFormGuideMeta(root, formGuides)
     const ids = Object.keys(manifest)
+    const fgIds = Object.keys(fgMeta.compact)
     console.log(`Lift demos: ${ids.length} clips (${ids.length ? ids.join(', ') : 'none'})`)
+    if (fgIds.length) console.log(`Form guides: ${fgIds.length} (${fgIds.join(', ')})`)
     const compactDemos = Object.fromEntries(
       Object.entries(manifest).map(([id, e]) => [id, `${e.coach === 'tess' ? 'f' : 'm'}${e.hash}`]),
     )
     return {
       define: {
         __LIFT_DEMOS__: JSON.stringify(compactDemos),
+        __FORM_GUIDES__: JSON.stringify(fgMeta.compact),
+        __FORM_GUIDE_URLS_FILE__: JSON.stringify(fgMeta.urlsFile),
         __COACH_ART__: JSON.stringify(coachArt),
         __LIFT_CATALOG_VERSION__: JSON.stringify(catalogVersion),
         __NATIVE_SHELL__: JSON.stringify(isNativeBuild),
@@ -185,7 +191,16 @@ export default defineConfig({
               cacheName: 'lift-demos',
               cacheableResponse: { statuses: [200] },
               rangeRequests: true,
-              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 86_400, purgeOnQuotaError: true },
+              expiration: { maxEntries: 1500, maxAgeSeconds: 60 * 86_400, purgeOnQuotaError: true },
+            },
+          },
+          {
+            urlPattern: /\/form-guides\/[a-z0-9_.-]+\.json$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'form-guides-meta',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 86_400, purgeOnQuotaError: true },
             },
           },
           {
@@ -236,7 +251,7 @@ export default defineConfig({
               name: 'lazy-helpers',
               priority: 20,
               includeDependenciesRecursively: false,
-              test: /[\\/]src[\\/](config[\\/]links|lib[\\/](liftEquipment|effort|similarLifts|coachVoice)|screens[\\/](routine[\\/]days|live[\\/]hiddenSwaps)|db[\\/]liftNotes|components[\\/](Segmented|miniLoadMath))\.tsx?$/,
+              test: /[\\/]src[\\/](config[\\/]links|data[\\/]formGuides|lib[\\/](liftEquipment|effort|similarLifts|coachVoice|shareApp)|screens[\\/](routine[\\/]days|live[\\/]hiddenSwaps)|db[\\/]liftNotes|components[\\/](Segmented|miniLoadMath|KbTechCredit))\.tsx?$/,
             },
             {
               // Keep static entry modules in one chunk (matches default Vite entry packing).

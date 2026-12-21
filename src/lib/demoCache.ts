@@ -1,10 +1,11 @@
-import { currentDemoUrls, demoDisclosureText, demoFor, type LiftDemoSource } from '../data/demos'
+import { currentDemoUrls, demoDisclosureText, demoFor, formGuideJsonUrl, formGuideManifest, formGuideUrlsManifestUrl, hasFormGuide, type LiftDemoSource } from '../data/demos'
 import type { CoachChoice } from '../db/settings'
 import { coachArtUrl, FEMALE_KIT_COUNT, MALE_KIT_COUNT } from './coach'
 
 export { demoDisclosureText }
 
 export const DEMO_CACHE_NAME = 'lift-demos'
+export const FORM_GUIDE_META_CACHE = 'form-guides-meta'
 export const COACH_ART_CACHE_NAME = 'coach-art-v2'
 export const MAX_DEMO_REPS = 3
 /** Maximum distinct lifts retained in `lift-demos` (24 lifts = 48 files, safely under Workbox's 60-entry backstop). */
@@ -58,10 +59,18 @@ function writeDemoLru(map: Record<string, string>): void {
   }
 }
 
-/** Extracts the lift id from a hashed demo pathname like `/demos/barbell_back_squat.abc12345.mp4`. */
+/** Extracts the lift id from a hashed demo or 3D form guide pathname (e.g. `/demos/fg_barbell_bench_press_wrists_ok.abc12345.webp`). */
 export function liftIdFromDemoPathname(pathname: string): string | null {
   const m = pathname.match(/^\/demos\/([^/.]+)\.[^/]+\.(?:mp4|webp)$/)
-  return m ? m[1] : null
+  if (!m) return null
+  const stem = m[1]
+  if (!stem.startsWith('fg_')) return stem
+  const fgIds = Object.keys(formGuideManifest()).sort((a, b) => b.length - a.length)
+  for (const id of fgIds) {
+    if (stem.startsWith(`fg_${id}_`)) return id
+  }
+  const stripped = stem.slice(3).replace(/_(?:stage|rep|orbit|chest|upper_chest|triceps|angle|upper_back|quads|posterior|hamstrings|shoulders|glutes|biceps|lats|[a-z0-9]+_(?:ok|err))$/, '')
+  return stripped || stem
 }
 
 /** Records a lift demo as recently used so LRU eviction preserves active routine lifts. */
@@ -109,9 +118,19 @@ export function warmLiftDemo(
   const task = (async (): Promise<WarmDemoResult> => {
     try {
       const cache = await storage.open(DEMO_CACHE_NAME)
-      // Fetch poster and video as whole files together; video success gates playback.
-      const [, videoOk] = await Promise.all([cacheWholeFile(cache, src.poster), cacheWholeFile(cache, src.video)])
-      return videoOk ? 'ok' : 'failed'
+      const metaUrl = liftId ? formGuideJsonUrl(liftId) : undefined
+      // Fetch poster, video, and optional Form Guide JSON together; video success gates playback.
+      const jobs: Promise<unknown>[] = [cacheWholeFile(cache, src.poster), cacheWholeFile(cache, src.video)]
+      if (metaUrl) {
+        jobs.push(
+          storage
+            .open(FORM_GUIDE_META_CACHE)
+            .then((mc) => cacheWholeFile(mc, metaUrl))
+            .catch(() => false),
+        )
+      }
+      const results = await Promise.all(jobs)
+      return results[1] ? 'ok' : 'failed'
     } catch {
       return 'unavailable'
     } finally {
@@ -149,6 +168,7 @@ export async function pruneStaleDemoCache(
   validUrls?: ReadonlySet<string>,
   cacheStorage?: CacheStorage,
   maxLifts: number = MAX_CACHED_DEMO_LIFTS,
+  fetchImpl?: typeof fetch,
 ): Promise<number> {
   const storage = cacheStorage ?? (typeof caches !== 'undefined' ? caches : undefined)
   if (!storage) return 0
@@ -156,17 +176,45 @@ export async function pruneStaleDemoCache(
     if (typeof storage.has === 'function' && !(await storage.has(DEMO_CACHE_NAME))) return 0
     const cache = await storage.open(DEMO_CACHE_NAME)
     const keys = await cache.keys()
-    const valid = validUrls ?? currentDemoUrls()
+    const valid = new Set(validUrls ?? currentDemoUrls())
+    let keepUnknownFg = false
+    if (!validUrls && keys.some((req) => new URL(req.url, 'http://localhost').pathname.startsWith('/demos/fg_'))) {
+      const urlsJson = formGuideUrlsManifestUrl()
+      const fetcher = fetchImpl ?? (typeof fetch === 'function' ? fetch : undefined)
+      if (urlsJson && fetcher) {
+        try {
+          const res = await fetcher(urlsJson)
+          if (res.ok) {
+            const list: unknown = await res.json()
+            if (Array.isArray(list)) {
+              for (const u of list) {
+                if (typeof u === 'string') valid.add(u)
+              }
+            }
+          } else {
+            keepUnknownFg = true
+          }
+        } catch {
+          keepUnknownFg = true
+        }
+      } else {
+        keepUnknownFg = true
+      }
+    }
     let deleted = 0
     const remainingByLift = new Map<string, Request[]>()
 
     for (const req of keys) {
       const pathname = new URL(req.url, 'http://localhost').pathname
-      if (!valid.has(pathname)) {
-        if (await cache.delete(req)) deleted += 1
-        continue
-      }
       const liftId = liftIdFromDemoPathname(pathname)
+      if (!valid.has(pathname)) {
+        if (keepUnknownFg && pathname.startsWith('/demos/fg_') && liftId && hasFormGuide(liftId)) {
+          // Offline or manifest fetch unavailable: retain cached files for lifts still present in this build.
+        } else {
+          if (await cache.delete(req)) deleted += 1
+          continue
+        }
+      }
       if (liftId) {
         const list = remainingByLift.get(liftId)
         if (list) list.push(req)
