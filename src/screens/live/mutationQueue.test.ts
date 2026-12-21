@@ -62,8 +62,8 @@ describe('createMutationQueue', () => {
     const b = q.run(async () => {
       ran.push('b')
     })
-    await expect(a).resolves.toBeUndefined()
-    await b
+    await expect(a).resolves.toBe(false)
+    await expect(b).resolves.toBe(true)
     expect(onError).toHaveBeenCalledTimes(1)
     expect((onError.mock.calls[0][0] as Error).message).toBe('Disk full')
     expect(ran).toEqual(['b'])
@@ -93,5 +93,49 @@ describe('createMutationQueue', () => {
     gate.resolve()
     await last
     expect(onBusyChange.mock.calls).toEqual([[true], [false]])
+  })
+
+  it('clears a shown error only when a write queued after it succeeds, never one that failed after queueing', async () => {
+    let error: string | null = null
+    const q = createMutationQueue({
+      onError: (e) => (error = (e as Error).message),
+      onClearError: () => (error = null),
+    })
+    const gate = deferred()
+    const failing = q.run(async () => {
+      await gate.promise
+      throw new Error('Disk full')
+    })
+    // Queued before the failure: its success must not wipe the error the lifter has not seen yet.
+    const queuedBehind = q.run(async () => {})
+    gate.resolve()
+    await failing
+    await queuedBehind
+    expect(error).toBe('Disk full')
+    // A new action after the error was shown clears it once it works.
+    await q.run(async () => {})
+    expect(error).toBeNull()
+  })
+
+  it('after a final write (Finish) starts, later writes are refused until it settles', async () => {
+    const q = createMutationQueue({ onError: () => {} })
+    const gate = deferred()
+    const ran: string[] = []
+    const finish = q.runFinal(async () => {
+      await gate.promise
+      ran.push('finish')
+    })
+    const stepper = q.run(async () => void ran.push('stepper'))
+    const second = q.runFinal(async () => void ran.push('finish again'))
+    gate.resolve()
+    await expect(finish).resolves.toBe(true)
+    await expect(stepper).resolves.toBe(false)
+    await expect(second).resolves.toBe(false)
+    expect(ran).toEqual(['finish'])
+    // A failed finish leaves the workout open and usable again.
+    await q.runFinal(async () => {
+      throw new Error('quota')
+    })
+    await expect(q.run(async () => {})).resolves.toBe(true)
   })
 })
