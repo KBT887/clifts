@@ -1,7 +1,6 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { getActiveGymProfile } from '../db/gymReads'
 import { listLifts } from '../db/liftReads'
-import { listRoutines } from '../db/routineReads'
 import type { ActiveSession, Exercise, LoggedSet, ProgressionState, Routine } from '../db/schema'
 import { getActiveSession, lastSessionSets, listProgressionStates, listWorkoutTimes, type WorkoutTimeRow } from '../db/sessionReads'
 import { listLoggedSetsSince } from '../db/setReads'
@@ -11,7 +10,6 @@ import { Button } from '../components/Button'
 import { CoachFigure } from '../components/CoachFigure'
 import type { RequireLegal } from '../components/Legal'
 import { PlannedLiftRow } from '../components/LiftRow'
-import type { UndoAction, UndoToastItem } from '../components/UndoToast'
 import { MuscleRow } from '../components/VolumeBar'
 
 import { SAMPLE_EXERCISES } from '../data/sampleExercises'
@@ -30,19 +28,13 @@ import { WeekStrip } from './today/WeekStrip'
 const InstallGuide = lazy(() => import('../components/InstallGuide').then((m) => ({ default: m.InstallGuide })))
 
 
-const LiftDetailsSheet = lazy(() => import('./library/LiftDetailsSheet').then((m) => ({ default: m.LiftDetailsSheet })))
-const LiftForm = lazy(() => import('../components/LiftForm').then((m) => ({ default: m.LiftForm })))
-const UndoToast = lazy(() => import('../components/UndoToast').then((m) => ({ default: m.UndoToast })))
-const CoachSheet = lazy(() => import('../components/CoachSheet').then((m) => ({ default: m.CoachSheet })))
+// Lift details, lift edit + undo, coach, build today and rest-day caution sheets: mounted on first open.
+const TodaySheets = lazy(() => import('./today/TodaySheets').then((m) => ({ default: m.TodaySheets })))
 const TodayKitCredit = lazy(() => import('../components/CoachKitCredit').then((m) => ({ default: m.TodayKitCredit })))
 const TodayNote = lazy(() => import('../components/TodayNote').then((m) => ({ default: m.TodayNote })))
-const BuildTodaySheet = lazy(() => import('./today/BuildTodaySheet').then((m) => ({ default: m.BuildTodaySheet })))
 const loadRestBriefing = () => import('./today/RestDayBriefing')
 const RestDayBriefing = lazy(() => loadRestBriefing().then((m) => ({ default: m.RestDayBriefing })))
 const TrainingRecoveryNote = lazy(() => loadRestBriefing().then((m) => ({ default: m.TrainingRecoveryNote })))
-const RestDayCautionSheet = lazy(() =>
-  import('./today/RestDayCautionSheet').then((m) => ({ default: m.RestDayCautionSheet })),
-)
 const UpdateBanner = lazy(() => import('../components/UpdateBanner').then((m) => ({ default: m.UpdateBanner })))
 const ShareAppButton = lazy(() => import('../components/ShareAppButton').then((m) => ({ default: m.ShareAppButton })))
 
@@ -77,11 +69,11 @@ export interface TodayProps {
   settings: Settings
   requireLegal: RequireLegal
   /** Midnight-aware local Date lifted in App so Today and App stay synced across midnight rollover. */
-  now?: Date
+  now: Date
   /** Local weekday index (0 = Mon ... 6 = Sun) matching `now`. */
-  todayIndex?: number
-  /** Pre-loaded/live routines from App; undefined while IndexedDB is still loading. */
-  routines?: readonly Routine[]
+  todayIndex: number
+  /** Pre-loaded/live routines from App (App owns the only routines query); undefined while IndexedDB is still loading. */
+  routines: readonly Routine[] | undefined
   onChangeSettings: (patch: Partial<Settings>) => void
   onOpenSettings: () => void
   onDismissInstall: () => void
@@ -98,54 +90,21 @@ export interface TodayProps {
   onStartPlannedAnyway?: () => void
 }
 
-export function Today({ settings, requireLegal, now: nowProp, todayIndex: todayIndexProp, routines: routinesProp, onChangeSettings, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onStartAdhocWorkout, onStartWorkout, onResumeWorkout, restCautionTick = 0, onStartPlannedAnyway }: TodayProps) {
-  const [fallbackNow, setFallbackNow] = useState(() => new Date())
-  // Fallback midnight refresh when Today is rendered standalone without App's lifted clock.
-  useEffect(() => {
-    if (nowProp) return
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible') return
-      const fresh = new Date()
-      setFallbackNow((prev) => (prev.toDateString() === fresh.toDateString() ? prev : fresh))
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [nowProp])
-  const now = nowProp ?? fallbackNow
+export function Today({ settings, requireLegal, now, todayIndex: todayIdx, routines, onChangeSettings, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onStartAdhocWorkout, onStartWorkout, onResumeWorkout, restCautionTick = 0, onStartPlannedAnyway }: TodayProps) {
   const [detailsLiftId, setDetailsLiftId] = useState<string | null>(null)
-  const [detailsMounted, setDetailsMounted] = useState(false)
-  const [editingLift, setEditingLift] = useState<Exercise | null>(null)
-  const [liftFormOpen, setLiftFormOpen] = useState(false)
-  const [liftFormMounted, setLiftFormMounted] = useState(false)
-  const [undo, setUndo] = useState<UndoToastItem | null>(null)
-  const [undoMounted, setUndoMounted] = useState(false)
-  const nextUndoId = useRef(0)
-  const showUndo = useCallback((action: UndoAction) => {
-    setUndoMounted(true)
-    setUndo({ id: ++nextUndoId.current, ...action })
-  }, [])
-  const dismissUndo = useCallback(() => setUndo(null), [])
-  const openEditLift = useCallback((lift: Exercise) => {
-    setEditingLift(lift)
-    setLiftFormMounted(true)
-    setLiftFormOpen(true)
-  }, [])
   const [coachOpen, setCoachOpen] = useState(false)
-  const [coachMounted, setCoachMounted] = useState(false)
-  const [buildTodayOpen, setBuildTodayOpen] = useState(false)
-  const [buildTodayMounted, setBuildTodayMounted] = useState(false)
-  const [buildTodayMode, setBuildTodayMode] = useState<'trim' | 'fresh'>('trim')
+  const [buildToday, setBuildToday] = useState<{ open: boolean; mode: 'trim' | 'fresh' } | null>(null)
   const [restCautionOpen, setRestCautionOpen] = useState(false)
-  const [restCautionMounted, setRestCautionMounted] = useState(false)
   const [handledCautionTick, setHandledCautionTick] = useState(0)
   if (restCautionTick > 0 && restCautionTick !== handledCautionTick) {
     setHandledCautionTick(restCautionTick)
-    setRestCautionMounted(true)
     setRestCautionOpen(true)
   }
+  // Latches on the first sheet request so closing sheets keep their exit animation and the undo toast survives.
+  const [sheetsMounted, setSheetsMounted] = useState(false)
+  if (!sheetsMounted && (detailsLiftId !== null || coachOpen || buildToday || restCautionOpen)) setSheetsMounted(true)
   const isLight = useIsLight()
   const [setsOpen, setSetsOpen] = useState(false)
-  const todayIdx = todayIndexProp ?? dayIndex(now)
   const sinceIso = weekStart(now).toISOString()
   // 42 days, so the note can point at a real gain over the last two weeks and still count this week's sets.
   const since42Iso = new Date(now.getTime() - 42 * 86_400_000).toISOString()
@@ -153,20 +112,11 @@ export function Today({ settings, requireLegal, now: nowProp, todayIndex: todayI
   const coachChoice = settings.coachChoice ?? 'both'
   const coachStyle = resolveCoachStyle(settings)
   const showCoach = settings.showCoach !== false
-  const openCoach = () => {
-    setCoachMounted(true)
-    setCoachOpen(true)
-  }
-  const openBuildToday = (mode: 'trim' | 'fresh' = 'trim') => {
-    setBuildTodayMode(mode)
-    setBuildTodayMounted(true)
-    setBuildTodayOpen(true)
-  }
+  const openCoach = () => setCoachOpen(true)
+  const openBuildToday = (mode: 'trim' | 'fresh' = 'trim') => setBuildToday({ open: true, mode })
 
   const figure = useLive(() => getSettings().then((s) => s.bodyFigure ?? 'mixed', () => 'mixed' as const), [])
   const gym = useLive(() => safeRead(() => getActiveGymProfile(), undefined), [])
-  const liveRoutines = useLive(() => (routinesProp !== undefined ? Promise.resolve(routinesProp) : safeRead(() => listRoutines(), [] as Routine[])), [routinesProp])
-  const routines = routinesProp ?? liveRoutines
   const storedLifts = useLive(() => safeRead(() => listLifts(), [] as Exercise[]), [])
   const recentSets = useLive(() => safeRead(() => listLoggedSetsSince(since42Iso), [] as LoggedSet[]), [since42Iso])
   const loggedSets = recentSets?.filter((s) => s.completedAt >= sinceIso)
@@ -186,6 +136,7 @@ export function Today({ settings, requireLegal, now: nowProp, todayIndex: todayI
   const progByKey = useMemo(() => new Map((progressionStates ?? []).map((st) => [st.stateKey, st])), [progressionStates])
   const starterBeginner = isStarterBeginner(settings.onboardingProfile)
   const activeLoggedCount = activeSession ? activeSession.draftSets.filter((s) => s.completed).length : 0
+  const isBeginner = Boolean(settings.onboardingProfile?.tuning?.beginner) || settings.completedWorkoutsCount < 12
 
   const currentRoutine = hasPlan ? todayRoutine(routines!, todayIdx) : null
   const trainingDays = hasPlan ? scheduledDays(routines!) : null
@@ -234,18 +185,6 @@ export function Today({ settings, requireLegal, now: nowProp, todayIndex: todayI
     </Suspense>
   ) : null
 
-  const plannedForSheet: Routine | null = !buildTodayMounted
-    ? null
-    : hasPlan
-      ? currentRoutine
-      : {
-          id: 'sample_today',
-          name: T.title,
-          isTemplate: false,
-          scheduleDays: [],
-          slots: T.lifts.map((l, order) => ({ ...l, order })),
-        }
-
   const buildTodayTrigger = (
     <button
       type="button"
@@ -267,10 +206,7 @@ export function Today({ settings, requireLegal, now: nowProp, todayIndex: todayI
     </button>
   ) : null
 
-  const openDetails = (lift: Exercise) => {
-    setDetailsMounted(true)
-    setDetailsLiftId(lift.id)
-  }
+  const openDetails = (lift: Exercise) => setDetailsLiftId(lift.id)
 
   const volumeRows = !hasPlan
     ? T.volume.map((v) => ({ key: v.muscle, muscle: v.muscle, done: v.done, target: v.target }))
@@ -449,7 +385,7 @@ export function Today({ settings, requireLegal, now: nowProp, todayIndex: todayI
                     coachChoice={coachChoice}
                     coachStyle={coachStyle}
                     showCoach={showCoach}
-                    isBeginner={Boolean(settings.onboardingProfile?.tuning?.beginner) || settings.completedWorkoutsCount < 12}
+                    isBeginner={isBeginner}
                     onOpenCoach={openCoach}
                     onOpenFreshBuild={() => openBuildToday('fresh')}
                   />
@@ -593,98 +529,37 @@ export function Today({ settings, requireLegal, now: nowProp, todayIndex: todayI
         />
       </Suspense>
 
-      {detailsMounted && (
+      {sheetsMounted && (
         <Suspense fallback={null}>
-          <LiftDetailsSheet
-            lift={detailsLift}
-            onClose={() => setDetailsLiftId(null)}
-            onEdit={openEditLift}
-            onDeleted={showUndo}
+          <TodaySheets
+            settings={settings}
+            onChangeSettings={onChangeSettings}
             requireLegal={requireLegal}
-            figure={figure}
-            coachChoice={coachChoice}
-            coachStyle={coachStyle}
-            showCoach={showCoach}
-            onChangeCoachStyle={(nextStyle) => onChangeSettings({ coachStyle: nextStyle })}
-          />
-        </Suspense>
-      )}
-
-      {liftFormMounted && (
-        <Suspense fallback={null}>
-          <LiftForm
-            open={liftFormOpen}
-            onClose={() => {
-              setLiftFormOpen(false)
-              setEditingLift(null)
-            }}
-            requireLegal={requireLegal}
-            lift={editingLift}
-          />
-        </Suspense>
-      )}
-
-      {undoMounted && (
-        <Suspense fallback={null}>
-          <UndoToast item={undo} onDismiss={dismissUndo} placement="page" />
-        </Suspense>
-      )}
-
-      {coachMounted && (
-        <Suspense fallback={null}>
-          <CoachSheet
-            open={coachOpen}
-            onClose={() => setCoachOpen(false)}
-            date={now}
-            coachChoice={coachChoice}
-            coachStyle={coachStyle}
-            showCoach={showCoach}
-            onChangeChoice={(nextChoice) => onChangeSettings({ coachChoice: nextChoice })}
-            onChangeStyle={(nextStyle) => onChangeSettings({ coachStyle: nextStyle })}
-            onToggleShow={(nextShow) => onChangeSettings({ showCoach: nextShow })}
-          />
-        </Suspense>
-      )}
-
-      {buildTodayMounted && (
-        <Suspense fallback={null}>
-          <BuildTodaySheet
-            open={buildTodayOpen}
-            onClose={() => setBuildTodayOpen(false)}
-            plannedRoutine={plannedForSheet}
-            gym={gym}
-            lifts={lifts}
-            recentSets={recentSets ?? []}
             now={now}
-            hasActiveWorkout={activeLoggedCount > 0}
-            initialMode={buildTodayMode}
-            onStartWorkout={onStartAdhocWorkout}
-          />
-        </Suspense>
-      )}
-
-      {restCautionMounted && (
-        <Suspense fallback={null}>
-          <RestDayCautionSheet
-            open={restCautionOpen}
-            onClose={() => setRestCautionOpen(false)}
-            coachChoice={coachChoice}
-            coachStyle={coachStyle}
-            showCoach={showCoach}
-            isBeginner={Boolean(settings.onboardingProfile?.tuning?.beginner) || settings.completedWorkoutsCount < 12}
             figure={figure}
-            fallbackRoutine={routines?.[0] ?? next?.routine ?? null}
             gym={gym}
             lifts={lifts}
             recentSets={recentSets ?? []}
             workouts={workouts ?? []}
-            now={now}
-            onStartLightSession={onStartAdhocWorkout}
-            onCustomizeFresh={() => {
+            isBeginner={isBeginner}
+            hasActiveWorkout={activeLoggedCount > 0}
+            detailsLift={detailsLift}
+            onCloseDetails={() => setDetailsLiftId(null)}
+            coachOpen={coachOpen}
+            onCloseCoach={() => setCoachOpen(false)}
+            hasPlan={hasPlan}
+            currentRoutine={currentRoutine}
+            buildToday={buildToday}
+            onCloseBuildToday={() => setBuildToday((b) => b && { ...b, open: false })}
+            onStartAdhocWorkout={onStartAdhocWorkout}
+            restCautionOpen={restCautionOpen}
+            restCautionFallbackRoutine={routines?.[0] ?? next?.routine ?? null}
+            onCloseRestCaution={() => setRestCautionOpen(false)}
+            onRestCautionCustomizeFresh={() => {
               setRestCautionOpen(false)
               openBuildToday('fresh')
             }}
-            onStartAnyway={() => {
+            onRestCautionStartAnyway={() => {
               setRestCautionOpen(false)
               onStartPlannedAnyway?.()
             }}
