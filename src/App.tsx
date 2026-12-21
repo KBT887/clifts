@@ -22,7 +22,14 @@ import { resolveCoachStyle } from './lib/coachStyle'
 import { applyTheme, followSystemTheme } from './lib/theme'
 import { dayIndex } from './lib/week'
 import { Today } from './screens/Today'
-import { safeRead, todayRoutine } from './screens/today/helpers'
+import {
+  isRestDayStartGuarded,
+  isSameLocalDay,
+  msUntilNextLocalMidnight,
+  resolveStartWorkoutAction,
+  safeRead,
+  todayRoutine,
+} from './screens/today/helpers'
 
 const loadLegal = () => import('./components/Legal')
 const LegalGate = lazy(() => loadLegal().then((m) => ({ default: m.LegalGate })))
@@ -82,17 +89,60 @@ export default function App() {
   const [dailyCheckin, setDailyCheckin] = useState<{ open: boolean; date: Date; launchIntro: boolean } | null>(null)
   const [appLocked, setAppLocked] = useState(isAppLockOn)
   const [pendingUnlockCheckin, setPendingUnlockCheckin] = useState(false)
+  const [bootRoutines, setBootRoutines] = useState<Routine[] | undefined>(undefined)
+  const [now, setNow] = useState(() => new Date())
   const pending = useRef<(() => void) | null>(null)
   const hashNavigated = useRef(false)
   const mainRef = useRef<HTMLElement>(null)
   const shellRef = useRef<HTMLDivElement>(null)
-  const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
+  const liveRoutines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
+  const routines = liveRoutines ?? bootRoutines
   const activeSession = useLive(() => safeRead<ActiveSession | undefined>(() => getActiveSession(), undefined), [])
   const activeLoggedCount = activeSession ? activeSession.draftSets.filter((s) => s.completed).length : 0
-  const scheduledToday = routines && routines.length > 0 ? todayRoutine(routines, dayIndex()) : null
+  const todayIdx = dayIndex(now)
+  const scheduledToday = routines && routines.length > 0 ? todayRoutine(routines, todayIdx) : null
   const currentRoutine = scheduledToday ?? (routines && routines.length > 0 ? routines[0] : null)
-  const isRestDayGuard = Boolean(routines && routines.length > 0 && scheduledToday === null && activeLoggedCount === 0 && settings.completedWorkoutsCount > 0)
+  const isRestDayGuard = isRestDayStartGuarded({
+    routines,
+    scheduledToday,
+    activeLoggedCount,
+    completedWorkoutsCount: settings.completedWorkoutsCount,
+  })
   const [restCautionTick, setRestCautionTick] = useState(0)
+
+  // Keep the active local calendar day fresh across midnight, wake-from-sleep, and tab switches.
+  useEffect(() => {
+    let timerId = 0
+    const refresh = () => {
+      const fresh = new Date()
+      setNow((prev) => (isSameLocalDay(prev, fresh) ? prev : fresh))
+    }
+    const schedule = () => {
+      window.clearTimeout(timerId)
+      // +50ms avoids firing 1ms before local midnight due to timer coalescing.
+      timerId = window.setTimeout(() => {
+        refresh()
+        schedule()
+      }, msUntilNextLocalMidnight(new Date()) + 50)
+    }
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      refresh()
+      schedule()
+    }
+    const onFocus = () => {
+      refresh()
+      schedule()
+    }
+    schedule()
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onFocus)
+    return () => {
+      window.clearTimeout(timerId)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [])
 
   const autoResume = liveMode === 'auto' && activeLoggedCount > 0
   const liveOpen = liveMode === 'open' || autoResume
@@ -101,6 +151,14 @@ export default function App() {
   const openLive = () => {
     setLiveMountedUser(true)
     setLiveMode('open')
+  }
+
+  const startWorkout = () => {
+    if (resolveStartWorkoutAction(isRestDayGuard) === 'rest_caution') {
+      setRestCautionTick((t) => t + 1)
+    } else {
+      requireLegal(openLive)
+    }
   }
 
   const closeLive = () => {
@@ -187,6 +245,7 @@ export default function App() {
     ]).then(([s, rs, active, locked]) => {
       if (cancelled) return
       setSettings(s)
+      setBootRoutines(rs)
       setAppLocked(locked)
       setLoaded(true)
       const hasDeepLink = Boolean((!coldPwa && panelFromHash()) || legalFromHash())
@@ -265,7 +324,7 @@ export default function App() {
         Boolean(liveOpen || panel || legal !== null || settingsOpen || gateOpen || afterFinish),
         firstOpen,
         true,
-        true,
+        coldPwa,
       )
     }
   }
@@ -412,6 +471,9 @@ export default function App() {
           <Today
             settings={settings}
             requireLegal={requireLegal}
+            now={now}
+            todayIndex={todayIdx}
+            routines={routines}
             onChangeSettings={change}
             onOpenSettings={() => {
               setSettingsMounted(true)
@@ -423,6 +485,7 @@ export default function App() {
             onOpenPlan={() => openPanel('plan')}
             onOpenBuild={() => openPanel('build')}
             onStartAdhocWorkout={startAdhocWorkout}
+            onStartWorkout={startWorkout}
             onResumeWorkout={openLive}
             restCautionTick={restCautionTick}
             onStartPlannedAnyway={() => requireLegal(openLive)}
@@ -437,8 +500,8 @@ export default function App() {
         </main>
 
         {tab === 'workout' && (
-          <div className="dock-centered px-6 pt-2 pb-1.5">
-            <Button onClick={() => (isRestDayGuard ? setRestCautionTick((t) => t + 1) : requireLegal(openLive))}>
+          <div className="v32-start-dock dock-centered relative px-6 pt-2 pb-1.5">
+            <Button onClick={startWorkout}>
               {activeLoggedCount > 0 ? 'Resume workout' : 'Start workout'}
             </Button>
           </div>
@@ -512,7 +575,7 @@ export default function App() {
             coachChoice={coachChoice}
             coachStyle={resolveCoachStyle(settings)}
             firstName={(settings.firstName ?? '').trim()}
-            routines={routines ?? []}
+            routines={routines}
             trainingBlock={settings.trainingBlock ?? null}
             onClose={closeDailyCheckin}
             onStartWorkout={startFromDailyCheckin}

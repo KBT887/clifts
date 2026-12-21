@@ -33,7 +33,7 @@ export interface RestDayBriefingProps {
   now: Date
   next: { routine: Routine; dayName: string } | null
   onOpenCoach: () => void
-  onOpenPlan: () => void
+  onOpenPlan?: () => void
 }
 
 const STATUS_LABEL: Record<Freshness, string> = {
@@ -60,7 +60,6 @@ export function RestDayBriefing({
   now,
   next,
   onOpenCoach,
-  onOpenPlan,
 }: RestDayBriefingProps) {
   const restAsset = coachAssetFor(coachChoice, 'rest', now)
   const [frontFigure, backFigure] = FIGURE_PAIR[cleanBodyFigure(figure)]
@@ -116,7 +115,7 @@ export function RestDayBriefing({
       </div>
 
       <div className="v32-recovery">
-        <div className="flex items-start gap-3">
+        <div className="flex items-start justify-center gap-3 min-[390px]:justify-start">
           <div className="flex flex-col items-center gap-1">
             <BodyMap figure={frontFigure} view="front" levels={map.levels} className="h-[150px] w-[76px]" />
             <span className="t-small text-muted">Front</span>
@@ -233,23 +232,6 @@ export function RestDayBriefing({
       leadKey={`${restAsset.sex}-${coachStyle}-${map.totalWeekSets}-${latestWeightKg ?? 'none'}`}
       beats={brief.beats}
     >
-      {next && (
-        <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
-          <div className="min-w-0">
-            <p className="truncate t-small font-semibold text-ink">Next up · {next.dayName}</p>
-            <p className="truncate t-small text-muted">
-              {next.routine.name} · {next.routine.slots.length} {next.routine.slots.length === 1 ? 'lift' : 'lifts'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenPlan}
-            className="press hover-dim inline-flex min-h-11 shrink-0 items-center px-1 t-small font-semibold text-muted"
-          >
-            Plan
-          </button>
-        </div>
-      )}
       {evidenceDrawer}
     </CoachVoiceCard>
   ) : (
@@ -333,7 +315,7 @@ export function TrainingRecoveryNote({
         {showCoach && (
           <CoachAvatar
             asset={asset}
-            size={28}
+            size={44}
             onClick={onOpenCoach}
             ariaLabel={`${COACH_NAMES[asset.sex]}, recovery note`}
           />

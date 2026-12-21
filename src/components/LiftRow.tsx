@@ -109,7 +109,7 @@ export function PlannedLiftRow({
         )}
       </span>
       <span className="v32-lift-main">
-        <h3 className="v32-lift-name">{name}</h3>
+        <span className="v32-lift-name">{name}</span>
         <span className="v32-lift-sub">
           {scheme} {repUnit}
         </span>
@@ -141,10 +141,12 @@ export function PlannedLiftRow({
         <button
           type="button"
           onClick={onSelect}
-          aria-label={muscles ? `${name}, ${muscles.summary}. View target muscles and form cues` : `${name}. View target muscles and form cues`}
           className="v32-lift-row press"
         >
           {content}
+          <span className="sr-only">
+            {muscles ? `. ${muscles.summary}. View target muscles and form cues` : '. View target muscles and form cues'}
+          </span>
         </button>
       ) : (
         <div className="v32-lift-row">{content}</div>
