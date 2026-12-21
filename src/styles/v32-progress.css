@@ -285,7 +285,7 @@ dialog.fg-neutral .fg-target-btn strong{color:#ededea}
 .fg-icon-circle{background:rgb(28 29 31/.8);box-shadow:inset 0 0 0 1px rgb(255 255 255/.14);color:#d6d8da}
 .fg-title{padding-top:2px;font-size:1.55rem;line-height:1.08;letter-spacing:-.035em;font-weight:800;color:#ededea}
 .fg-sub-muscles{margin-top:4px;font-size:.88rem;color:#a6a8ab}
-.fg-canvas{position:relative;flex:1 1 0%;min-height:0;width:100%;background:#000;overflow:hidden;user-select:none;-webkit-touch-callout:none}
+.fg-canvas{position:relative;flex:1 1 0%;min-height:38%;width:100%;background:#000;overflow:hidden;user-select:none;-webkit-touch-callout:none}
 .fg-canvas-turn{touch-action:pan-y;cursor:grab}
 .fg-canvas-turn.fg-dragging,.fg-canvas-turn:active{cursor:grabbing}
 .fg-stage-media{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:translateY(-2%);transition:opacity 180ms var(--ease-out),transform 280ms cubic-bezier(.22,1,.36,1);pointer-events:none}
@@ -316,7 +316,7 @@ dialog.fg-expanded .fg-stage-media{transform:scale(1.16) translateY(-2%)}
 .fg-tip-bottom .fg-tip{top:calc(100% + 8px);bottom:auto;transform:translateY(-4px)}
 .fg-tip-show .fg-tip,.fg-tip-wrap:has(:focus-visible) .fg-tip{opacity:1;visibility:visible;transform:none;transition:opacity 160ms,transform 160ms,visibility 0s}
 @media(hover:hover) and (pointer:fine){.fg-tip-wrap:hover .fg-tip{opacity:1;visibility:visible;transform:none;transition:opacity 160ms 280ms,transform 160ms 280ms,visibility 0s 280ms}}
-.fg-dock{position:relative;flex-shrink:0;margin:4px 10px max(8px,env(safe-area-inset-bottom));padding:12px 14px 10px;border-radius:24px;background:linear-gradient(150deg,#242629,#121313);box-shadow:inset 0 1px 0 rgb(255 255 255/.24);color:#ededea;transition:transform 240ms cubic-bezier(.22,1,.36,1)}
+.fg-dock{position:relative;flex:0 1 auto;display:flex;flex-direction:column;min-height:0;max-height:62%;margin:4px 10px max(8px,env(safe-area-inset-bottom));padding:12px 14px 10px;border-radius:24px;background:linear-gradient(150deg,#242629,#121313);box-shadow:inset 0 1px 0 rgb(255 255 255/.24);color:#ededea;transition:transform 240ms cubic-bezier(.22,1,.36,1)}
 .fg-dock-overview{padding-top:16px}
 dialog.fg-expanded .fg-dock-overview{padding-bottom:6px}
 .fg-dock-swiping{transition:none}
@@ -330,9 +330,10 @@ dialog.fg-expanded .fg-target-row{margin-bottom:0}
 .fg-target-btn strong{font-size:1.05rem;font-weight:750;letter-spacing:-.02em;color:#6bd88f}
 .fg-eye-btn{position:relative;z-index:2;background:rgb(255 255 255/.05);box-shadow:inset 0 0 0 1px rgb(255 255 255/.12);color:#b2b7bc}
 .fg-eye-on{background:rgb(255 255 255/.08);box-shadow:inset 0 0 0 1px rgb(255 255 255/.18);color:#6bd88f}
-.fg-dock-body{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows 280ms cubic-bezier(.22,1,.36,1),opacity 200ms}
+.fg-dock-body{flex:0 1 auto;min-height:0;display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows 280ms cubic-bezier(.22,1,.36,1),opacity 200ms}
 dialog.fg-expanded .fg-dock-body{grid-template-rows:0fr;opacity:0;pointer-events:none}
-.fg-dock-inner{overflow:hidden;min-height:0;display:flex;flex-direction:column;gap:9px}
+dialog.fg-expanded .fg-dock-inner{overflow:hidden}
+.fg-dock-inner{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;display:flex;flex-direction:column;gap:9px}
 .fg-state-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .fg-state-btn{justify-content:center;gap:6px;min-height:44px;border-radius:12px;border:1.5px solid rgb(255 255 255/.12);background:rgb(255 255 255/.05);color:#a6a8ab;font-size:.8125rem;font-weight:700}
 .fg-state-ok-on{border-color:var(--fg-ok);background:rgb(69 198 114/.18);color:var(--fg-ok-ink)}
@@ -397,6 +398,26 @@ dialog.fg-expanded .fg-dock-body{grid-template-rows:0fr;opacity:0;pointer-events
 @container (width < 20rem){.fg-drawer-mrow{grid-template-columns:minmax(0,1fr)}.fg-drawer-mrow dd{text-align:start}.fg-drawer-seg{display:flex;flex-wrap:wrap;gap:6px;background:none;border:0;border-radius:0}.fg-seg-btn,.fg-seg-btn:first-child,.fg-seg-btn:last-child{flex:1 1 auto;padding:0 12px;border-radius:10px;background:rgb(255 255 255/.055);border:1px solid rgb(255 255 255/.11)}.fg-seg-btn+.fg-seg-btn{border-inline-start:1px solid rgb(255 255 255/.11)}}
 dialog.fg-dialog :is(button,[role=slider]):focus-visible{outline:2.5px solid #76d593;outline-offset:2px}
 @media(hover:hover) and (pointer:fine){.fg-icon-btn:hover{background:rgb(255 255 255/.14)}.fg-seg-btn:hover{background:rgb(255 255 255/.07);color:#ededea}.fg-stage-expand:hover{border-color:var(--fg-ok)}}
+/* Small phones, 200% text and landscape: the dock scrolls instead of crushing the figure. */
+@media (orientation:landscape) and (max-height:560px){
+dialog.fg-dialog{max-width:none}
+.fg-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,44%);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"canvas top" "canvas dock"}
+.fg-top-bar{grid-area:top;padding:max(6px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 4px 12px}
+.fg-title{font-size:1.25rem}
+.fg-canvas{grid-area:canvas;min-height:0;height:100%}
+.fg-dock{grid-area:dock;align-self:start;max-height:calc(100% - 4px - max(8px,env(safe-area-inset-bottom)));margin:4px max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) 0}
+}
+/* Loading, offline and error states. */
+dialog.fg-dialog-notice{align-items:center;justify-content:center}
+.fg-notice{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:22rem;padding:24px;text-align:center}
+.fg-notice-title{font-size:1.125rem;font-weight:750}
+.fg-notice-msg{font-size:.9rem;color:var(--text-muted);overflow-wrap:anywhere}
+.fg-notice-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px}
+.fg-notice-btn{min-height:44px;padding:0 18px;border-radius:999px;background:rgb(255 255 255/.09);font-weight:650}
+.fg-notice-primary{background:var(--text-ink);color:var(--text-on-ink)}
+.fg-spinner{width:28px;height:28px;border-radius:999px;border:2.5px solid rgb(255 255 255/.16);border-top-color:var(--text-ink);animation:fg-spin .9s linear infinite}
+@keyframes fg-spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.fg-spinner{animation:none}}
 @media(prefers-reduced-motion:reduce){.fg-stage-media,.fg-dock,.fg-dock-body,.fg-eq-echo,.fg-tip,.fg-sw,.fg-sw-k{transition:none}.fg-drawer{animation:none}}
 @media(prefers-reduced-transparency:reduce){.fg-stage-expand,.fg-icon-circle,.fg-rate-btn{background:#141517;-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media(prefers-contrast:more){.fg-stage-expand,.fg-icon-circle,.fg-eye-btn,.fg-rate-btn,.fg-tip,.fg-drawer-seg{background:#000;border:1px solid #f6f6f4}.fg-drawer{border-top-color:#f6f6f4}}
