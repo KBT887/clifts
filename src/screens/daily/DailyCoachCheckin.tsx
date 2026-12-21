@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import '../onboarding/welcomeTagline.css'
 import { Button } from '../../components/Button'
 import { CoachKitBanner } from '../../components/CoachKitCredit'
 import { CoachSilhouette, CoachSpotlight } from '../../components/CoachSpotlight'
 import { KbTechCredit } from '../../components/KbTechCredit'
+import { ShareAppButton } from '../../components/ShareAppButton'
 import { Sheet } from '../../components/Sheet'
 import { getCoachKit } from '../../data/coachKits'
 import type { Routine } from '../../db/schema'
 import type { CoachChoice, CoachStyle, TrainingBlock } from '../../db/settings'
 import { coachAssetFor, coachStyleLabel, localDayNumber, localGreetingSlot, localTimeOfDay } from '../../lib/coach'
 import { hapticSelection } from '../../lib/haptics'
-import { shareApp } from '../../lib/shareApp'
 import { easyWeekSets, getBlockStatus } from '../../lib/trainingBlock'
 import { dayIndex } from '../../lib/week'
 import { estimateMinutes, FULL_DAY_NAMES, nextTrainingDay, todayRoutine } from '../today/helpers'
@@ -59,23 +59,8 @@ export function DailyCoachCheckin({
     typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   const launchKey = open && launchIntro ? `${date.getTime()}` : ''
   const [settled, setSettled] = useState<{ key: string; phase: 'fade' | 'done' } | null>(null)
-  const [shareNote, setShareNote] = useState<{ key: string; state: 'copied' | 'shared' } | null>(null)
-  const shareTimerRef = useRef<number>(0)
   const openKey = open ? `${date.getTime()}` : ''
-  const shareState: 'idle' | 'copied' | 'shared' = openKey && shareNote?.key === openKey ? shareNote.state : 'idle'
   const launchPhase: LaunchPhase = !launchKey ? 'done' : settled?.key === launchKey ? settled.phase : 'play'
-
-  useEffect(() => () => window.clearTimeout(shareTimerRef.current), [])
-
-  const handleShare = async () => {
-    void hapticSelection()
-    const outcome = await shareApp()
-    if (outcome === 'copied' || outcome === 'shared') {
-      window.clearTimeout(shareTimerRef.current)
-      setShareNote({ key: openKey, state: outcome })
-      shareTimerRef.current = window.setTimeout(() => setShareNote(null), 2400)
-    }
-  }
 
   useEffect(() => {
     if (!launchKey || launchPhase === 'done') return
@@ -186,36 +171,13 @@ export function DailyCoachCheckin({
         : undefined
 
   const shareButton = (
-    <>
-      <button
-        type="button"
-        data-testid="daily-checkin-share"
-        data-no-edge-swipe
-        data-no-sheet-drag
-        onClick={handleShare}
-        tabIndex={launchPhase === 'play' ? -1 : undefined}
-        aria-hidden={launchPhase === 'play' || undefined}
-        aria-label={shareState === 'copied' ? 'App link copied' : shareState === 'shared' ? "Shared C' Lifts" : "Share C' Lifts"}
-        className={`press hover-dim -ml-2 inline-flex min-h-12 items-center gap-1.5 rounded-xl px-2 t-small font-semibold ${
-          shareState === 'idle' ? 'text-ink' : 'easy-ink'
-        }`}
-      >
-        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          {shareState === 'idle' ? (
-            <>
-              <path d="M12 3V15M7.5 7.5L12 3L16.5 7.5" />
-              <path d="M8 10H6C5.4 10 5 10.4 5 11V20C5 20.6 5.4 21 6 21H18C18.6 21 19 20.6 19 20V11C19 10.4 18.6 10 18 10H16" />
-            </>
-          ) : (
-            <path d="M4 12l5 5L20 6" />
-          )}
-        </svg>
-        <span>{shareState === 'copied' ? 'Link copied' : shareState === 'shared' ? 'Shared' : 'Share'}</span>
-      </button>
-      <span role="status" aria-live="polite" className="sr-only">
-        {shareState === 'copied' ? "C' Lifts link copied." : shareState === 'shared' ? "Shared C' Lifts." : ''}
-      </span>
-    </>
+    <ShareAppButton
+      variant="bar"
+      testId="daily-checkin-share"
+      hidden={launchPhase === 'play'}
+      resetKey={openKey}
+      onPress={() => void hapticSelection()}
+    />
   )
 
   return (

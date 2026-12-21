@@ -392,9 +392,10 @@ test('Coach greeting Share button uses Web Share API when supported and falls ba
     win.__shareCancel = false
     Object.defineProperty(navigator, 'share', {
       configurable: true,
-      value: async (data: unknown) => {
+      value: async (data: Record<string, string>) => {
+        const active = navigator.userActivation ? navigator.userActivation.isActive : true
         if (win.__shareCancel) throw new DOMException('User cancelled', 'AbortError')
-        win.__shared?.push(data)
+        win.__shared?.push({ ...data, _gestureActive: String(active) })
       },
     })
   })
@@ -437,8 +438,29 @@ test('Coach greeting Share button uses Web Share API when supported and falls ba
     title: "C' Lifts",
     text: 'Offline workout coach. No account, no ads.',
     url: 'https://clifts.ghostaistudio.dev/',
+    _gestureActive: 'true',
   })
   await assertNoOverflow(page, checkinDialog)
+
+  // Dismiss to Today and verify Web Share from Today on phone (390px) and tablet (1024px) viewports.
+  await checkinDialog.getByRole('button', { name: "See today's workout" }).click()
+  await expect(checkinDialog).toBeHidden()
+  const todayShare = page.getByTestId('today-share')
+  await expect(todayShare).toBeVisible()
+  await todayShare.click()
+  await expect(todayShare).toHaveAttribute('aria-label', "Shared C' Lifts")
+  const sharedBoth = await page.evaluate(() => (window as unknown as { __shared?: Array<Record<string, string>> }).__shared)
+  expect(sharedBoth).toHaveLength(2)
+  expect(sharedBoth?.[1]).toEqual(shared?.[0])
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await expect(todayShare).toBeVisible()
+  const tabletBox = await todayShare.boundingBox()
+  expect(tabletBox && tabletBox.height >= 44 && tabletBox.width >= 44).toBe(true)
+  await assertNoOverflow(page)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expect(todayShare).toBeVisible()
+  await assertNoOverflow(page)
+  await page.setViewportSize({ width: 390, height: 844 })
 
   // 2. Clipboard fallback path when navigator.share is absent (e.g. desktop browsers).
   await page.addInitScript(() => {
@@ -468,6 +490,18 @@ test('Coach greeting Share button uses Web Share API when supported and falls ba
   expect(copied).toEqual(['https://clifts.ghostaistudio.dev/'])
   await expect(checkinDialog.locator('[role="status"]')).toContainText("C' Lifts link copied.")
   await assertNoOverflow(page, checkinDialog)
+
+  // Dismiss to Today and verify the Today top-bar Share button works too (clipboard fallback + 48px target).
+  await checkinDialog.getByRole('button', { name: "See today's workout" }).click()
+  await expect(checkinDialog).toBeHidden()
+  await expect(todayShare).toBeVisible()
+  const tBox = await todayShare.boundingBox()
+  expect(tBox && tBox.height >= 44 && tBox.width >= 44).toBe(true)
+  await todayShare.click()
+  await expect(page.getByText('Copied', { exact: true })).toBeVisible()
+  const copiedAll = await page.evaluate(() => (window as unknown as { __copied?: string[] }).__copied)
+  expect(copiedAll).toEqual(['https://clifts.ghostaistudio.dev/', 'https://clifts.ghostaistudio.dev/'])
+  await assertNoOverflow(page)
 
   expect(errors).toEqual([])
 })
