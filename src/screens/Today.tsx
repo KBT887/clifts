@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getActiveGymProfile } from '../db/gymReads'
 import { listLifts } from '../db/liftReads'
 import { listRoutines } from '../db/routineReads'
@@ -11,6 +11,7 @@ import { Button } from '../components/Button'
 import { CoachFigure } from '../components/CoachFigure'
 import type { RequireLegal } from '../components/Legal'
 import { PlannedLiftRow } from '../components/LiftRow'
+import type { UndoAction, UndoToastItem } from '../components/UndoToast'
 import { MuscleRow } from '../components/VolumeBar'
 
 import { SAMPLE_EXERCISES } from '../data/sampleExercises'
@@ -30,6 +31,8 @@ const InstallGuide = lazy(() => import('../components/InstallGuide').then((m) =>
 
 
 const LiftDetailsSheet = lazy(() => import('./library/LiftDetailsSheet').then((m) => ({ default: m.LiftDetailsSheet })))
+const LiftForm = lazy(() => import('../components/LiftForm').then((m) => ({ default: m.LiftForm })))
+const UndoToast = lazy(() => import('../components/UndoToast').then((m) => ({ default: m.UndoToast })))
 const CoachSheet = lazy(() => import('../components/CoachSheet').then((m) => ({ default: m.CoachSheet })))
 const TodayKitCredit = lazy(() => import('../components/CoachKitCredit').then((m) => ({ default: m.TodayKitCredit })))
 const TodayNote = lazy(() => import('../components/TodayNote').then((m) => ({ default: m.TodayNote })))
@@ -73,6 +76,12 @@ function lastTopReps(sets: readonly LoggedSet[] | undefined): number | undefined
 export interface TodayProps {
   settings: Settings
   requireLegal: RequireLegal
+  /** Midnight-aware local Date lifted in App so Today and App stay synced across midnight rollover. */
+  now?: Date
+  /** Local weekday index (0 = Mon ... 6 = Sun) matching `now`. */
+  todayIndex?: number
+  /** Pre-loaded/live routines from App; undefined while IndexedDB is still loading. */
+  routines?: readonly Routine[]
   onChangeSettings: (patch: Partial<Settings>) => void
   onOpenSettings: () => void
   onDismissInstall: () => void
@@ -81,25 +90,46 @@ export interface TodayProps {
   onOpenPlan: () => void
   onOpenBuild: () => void
   onStartAdhocWorkout: (routine: Routine) => void
+  /** Guarded workout start (rest-day caution + legal gate), used by the coach nudge Start CTA. */
+  onStartWorkout?: () => void
+  /** Direct resume for an active in-progress workout. */
   onResumeWorkout?: () => void
   restCautionTick?: number
   onStartPlannedAnyway?: () => void
 }
 
-export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onStartAdhocWorkout, onResumeWorkout, restCautionTick = 0, onStartPlannedAnyway }: TodayProps) {
-  const [now, setNow] = useState(() => new Date())
-  // Refresh local date if the installed PWA stays open across midnight.
+export function Today({ settings, requireLegal, now: nowProp, todayIndex: todayIndexProp, routines: routinesProp, onChangeSettings, onOpenSettings, onDismissInstall, onBackupSaved, onOpenGym, onOpenPlan, onOpenBuild, onStartAdhocWorkout, onStartWorkout, onResumeWorkout, restCautionTick = 0, onStartPlannedAnyway }: TodayProps) {
+  const [fallbackNow, setFallbackNow] = useState(() => new Date())
+  // Fallback midnight refresh when Today is rendered standalone without App's lifted clock.
   useEffect(() => {
+    if (nowProp) return
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return
       const fresh = new Date()
-      setNow((prev) => (prev.toDateString() === fresh.toDateString() ? prev : fresh))
+      setFallbackNow((prev) => (prev.toDateString() === fresh.toDateString() ? prev : fresh))
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [])
-  const [detailsLift, setDetailsLift] = useState<Exercise | null>(null)
+  }, [nowProp])
+  const now = nowProp ?? fallbackNow
+  const [detailsLiftId, setDetailsLiftId] = useState<string | null>(null)
   const [detailsMounted, setDetailsMounted] = useState(false)
+  const [editingLift, setEditingLift] = useState<Exercise | null>(null)
+  const [liftFormOpen, setLiftFormOpen] = useState(false)
+  const [liftFormMounted, setLiftFormMounted] = useState(false)
+  const [undo, setUndo] = useState<UndoToastItem | null>(null)
+  const [undoMounted, setUndoMounted] = useState(false)
+  const nextUndoId = useRef(0)
+  const showUndo = useCallback((action: UndoAction) => {
+    setUndoMounted(true)
+    setUndo({ id: ++nextUndoId.current, ...action })
+  }, [])
+  const dismissUndo = useCallback(() => setUndo(null), [])
+  const openEditLift = useCallback((lift: Exercise) => {
+    setEditingLift(lift)
+    setLiftFormMounted(true)
+    setLiftFormOpen(true)
+  }, [])
   const [coachOpen, setCoachOpen] = useState(false)
   const [coachMounted, setCoachMounted] = useState(false)
   const [buildTodayOpen, setBuildTodayOpen] = useState(false)
@@ -115,7 +145,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
   }
   const isLight = useIsLight()
   const [setsOpen, setSetsOpen] = useState(false)
-  const todayIdx = dayIndex(now)
+  const todayIdx = todayIndexProp ?? dayIndex(now)
   const sinceIso = weekStart(now).toISOString()
   // 42 days, so the note can point at a real gain over the last two weeks and still count this week's sets.
   const since42Iso = new Date(now.getTime() - 42 * 86_400_000).toISOString()
@@ -135,7 +165,8 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
 
   const figure = useLive(() => getSettings().then((s) => s.bodyFigure ?? 'mixed', () => 'mixed' as const), [])
   const gym = useLive(() => safeRead(() => getActiveGymProfile(), undefined), [])
-  const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
+  const liveRoutines = useLive(() => (routinesProp !== undefined ? Promise.resolve(routinesProp) : safeRead(() => listRoutines(), [] as Routine[])), [routinesProp])
+  const routines = routinesProp ?? liveRoutines
   const storedLifts = useLive(() => safeRead(() => listLifts(), [] as Exercise[]), [])
   const recentSets = useLive(() => safeRead(() => listLoggedSetsSince(since42Iso), [] as LoggedSet[]), [since42Iso])
   const loggedSets = recentSets?.filter((s) => s.completedAt >= sinceIso)
@@ -143,13 +174,15 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
   const progressionStates = useLive(() => safeRead(() => listProgressionStates(), [] as ProgressionState[]), [])
   const activeSession = useLive(() => safeRead<ActiveSession | undefined>(() => getActiveSession(), undefined), [])
 
+  const routinesLoading = routines === undefined
   const gymName = gym?.name ?? T.gym
-  const hasPlan = (routines?.length ?? 0) > 0
+  const hasPlan = routines !== undefined && routines.length > 0
   const lifts: readonly Exercise[] = useMemo(
     () => (storedLifts && storedLifts.length > 0 ? storedLifts : SAMPLE_EXERCISES),
     [storedLifts],
   )
   const liftById = useMemo(() => new Map(lifts.map((l) => [l.id, l])), [lifts])
+  const detailsLift = useMemo(() => (detailsLiftId ? liftById.get(detailsLiftId) ?? null : null), [detailsLiftId, liftById])
   const progByKey = useMemo(() => new Map((progressionStates ?? []).map((st) => [st.stateKey, st])), [progressionStates])
   const starterBeginner = isStarterBeginner(settings.onboardingProfile)
   const activeLoggedCount = activeSession ? activeSession.draftSets.filter((s) => s.completed).length : 0
@@ -177,7 +210,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
     activeSession: Boolean(activeSession),
     currentRoutine,
     minutes,
-    onStart: () => onResumeWorkout?.(),
+    onStart: () => (onStartWorkout ? onStartWorkout() : onResumeWorkout?.()),
   }
   const shownIds = (hasPlan ? orderedSlots : T.lifts).map((s) => s.exerciseId).join(',')
   const lastSetsByEx = useLive(
@@ -196,7 +229,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
   )
 
   const kitCredit = showCoach ? (
-    <Suspense fallback={<div className="h-9" aria-hidden="true" />}>
+    <Suspense fallback={<div className="h-11" aria-hidden="true" />}>
       <TodayKitCredit choice={coachChoice} date={now} />
     </Suspense>
   ) : null
@@ -236,7 +269,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
 
   const openDetails = (lift: Exercise) => {
     setDetailsMounted(true)
-    setDetailsLift(lift)
+    setDetailsLiftId(lift.id)
   }
 
   const volumeRows = !hasPlan
@@ -294,8 +327,29 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
     />
   )
 
+  if (routinesLoading) {
+    return (
+      <div className="px-6 pt-3 pb-20" aria-busy="true" data-testid="today-loading">
+        <div className="flex min-h-12 items-center justify-between gap-2">
+          <span className="h-5 w-36 rounded-lg bg-surface-2" aria-hidden="true" />
+          <span className="size-10 rounded-xl bg-surface-2" aria-hidden="true" />
+        </div>
+        <div className="mt-6 flex flex-col gap-3">
+          <span className="h-4 w-24 rounded-md bg-surface-2" aria-hidden="true" />
+          <span className="h-11 w-48 rounded-xl bg-surface-2" aria-hidden="true" />
+          <span className="h-4 w-32 rounded-md bg-surface-2" aria-hidden="true" />
+        </div>
+        <div className="mt-8 flex flex-col gap-3">
+          <span className="h-16 w-full rounded-xl bg-surface" aria-hidden="true" />
+          <span className="h-16 w-full rounded-xl bg-surface" aria-hidden="true" />
+          <span className="h-16 w-full rounded-xl bg-surface" aria-hidden="true" />
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="px-6 pt-3 pb-8">
+    <div className="px-6 pt-3 pb-20">
       <header className="flex min-h-12 items-center justify-between gap-x-2">
         <button type="button" className="hover-dim -ml-2 flex min-h-12 min-w-0 items-center gap-1 px-2 text-[1.0625rem] font-semibold" onClick={onOpenGym}>
           <span className="truncate">{gymName}</span>
@@ -305,7 +359,13 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
         </button>
         <div className="flex shrink-0 items-center">
           <Suspense fallback={<span className="size-12 shrink-0" aria-hidden="true" />}>
-            <ShareAppButton variant="icon" testId="today-share" />
+            <ShareAppButton
+              variant="icon"
+              testId="today-share"
+              onPress={() => {
+                void import('../lib/haptics').then((m) => m.hapticSelection())
+              }}
+            />
           </Suspense>
           <button type="button" aria-label="Settings" onClick={onOpenSettings} className="hover-dim v32-gear shrink-0">
             <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -363,7 +423,6 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
             )}
 
             <div className="mt-4 flex flex-col gap-3">
-              {kitCredit}
               {!hasPlan ? (
                 <>
                   <p className="t-small text-muted">Sample day. Build your own plan in under a minute.</p>
@@ -462,6 +521,8 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
                 )}
               </section>
             )}
+
+            {kitCredit && <div className="mt-4">{kitCredit}</div>}
           </div>
         </div>
       ) : (
@@ -486,7 +547,6 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
           {hasPlan && trainingDays && (
             <WeekStrip todayIndex={todayIdx} trainingDays={trainingDays} onOpenPlan={onOpenPlan} now={now} doneDays={doneDays} />
           )}
-          {kitCredit && <div className="mt-4">{kitCredit}</div>}
           <div className="v32-next">
             <div className="min-w-0">
               <p className="v32-mono">{next ? `Next up / ${next.dayName}` : 'Next up'}</p>
@@ -516,6 +576,7 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
               onOpenPlan={onOpenPlan}
             />
           </Suspense>
+          {kitCredit && <div className="mt-4">{kitCredit}</div>}
         </section>
       )}
 
@@ -536,8 +597,9 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
         <Suspense fallback={null}>
           <LiftDetailsSheet
             lift={detailsLift}
-            onClose={() => setDetailsLift(null)}
-            onEdit={() => {}}
+            onClose={() => setDetailsLiftId(null)}
+            onEdit={openEditLift}
+            onDeleted={showUndo}
             requireLegal={requireLegal}
             figure={figure}
             coachChoice={coachChoice}
@@ -548,11 +610,32 @@ export function Today({ settings, requireLegal, onChangeSettings, onOpenSettings
         </Suspense>
       )}
 
+      {liftFormMounted && (
+        <Suspense fallback={null}>
+          <LiftForm
+            open={liftFormOpen}
+            onClose={() => {
+              setLiftFormOpen(false)
+              setEditingLift(null)
+            }}
+            requireLegal={requireLegal}
+            lift={editingLift}
+          />
+        </Suspense>
+      )}
+
+      {undoMounted && (
+        <Suspense fallback={null}>
+          <UndoToast item={undo} onDismiss={dismissUndo} placement="page" />
+        </Suspense>
+      )}
+
       {coachMounted && (
         <Suspense fallback={null}>
           <CoachSheet
             open={coachOpen}
             onClose={() => setCoachOpen(false)}
+            date={now}
             coachChoice={coachChoice}
             coachStyle={coachStyle}
             showCoach={showCoach}

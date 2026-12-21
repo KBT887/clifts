@@ -7,6 +7,59 @@ export const FULL_DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Fr
 
 const MUSCLE_NAMES: ReadonlyMap<MuscleId, string> = new Map(MUSCLES.map((m) => [m.id, m.name]))
 
+/** True when two Dates fall on the same local calendar day. */
+export function isSameLocalDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+}
+
+/** Milliseconds remaining from `now` until the next local midnight (00:00:00.000). */
+export function msUntilNextLocalMidnight(now: Date = new Date()): number {
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  return Math.max(1, nextMidnight.getTime() - now.getTime())
+}
+
+/** True when tapping Start should pause with the rest-day caution before launching a workout. */
+export function isRestDayStartGuarded(input: {
+  routines: readonly Routine[] | undefined
+  scheduledToday: Routine | null
+  activeLoggedCount: number
+  completedWorkoutsCount: number
+}): boolean {
+  return Boolean(
+    input.routines &&
+      input.routines.length > 0 &&
+      input.scheduledToday === null &&
+      input.activeLoggedCount === 0 &&
+      input.completedWorkoutsCount > 0,
+  )
+}
+
+export type StartWorkoutAction = 'rest_caution' | 'start'
+
+/** Shared decision for the docked Start button and Today's coach nudge Start button. */
+export function resolveStartWorkoutAction(isRestDayGuard: boolean): StartWorkoutAction {
+  return isRestDayGuard ? 'rest_caution' : 'start'
+}
+
+/** Accessible button label for WeekStrip summarizing today and this week's training progress. */
+export function formatWeekStripLabel(
+  todayIndex: number,
+  trainingDays: ReadonlySet<number>,
+  doneDays?: ReadonlySet<number>,
+): string {
+  const dayName = FULL_DAY_NAMES[todayIndex] ?? 'Today'
+  const todayDone = doneDays?.has(todayIndex) ?? false
+  const todayTraining = trainingDays.has(todayIndex)
+  const todayStatus = todayDone ? 'done' : todayTraining ? 'training day' : 'rest day'
+  const plannedCount = trainingDays.size
+  if (plannedCount === 0) {
+    return `Open week plan. Today is ${dayName}, ${todayStatus}. No training days scheduled.`
+  }
+  const doneCount = doneDays?.size ?? 0
+  const dayWord = plannedCount === 1 ? 'day' : 'days'
+  return `Open week plan. Today is ${dayName}, ${todayStatus}. ${doneCount} of ${plannedCount} training ${dayWord} done this week.`
+}
+
 /** Runs a DB read and falls back when a table is still stubbed or storage is blocked. */
 export async function safeRead<T>(read: () => Promise<T>, fallback: T): Promise<T> {
   try {

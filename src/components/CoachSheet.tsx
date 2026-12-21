@@ -13,10 +13,13 @@ import {
 import { CoachFigure } from './CoachFigure'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
+import { Toggle } from './Toggle'
 
 export interface CoachSheetProps {
   open: boolean
   onClose: () => void
+  /** Midnight-aware local date passed from Today; falls back to mount time if omitted. */
+  date?: Date
   coachChoice: CoachChoice
   coachStyle: CoachStyle
   showCoach: boolean
@@ -33,6 +36,7 @@ export interface CoachSheetProps {
 export function CoachSheet({
   open,
   onClose,
+  date,
   coachChoice,
   coachStyle,
   showCoach,
@@ -40,7 +44,8 @@ export function CoachSheet({
   onChangeStyle,
   onToggleShow,
 }: CoachSheetProps) {
-  const [today] = useState(() => new Date())
+  const [fallbackToday] = useState(() => new Date())
+  const today = date ?? fallbackToday
   const current = useMemo(() => coachAssetFor(coachChoice, 'kit', today), [coachChoice, today])
   const kit = useMemo(() => getCoachKit(current.sex, current.kitNumber), [current.sex, current.kitNumber])
   const week = useMemo(() => weekCoachSchedule(coachChoice, today), [coachChoice, today])
@@ -79,27 +84,11 @@ export function CoachSheet({
       </div>
 
       {/* Show the coach toggle */}
-      <div className="mt-4 flex min-h-12 items-center justify-between gap-3 border-y border-line py-2.5">
+      <div className="mt-4 flex min-h-12 items-center justify-between gap-3 border-y border-line py-1.5">
         <span id="show-coach-label" className="t-strong">
           Show the coach
         </span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={showCoach}
-          aria-labelledby="show-coach-label"
-          onClick={() => onToggleShow(!showCoach)}
-          className={`press relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors ${
-            showCoach ? 'border-ink bg-ink' : 'border-line-strong bg-surface-2'
-          }`}
-        >
-          <span
-            aria-hidden="true"
-            className={`block size-5 rounded-full transition-transform duration-200 ease-[var(--ease-out)] ${
-              showCoach ? 'translate-x-[23px] bg-on-ink' : 'translate-x-[3px] bg-muted'
-            }`}
-          />
-        </button>
+        <Toggle id="show-coach-label" checked={showCoach} onChange={() => onToggleShow(!showCoach)} />
       </div>
 
       {/* Coaching style + live attributed preview + honest disclosure */}
@@ -179,7 +168,7 @@ export function CoachSheet({
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="coach-sheet-partner-link"
-                className="press hover-dim inline-flex items-center gap-1 t-small font-semibold text-ink underline underline-offset-2"
+                className="press hover-dim -my-2 inline-flex min-h-11 items-center gap-1 py-2 t-small font-semibold text-ink underline underline-offset-2"
               >
                 <span>{APPAREL_PARTNER.domain}</span>
                 <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-3 shrink-0" aria-hidden="true">
