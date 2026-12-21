@@ -121,7 +121,7 @@ export function NativeHealthMultimodalSettings({ open }: { open: boolean }) {
               {healthMeta}
             </span>
           </div>
-          <Toggle id="settings-health-sync-label" checked={healthPref.enabled} onChange={handleToggleHealth} />
+          <Toggle labelledBy="settings-health-sync-label" checked={healthPref.enabled} onChange={handleToggleHealth} />
         </div>
         <p className="mt-2 t-small text-muted">
           Write completed strength workouts (start time, duration, routine) to {storeName} on this device. Never reads health data or invents calories.
@@ -154,7 +154,7 @@ export function NativeHealthMultimodalSettings({ open }: { open: boolean }) {
               {voiceEnabled ? (voiceOnDevice ? 'On · On-device' : 'On') : voiceAvailable ? 'Off' : 'Unavailable'}
             </span>
           </div>
-          <Toggle id="settings-voice-logging-label" checked={voiceEnabled} onChange={handleToggleVoice} />
+          <Toggle labelledBy="settings-voice-logging-label" checked={voiceEnabled} onChange={handleToggleVoice} />
         </div>
         <p className="mt-2 t-small text-muted">
           Show a tap-to-speak mic on the active set row (for example &ldquo;185 for 8&rdquo;). Always asks for your tap before logging.

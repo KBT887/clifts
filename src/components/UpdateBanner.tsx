@@ -116,7 +116,7 @@ export function UpdateBanner({ suppressed = false }: UpdateBannerProps) {
           onClick={handleRefresh}
           disabled={applying}
           data-testid="update-banner-refresh"
-          className="press glass-pill inline-flex min-h-9 items-center justify-center rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap text-ink disabled:opacity-60"
+          className="press glass-pill inline-flex min-h-11 items-center justify-center rounded-full px-3.5 t-small font-semibold whitespace-nowrap text-ink disabled:opacity-60"
         >
           {applying ? 'Refreshing...' : 'Refresh'}
         </button>
@@ -124,7 +124,7 @@ export function UpdateBanner({ suppressed = false }: UpdateBannerProps) {
           type="button"
           onClick={() => setDismissed(true)}
           aria-label="Dismiss update notice"
-          className="press hover-dim -mr-1.5 grid size-9 shrink-0 place-items-center rounded-full text-muted"
+          className="press hover-dim -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted"
         >
           <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M5.5 5.5L14.5 14.5M14.5 5.5L5.5 14.5" />

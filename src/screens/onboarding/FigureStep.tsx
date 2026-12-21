@@ -101,18 +101,18 @@ export function FigureStep({ questionId, value, onSelect }: FigureStepProps) {
                 )}
                 {opt.id === 'mixed' ? (
                   <>
-                    <span className="relative z-20 flex w-full flex-1 items-center justify-center gap-0.5 px-0.5 md:gap-1.5">
+                    <span className="relative z-20 grid w-full flex-1 grid-cols-2 items-center justify-items-center gap-0.5 px-1 md:gap-1.5">
                       <BodyMap
                         figure={frontFigure}
                         view="front"
                         highContrast
-                        className="h-[104px] w-[44px] shrink-0 md:h-[136px] md:w-[62px]"
+                        className="onb-fig-pair aspect-[1/2] h-auto w-full"
                       />
                       <BodyMap
                         figure={backFigure}
                         view="back"
                         highContrast
-                        className="h-[104px] w-[44px] shrink-0 md:h-[136px] md:w-[62px]"
+                        className="onb-fig-pair aspect-[1/2] h-auto w-full"
                       />
                     </span>
                     <span className="relative z-20 grid h-5 w-full grid-cols-2 place-items-center px-1">
@@ -122,12 +122,12 @@ export function FigureStep({ questionId, value, onSelect }: FigureStepProps) {
                   </>
                 ) : (
                   <>
-                    <span className="relative z-20 flex w-full flex-1 items-center justify-center">
+                    <span className="relative z-20 flex w-full flex-1 items-center justify-center px-1">
                       <BodyMap
                         figure={frontFigure}
                         view="front"
                         highContrast
-                        className="h-[144px] w-[72px] shrink-0 md:h-[178px] md:w-[90px]"
+                        className="onb-fig-solo aspect-[1/2] h-auto w-full"
                       />
                     </span>
                     <span className="relative z-20 flex h-5 w-full items-center justify-center">

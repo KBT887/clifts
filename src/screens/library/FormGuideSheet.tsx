@@ -8,13 +8,14 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type SyntheticEvent,
 } from 'react'
 import '../../styles/v32-progress.css'
 import { BodyMap } from '../../components/BodyMap'
 import { CoachAvatar } from '../../components/CoachAvatar'
 import { FIGURE_PAIR } from '../../data/bodyart'
 import { liftCoachingFor } from '../../data/coaching'
-import { formGuideCoachLine, useFormGuide, type FormCheckpoint, type FormGuideSelection } from '../../data/formGuides'
+import { formGuideCoachLine, useFormGuideState, type FormCheckpoint, type FormGuideSelection } from '../../data/formGuides'
 import { formatTargetMuscles, type MuscleId } from '../../data/muscles'
 import type { BodyFigure, CoachChoice, CoachStyle, Exercise } from '../../db'
 import { cleanBodyFigure } from '../../lib/bodyFigure'
@@ -161,6 +162,21 @@ function TipBtn({
   )
 }
 
+/** Loading, offline and error copy, always with a way out. */
+function FormGuideNotice({ title, message, busy, onClose, onRetry }: { title: string; message: string; busy?: boolean; onClose: () => void; onRetry?: () => void }) {
+  return (
+    <div className="fg-notice" role={busy ? 'status' : 'alert'} data-testid={busy ? 'fg-loading' : 'fg-error'}>
+      {busy && <span className="fg-spinner" aria-hidden="true" />}
+      <h2 className="fg-notice-title">{title}</h2>
+      <p className="fg-notice-msg">{message}</p>
+      <div className="fg-notice-actions">
+        {onRetry && <button type="button" data-testid="fg-retry" onClick={onRetry} className="press fg-notice-btn">Try again</button>}
+        <button type="button" data-testid="fg-notice-close" onClick={onClose} className="press fg-notice-btn fg-notice-primary">Close</button>
+      </div>
+    </div>
+  )
+}
+
 async function warmUrls(urls: readonly string[], liftId?: string): Promise<void> {
   if (isDataSaverOn() || typeof caches === 'undefined') return
   if (liftId) touchDemoLru(liftId)
@@ -207,8 +223,10 @@ export default function FormGuideSheet({
   const skipDockClick = useRef(false)
   const skipStageClick = useRef(false)
   const spinRef = useRef(0)
+  // One orbit seek in flight at a time: orbit clips have a single keyframe, so each seek decodes from the start.
+  const seekRef = useRef<{ busy: boolean; at: number; want: number | null }>({ busy: false, at: 0, want: null })
 
-  const guide = useFormGuide(liftId, open)
+  const { guide, status: loadStatus, retry: retryLoad } = useFormGuideState(liftId, open)
   const coaching = useMemo(() => (lift ? liftCoachingFor(lift) : undefined), [lift])
   const muscles = useMemo(
     () => (lift ? formatTargetMuscles(lift.primaryMuscles, lift.secondaryMuscles) : { primary: '', secondary: '', summary: '' }),
@@ -247,6 +265,7 @@ export default function FormGuideSheet({
   const [status, setStatus] = useState('')
 
   const hasGuide = Boolean(guide)
+  // The same <dialog> element stays mounted from the loading state through the loaded guide.
   useEffect(() => {
     const d = dialogRef.current
     if (!d) return
@@ -261,12 +280,24 @@ export default function FormGuideSheet({
       if (meta && prev !== null) meta.setAttribute('content', prev)
       if (d.open) d.close()
     }
+  }, [open])
+
+  // Loading notice buttons go away when the guide arrives: put focus back on the dialog, not <body>.
+  useEffect(() => {
+    const d = dialogRef.current
+    if (open && hasGuide && d && !d.contains(document.activeElement)) d.focus({ preventScroll: true })
   }, [open, hasGuide])
 
+  // No guide exists for this lift at all: nothing to show or retry.
+  useEffect(() => {
+    if (open && loadStatus === 'missing') onClose()
+  }, [open, loadStatus, onClose])
+
+  // Opening warms the rep clip, its poster and the checkpoint stills; orbit media waits for the first turn.
   const warmList = useMemo(
     () =>
       guide
-        ? [guide.rep.poster, guide.rep.video, guide.orbit.poster, guide.orbit.video, ...guide.checkpoints.flatMap((c) => (c.mistakeImage ? [c.correctImage, c.mistakeImage] : [c.correctImage]))]
+        ? [guide.rep.poster, guide.rep.video, ...guide.checkpoints.flatMap((c) => (c.mistakeImage ? [c.correctImage, c.mistakeImage] : [c.correctImage]))]
         : [],
     [guide],
   )
@@ -280,12 +311,33 @@ export default function FormGuideSheet({
   const showMotion = Boolean(selected === 'overview' && media && !stills && !failed)
   const deg = wrap(step) * 15
 
+  // Keeps only the latest target while a seek is decoding; `onSeeked` issues it.
   const seekOrbit = useCallback((st: number) => {
     const v = videoRef.current
-    if (v && v.duration && Number.isFinite(v.duration)) {
-      v.currentTime = Math.min((wrap(st) / 24) * v.duration, Math.max(0, v.duration - 0.01))
+    const s = seekRef.current
+    if (!v || v.dataset.mode !== 'orbit' || !v.duration || !Number.isFinite(v.duration)) return
+    const now = performance.now()
+    // A seek that never reported back (decoder hiccup) must not block scrubbing forever.
+    if ((s.busy || v.seeking) && now - s.at < 1500) {
+      s.want = st
+      return
     }
+    s.want = null
+    const t = Math.min((wrap(st) / 24) * v.duration, Math.max(0, v.duration - 0.01))
+    if (Math.abs(v.currentTime - t) < 0.001) {
+      s.busy = false
+      return
+    }
+    s.busy = true
+    s.at = now
+    v.currentTime = t
   }, [])
+
+  const onOrbitSeeked = () => {
+    const s = seekRef.current
+    s.busy = false
+    if (s.want !== null) seekOrbit(s.want)
+  }
 
   useEffect(() => {
     const v = videoRef.current
@@ -295,11 +347,8 @@ export default function FormGuideSheet({
       return
     }
     if (mode === 'rep') v.playbackRate = rate
-    else {
-      v.pause()
-      seekOrbit(step)
-    }
-  }, [open, showMotion, details, mode, rate, step, seekOrbit])
+    else v.pause()
+  }, [open, showMotion, details, mode, rate])
 
   useEffect(() => {
     const onVis = () => {
@@ -320,7 +369,45 @@ export default function FormGuideSheet({
     chipRefs.current[guide.checkpoints.findIndex((c) => c.id === selected) + 1]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [open, guide, selected, isMistake])
 
-  if (!guide || !media) return null
+  const closeDetails = () => {
+    setDetails(false)
+  }
+
+  const dialogProps = {
+    ref: dialogRef,
+    tabIndex: -1,
+    'data-testid': 'form-guide-sheet',
+    'aria-label': `${liftName} 3D Form Guide`,
+    onCancel: (e: SyntheticEvent<HTMLDialogElement>) => {
+      e.preventDefault()
+      if (details) closeDetails()
+      else onClose()
+    },
+    // Android back (dismissTopmostDialog) or a browser close watcher can close the dialog without our
+    // say-so; keep the parent's open state in step or the guide can't reopen. Our own close() calls come
+    // after `open` turned false, and a StrictMode re-open leaves the dialog open, so neither counts.
+    onClose: (e: SyntheticEvent<HTMLDialogElement>) => {
+      if (e.target === e.currentTarget && open && !e.currentTarget.open) onClose()
+    },
+  }
+
+  if (!guide || !media) {
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+    return (
+      <dialog {...dialogProps} className="fg-dialog fg-dialog-notice">
+        {loadStatus === 'error' ? (
+          <FormGuideNotice
+            title={offline ? 'You’re offline' : 'Form guide unavailable'}
+            message={offline ? `The ${liftName} guide downloads the first time it opens. Connect and try again.` : `The ${liftName} guide could not load.`}
+            onRetry={retryLoad}
+            onClose={onClose}
+          />
+        ) : (
+          <FormGuideNotice busy title="Loading form guide" message={liftName} onClose={onClose} />
+        )}
+      </dialog>
+    )
+  }
 
   const cps = guide.checkpoints
   const cpIdx = activeCp ? cps.findIndex((c) => c.id === activeCp.id) : -1
@@ -335,6 +422,7 @@ export default function FormGuideSheet({
     if (fromDrawer) openerRef.current = null
     setDetails(false)
     setSelected(id)
+    setStatus('')
     if (id !== 'overview') {
       setCollapsed(false)
       setVisited((p) => ({ ...p, [id]: true }))
@@ -350,8 +438,11 @@ export default function FormGuideSheet({
     const n = e.key === 'ArrowRight' ? (i + 1) % chips.length : e.key === 'ArrowLeft' ? (i - 1 + chips.length) % chips.length : e.key === 'Home' ? 0 : e.key === 'End' ? chips.length - 1 : -1
     if (n === -1) return
     e.preventDefault()
-    selectChip(chips[n].id)
-    chipRefs.current[n]?.focus()
+    const id = chips[n].id
+    selectChip(id)
+    // The Overview tile only exists off Overview, so choosing it removes the focused tile: move to the first checkpoint.
+    if (id === 'overview') requestAnimationFrame(() => chipRefs.current[0]?.focus({ preventScroll: true }))
+    else chipRefs.current[n]?.focus()
   }
 
   const enterOrbit = (delta = 0, focus = false) => {
@@ -362,7 +453,7 @@ export default function FormGuideSheet({
       setReady(false)
       setFailed(false)
       setMode('orbit')
-      void warmUrls([guide.orbit.video], liftId)
+      void warmUrls([guide.orbit.poster, guide.orbit.video], liftId)
     }
     const next = wrap(step + delta)
     if (delta) {
@@ -406,6 +497,7 @@ export default function FormGuideSheet({
     if (!activeCp?.mistakeImage || isMistake === m) return
     setVisited((p) => ({ ...p, [activeCp.id]: true }))
     setMistakes((p) => ({ ...p, [activeCp.id]: m }))
+    setStatus('')
     void hapticSelection()
   }
 
@@ -414,10 +506,6 @@ export default function FormGuideSheet({
     setPlaying(false)
     openerRef.current = el
     setDetails(true)
-  }
-
-  const closeDetails = () => {
-    setDetails(false)
   }
 
   const dragHandlers = (span?: number, tapStep = false, nested = false) => ({
@@ -449,7 +537,7 @@ export default function FormGuideSheet({
           setReady(false)
           setFailed(false)
           setMode('orbit')
-          void warmUrls([guide.orbit.video], liftId)
+          void warmUrls([guide.orbit.poster, guide.orbit.video], liftId)
         }
       }
       const n = wrap(Math.round(((d.sf + dx / d.span + 4) % 1) * 24))
@@ -508,18 +596,7 @@ export default function FormGuideSheet({
   const nextCp = cpIdx >= 0 && cpIdx < cps.length - 1 ? cps[cpIdx + 1] : null
 
   return (
-    <dialog
-      ref={dialogRef}
-      tabIndex={-1}
-      data-testid="form-guide-sheet"
-      aria-label={`${liftName} 3D Form Guide`}
-      className={`fg-dialog${hiOn ? '' : ' fg-neutral'}${collapsed && selected === 'overview' ? ' fg-expanded' : ''}`}
-      onCancel={(e) => {
-        e.preventDefault()
-        if (details) closeDetails()
-        else onClose()
-      }}
-    >
+    <dialog {...dialogProps} className={`fg-dialog${hiOn ? '' : ' fg-neutral'}${collapsed && selected === 'overview' ? ' fg-expanded' : ''}`}>
       <div className="fg-main" inert={details || undefined} aria-hidden={details ? true : undefined}>
       <header className="fg-top-bar">
         <div className="fg-top-row">
@@ -577,6 +654,7 @@ export default function FormGuideSheet({
                 key={media.video}
                 ref={videoRef}
                 src={media.video}
+                data-mode={mode}
                 muted
                 loop={mode === 'rep'}
                 playsInline
@@ -584,8 +662,15 @@ export default function FormGuideSheet({
                 disablePictureInPicture
                 disableRemotePlayback
                 controlsList="nodownload noremoteplayback nofullscreen"
-                onLoadedMetadata={() => (mode === 'orbit' ? seekOrbit(step) : videoRef.current && (videoRef.current.playbackRate = rate))}
-                onSeeked={() => setReady(true)}
+                onLoadedMetadata={() => {
+                  seekRef.current = { busy: false, at: 0, want: null }
+                  if (mode === 'orbit') seekOrbit(step)
+                  else if (videoRef.current) videoRef.current.playbackRate = rate
+                }}
+                onSeeked={() => {
+                  setReady(true)
+                  if (mode === 'orbit') onOrbitSeeked()
+                }}
                 onLoadedData={() => setReady(true)}
                 onPlaying={() => { setReady(true); setPlaying(true) }}
                 onPlay={() => setPlaying(true)}
@@ -837,7 +922,7 @@ export default function FormGuideSheet({
               <div className="fg-coach-head">
                 {showCoach && <CoachAvatar choice={coachChoice} pose="form" size={36} testId="fg-coach-avatar" />}
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="fg-coach-name">{showCoach ? `${COACH_NAMES[coachSex]}’s cue` : activeCp ? activeCp.label : 'Technique'}</span>
                     {showCoach && onChangeCoachStyle && (
                       <button type="button" data-testid="fg-coach-style" onClick={() => { onChangeCoachStyle(nextCoachStyle(coachStyle)); void hapticSelection() }} className="press fg-style-pill">

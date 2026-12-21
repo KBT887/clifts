@@ -1,4 +1,5 @@
 import { DAY_NAMES, weekStart } from '../../lib/week'
+import { formatWeekStripLabel } from './helpers'
 
 export interface WeekStripProps {
   todayIndex: number
@@ -13,8 +14,9 @@ export interface WeekStripProps {
 /** Monday to Sunday overview: day name, date, and a dot (training), check (done) or dash (rest). Tapping anywhere opens the week planner. */
 export function WeekStrip({ todayIndex, trainingDays, onOpenPlan, now, doneDays }: WeekStripProps) {
   const start = now ? weekStart(now) : null
+  const label = formatWeekStripLabel(todayIndex, trainingDays, doneDays)
   return (
-    <button type="button" onClick={onOpenPlan} aria-label="Open week plan" className="press v32-week">
+    <button type="button" onClick={onOpenPlan} aria-label={label} className="press v32-week">
       {DAY_NAMES.map((day, idx) => {
         const isToday = idx === todayIndex
         const isTraining = trainingDays.has(idx)

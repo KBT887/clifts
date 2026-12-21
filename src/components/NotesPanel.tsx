@@ -159,7 +159,7 @@ export function NotesPanel({ settings, onChange }: { settings: Settings; onChang
             <span id="settings-nudge-notify-label" className="t-strong">
               Phone notification
             </span>
-            <Toggle id="settings-nudge-notify-label" checked={settings.nudgeNotify === true && permission === 'granted'} onChange={() => void toggleNotify()} />
+            <Toggle labelledBy="settings-nudge-notify-label" checked={settings.nudgeNotify === true && permission === 'granted'} onChange={() => void toggleNotify()} />
           </div>
           <p className="mt-1 t-small text-muted">
             Only when you leave the app with a note still open. The phone shows it itself; nothing is sent to a server.
@@ -180,7 +180,7 @@ export function NotesPanel({ settings, onChange }: { settings: Settings; onChang
                 Rest timer alerts
               </span>
               <Toggle
-                id="settings-rest-push-label"
+                labelledBy="settings-rest-push-label"
                 checked={settings.restPushEnabled === true && permission === 'granted'}
                 onChange={() => void toggleRestPush()}
               />

@@ -34,6 +34,16 @@ describe('buildRoutineDraft', () => {
     expect(d.slots.map((s) => s.restSeconds)).toEqual([90, 180, 90])
   })
 
+  it('keeps timed ranges above 50 seconds for timed lifts, and still rejects them for rep lifts', () => {
+    const plank = { ...lift('plank', 30, 60, 60), trackingMode: 'seconds' } as Exercise
+    const d = buildRoutineDraft(session, [set('plank', { repRangeKey: '60-90' }), set('bench', { repRangeKey: '60-90' })], [plank, ...lifts])
+    expect(d.slots.map((s) => [s.exerciseId, s.repMin, s.repMax])).toEqual([['plank', 60, 90], ['bench', 8, 12]])
+    const long = buildRoutineDraft(session, [set('plank', { repRangeKey: '120-600' })], [plank])
+    expect([long.slots[0].repMin, long.slots[0].repMax]).toEqual([120, 600])
+    const over = buildRoutineDraft(session, [set('plank', { repRangeKey: '60-601' })], [plank])
+    expect([over.slots[0].repMin, over.slots[0].repMax]).toEqual([30, 60])
+  })
+
   it('leaves out lifts that no longer exist and counts them', () => {
     const d = buildRoutineDraft(session, [set('gone'), set('bench'), set('gone2')], lifts)
     expect(d.slots.map((s) => s.exerciseId)).toEqual(['bench'])

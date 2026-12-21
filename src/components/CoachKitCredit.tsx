@@ -85,14 +85,16 @@ export function TodayKitCredit({
       rel="noopener noreferrer"
       data-testid={testId}
       aria-label={`Today's kit: ${kit.name}, by ${APPAREL_PARTNER.brand} at ${APPAREL_PARTNER.domain}`}
-      className={`press onb-info hover-dim flex min-h-9 w-full items-center justify-between gap-2.5 rounded-xl px-3 py-1.5 text-left ${className}`}
+      className={`press onb-info hover-dim flex min-h-11 w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left ${className}`}
     >
-      <span className="min-w-0 flex-1 truncate text-[12px] leading-[16px] text-muted">
+      <span className="min-w-0 flex-1 truncate t-small text-muted">
         <span className="font-semibold text-ink">Today&apos;s kit</span>
-        {' · '}
-        <span>{kit.name}</span>
+        <span className="hidden min-[390px]:inline">
+          {' · '}
+          {kit.name}
+        </span>
       </span>
-      <span className="inline-flex shrink-0 items-center gap-1 text-[12px] leading-[16px] font-semibold whitespace-nowrap text-ink">
+      <span className="inline-flex shrink-0 items-center gap-1 t-small font-semibold whitespace-nowrap text-ink">
         <span>{APPAREL_PARTNER.domain}</span>
         <ExternalArrowIcon className="size-3 shrink-0 text-muted" />
       </span>

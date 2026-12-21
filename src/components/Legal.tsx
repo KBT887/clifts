@@ -26,8 +26,17 @@ export function LegalLinks() {
 /** Clickwrap (spec section 8, items 3 and 4). Shown before the first workout or import. */
 export function LegalGate({ open, onClose, onAccept }: { open: boolean; onClose: () => void; onAccept: () => void }) {
   const [checked, setChecked] = useState(false)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (!open) setChecked(false)
+  }
+  const handleClose = () => {
+    setChecked(false)
+    onClose()
+  }
   return (
-    <Sheet open={open} onClose={onClose} title="Before your first workout">
+    <Sheet open={open} onClose={handleClose} title="Before your first workout">
       <div className="mt-2 flex flex-col gap-2 t-body text-muted">
         {MEDICAL_SUMMARY.map((p) => (
           <p key={p}>{p}</p>
@@ -44,7 +53,7 @@ export function LegalGate({ open, onClose, onAccept }: { open: boolean; onClose:
         <Button disabled={!checked} onClick={onAccept}>
           Accept and continue
         </Button>
-        <Button variant="quiet" onClick={onClose}>
+        <Button variant="quiet" onClick={handleClose}>
           Not now
         </Button>
       </div>

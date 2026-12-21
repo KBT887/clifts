@@ -1,5 +1,5 @@
 // Slim runtime loader & coaching helper for 3D Form Guides (copy lives in build-only scripts/form-guide-copy.mjs).
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { formGuideJsonUrl, hasFormGuide } from './demos'
 
 /** Checkpoint slug from the factory still names (e.g. `wrists`, `chest_triceps`, `headpath`); unique per lift. */
@@ -47,6 +47,47 @@ export function clearFormGuideCache(): void {
   guideInFlight.clear()
 }
 
+const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0
+// Coach copy calls string methods on these (e.g. mistake.toLowerCase()), so a wrong type must fail validation, not crash render.
+const isOptionalText = (v: unknown): boolean => v === undefined || typeof v === 'string'
+const isMediaPair = (v: unknown): v is FormGuideMediaPair => {
+  const m = v as Partial<FormGuideMediaPair> | null
+  return typeof m === 'object' && m !== null && isText(m.video) && isText(m.poster)
+}
+const isCheckpoint = (v: unknown): v is FormCheckpoint => {
+  const c = v as Partial<FormCheckpoint> | null
+  return (
+    typeof c === 'object' &&
+    c !== null &&
+    isText(c.id) &&
+    isText(c.label) &&
+    isText(c.correctImage) &&
+    (c.mistakeImage === undefined || isText(c.mistakeImage)) &&
+    typeof c.do === 'string' &&
+    typeof c.feel === 'string' &&
+    isOptionalText(c.watchFor) &&
+    isOptionalText(c.mistake) &&
+    isOptionalText(c.why)
+  )
+}
+
+/** True when runtime JSON has every field the Form Guide renders: rep and orbit media, cues, and well-formed checkpoints. */
+export function isValidFormGuide(data: unknown, liftId: string): data is FormGuide {
+  const g = data as Partial<FormGuide> | null
+  return (
+    typeof g === 'object' &&
+    g !== null &&
+    g.liftId === liftId &&
+    isMediaPair(g.rep) &&
+    isMediaPair(g.orbit) &&
+    typeof g.overviewCue === 'string' &&
+    typeof g.overviewNote === 'string' &&
+    Array.isArray(g.checkpoints) &&
+    g.checkpoints.length > 0 &&
+    g.checkpoints.every(isCheckpoint)
+  )
+}
+
 /** Loads a lift's runtime-cached FormGuide JSON (`/form-guides/<liftId>.<hash>.json`), deduping concurrent fetches. */
 export function loadFormGuide(liftId: string, fetchImpl?: typeof fetch): Promise<FormGuide | undefined> {
   if (!liftId || !hasFormGuide(liftId)) return Promise.resolve(undefined)
@@ -63,10 +104,8 @@ export function loadFormGuide(liftId: string, fetchImpl?: typeof fetch): Promise
     try {
       const res = await fetcher(url)
       if (!res.ok) return undefined
-      const data = (await res.json()) as FormGuide | null
-      if (!data || data.liftId !== liftId || !Array.isArray(data.checkpoints) || data.checkpoints.length === 0) {
-        return undefined
-      }
+      const data: unknown = await res.json()
+      if (!isValidFormGuide(data, liftId)) return undefined
       guideCache.set(liftId, data)
       return data
     } catch {
@@ -80,24 +119,49 @@ export function loadFormGuide(liftId: string, fetchImpl?: typeof fetch): Promise
   return task
 }
 
-/** React hook loading a lift's 3D Form Guide metadata lazily off the runtime cache. */
-export function useFormGuide(liftId: string | undefined, enabled = true): FormGuide | undefined {
-  const [loaded, setLoaded] = useState<FormGuide | undefined>(undefined)
-  const cached = enabled && liftId && hasFormGuide(liftId) ? guideCache.get(liftId) : undefined
+/**
+ * - `missing`: this lift has no Form Guide at all (nothing to retry).
+ * - `loading`: the JSON is being fetched.
+ * - `error`: the fetch failed (offline, server error) or the JSON was malformed; `retry` refetches.
+ */
+export type FormGuideStatus = 'missing' | 'loading' | 'ready' | 'error'
+
+export interface FormGuideState {
+  guide: FormGuide | undefined
+  status: FormGuideStatus
+  retry: () => void
+}
+
+/** React hook loading a lift's 3D Form Guide metadata lazily off the runtime cache, with its load status. */
+export function useFormGuideState(liftId: string | undefined, enabled = true): FormGuideState {
+  const [result, setResult] = useState<{ key: string; guide: FormGuide | undefined } | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const available = Boolean(enabled && liftId && hasFormGuide(liftId))
+  const cached = available && liftId ? guideCache.get(liftId) : undefined
+  const key = `${liftId ?? ''}#${attempt}`
 
   useEffect(() => {
     if (!enabled || !liftId || !hasFormGuide(liftId) || guideCache.has(liftId)) return
     let alive = true
     void loadFormGuide(liftId).then((g) => {
-      if (alive) setLoaded(g)
+      if (alive) setResult({ key: `${liftId}#${attempt}`, guide: g })
     })
     return () => {
       alive = false
     }
-  }, [liftId, enabled])
+  }, [liftId, enabled, attempt])
 
-  if (!enabled || !liftId || !hasFormGuide(liftId)) return undefined
-  return cached ?? (loaded?.liftId === liftId ? loaded : undefined)
+  const retry = useCallback(() => setAttempt((n) => n + 1), [])
+
+  if (!available) return { guide: undefined, status: 'missing', retry }
+  if (cached) return { guide: cached, status: 'ready', retry }
+  if (result?.key !== key) return { guide: undefined, status: 'loading', retry }
+  return result.guide?.liftId === liftId ? { guide: result.guide, status: 'ready', retry } : { guide: undefined, status: 'error', retry }
+}
+
+/** React hook loading a lift's 3D Form Guide metadata lazily off the runtime cache. */
+export function useFormGuide(liftId: string | undefined, enabled = true): FormGuide | undefined {
+  return useFormGuideState(liftId, enabled).guide
 }
 
 /** Adapts checkpoint or overview coaching copy to active coach (Theo/Tess) and style. */

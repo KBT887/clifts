@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import type { Exercise, LoggedSet, Routine } from '../../db'
-import { estimateMinutes, formatScheme, loadKindFor, nextTrainingDay, safeRead, scheduledDays, todayPrimaryVolume, todayRoutine } from './helpers'
+import {
+  estimateMinutes,
+  formatScheme,
+  formatWeekStripLabel,
+  isRestDayStartGuarded,
+  isSameLocalDay,
+  loadKindFor,
+  msUntilNextLocalMidnight,
+  nextTrainingDay,
+  resolveStartWorkoutAction,
+  safeRead,
+  scheduledDays,
+  todayPrimaryVolume,
+  todayRoutine,
+} from './helpers'
 
 const lift = (id: string, primaryMuscles: Exercise['primaryMuscles'], secondaryMuscles: Exercise['secondaryMuscles'] = []): Exercise => ({
   id,
@@ -134,5 +148,74 @@ describe('safeRead', () => {
         throw new Error('stub')
       }, ['fallback']),
     ).resolves.toEqual(['fallback'])
+  })
+})
+
+describe('midnight rollover helpers', () => {
+  it('detects whether two local Dates fall on the same calendar day', () => {
+    expect(isSameLocalDay(new Date(2026, 4, 10, 0, 0, 0), new Date(2026, 4, 10, 23, 59, 59))).toBe(true)
+    expect(isSameLocalDay(new Date(2026, 4, 10, 23, 59, 59), new Date(2026, 4, 11, 0, 0, 0))).toBe(false)
+    expect(isSameLocalDay(new Date(2026, 11, 31, 23, 59), new Date(2027, 0, 1, 0, 0))).toBe(false)
+  })
+
+  it('computes milliseconds until next local midnight across day, month, and year boundaries', () => {
+    expect(msUntilNextLocalMidnight(new Date(2026, 4, 10, 23, 59, 59, 0))).toBe(1000)
+    expect(msUntilNextLocalMidnight(new Date(2026, 4, 10, 23, 59, 59, 500))).toBe(500)
+    expect(msUntilNextLocalMidnight(new Date(2026, 11, 31, 23, 59, 0, 0))).toBe(60_000)
+    expect(msUntilNextLocalMidnight(new Date(2026, 0, 15, 0, 0, 0, 0))).toBe(86_400_000)
+  })
+})
+
+describe('start workout guard', () => {
+  const upper = routine('u', 'Upper A', [0, 3], ['bench'])
+
+  it('guards Start with rest-day caution only on an unscheduled day after at least one workout with no active sets', () => {
+    const guarded = isRestDayStartGuarded({
+      routines: [upper],
+      scheduledToday: null,
+      activeLoggedCount: 0,
+      completedWorkoutsCount: 1,
+    })
+    expect(guarded).toBe(true)
+    expect(resolveStartWorkoutAction(guarded)).toBe('rest_caution')
+  })
+
+  it('allows direct start when loading, without a plan, on a training day, resuming a session, or before first workout', () => {
+    const cases = [
+      { routines: undefined, scheduledToday: null, activeLoggedCount: 0, completedWorkoutsCount: 3 },
+      { routines: [], scheduledToday: null, activeLoggedCount: 0, completedWorkoutsCount: 3 },
+      { routines: [upper], scheduledToday: upper, activeLoggedCount: 0, completedWorkoutsCount: 3 },
+      { routines: [upper], scheduledToday: null, activeLoggedCount: 2, completedWorkoutsCount: 3 },
+      { routines: [upper], scheduledToday: null, activeLoggedCount: 0, completedWorkoutsCount: 0 },
+    ]
+    for (const c of cases) {
+      const guarded = isRestDayStartGuarded(c)
+      expect(guarded).toBe(false)
+      expect(resolveStartWorkoutAction(guarded)).toBe('start')
+    }
+  })
+})
+
+describe('formatWeekStripLabel', () => {
+  it('summarizes today status and completed training days while starting with Open week plan', () => {
+    const trainingDays = new Set([0, 2, 4])
+    expect(formatWeekStripLabel(0, trainingDays, new Set([0]))).toBe(
+      'Open week plan. Today is Monday, done. 1 of 3 training days done this week.',
+    )
+    expect(formatWeekStripLabel(2, trainingDays, new Set([0]))).toBe(
+      'Open week plan. Today is Wednesday, training day. 1 of 3 training days done this week.',
+    )
+    expect(formatWeekStripLabel(1, trainingDays, new Set())).toBe(
+      'Open week plan. Today is Tuesday, rest day. 0 of 3 training days done this week.',
+    )
+    expect(formatWeekStripLabel(5, new Set(), new Set())).toBe(
+      'Open week plan. Today is Saturday, rest day. No training days scheduled.',
+    )
+  })
+
+  it('does not count an extra workout on a rest day toward planned training days', () => {
+    expect(formatWeekStripLabel(1, new Set([0]), new Set([0, 1]))).toBe(
+      'Open week plan. Today is Tuesday, done. 1 of 1 training day done this week.',
+    )
   })
 })

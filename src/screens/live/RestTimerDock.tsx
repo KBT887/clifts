@@ -36,6 +36,9 @@ export interface RestTimerDockProps {
   onRestDone?: () => void
 }
 
+/** A rest that ended more than this long before the dock mounted is not announced again. */
+const STALE_END_MS = 2000
+
 /** Docked Direction E rest timer sheet above the primary CTA: timestamp-driven, Wake Lock, Web Audio chime. */
 export function RestTimerDock({
   endAt,
@@ -61,6 +64,8 @@ export function RestTimerDock({
   const validEnd = endMs !== null && Number.isFinite(endMs)
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [dismissedEndAt, setDismissedEndAt] = useState<string | null>(null)
+  // Short screens fold the Next row and coach line behind a "More" toggle (CSS decides when the toggle shows).
+  const [expanded, setExpanded] = useState(false)
   const firedForEndRef = useRef<string | null>(null)
   const wakeRef = useRef<WakeLockHandle | null>(null)
   const onRestDoneRef = useRef(onRestDone)
@@ -110,6 +115,14 @@ export function RestTimerDock({
       }
     }
 
+    // Cold reopen long after the rest ended: count it as already fired, so no stale chime or buzz plays now.
+    if (Date.now() - endMs > STALE_END_MS && firedForEndRef.current !== endAt) {
+      firedForEndRef.current = endAt
+      if (typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__) {
+        void import('../../lib/native/restNotifications').then((m) => m.cancelNativeRestTimer(true)).catch(() => {})
+      }
+    }
+
     if (Date.now() < endMs) requestLock()
 
     const id = window.setInterval(() => tick(false), 250)
@@ -134,14 +147,33 @@ export function RestTimerDock({
   const ratio = active ? Math.min(1, remainingMs / totalMs) : 0
 
   return (
-    <div role="region" aria-label="Rest timer" className="glass-chrome mb-3 rounded-2xl border px-4 pt-3 pb-3.5">
+    <div
+      role="region"
+      aria-label="Rest timer"
+      data-expanded={expanded ? 'true' : 'false'}
+      className="lv-rest glass-chrome mb-3 rounded-2xl border px-4 pt-3 pb-3.5"
+    >
       {active ? (
         <>
-          {/* REST / 3:00 label + optional Web Push opt-in bell */}
+          {/* REST / 3:00 label + "More" (short screens only) + optional Web Push opt-in bell */}
           <div className="flex items-center justify-between gap-2">
-            <p className="lv-mono-label min-w-0 truncate">
+            <p className="lv-mono-label min-w-0 flex-1 truncate">
               Rest{durationSeconds > 0 ? ` / ${formatRestRemaining(durationSeconds * 1000)}` : ''}
             </p>
+            {(next || onToggleStage || line) && (
+              <button
+                type="button"
+                aria-expanded={expanded}
+                data-testid="rest-more"
+                onClick={() => setExpanded((v) => !v)}
+                className="press lv-rest-more"
+              >
+                <span>{expanded ? 'Less' : 'More'}</span>
+                <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="lv-rest-more-chev">
+                  <path d="M4 6L8 10L12 6" />
+                </svg>
+              </button>
+            )}
             {onToggleRestAlerts && (
               <button
                 type="button"
@@ -187,11 +219,11 @@ export function RestTimerDock({
           </div>
 
           {/* Big countdown and the −15s / +15s / Skip keys */}
-          <div className="mt-0.5 flex items-end justify-between gap-3">
+          <div className="lv-rest-main">
             <span className="lv-rest-count tabular-nums" aria-live="off" data-testid="rest-countdown">
               {formatRestRemaining(remainingMs)}
             </span>
-            <div className="flex shrink-0 items-center gap-1.5 pb-0.5">
+            <div className="lv-rest-keys">
               <button type="button" onClick={() => onAdjust(-15)} aria-label="15 seconds less rest" className="press lv-key lv-rest-key">
                 −15s
               </button>
@@ -210,7 +242,7 @@ export function RestTimerDock({
             </p>
           )}
 
-          <div className="recessed-well mt-3 h-[5px] overflow-hidden rounded-full" aria-hidden="true">
+          <div className="lv-rest-bar recessed-well mt-3 h-[5px] overflow-hidden rounded-full" aria-hidden="true">
             <div
               className="h-full origin-left rounded-full bg-progress transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
               style={{ transform: `scaleX(${ratio})` }}
@@ -218,7 +250,7 @@ export function RestTimerDock({
           </div>
 
           {(next || onToggleStage) && (
-            <div className="mt-3 flex items-center justify-between gap-2 border-t border-line/60 pt-3">
+            <div className="lv-rest-extra mt-3 flex items-center justify-between gap-2 border-t border-line/60 pt-3">
               {next ? (
                 <p data-testid="rest-next" className="min-w-0 flex-1 t-strong tabular-nums">
                   {next}
@@ -269,7 +301,7 @@ export function RestTimerDock({
           {line &&
             (showCoach && coachAsset ? (
               // Compact 28 px portrait + name, ONLY while resting. Not a prompt: no controls, no focus.
-              <div className="mt-3 flex items-center gap-2.5 border-t border-line/60 pt-3">
+              <div className="lv-rest-extra mt-3 flex items-center gap-2.5 border-t border-line/60 pt-3">
                 <CoachAvatar asset={coachAsset} size={28} testId="rest-coach-avatar" />
                 <p
                   key={line}
@@ -288,7 +320,7 @@ export function RestTimerDock({
                 key={line}
                 aria-live="polite"
                 data-testid="rest-encouragement"
-                className="mt-3 border-t border-line/60 pt-2.5 t-body text-muted animate-[bodyart-in_200ms_var(--ease-out)]"
+                className="lv-rest-extra mt-3 border-t border-line/60 pt-2.5 t-body text-muted animate-[bodyart-in_200ms_var(--ease-out)]"
               >
                 {line}
               </p>

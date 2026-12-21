@@ -4,6 +4,7 @@ import { BodyMap } from '../components/BodyMap'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { MusclePicker } from '../components/MusclePicker'
+import { muscleLevels } from '../components/volumeLevels'
 import { Segmented } from '../components/Segmented'
 import { BodyLockGate } from '../components/UpdateBanner'
 import { BODY_FIGURE_OPTIONS, FIGURE_PAIR } from '../data/bodyart'
@@ -19,7 +20,8 @@ const LiftLibrary = lazy(() => import('./LiftLibrary').then((m) => ({ default: m
 
 const weekLabel = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 const LEGEND_STEPS = [0.15, 0.36, 0.58, 0.79, 1] as const
-const HERO_SIZE = 'h-[300px] w-[150px] md:h-[400px] md:w-[200px]'
+// Two figures plus the gap must fit in the 24px page padding on 320px screens: each shrinks, 1:2, below 150px of width.
+const HERO_SIZE = 'aspect-[1/2] w-[min(150px,calc((100vw-4.5rem)/2))] md:h-[400px] md:w-[200px]'
 const VIEWS = [['muscles', 'Muscles'], ['measurements', 'Measurements']] as const
 type View = (typeof VIEWS)[number][0]
 
@@ -94,7 +96,7 @@ function BodyContent({ requireLegal, canLock, onLock }: { requireLegal: RequireL
   )
   const hasPlan = volume.some((v) => v.target > 0)
   const levels = useMemo(
-    () => Object.fromEntries(volume.map((v) => [v.muscle, v.target > 0 ? Math.min(v.done / v.target, 1) : 0])) as Partial<Record<MuscleId, number>>,
+    () => muscleLevels(volume) as Partial<Record<MuscleId, number>>,
     [volume],
   )
 
@@ -109,7 +111,7 @@ function BodyContent({ requireLegal, canLock, onLock }: { requireLegal: RequireL
 
   return (
     <div className="px-6 pt-4 pb-8">
-      <header className="flex items-center justify-between gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h1 className="t-display">Body</h1>
         <div className="flex items-center gap-2">
           {view === 'muscles' && <span className="t-body text-muted">Week of {weekLabel.format(monday)}</span>}
@@ -129,7 +131,7 @@ function BodyContent({ requireLegal, canLock, onLock }: { requireLegal: RequireL
         ) : (
         <div className="pane-2 mt-4">
           <div className="pane-sticky min-w-0">
-            <div className="flex justify-center gap-6 md:gap-10">
+            <div className="flex justify-center gap-3 min-[400px]:gap-6 md:gap-10">
               <figure className="flex flex-col items-center">
                 <BodyMap figure={frontFigure} view="front" levels={levels} selected={selected} onToggle={toggle} className={HERO_SIZE} />
                 <figcaption className="mt-1 t-small text-muted">Front</figcaption>
@@ -147,7 +149,7 @@ function BodyContent({ requireLegal, canLock, onLock }: { requireLegal: RequireL
                   <span key={opacity} className="h-2.5 w-4 rounded-[2px] bg-ink" style={{ opacity }} />
                 ))}
               </span>
-              <span>Weekly target</span>
+              <span>{hasPlan ? 'Weekly target' : 'Most sets'}</span>
             </div>
 
             <Segmented
@@ -172,7 +174,7 @@ function BodyContent({ requireLegal, canLock, onLock }: { requireLegal: RequireL
                 <span className="t-small text-muted">Sets / target</span>
               </div>
               <p className="mt-1 t-small text-muted">
-                {hasPlan ? 'Tap muscles to filter lifts.' : 'Weekly sets appear once a plan is built.'}
+                {hasPlan ? 'Tap muscles to filter lifts.' : 'Tap muscles to filter lifts. Build a plan to see weekly targets.'}
               </p>
               <div className="mt-3">
                 <MusclePicker selected={selected} onToggle={toggle} volume={volume} figure={figure} />

@@ -16,7 +16,6 @@ import {
   COACH_STYLE_OPTIONS,
   coachArtUrl,
   coachAssetFor,
-  coachIntroLine,
   coachLiftBriefing,
   coachPreviewLine,
   coachRestDayBriefing,
@@ -37,12 +36,12 @@ import {
   resolveCoachStyle,
   shouldPlayLaunchLogo,
   shouldShowDailyCoachCheckin,
-  weekCoachSchedule,
   writeLastCoachGreetingSlot,
   type CoachSex,
   type CoachStyle,
   type TimeOfDay,
 } from './coach'
+import { coachIntroLine, weekCoachSchedule } from './coachOptions'
 
 const day = (offset: number) => new Date(2026, 11, 11 + offset)
 

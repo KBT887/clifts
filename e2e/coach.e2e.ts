@@ -49,7 +49,7 @@ test('Coach shows on Today, Form cues, Onboarding step 6 and Finish (never activ
   await expect(todayCoach).toBeVisible()
 
   // 2. Lift details form cues show the pointing coach.
-  await page.getByRole('button', { name: /Barbell bench press, Chest/i }).click()
+  await page.getByRole('button', { name: /Barbell bench press.*Chest/i }).click()
   const details = page.getByRole('dialog', { name: 'Barbell bench press' })
   await expect(details.getByTestId('cues-coach')).toBeVisible()
   await expect(details.getByTestId('cues-coach')).toHaveAttribute('data-coach-asset', 'm-form')

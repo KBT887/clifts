@@ -19,7 +19,7 @@ export function Stepper({ value, min, max, step = 1, label, format, onChange, cl
   const [tick, setTick] = useState({ prev: value, dir: 0, n: 0 })
   if (tick.prev !== value) setTick({ prev: value, dir: value > tick.prev ? 1 : -1, n: tick.n + 1 })
   return (
-    <div className={`inline-flex items-center rounded-xl border-[1.5px] border-line-strong bg-canvas ${className}`}>
+    <div className={`inline-flex min-w-0 max-w-full items-center rounded-xl border-[1.5px] border-line-strong bg-canvas ${className}`}>
       <button
         type="button"
         onClick={() => onChange(Math.max(min, value - step))}
