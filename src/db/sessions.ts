@@ -374,7 +374,7 @@ export async function updateDraftSet(
           ? { ...s, weight: patch.weight ?? null }
           : s,
     )
-    const next: ActiveSession = { ...current, draftSets }
+    const next: ActiveSession = { ...current, draftSets, edited: true }
     await db.activeSession.put(next)
     return next
   })
@@ -482,7 +482,103 @@ export async function addDraftSet(slotIndex: number): Promise<ActiveSession> {
       completed: false,
       completedAt: null,
     }
-    const next: ActiveSession = { ...current, draftSets: [...current.draftSets, added] }
+    const next: ActiveSession = { ...current, draftSets: [...current.draftSets, added], edited: true }
+    await db.activeSession.put(next)
+    return next
+  })
+}
+
+/** An open 0-set session the lifter never changed (or one with no lifts left): closing it cleans up the empty shell. */
+export function isUntouchedSession(session: Pick<ActiveSession, 'draftSets' | 'slots' | 'edited'>): boolean {
+  if (session.draftSets.some((s) => s.completed)) return false
+  return !session.edited || (session.slots ?? []).length === 0
+}
+
+/**
+ * Inverse of logDraftSet (Undo): marks the set open again, drops its effort rating, refocuses its lift and
+ * stops the rest timer the log started. Weights carried forward to blank sets stay (they were blank before).
+ */
+export async function unlogDraftSet(setId: string): Promise<ActiveSession> {
+  return db.transaction('rw', db.activeSession, async () => {
+    const current = await db.activeSession.get('current')
+    if (!current) throw new Error('No workout is active.')
+    const target = current.draftSets.find((s) => s.id === setId)
+    if (!target) throw new Error('That set no longer exists.')
+    if (!target.completed) return current
+    const draftSets = current.draftSets.map((s) => {
+      if (s.id !== setId) return s
+      const { repsLeft: _dropped, ...rest } = s
+      return { ...rest, completed: false, completedAt: null }
+    })
+    const next: ActiveSession = {
+      ...current,
+      draftSets,
+      activeSlotIndex: target.slotIndex,
+      restTimerEndAt: null,
+      restDurationSeconds: 0,
+    }
+    await db.activeSession.put(next)
+    return next
+  })
+}
+
+export interface RemoveDraftSetResult {
+  session: ActiveSession
+  /** The removed set as it was, for restoreDraftSet (Undo). */
+  removed: DraftSet
+  /** Its position among its lift's sets (0-based) before removal. */
+  position: number
+}
+
+/** Renumbers setOrder 1..n inside `slotIndex`, keeping the given order of that slot's sets. */
+function renumberSlot(draftSets: readonly DraftSet[], slotIndex: number, slotOrder: readonly DraftSet[]): DraftSet[] {
+  const order = new Map(slotOrder.map((s, i) => [s.id, i + 1]))
+  const others = draftSets.filter((s) => s.slotIndex !== slotIndex)
+  const inSlot = slotOrder.map((s) => ({ ...s, setOrder: order.get(s.id)! }))
+  return [...others, ...inSlot].sort((a, b) => a.slotIndex - b.slotIndex || a.setOrder - b.setOrder)
+}
+
+/** Deletes one draft set (logged or not) from its lift and renumbers the rest. A lift keeps at least one set. */
+export async function removeDraftSet(setId: string): Promise<RemoveDraftSetResult> {
+  return db.transaction('rw', db.activeSession, async () => {
+    const current = await db.activeSession.get('current')
+    if (!current) throw new Error('No workout is active.')
+    const target = current.draftSets.find((s) => s.id === setId)
+    if (!target) throw new Error('That set no longer exists.')
+    const slotSets = current.draftSets.filter((s) => s.slotIndex === target.slotIndex).sort((a, b) => a.setOrder - b.setOrder)
+    if (slotSets.length <= 1) throw new Error('A lift needs at least one set. Remove the lift instead.')
+    const position = slotSets.findIndex((s) => s.id === setId)
+    const remaining = slotSets.filter((s) => s.id !== setId)
+    const draftSets = renumberSlot(
+      current.draftSets.filter((s) => s.id !== setId),
+      target.slotIndex,
+      remaining,
+    )
+    const hasPendingSets = draftSets.some((s) => !s.completed)
+    const session: ActiveSession = {
+      ...current,
+      draftSets,
+      edited: true,
+      restTimerEndAt: hasPendingSets ? current.restTimerEndAt : null,
+      restDurationSeconds: hasPendingSets ? (current.restDurationSeconds ?? 0) : 0,
+    }
+    await db.activeSession.put(session)
+    return { session, removed: target, position }
+  })
+}
+
+/** Puts a set removed by removeDraftSet back at its old position (Undo). No-op if its lift is gone or it is already back. */
+export async function restoreDraftSet(set: DraftSet, position: number): Promise<ActiveSession> {
+  return db.transaction('rw', db.activeSession, async () => {
+    const current = await db.activeSession.get('current')
+    if (!current) throw new Error('No workout is active.')
+    if (current.draftSets.some((s) => s.id === set.id)) return current
+    const slot = (current.slots ?? []).find((sl) => sl.slotIndex === set.slotIndex && sl.exerciseId === set.exerciseId)
+    if (!slot) throw new Error('That lift is no longer in this workout.')
+    const slotSets = current.draftSets.filter((s) => s.slotIndex === set.slotIndex).sort((a, b) => a.setOrder - b.setOrder)
+    const at = Math.max(0, Math.min(position, slotSets.length))
+    const order = [...slotSets.slice(0, at), set, ...slotSets.slice(at)]
+    const next: ActiveSession = { ...current, draftSets: renumberSlot([...current.draftSets, set], set.slotIndex, order) }
     await db.activeSession.put(next)
     return next
   })
@@ -495,12 +591,12 @@ export async function toggleSessionOffDay(slotIndex?: number): Promise<ActiveSes
     if (!current) throw new Error('No workout is active.')
     let next: ActiveSession
     if (slotIndex === undefined) {
-      next = { ...current, isOffDayFrozen: !current.isOffDayFrozen }
+      next = { ...current, isOffDayFrozen: !current.isOffDayFrozen, edited: true }
     } else {
       const slots = (current.slots ?? []).map((sl) =>
         sl.slotIndex === slotIndex ? { ...sl, isOffDayFrozen: !sl.isOffDayFrozen } : sl,
       )
-      next = { ...current, slots }
+      next = { ...current, slots, edited: true }
     }
     await db.activeSession.put(next)
     return next
@@ -612,6 +708,7 @@ export async function replaceSessionSlot(
       slots: nextSlots,
       draftSets: [...keptSets, ...adjustedFresh],
       swappedSlots: nextSwaps,
+      edited: true,
     }
     await db.activeSession.put(next)
     return next
@@ -687,6 +784,7 @@ export async function addSessionSlot(
       slots: [...ordered, sessionSlot],
       draftSets: [...current.draftSets, ...freshSets],
       activeSlotIndex: slotIndex,
+      edited: true,
     }
     await db.activeSession.put(next)
     return next
@@ -736,6 +834,7 @@ export async function removeSessionSlot(slotIndex: number): Promise<ActiveSessio
       activeSlotIndex: nextActiveSlotIndex,
       restTimerEndAt: hasPendingSets ? current.restTimerEndAt : null,
       restDurationSeconds: hasPendingSets ? (current.restDurationSeconds ?? 0) : 0,
+      edited: true,
     }
     await db.activeSession.put(next)
     return next
@@ -786,6 +885,7 @@ export async function moveSessionSlot(fromIndex: number, toIndex: number): Promi
       draftSets: nextDraftSets,
       swappedSlots: nextSwappedSlots,
       activeSlotIndex: toIndex,
+      edited: true,
     }
     await db.activeSession.put(next)
     return next
@@ -849,7 +949,7 @@ export async function resolveSessionReset(
       }
     }
 
-    const next: ActiveSession = { ...current, slots: nextSlots, draftSets: nextDraftSets }
+    const next: ActiveSession = { ...current, slots: nextSlots, draftSets: nextDraftSets, edited: true }
     await db.activeSession.put(next)
     return next
   })
