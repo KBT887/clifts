@@ -135,6 +135,8 @@ describe('Form Guide JSON validation', () => {
     ['checkpoint without image', (g: Record<string, unknown>) => { delete (g.checkpoints as Record<string, unknown>[])[0].correctImage }],
     ['checkpoint without id', (g: Record<string, unknown>) => { delete (g.checkpoints as Record<string, unknown>[])[1].id }],
     ['null checkpoint', (g: Record<string, unknown>) => { (g.checkpoints as unknown[])[2] = null }],
+    ['numeric mistake copy', (g: Record<string, unknown>) => { (g.checkpoints as Record<string, unknown>[])[0].mistake = 7 }],
+    ['missing overview note', (g: Record<string, unknown>) => { delete g.overviewNote }],
   ])('rejects JSON with %s', (_name, mutate) => {
     const g = built()
     mutate(g)
