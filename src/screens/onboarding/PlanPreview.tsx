@@ -161,7 +161,7 @@ export function PlanPreview({
                 aria-pressed={active}
                 aria-describedby={active ? `tune-hint-${opt.id}` : 'onboarding-tune-help'}
                 onClick={() => onToggleTuning(opt.id)}
-                className={`press min-h-9 rounded-full px-3 py-1.5 text-[12px] leading-4 font-semibold whitespace-nowrap ${
+                className={`press min-h-11 rounded-full px-3.5 py-2 t-small font-semibold ${
                   active ? 'onb-chip-selected' : 'glass-pill'
                 }`}
               >
@@ -174,7 +174,7 @@ export function PlanPreview({
               type="button"
               aria-pressed={!allowSpacingReorder}
               onClick={onToggleSpacingReorder}
-              className={`press min-h-9 rounded-full px-3 py-1.5 text-[12px] leading-4 font-semibold whitespace-nowrap ${
+              className={`press min-h-11 rounded-full px-3.5 py-2 t-small font-semibold ${
                 !allowSpacingReorder ? 'onb-chip-selected' : 'glass-pill'
               }`}
             >

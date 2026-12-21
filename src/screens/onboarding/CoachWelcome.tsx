@@ -151,8 +151,8 @@ export function CoachWelcome({
       <CoachKitBanner kit={welcomeKit} eyebrow="Coach kit" testId="welcome-kit-link" />
 
       {/* Live 1-tap Coach switcher */}
-      <div ref={switcherRef} className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
-        <span className="text-[12.5px] font-semibold text-muted">Coach on deck</span>
+      <div ref={switcherRef} className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
+        <span className="t-small font-semibold text-muted">Coach on deck</span>
         <div
           role="group"
           aria-label="Coach on deck"
@@ -166,7 +166,7 @@ export function CoachWelcome({
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleSelectCoach(id)}
-                className={`press min-h-8 rounded-full px-3 text-[12px] whitespace-nowrap ${
+                className={`press min-h-11 min-w-11 rounded-full px-3 t-small whitespace-nowrap ${
                   active ? 'track-pill-active font-bold' : 'font-semibold text-muted hover-dim'
                 }`}
               >
