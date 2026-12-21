@@ -10,6 +10,8 @@ import type { RequireLegal } from './components/Legal'
 import { TAB_LABELS, TabBar, type Tab } from './components/TabBar'
 import { LEGAL_VERSION, type LegalSlug } from './config/legalVersion'
 import {
+  clearLastCoachGreetingSlot,
+  isStandaloneColdLaunch,
   localGreetingSlot,
   readLastCoachGreetingSlot,
   shouldPlayLaunchLogo,
@@ -70,14 +72,16 @@ export default function App() {
   const [adhocRoutine, setAdhocRoutine] = useState<Routine | null>(null)
   const [afterFinish, setAfterFinish] = useState<Settings | null>(null)
   const [legal, setLegal] = useState(legalFromHash)
-  const [panel, setPanel] = useState(panelFromHash)
+  const [coldPwa] = useState(() => isStandaloneColdLaunch())
+  const [panel, setPanel] = useState<Panel | null>(() => (coldPwa ? null : panelFromHash()))
   const [mountedPanels, setMountedPanels] = useState<Partial<Record<Panel, true>>>(() => {
-    const initial = panelFromHash()
+    const initial = coldPwa ? null : panelFromHash()
     return initial ? { [initial]: true } : {}
   })
   const [firstOpen, setFirstOpen] = useState(false)
   const [dailyCheckin, setDailyCheckin] = useState<{ open: boolean; date: Date; launchIntro: boolean } | null>(null)
   const [appLocked, setAppLocked] = useState(isAppLockOn)
+  const [pendingUnlockCheckin, setPendingUnlockCheckin] = useState(false)
   const pending = useRef<(() => void) | null>(null)
   const hashNavigated = useRef(false)
   const mainRef = useRef<HTMLElement>(null)
@@ -143,10 +147,11 @@ export default function App() {
     hasOverlay: boolean,
     isFirst: boolean,
     isFreshBoot = false,
+    forceColdLaunch = false,
   ) => {
     const now = new Date()
     const currentSlot = localGreetingSlot(now)
-    const lastGreetingSlot = readLastCoachGreetingSlot()
+    const lastGreetingSlot = forceColdLaunch ? null : readLastCoachGreetingSlot()
     if (
       !shouldShowDailyCoachCheckin({
         currentSlot,
@@ -166,6 +171,10 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false
+    if (coldPwa) {
+      clearLastCoachGreetingSlot()
+      if (panelFromHash()) history.replaceState(null, '', location.pathname + location.search)
+    }
     void Promise.all([
       safeRead(() => getSettings(), DEFAULT_SETTINGS),
       safeRead(() => listRoutines(), [] as Routine[]),
@@ -180,7 +189,7 @@ export default function App() {
       setSettings(s)
       setAppLocked(locked)
       setLoaded(true)
-      const hasDeepLink = Boolean(panelFromHash() || legalFromHash())
+      const hasDeepLink = Boolean((!coldPwa && panelFromHash()) || legalFromHash())
       // First open only: no plan, builder never left, not a returning user. Opens on the welcome intro.
       const fresh =
         rs.length === 0 && !s.firstBuilderDoneAt && !s.onboardingProfile && !s.legalAcceptedAt && s.completedWorkoutsCount === 0
@@ -191,7 +200,11 @@ export default function App() {
         return
       }
       const activeLogged = active ? active.draftSets.filter((d) => d.completed).length : 0
-      openDailyCheckinIfDue(s, rs.length > 0, activeLogged, hasDeepLink || isAppLockOn(), false, true)
+      if (locked && !hasDeepLink && rs.length > 0 && activeLogged === 0 && s.showCoach !== false) {
+        setPendingUnlockCheckin(true)
+        return
+      }
+      openDailyCheckinIfDue(s, rs.length > 0, activeLogged, hasDeepLink || locked, false, true, coldPwa)
     })
     const onHash = () => {
       hashNavigated.current = true
@@ -208,7 +221,7 @@ export default function App() {
       cancelled = true
       removeEventListener('hashchange', onHash)
     }
-  }, [])
+  }, [coldPwa])
 
   const hasOverlay = Boolean(
     appLocked || liveOpen || panel || legal !== null || settingsOpen || gateOpen || afterFinish || dailyCheckin?.open,
@@ -241,7 +254,21 @@ export default function App() {
     requireLegal(openLive)
   }
 
-  // Wait for stored settings so the default never overwrites what theme-boot.js already painted.
+  const onAppLockChange = (nextLocked: boolean) => {
+    setAppLocked(nextLocked)
+    if (!nextLocked && pendingUnlockCheckin) {
+      setPendingUnlockCheckin(false)
+      openDailyCheckinIfDue(
+        settings,
+        (routines?.length ?? 0) > 0,
+        activeLoggedCount,
+        Boolean(liveOpen || panel || legal !== null || settingsOpen || gateOpen || afterFinish),
+        firstOpen,
+        true,
+        true,
+      )
+    }
+  }
   useEffect(() => {
     if (!loaded) return
     applyTheme(settings.theme)
@@ -366,7 +393,7 @@ export default function App() {
   if (appLocked) {
     return (
       <Suspense fallback={BLANK}>
-        <PullToRefresh locked scrollRef={mainRef} shellRef={shellRef} disabled onAppLockChange={setAppLocked} />
+        <PullToRefresh locked scrollRef={mainRef} shellRef={shellRef} disabled onAppLockChange={onAppLockChange} />
       </Suspense>
     )
   }
@@ -377,7 +404,7 @@ export default function App() {
         Skip to content
       </a>
       <Suspense fallback={null}>
-        <PullToRefresh scrollRef={mainRef} shellRef={shellRef} disabled={hasOverlay} tab={tab} onAppLockChange={setAppLocked} />
+        <PullToRefresh scrollRef={mainRef} shellRef={shellRef} disabled={hasOverlay} tab={tab} onAppLockChange={onAppLockChange} />
       </Suspense>
       <div ref={shellRef} className="ptr-shell flex h-full flex-col">
         <main id="main-content" tabIndex={-1} ref={mainRef} className="flex-1 overflow-y-auto overscroll-contain pt-[env(safe-area-inset-top)]">

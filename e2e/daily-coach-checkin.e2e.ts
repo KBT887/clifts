@@ -471,3 +471,39 @@ test('Coach greeting Share button uses Web Share API when supported and falls ba
 
   expect(errors).toEqual([])
 })
+
+test('iPhone Home Screen standalone PWA restarts from logo splash + greeting even when iOS persists sessionStorage and a panel hash', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+
+  await page.clock.install({ time: new Date('2026-12-14T09:00:00') })
+  await page.goto('/')
+  await completeOnboarding(page, { name: 'Kelvin', coach: 'Theo' })
+
+  // Emulate iOS Home Screen standalone PWA where swipe-up quit persisted sessionStorage AND #/lifts hash,
+  // while reopening from the Home Screen icon starts a fresh top-level `navigate` document load.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { configurable: true, value: true })
+  })
+  await page.goto('/?relaunch=1#/lifts')
+
+  const checkinDialog = page.getByRole('dialog', { name: 'Daily check-in' })
+  const logoSplash = checkinDialog.getByTestId('launch-logo-splash')
+  await expect(logoSplash).toBeVisible()
+  await expect(logoSplash.getByTestId('kbtech-credit')).toContainText('KBTech Global')
+  await logoSplash.click()
+  await expect(logoSplash).toHaveCount(0, { timeout: 2500 })
+  await expect(checkinDialog.getByTestId('daily-checkin-heading')).toContainText('Good morning, Kelvin.')
+  expect(new URL(page.url()).hash).toBe('')
+  await checkinDialog.getByRole('button', { name: "See today's workout" }).click()
+  await expect(checkinDialog).toBeHidden()
+
+  // An in-app reload (Pull-to-Refresh, navType === 'reload') inside the same slot stays cleanly on Today.
+  await page.reload()
+  await expect(page.getByTestId('today-coach')).toBeVisible()
+  await expect(page.getByTestId('daily-coach-checkin')).toHaveCount(0)
+
+  expect(errors).toEqual([])
+})
