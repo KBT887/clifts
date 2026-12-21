@@ -8,10 +8,10 @@ export const BUDGETS = {
   entryJsGzipKb: 121,
   entryCssGzipKb: 16,
   lazyChunkGzipKb: 32,
-  // 1665 (was 1660): precache had <2 kB of headroom on origin/main; adding the anonymous user counter,
-  // Settings opt-out toggle, and Privacy Policy disclosure brings precache to 1661.91 kB while keeping
-  // the entry JS allowlist unchanged and precache entries at 84/86.
-  precacheKb: 1665,
+  // 1720 (was 1705 on feature/form-guide-3d): adds Direction E FormGuideSheet (faint equator drag-to-360°,
+  // swipeable collapsible dock, Details BodyMap drawer, hold/hover icon tooltips) and the lazy KBTech Global
+  // launch-screen credit while keeping entry JS/CSS at +0 B and precache entries at 85/86.
+  precacheKb: 1720,
   precacheEntries: 86,
 }
 
@@ -57,6 +57,6 @@ export const FORBIDDEN_ENTRY_MODULES = [
   'src/lib/voiceSetParser.ts',
 ]
 
-export const FORBIDDEN_PRECACHE = [/^demos\//, /^coach\/[fm]-kit\d+\.webp$/, /archivo-(latin-ext|vietnamese)-/]
+export const FORBIDDEN_PRECACHE = [/^demos\//, /^form-guides\//, /^coach\/[fm]-kit\d+\.webp$/, /archivo-(latin-ext|vietnamese)-/]
 
 export const ENTRY_ALLOWLIST = 'scripts/entry-allowlist.json'

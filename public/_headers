@@ -32,3 +32,6 @@
 # Content-hashed build output never changes under the same URL.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+/form-guides/*
+  Cache-Control: public, max-age=31536000, immutable
