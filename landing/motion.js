@@ -57,10 +57,67 @@
     .catch(() => {})
 })()
 
+/* The installation dialog works without GSAP, including with reduced motion. */
+;(() => {
+  const detail = document.querySelector('#detail')
+  if (!detail) return
+
+  // Move the same SVG into the dialog so its icon references stay unique.
+  document.querySelectorAll('.zoom').forEach((zoom) => {
+    zoom.hidden = false
+    zoom.onclick = () => {
+      const guide = zoom.closest('.install')
+      const device = zoom.parentElement
+      const screen = device.querySelector('svg')
+      const steps = [...guide.querySelectorAll('li')]
+      const back = detail.querySelector('[data-back]')
+      const next = detail.querySelector('[data-next]')
+      let step = Number(guide.dataset.step || (guide.id === 'iphone' ? 3 : 2))
+      function update() {
+        detail.dataset.step = step
+        detail.querySelector('span').textContent = `Step ${step} of ${steps.length}`
+        detail.querySelector('.step-copy').innerHTML = steps[step - 1].innerHTML
+        back.disabled = step === 1
+        next.disabled = step === steps.length
+      }
+      back.onclick = () => {
+        step--
+        update()
+      }
+      next.onclick = () => {
+        step++
+        update()
+      }
+      detail.onclose = () => {
+        device.append(screen)
+        device.style.height = ''
+        window.ScrollTrigger?.refresh()
+      }
+      device.style.height = device.offsetHeight + 'px'
+      detail.querySelector('.detail-screen').append(screen)
+      update()
+      detail.showModal()
+    }
+  })
+  detail.addEventListener('click', (event) => {
+    if (event.target === detail) detail.close()
+  })
+})()
+
 /* C' Lifts landing: the scroll scenes (GSAP + ScrollTrigger, self-hosted in /vendor/).
    The HTML already shows every scene finished. This file only rewinds them and plays them back on scroll,
    so without it, or with reduced motion, the page is complete. Transform and opacity only. */
-;(() => {
+;(async () => {
+  if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+  for (const src of ['/vendor/gsap.min.js', '/vendor/ScrollTrigger.min.js']) {
+    await new Promise((resolve) => {
+      const script = document.createElement('script')
+      script.src = src
+      script.onload = resolve
+      script.onerror = resolve
+      document.head.append(script)
+    })
+  }
   const { gsap, ScrollTrigger } = window
   if (!gsap || !ScrollTrigger) return
   const $ = (sel, root = document) => root.querySelector(sel)
@@ -284,45 +341,6 @@
       gsap.from(line.firstElementChild, { yPercent: 120, duration: 0.5, ease: 'power4.out', scrollTrigger: { trigger: line, start: 'top 88%', once: true } }),
     )
   }
-
-  // Move the same SVG into the dialog so its icon references stay unique.
-  const detail = $('#detail')
-  $$('.zoom').forEach((zoom) => {
-    zoom.hidden = false
-    zoom.onclick = () => {
-      const guide = zoom.closest('.install')
-      const device = zoom.parentElement
-      const screen = $('svg', device)
-      const steps = $$('li', guide)
-      const back = $('[data-back]', detail)
-      const next = $('[data-next]', detail)
-      let step = Number(guide.dataset.step || (guide.id === 'iphone' ? 3 : 2))
-      function update() {
-        detail.dataset.step = step
-        $('span', detail).textContent = `Step ${step} of ${steps.length}`
-        $('.step-copy', detail).textContent = steps[step - 1].textContent
-        back.disabled = step === 1
-        next.disabled = step === steps.length
-      }
-      back.onclick = () => {
-        step--
-        update()
-      }
-      next.onclick = () => {
-        step++
-        update()
-      }
-      detail.onclose = () => {
-        device.append(screen)
-        device.style.height = ''
-        ScrollTrigger.refresh()
-      }
-      device.style.height = device.offsetHeight + 'px'
-      $('.detail-screen', detail).append(screen)
-      update()
-      detail.showModal()
-    }
-  })
 
   function installGuide(guide) {
     const stage = $('.walkthrough', guide)
