@@ -47,7 +47,6 @@ export function KbTechCredit({ animated = false }: KbTechCreditProps) {
   const ml = `kl${uid}`
   const mr = `kr${uid}`
   const rp = `kp${uid}`
-  const light = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light'
 
   return (
     <div data-testid="kbtech-credit" style={WRAP_STYLE} className={animated ? 'kb-credit-in' : undefined}>
@@ -80,7 +79,7 @@ export function KbTechCredit({ animated = false }: KbTechCreditProps) {
               d="M1090 680H1135C1235 680 1305 740 1305 830C1305 885 1278 925 1232 948C1290 975 1325 1030 1325 1095C1325 1185 1250 1250 1150 1250H1108L922 1000V930ZM1030 785V905H1130C1166 905 1190 880 1190 845C1190 810 1166 785 1130 785ZM1030 992V1162H1148C1192 1162 1220 1130 1220 1078C1220 1025 1192 992 1148 992Z"
             />
           </g>
-          <g fill={light ? '#1649d8' : '#22e8ff'} fillRule="evenodd">
+          <g fill="var(--kb-ring, #22e8ff)" fillRule="evenodd">
             <g mask={`url(#${mr})`}>
               <g clipPath={`url(#${cb})`}>
                 <use href={`#${rp}`} />
