@@ -69,6 +69,35 @@ export function writeLastCoachGreetingSlot(slot: string, storage?: Pick<Storage,
   }
 }
 
+export function clearLastCoachGreetingSlot(storage?: Pick<Storage, 'removeItem'> | null): void {
+  try {
+    ;(storage ?? globalThis.sessionStorage)?.removeItem(DAILY_COACH_STORAGE_KEY)
+  } catch {
+    // Blocked or unavailable storage should never crash boot.
+  }
+}
+
+/**
+ * True when an installed Home Screen PWA was cold-launched from its icon rather than reloaded in-place.
+ * iOS standalone WebKit can persist sessionStorage (and URL hashes) across an App Switcher swipe-up
+ * while still starting a fresh `navigate` load on relaunch.
+ */
+export function isStandaloneColdLaunch(standalone?: boolean, navType?: string | null): boolean {
+  const isPwa =
+    standalone ??
+    (typeof window !== 'undefined' &&
+      (Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches) ||
+        (navigator as Navigator & { standalone?: boolean }).standalone === true))
+  if (!isPwa) return false
+  const type =
+    navType !== undefined
+      ? navType
+      : typeof performance !== 'undefined'
+        ? (performance.getEntriesByType?.('navigation')?.[0] as PerformanceNavigationTiming | undefined)?.type
+        : undefined
+  return type !== 'reload' && type !== 'back_forward'
+}
+
 export interface DailyCoachGateInput {
   currentSlot: string
   lastGreetingSlot: string | null
