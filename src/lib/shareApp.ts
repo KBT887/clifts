@@ -8,19 +8,62 @@ export const APP_SHARE_DATA = {
 
 export type ShareOutcome = 'shared' | 'copied' | 'cancelled' | 'unavailable'
 
-function isAbortError(err: unknown): boolean {
-  return Boolean(err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError')
+function isShareDismissed(err: unknown): boolean {
+  if (!err || typeof err !== 'object' || !('name' in err)) return false
+  const name = (err as { name?: unknown }).name
+  return name === 'AbortError' || name === 'InvalidStateError'
 }
 
-/** Shares the canonical C' Lifts link via Web Share API, falling back to clipboard copy on desktop/unsupported browsers. */
+function copyViaTextarea(text: string): boolean {
+  if (typeof document === 'undefined' || !document.body || typeof document.execCommand !== 'function') return false
+  const el = document.createElement('textarea')
+  el.value = text
+  el.setAttribute('readonly', '')
+  el.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px;pointer-events:none'
+  document.body.appendChild(el)
+  el.select()
+  el.setSelectionRange?.(0, text.length)
+  let ok = false
+  try {
+    ok = document.execCommand('copy')
+  } catch {
+    ok = false
+  }
+  el.remove()
+  return ok
+}
+
+let shareInFlight = false
+
+function nativeSharePayload(): ShareData {
+  const full: ShareData = { ...APP_SHARE_DATA }
+  if (typeof navigator.canShare === 'function') {
+    try {
+      if (!navigator.canShare(full)) return { url: APP_SHARE_DATA.url }
+    } catch {
+      // Proceed with the full share payload when canShare throws.
+    }
+  }
+  return full
+}
+
+/**
+ * Shares the canonical C' Lifts link via the OS Share Sheet on phones/tablets (Web Share API),
+ * invoked synchronously on the tap turn so iOS Safari/PWA user-activation holds, falling back to
+ * clipboard copy on desktop or restricted browsers.
+ */
 export async function shareApp(): Promise<ShareOutcome> {
   if (typeof navigator === 'undefined') return 'unavailable'
   if (typeof navigator.share === 'function') {
+    if (shareInFlight) return 'cancelled'
+    shareInFlight = true
     try {
-      await navigator.share({ ...APP_SHARE_DATA })
+      await navigator.share(nativeSharePayload())
       return 'shared'
     } catch (err) {
-      if (isAbortError(err)) return 'cancelled'
+      if (isShareDismissed(err)) return 'cancelled'
+    } finally {
+      shareInFlight = false
     }
   }
   if (typeof navigator.clipboard?.writeText === 'function') {
@@ -28,8 +71,9 @@ export async function shareApp(): Promise<ShareOutcome> {
       await navigator.clipboard.writeText(APP_SHARE_DATA.url)
       return 'copied'
     } catch {
-      return 'unavailable'
+      // Fall through to legacy copy path below.
     }
   }
+  if (copyViaTextarea(APP_SHARE_DATA.url)) return 'copied'
   return 'unavailable'
 }
