@@ -365,8 +365,8 @@ test('textures stay light', async ({ page }) => {
   await page.waitForLoadState('networkidle')
   const total = (await Promise.all(bodies)).reduce((a, b) => a + b, 0)
   expect(total).toBeGreaterThan(0)
-  // 227_683 page images + 59_696 for the two coach figures, plus 60_000 for textures.
-  expect(total).toBeLessThan(227_683 + 59_696 + 60_000)
+  // 227_683 page images + 59_696 for the two coach figures + 70_000 for the two 3D form guide shots, plus 60_000 for textures.
+  expect(total).toBeLessThan(227_683 + 59_696 + 70_000 + 60_000)
 })
 
 test('Star on GitHub is in the first viewport on phones and desktop', async ({ page }) => {
