@@ -26,13 +26,13 @@ import {
 import {
   cleanCoachStyle,
   COACH_DISCLOSURE,
-  coachIntroLine,
   COACH_NAMES,
   coachStyleLabel,
   defaultCoachStyleForExperience,
   localGreetingSlot,
   writeLastCoachGreetingSlot,
 } from '../lib/coach'
+import { coachIntroLine } from '../lib/coachOptions'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { cmToFeetInches, defaultHeightUnit, parseHeightCm } from '../lib/height'
 import { useInstallState } from '../lib/install'

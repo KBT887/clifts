@@ -8,13 +8,15 @@ export interface ShareAppButtonProps {
   hidden?: boolean
   resetKey?: string
   onPress?: () => void
+  /** Play a selection haptic on tap; loaded here, in this lazy chunk, so callers on the startup path need no haptics import. */
+  haptic?: boolean
 }
 
 /**
  * Bare Apple-native Share button that shares the canonical C' Lifts link on all devices:
  * uses the OS share sheet (Web Share API) when available, and falls back to copying the link with inline confirmation.
  */
-export function ShareAppButton({ variant, testId, hidden = false, resetKey = '', onPress }: ShareAppButtonProps) {
+export function ShareAppButton({ variant, testId, hidden = false, resetKey = '', onPress, haptic = false }: ShareAppButtonProps) {
   const [note, setNote] = useState<{ key: string; state: 'copied' | 'shared' | 'unavailable' } | null>(null)
   const timerRef = useRef<number>(0)
   const state: 'idle' | 'copied' | 'shared' | 'unavailable' = note && note.key === resetKey ? note.state : 'idle'
@@ -25,6 +27,7 @@ export function ShareAppButton({ variant, testId, hidden = false, resetKey = '',
     // Invoke shareApp() first and synchronously in the tap handler so iOS Safari/PWA preserves user activation.
     const pending = shareApp()
     onPress?.()
+    if (haptic) void import('../lib/haptics').then((m) => m.hapticSelection())
     void pending.then((outcome) => {
       if (outcome === 'copied' || outcome === 'shared' || outcome === 'unavailable') {
         window.clearTimeout(timerRef.current)

@@ -19,7 +19,7 @@ import {
   type LinkedSyncFileInfo,
   type SyncReminder,
 } from '../lib/backupSync'
-import { COACH_CHOICE_OPTIONS } from '../lib/coach'
+import { COACH_CHOICE_OPTIONS } from '../lib/coachOptions'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { isNativeApp } from '../lib/native/bridge'
 import { isScopeLocked, markScopeUnlocked, readAppLockConfig } from '../lib/appLock'

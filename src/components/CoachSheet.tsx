@@ -1,15 +1,8 @@
 import { useMemo, useState } from 'react'
 import { APPAREL_PARTNER, getCoachKit, kitPrimaryUrl } from '../data/coachKits'
 import type { CoachChoice, CoachStyle } from '../db'
-import {
-  COACH_CHOICE_OPTIONS,
-  COACH_DISCLOSURE,
-  COACH_NAMES,
-  COACH_STYLE_OPTIONS,
-  coachAssetFor,
-  coachPreviewLine,
-  weekCoachSchedule,
-} from '../lib/coach'
+import { COACH_DISCLOSURE, COACH_NAMES, COACH_STYLE_OPTIONS, coachAssetFor, coachPreviewLine } from '../lib/coach'
+import { COACH_CHOICE_OPTIONS, weekCoachSchedule } from '../lib/coachOptions'
 import { CoachFigure } from './CoachFigure'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'

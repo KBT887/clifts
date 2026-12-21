@@ -295,13 +295,7 @@ export function Today({ settings, requireLegal, now, todayIndex: todayIdx, routi
         </button>
         <div className="flex shrink-0 items-center">
           <Suspense fallback={<span className="size-12 shrink-0" aria-hidden="true" />}>
-            <ShareAppButton
-              variant="icon"
-              testId="today-share"
-              onPress={() => {
-                void import('../lib/haptics').then((m) => m.hapticSelection())
-              }}
-            />
+            <ShareAppButton variant="icon" testId="today-share" haptic />
           </Suspense>
           <button type="button" aria-label="Settings" onClick={onOpenSettings} className="hover-dim v32-gear shrink-0">
             <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
