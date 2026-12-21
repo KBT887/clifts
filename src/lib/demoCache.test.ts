@@ -1,16 +1,21 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   canShowStageForm,
   DEMO_CACHE_NAME,
   demoDisclosureText,
   isDataSaverOn,
   isNewLiftForDemo,
+  liftIdFromDemoPathname,
   MAX_DEMO_REPS,
   pruneStaleDemoCache,
   shouldContinueAfterRep,
   warmLiftDemo,
   warmWorkoutDemos,
 } from './demoCache'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 function createFakeCacheStorage(initial: Record<string, string[]> = {}, failAddFor = new Set<string>()) {
   const stores = new Map<string, Set<string>>(Object.entries(initial).map(([k, urls]) => [k, new Set(urls)]))
@@ -146,6 +151,17 @@ describe('pruneStaleDemoCache', () => {
       '/demos/barbell_bench_press.old00000.webp',
     ])
     expect([...(stores.get(DEMO_CACHE_NAME) ?? [])].sort()).toEqual([...valid].sort())
+  })
+
+  it('normalizes fg_<liftId>_<slot> URLs back to <liftId> for LRU accounting', () => {
+    vi.stubGlobal('__FORM_GUIDES__', {
+      barbell_bench_press: '11111111.aaaa1111',
+      barbell_incline_bench_press: '22222222.bbbb2222',
+    })
+    expect(liftIdFromDemoPathname('/demos/barbell_back_squat.abc12345.mp4')).toBe('barbell_back_squat')
+    expect(liftIdFromDemoPathname('/demos/fg_barbell_bench_press_wrists_ok.12345678.webp')).toBe('barbell_bench_press')
+    expect(liftIdFromDemoPathname('/demos/fg_barbell_incline_bench_press_upper_chest.87654321.webp')).toBe('barbell_incline_bench_press')
+    expect(liftIdFromDemoPathname('/demos/fg_barbell_incline_bench_press_angle_err.87654321.webp')).toBe('barbell_incline_bench_press')
   })
 
   it('is a no-op when lift-demos cache does not exist yet', async () => {
