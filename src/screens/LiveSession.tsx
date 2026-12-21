@@ -78,11 +78,12 @@ import { SessionLiftsSheet } from './live/SessionLiftsSheet'
 import { SetTimeline } from './live/SetTimeline'
 import { repRangeLabel } from './live/repRange'
 import { cleanBodyFigure } from '../lib/bodyFigure'
+// Lazy inside, behind its own error boundary and loading stand-in.
+import { SafeFormGuideSheet as FormGuideSheet } from './library/SafeFormGuideSheet'
 
 const StarSheet = lazy(() => import('../components/PostWorkout').then((m) => ({ default: m.StarSheet })))
 const LiftLibrary = lazy(() => import('./LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
 const LiftDemo = lazy(() => import('./library/LiftDemo'))
-const FormGuideSheet = lazy(() => import('./library/FormGuideSheet'))
 // Native shell only: voice set logging sits beside Log set (0 B in Web PWA builds).
 const NativeVoiceSetControl = __NATIVE_SHELL__
   ? lazy(() => import('./live/NativeVoiceSetControl').then((m) => ({ default: m.NativeVoiceSetControl })))

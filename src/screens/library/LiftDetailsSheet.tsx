@@ -21,10 +21,10 @@ import { PROGRESSION_RULE_OPTIONS, PROGRESSION_RULES, ruleForLift, withLiftRule 
 import { DemoFrame } from './DemoFrame'
 import { equipmentName, formatGuidance, muscleName } from './filter'
 import { LiftNoteBlock } from './LiftNoteBlock'
+import { SafeFormGuideSheet } from './SafeFormGuideSheet'
 import { cleanBodyFigure } from '../../lib/bodyFigure'
 
 const LiftDemo = lazy(() => import('./LiftDemo'))
-const FormGuideSheet = lazy(() => import('./FormGuideSheet'))
 
 export interface LiftDetailsSheetProps {
   lift: Exercise | null
@@ -234,6 +234,7 @@ export function LiftDetailsSheet({
     [lift, resolvedShowCoach, cuesAsset.sex, resolvedStyle],
   )
   return (
+    <>
     <Sheet open={lift !== null} onClose={onClose} title={lift?.name ?? ''}>
       {lift && (
         <div className="v32-details mt-3 flex flex-col gap-4">
@@ -405,23 +406,24 @@ export function LiftDetailsSheet({
           )}
         </div>
       )}
-      {lift && showFormGuide && guideOpen && (
-        <Suspense fallback={null}>
-          <FormGuideSheet
-            open={guideOpen}
-            onClose={() => setGuideOpenState(null)}
-            liftId={lift.id}
-            liftName={lift.name}
-            lift={lift}
-            figure={figure}
-            initialCheckpoint={guideOpenState?.sel ?? 'overview'}
-            coachChoice={resolvedChoice}
-            coachStyle={resolvedStyle}
-            showCoach={resolvedShowCoach}
-            onChangeCoachStyle={handleCycleStyle}
-          />
-        </Suspense>
-      )}
     </Sheet>
+      {/* A sibling of the Lift Details <Sheet>, not a child: inside its <dialog>, the guide's swipes and close
+          events would bubble into the sheet's drag and edge-swipe dismiss. */}
+      {lift && showFormGuide && guideOpen && (
+        <SafeFormGuideSheet
+          open={guideOpen}
+          onClose={() => setGuideOpenState(null)}
+          liftId={lift.id}
+          liftName={lift.name}
+          lift={lift}
+          figure={figure}
+          initialCheckpoint={guideOpenState?.sel ?? 'overview'}
+          coachChoice={resolvedChoice}
+          coachStyle={resolvedStyle}
+          showCoach={resolvedShowCoach}
+          onChangeCoachStyle={handleCycleStyle}
+        />
+      )}
+    </>
   )
 }
