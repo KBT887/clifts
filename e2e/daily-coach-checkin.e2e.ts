@@ -436,8 +436,8 @@ test('Coach greeting Share button uses Web Share API when supported and falls ba
   expect(shared).toHaveLength(1)
   expect(shared?.[0]).toEqual({
     title: "C' Lifts",
-    text: 'Offline workout coach. No account, no ads.',
-    url: 'https://clifts.ghostaistudio.dev/',
+    text: 'Offline workout coach. No account, no ads. Installs from your browser like an app.',
+    url: 'https://get.clifts.ghostaistudio.dev/',
     _gestureActive: 'true',
   })
   await assertNoOverflow(page, checkinDialog)
@@ -487,7 +487,7 @@ test('Coach greeting Share button uses Web Share API when supported and falls ba
   await shareBtn.click()
   await expect(shareBtn).toContainText('Link copied')
   const copied = await page.evaluate(() => (window as unknown as { __copied?: string[] }).__copied)
-  expect(copied).toEqual(['https://clifts.ghostaistudio.dev/'])
+  expect(copied).toEqual(['https://get.clifts.ghostaistudio.dev/'])
   await expect(checkinDialog.locator('[role="status"]')).toContainText("C' Lifts link copied.")
   await assertNoOverflow(page, checkinDialog)
 
@@ -500,7 +500,7 @@ test('Coach greeting Share button uses Web Share API when supported and falls ba
   await todayShare.click()
   await expect(page.getByText('Copied', { exact: true })).toBeVisible()
   const copiedAll = await page.evaluate(() => (window as unknown as { __copied?: string[] }).__copied)
-  expect(copiedAll).toEqual(['https://clifts.ghostaistudio.dev/', 'https://clifts.ghostaistudio.dev/'])
+  expect(copiedAll).toEqual(['https://get.clifts.ghostaistudio.dev/', 'https://get.clifts.ghostaistudio.dev/'])
   await assertNoOverflow(page)
 
   expect(errors).toEqual([])
