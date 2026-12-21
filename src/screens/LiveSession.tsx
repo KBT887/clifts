@@ -20,7 +20,7 @@ import {
   getActiveGymProfile,
   getActiveSession,
   getSettings,
-  isUntouchedSession,
+  discardIfUntouched,
   listLifts,
   listExerciseHistory,
   listRoutines,
@@ -163,11 +163,15 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   const [queue] = useState(() =>
     createMutationQueue({
       onError: (e) => setError(e instanceof Error ? e.message : 'Could not save that change.'),
+      onClearError: () => setError(null),
       onBusyChange: setBusy,
     }),
   )
   const undoIdRef = useRef(0)
+  // Once Finish starts no other write is queued behind it (it would fail after the session closes): the queue
+  // refuses them and the screen goes inert. The ref stops a double tap within one render.
   const finishingRef = useRef(false)
+  const [finishing, setFinishing] = useState(false)
   const [weightError, setWeightError] = useState<string | null>(null)
   const [cuesOpen, setCuesOpen] = useState(false)
   const [formGuideOpen, setFormGuideOpen] = useState(false)
@@ -478,18 +482,16 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
 
   const title = activeSession?.routineSnapshotName ?? routine?.name ?? SAMPLE_TODAY.title
 
-  const runMutation = (fn: () => Promise<unknown>) => {
-    setError(null)
-    return queue.run(fn)
-  }
+  const runMutation = queue.run
 
   const showUndo = (label: string, undo: () => Promise<unknown>) => {
     undoIdRef.current += 1
     setUndoItem({
       id: undoIdRef.current,
       label,
+      // A failed undo rejects so the toast stays up (and can be retried) instead of reading as done.
       undo: async () => {
-        await runMutation(undo)
+        if (!(await runMutation(undo))) throw new Error('Undo failed')
         return true
       },
     })
@@ -500,7 +502,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
 
   const handleUpdateSet = (setId: string, patch: Partial<Pick<DraftSet, 'weight' | 'reps' | 'setType'>>) => {
     setWeightError(null)
-    void runMutation(() => updateDraftSet(setId, patch))
+    return runMutation(() => updateDraftSet(setId, patch))
   }
 
   const handleRateEffort = (setId: string, repsLeft: RepsLeft | null) => {
@@ -766,10 +768,11 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   const handleFinish = () => {
     if (finishingRef.current) return
     finishingRef.current = true
+    setFinishing(true)
     cancelPendingWebRestPush()
     setUndoItem(null)
     const typedName = encourageSettings?.name === '' ? cleanFirstName(nameDraft) : ''
-    void runMutation(async () => {
+    void queue.runFinal(async () => {
       // A first name typed on the summary but not saved with its own button still counts.
       if (typedName) await updateSettings({ firstName: typedName }).catch(() => {})
       await finishActiveSession(notes)
@@ -784,6 +787,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
       onClose()
     }).finally(() => {
       finishingRef.current = false
+      setFinishing(false)
     })
   }
 
@@ -806,14 +810,12 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     setPickerOpen(false)
     setUndoItem(null)
     // Minimizing an untouched 0-set session cleans up its empty shell so Today keeps "Start workout".
-    // Checked against the stored session after queued edits land: added / removed / replaced lifts or edited weights keep it.
-    if (activeSession && allCompletedCount === 0) {
+    // Always checked against the stored session after queued writes land (a queued Undo may leave 0 logged sets):
+    // logged sets, added / removed / replaced lifts or edited weights keep it.
+    if (activeSession) {
       void queue
         .run(async () => {
-          const cur = await getActiveSession()
-          if (!cur || !isUntouchedSession(cur)) return
-          cancelPendingWebRestPush()
-          await discardActiveSession()
+          if (await discardIfUntouched()) cancelPendingWebRestPush()
         })
         .finally(() => onClose())
       return
@@ -1067,7 +1069,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
           </>
         }
       >
-        <div ref={bodyRef} className="lv-root flex min-h-[calc(var(--app-h)-56px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
+        <div ref={bodyRef} inert={finishing} className="lv-root flex min-h-[calc(var(--app-h)-56px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
           <div className="flex-1 pb-6">
             {!activeSession || liftsWithHistory === undefined ? (
               startError && !activeSession ? (

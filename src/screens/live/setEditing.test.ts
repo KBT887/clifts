@@ -6,6 +6,7 @@ import {
   editingFieldFor,
   parseDraftField,
   reconcileOptimistic,
+  settleOptimistic,
   withOptimistic,
   type EditTarget,
   type Optimistic,
@@ -74,20 +75,66 @@ describe('optimistic stepper values', () => {
     expect(withOptimistic(stored, o).reps).toBe(10)
     o = addOptimistic(o, 's1', { weight: 140 })
     expect(withOptimistic(stored, o)).toMatchObject({ weight: 140, reps: 10 })
+    // A set-type-only patch gets no optimistic value.
+    expect(addOptimistic(new Map(), 's1', { setType: 'drop' }).size).toBe(0)
   })
 
-  it('drops values once the store echoes them, keeps ones still in flight, and forgets removed sets', () => {
+  it('+ then - then + shows and steps from the tapped value until every queued write lands', () => {
+    // The card renders withOptimistic(stored) and reconciles against each store snapshot, as SetTimeline does.
+    let stored = set('s1', 135, 8)
+    let o: Optimistic = new Map()
+    const shown = () => withOptimistic(stored, o).weight
+    const tap = (delta: number) => {
+      o = addOptimistic(o, 's1', { weight: (shown() ?? 0) + delta })
+      o = reconcileOptimistic(o, [stored])
+    }
+    const land = (weight: number) => {
+      stored = set('s1', weight, 8)
+      o = reconcileOptimistic(settleOptimistic(o, 's1', ['weight'], true), [stored])
+    }
+    tap(5)
+    tap(-5)
+    // Back at the stored value, but two writes are still queued: the value must not be dropped yet.
+    expect(shown()).toBe(135)
+    expect(o.size).toBe(1)
+    land(140)
+    // The first write landing never shows its intermediate 140.
+    expect(shown()).toBe(135)
+    tap(5)
+    expect(shown()).toBe(140)
+    land(135)
+    expect(shown()).toBe(140)
+    land(140)
+    expect(shown()).toBe(140)
+    expect(o.size).toBe(0)
+  })
+
+  it('a failed write rolls its field back to the stored value; other fields and sets keep theirs', () => {
+    const stored = [set('s1', 135, 8), set('s2', 95, 10)]
+    let o: Optimistic = new Map()
+    o = addOptimistic(o, 's1', { weight: 140, reps: 9 })
+    o = addOptimistic(o, 's2', { reps: 11 })
+    o = settleOptimistic(o, 's1', ['weight'], false)
+    expect(withOptimistic(stored[0], o)).toMatchObject({ weight: 135, reps: 9 })
+    expect(withOptimistic(stored[1], o).reps).toBe(11)
+  })
+
+  it('drops drained values once the store echoes them, forgets removed sets, and expires unechoed ones', () => {
     let o: Optimistic = new Map()
     o = addOptimistic(o, 's1', { reps: 10, weight: 140 })
     o = addOptimistic(o, 's2', { reps: 5 })
-    // First write landed (reps 9): still waiting for 10.
+    o = settleOptimistic(o, 's1', ['reps', 'weight'], true)
+    o = settleOptimistic(o, 's2', ['reps'], true)
+    // Reps 9 is not the 10 that was written yet: keep it; weight and s2 are echoed: drop them.
     const mid = reconcileOptimistic(o, [set('s1', 140, 9), set('s2', 135, 5)])
-    expect([...mid.entries()]).toEqual([['s1', { reps: 10 }]])
-    const done = reconcileOptimistic(mid, [set('s1', 140, 10)])
-    expect(done.size).toBe(0)
+    expect([...mid.keys()]).toEqual(['s1 reps'])
+    expect(reconcileOptimistic(mid, [set('s1', 140, 10)]).size).toBe(0)
     expect(reconcileOptimistic(o, [])).toEqual(new Map())
     // Nothing to change returns the same map (no re-render loop).
     const same = addOptimistic(new Map(), 's1', { reps: 12 })
-    expect(reconcileOptimistic(same, [set('s1', 135, 8)])).toBe(same)
+    expect(reconcileOptimistic(same, [set('s1', 135, 12)])).toBe(same)
+    // Expiry only forgets values whose writes have all landed.
+    expect(settleOptimistic(mid, 's1', ['reps'], 'expire').size).toBe(0)
+    expect(settleOptimistic(same, 's1', ['reps'], 'expire').size).toBe(1)
   })
 })

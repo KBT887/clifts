@@ -18,7 +18,7 @@ import {
 import { formatHoldClock, formatSeconds, formatSetScore, formatTargetRange, isTimedLift } from '../../lib/timed'
 import { listPriorSets } from './priorSets'
 import { weightCardText } from './repRange'
-import { addOptimistic, commitEdit, editingFieldFor, reconcileOptimistic, withOptimistic, type EditField, type EditTarget, type Optimistic, type SetPatch } from './setEditing'
+import { addOptimistic, commitEdit, editingFieldFor, optimisticFields, reconcileOptimistic, settleOptimistic, withOptimistic, type EditField, type EditTarget, type Optimistic, type SetPatch } from './setEditing'
 
 const TYPE_CYCLE: readonly SetType[] = ['working', 'failure', 'drop', 'warmup']
 const TYPE_NAME: Record<SetType, string> = {
@@ -48,7 +48,8 @@ export interface SetTimelineProps {
   sets: readonly DraftSet[]
   activeSetId: string | null
   weightError: string | null
-  onUpdateSet: (setId: string, patch: SetPatch) => void
+  /** Queues the write; resolves false when it failed (or was refused) so optimistic values roll back. */
+  onUpdateSet: (setId: string, patch: SetPatch) => Promise<boolean>
   onCompleteSet?: (setId: string) => void
   onAddSet: () => void
   /** Deletes a set from the completed-set editor (the host shows an Undo toast). */
@@ -293,13 +294,13 @@ export function SetTimeline({
   const weightCard = weightCardText(gym ? weightStepHint(exercise, gym, unit) : null, unit, exercise.equipment === 'barbell' && exercise.loadMode === 'external')
 
   const updateSet = (setId: string, patch: SetPatch) => {
-    if (patch.weight !== undefined || patch.reps !== undefined) {
-      const values: Pick<SetPatch, 'weight' | 'reps'> = {}
-      if (patch.weight !== undefined) values.weight = patch.weight
-      if (patch.reps !== undefined) values.reps = patch.reps
-      setOptimistic((o) => addOptimistic(o, setId, values))
-    }
-    onUpdateSet(setId, patch)
+    const fields = optimisticFields(patch)
+    if (fields.length > 0) setOptimistic((o) => addOptimistic(o, setId, patch))
+    void onUpdateSet(setId, patch).then((ok) => {
+      if (fields.length === 0) return
+      setOptimistic((o) => settleOptimistic(o, setId, fields, ok))
+      if (ok) setTimeout(() => setOptimistic((o) => settleOptimistic(o, setId, fields, 'expire')), 1500)
+    })
   }
 
   const openEditor = (setId: string, field: EditField, initial: number | null) => {

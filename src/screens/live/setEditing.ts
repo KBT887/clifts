@@ -41,48 +41,58 @@ export function commitEdit(target: EditTarget | null, text: string, opts: ParseO
   return patch ? { setId: target.setId, patch } : null
 }
 
-/** Optimistic values a stepper tap wrote but the live query has not echoed back yet, per set id. */
-export type Optimistic = ReadonlyMap<string, Pick<SetPatch, 'weight' | 'reps'>>
+/**
+ * Values a stepper tap or typed edit wrote but the live query has not echoed yet, keyed by set id and field,
+ * with how many of those writes are still queued. An entry is only dropped once its writes have drained, so
+ * quick + then - never shows an intermediate stored value or steps from it.
+ */
+export type Optimistic = ReadonlyMap<string, { value: number | null; pending: number }>
+
+const FIELDS: readonly EditField[] = ['weight', 'reps']
+const key = (setId: string, field: EditField) => `${setId} ${field}`
+
+/** The fields of a patch that get an optimistic value. */
+export const optimisticFields = (patch: SetPatch): EditField[] => FIELDS.filter((f) => patch[f] !== undefined)
 
 /** The set with any optimistic weight / reps applied, so back-to-back taps step from the latest value. */
 export function withOptimistic(set: DraftSet, optimistic: Optimistic): DraftSet {
-  const o = optimistic.get(set.id)
-  if (!o) return set
-  return {
-    ...set,
-    ...(o.weight !== undefined ? { weight: o.weight } : {}),
-    ...(o.reps !== undefined ? { reps: o.reps } : {}),
-  }
+  if (optimistic.size === 0) return set
+  const w = optimistic.get(key(set.id, 'weight'))
+  const r = optimistic.get(key(set.id, 'reps'))
+  return w || r ? { ...set, ...(w ? { weight: w.value } : {}), ...(r ? { reps: r.value ?? set.reps } : {}) } : set
 }
 
-/** Records a tap's value on top of any earlier optimistic value for that set. */
-export function addOptimistic(optimistic: Optimistic, setId: string, patch: Pick<SetPatch, 'weight' | 'reps'>): Optimistic {
+/** Records a queued write's values on top of any earlier optimistic value for that set. */
+export function addOptimistic(optimistic: Optimistic, setId: string, patch: SetPatch): Optimistic {
   const next = new Map(optimistic)
-  next.set(setId, { ...next.get(setId), ...patch })
+  for (const f of optimisticFields(patch)) next.set(key(setId, f), { value: patch[f] ?? null, pending: (next.get(key(setId, f))?.pending ?? 0) + 1 })
   return next
 }
 
-/** Drops optimistic values the stored sets now show (or sets that are gone); keeps ones still in flight. */
+/**
+ * A queued write finished: count it off (true), or on failure (false) roll the fields back so the card shows
+ * what is stored. 'expire' forgets drained values the store never echoed (another write changed them since).
+ */
+export function settleOptimistic(optimistic: Optimistic, setId: string, fields: readonly EditField[], ok: boolean | 'expire'): Optimistic {
+  const next = new Map(optimistic)
+  for (const f of fields) {
+    const e = next.get(key(setId, f))
+    if (!e) continue
+    if (ok === true) next.set(key(setId, f), { value: e.value, pending: e.pending - 1 })
+    else if (!ok || e.pending === 0) next.delete(key(setId, f))
+  }
+  return next
+}
+
+/** Drops drained values the stored sets now show (or sets that are gone); keeps ones still in flight. */
 export function reconcileOptimistic(optimistic: Optimistic, sets: readonly DraftSet[]): Optimistic {
   if (optimistic.size === 0) return optimistic
   const byId = new Map(sets.map((s) => [s.id, s]))
-  let changed = false
-  const next = new Map<string, Pick<SetPatch, 'weight' | 'reps'>>()
-  for (const [id, o] of optimistic) {
+  let next: Map<string, { value: number | null; pending: number }> | null = null
+  for (const [k, e] of optimistic) {
+    const [id, field] = k.split(' ') as [string, EditField]
     const s = byId.get(id)
-    if (!s) {
-      changed = true
-      continue
-    }
-    const rest: Pick<SetPatch, 'weight' | 'reps'> = {}
-    if (o.weight !== undefined && o.weight !== s.weight) rest.weight = o.weight
-    if (o.reps !== undefined && o.reps !== s.reps) rest.reps = o.reps
-    if (rest.weight === undefined && rest.reps === undefined) {
-      changed = true
-      continue
-    }
-    if (rest.weight !== o.weight || rest.reps !== o.reps) changed = true
-    next.set(id, rest)
+    if (!s || (e.pending === 0 && s[field] === e.value)) (next ??= new Map(optimistic)).delete(k)
   }
-  return changed ? next : optimistic
+  return next ?? optimistic
 }
