@@ -63,8 +63,21 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild, trainingBloc
   const storedBlock = useLive(() => getSettings().then((s) => s.trainingBlock ?? null, () => null), [])
   const resolvedBlock = trainingBlock !== undefined ? trainingBlock : (storedBlock ?? null)
   const handleBlockChange = (next: TrainingBlock | null) => {
-    if (onChangeTrainingBlock) onChangeTrainingBlock(next)
-    else void updateSettings({ trainingBlock: next })
+    const prevBlock = resolvedBlock
+    const apply = (value: TrainingBlock | null) => {
+      if (onChangeTrainingBlock) onChangeTrainingBlock(value)
+      else return updateSettings({ trainingBlock: value })
+    }
+    void apply(next)
+    if (next === null && prevBlock) {
+      showUndo({
+        label: 'Training block ended.',
+        undo: async () => {
+          await apply(prevBlock)
+          return true
+        },
+      })
+    }
   }
 
   const today = dayIndex()

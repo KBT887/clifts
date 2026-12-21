@@ -73,61 +73,69 @@ export function SlotCard({
 
   return (
     <li className={itemClass} aria-label={name}>
-      <div className="rounded-xl border border-line bg-surface p-3.5">
-        <div className="flex items-start gap-1">
-          <div className="flex min-w-0 flex-1 items-center gap-2 pt-1">
-            {equipmentId && <EquipmentIcon id={equipmentId} size={30} />}
-            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      <div className="@container rounded-xl border border-line bg-surface p-3.5">
+        <div className="flex flex-col gap-1.5 @[304px]:flex-row @[304px]:items-start @[304px]:justify-between @[304px]:gap-2">
+          <div className="flex min-w-0 flex-1 items-start gap-2 pt-1">
+            {equipmentId && (
+              <span className="shrink-0">
+                <EquipmentIcon id={equipmentId} size={30} />
+              </span>
+            )}
+            <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
               {supersetLabel ? (
                 <span
                   data-testid="slot-superset-badge"
-                  className="inline-flex h-6 shrink-0 items-center rounded-md bg-ink px-1.5 text-[12px] font-extrabold leading-none text-on-ink"
+                  className="inline-flex h-6 shrink-0 items-center rounded-md bg-ink px-1.5 t-tab font-extrabold leading-none text-on-ink"
                 >
                   {supersetLabel}
                 </span>
               ) : (
                 <span className="shrink-0 t-small text-muted">{index + 1}.</span>
               )}
-              <h4 className="min-w-0 t-title">{name}</h4>
+              <h4 className="min-w-0 flex-1 break-words t-strong">{name}</h4>
             </div>
           </div>
-        <div className="flex shrink-0 items-center -mr-1.5">
-          <button
-            type="button"
-            onClick={onMoveUp}
-            disabled={index === 0}
-            aria-label={`Move ${name} up`}
-            className="press hover-surface grid size-12 place-items-center rounded-xl disabled:opacity-30"
-          >
-            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 14V4M4.5 8.5L9 4L13.5 8.5" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            onClick={onMoveDown}
-            disabled={index === total - 1}
-            aria-label={`Move ${name} down`}
-            className="press hover-surface grid size-12 place-items-center rounded-xl disabled:opacity-30"
-          >
-            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 4V14M4.5 9.5L9 14L13.5 9.5" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={`Remove ${name}`}
-            className="press hover-surface grid size-12 place-items-center rounded-xl text-muted"
-          >
-            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M4.5 4.5L13.5 13.5M13.5 4.5L4.5 13.5" />
-            </svg>
-          </button>
+          <div className="flex shrink-0 items-center justify-between @[304px]:justify-end @[304px]:-mr-1.5">
+            <div className="flex items-center">
+              <button
+                type="button"
+                onClick={onMoveUp}
+                disabled={index === 0}
+                aria-label={`Move ${name} up`}
+                className="press hover-surface grid size-11 place-items-center rounded-xl disabled:opacity-30"
+              >
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 14V4M4.5 8.5L9 4L13.5 8.5" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={onMoveDown}
+                disabled={index === total - 1}
+                aria-label={`Move ${name} down`}
+                className="press hover-surface grid size-11 place-items-center rounded-xl disabled:opacity-30"
+              >
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 4V14M4.5 9.5L9 14L13.5 9.5" />
+                </svg>
+              </button>
+            </div>
+            <div className="ml-2 border-l border-line pl-2">
+              <button
+                type="button"
+                onClick={onRemove}
+                aria-label={`Remove ${name}`}
+                className="press hover-surface grid size-11 place-items-center rounded-xl text-muted"
+              >
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M4.5 4.5L13.5 13.5M13.5 4.5L4.5 13.5" />
+                </svg>
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-line pt-3">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
         <span className="t-strong">Working sets</span>
         <Stepper value={slot.targetSets} min={1} max={10} label="Working sets" onChange={(targetSets) => onChange({ targetSets })} />
       </div>
@@ -143,7 +151,7 @@ export function SlotCard({
                 : `${slot.repMin}-${slot.repMax} reps`}
           </span>
         </div>
-        <div role="group" aria-label={timed ? 'Hold time quick picks' : 'Rep range quick picks'} className="mt-2 grid grid-cols-5 gap-1.5">
+        <div role="group" aria-label={timed ? 'Hold time quick picks' : 'Rep range quick picks'} className="mt-2 flex flex-wrap gap-1.5">
           {(timed ? SECONDS_PRESETS : REP_PRESETS).map(([min, max]) => {
             const active = slot.repMin === min && slot.repMax === max
             return (
@@ -152,7 +160,7 @@ export function SlotCard({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onChange({ repMin: min, repMax: max })}
-                className={`press min-h-12 rounded-xl border-[1.5px] px-0.5 t-small font-semibold whitespace-nowrap tabular-nums ${
+                className={`press min-h-12 min-w-[54px] flex-1 rounded-xl border-[1.5px] px-2 t-small font-semibold whitespace-nowrap tabular-nums ${
                   active ? 'border-ink bg-ink text-on-ink' : 'border-line bg-canvas text-muted hover-surface'
                 }`}
               >
@@ -161,7 +169,7 @@ export function SlotCard({
             )
           })}
         </div>
-        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+        <div className="mt-2.5 grid grid-cols-1 gap-2.5 @[304px]:grid-cols-2">
           <div className="flex flex-col gap-1">
             <span className="t-small text-muted">{timed ? 'Min sec' : 'Min reps'}</span>
             <Stepper
@@ -191,7 +199,7 @@ export function SlotCard({
         </div>
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
         <span className="t-strong">Rest</span>
         <Stepper value={slot.restSeconds} min={0} max={600} step={15} label="Rest" format={formatRest} onChange={(restSeconds) => onChange({ restSeconds })} />
       </div>
