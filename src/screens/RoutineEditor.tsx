@@ -510,7 +510,7 @@ export function RoutineEditor({ routineId, onClose, onDeleted, requireLegal, dra
             )
           ) : null}
         </div>
-        <UndoToast item={routineId !== null && !pickerOpen && !confirmDiscard ? slotUndo : null} onDismiss={dismissSlotUndo} placement="sheet" />
+        <UndoToast item={!pickerOpen && !confirmDiscard ? slotUndo : null} onDismiss={dismissSlotUndo} placement="sheet" />
       </Sheet>
 
       {pickerOpen && (

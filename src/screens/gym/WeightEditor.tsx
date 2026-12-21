@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '../../components/Button'
 import type { RequireLegal } from '../../components/Legal'
 import { bumperPlateSpec, dumbbellSize } from '../../components/miniLoadMath'
@@ -157,6 +157,11 @@ function WeightListEditor({
   const [draft, setDraft] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Undo runs later, after other edits may have landed; read the latest list, not the one captured at delete time.
+  const sizesRef = useRef(sizes)
+  useEffect(() => {
+    sizesRef.current = sizes
+  }, [sizes])
 
   const commit = (next: number[], clearInput: boolean, onSuccess?: () => void) => {
     setError(null)
@@ -181,7 +186,6 @@ function WeightListEditor({
   }
 
   const handleRemove = (size: number) => {
-    const prevSizes = [...sizes]
     commit(
       sizes.filter((w) => w !== size),
       false,
@@ -189,7 +193,9 @@ function WeightListEditor({
         onUndo?.({
           label: `Removed ${size} ${unit} ${itemLabel}.`,
           undo: async () => {
-            await onSaveSizes(prevSizes)
+            // Put back only the removed size, so sizes added after the delete survive the undo.
+            const current = sizesRef.current
+            if (!current.includes(size)) await onSaveSizes([...current, size])
             return true
           },
         })

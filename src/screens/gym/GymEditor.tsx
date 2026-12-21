@@ -115,7 +115,7 @@ export function GymEditor({
 
   // Prevent native Escape from closing the <dialog> while unsaved edits require confirmation.
   useEffect(() => {
-    if (!open || !profile || !hasUnsavedText || discardPrompt) return
+    if (!open || !profile || !hasUnsavedText) return
     const dialog = bodyRef.current?.closest('dialog')
     if (!dialog) return
     const onCancel = (e: Event) => {
@@ -124,7 +124,7 @@ export function GymEditor({
     }
     dialog.addEventListener('cancel', onCancel)
     return () => dialog.removeEventListener('cancel', onCancel)
-  }, [open, profile, hasUnsavedText, discardPrompt])
+  }, [open, profile, hasUnsavedText])
 
   // Ensure the dialog stays open and scroll/focus the discard prompt into view when triggered.
   useEffect(() => {
@@ -136,11 +136,14 @@ export function GymEditor({
     discardRef.current?.focus()
   }, [discardPrompt])
 
+  // Unsaved edits are only ever thrown away by the explicit "Discard" button (finishClose).
+  // Escape, the backdrop and edge swipes keep the sheet open and (re)show the prompt.
   const requestClose = () => {
-    if (hasUnsavedText && !discardPrompt) {
+    if (hasUnsavedText) {
       const dialog = bodyRef.current?.closest('dialog')
       if (dialog && !dialog.open) dialog.showModal()
       setDiscardPrompt(true)
+      discardRef.current?.focus()
       return
     }
     finishClose()

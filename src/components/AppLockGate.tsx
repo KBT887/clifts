@@ -174,7 +174,6 @@ function LockVerifyPanel({
   }
 
   const cooldownMessage = coolingDown ? `Too many tries. Wait ${cooldownSecs}s and try again.` : null
-  const displayError = cooldownMessage ?? error
   const deleteConfirmed = confirmText.trim().toUpperCase() === 'DELETE'
 
   return (
@@ -234,10 +233,22 @@ function LockVerifyPanel({
             </Button>
           )}
 
-          {displayError && (
-            <p role="alert" aria-live="polite" className="mt-2 t-small text-ink" data-testid="lock-error">
-              {displayError}
-            </p>
+          {cooldownMessage ? (
+            <>
+              {/* The seconds tick every 500 ms: show them, but announce the lockout once instead of every tick. */}
+              <p aria-hidden="true" className="mt-2 t-small text-ink" data-testid="lock-error">
+                {cooldownMessage}
+              </p>
+              <p role="status" className="sr-only">
+                Too many tries. Passcode entry is paused for a few seconds.
+              </p>
+            </>
+          ) : (
+            error && (
+              <p role="alert" aria-live="polite" className="mt-2 t-small text-ink" data-testid="lock-error">
+                {error}
+              </p>
+            )
           )}
 
           {onCancel && (
