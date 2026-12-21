@@ -212,4 +212,10 @@ describe('formatWeekStripLabel', () => {
       'Open week plan. Today is Saturday, rest day. No training days scheduled.',
     )
   })
+
+  it('does not count an extra workout on a rest day toward planned training days', () => {
+    expect(formatWeekStripLabel(1, new Set([0]), new Set([0, 1]))).toBe(
+      'Open week plan. Today is Tuesday, done. 1 of 1 training day done this week.',
+    )
+  })
 })

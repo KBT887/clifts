@@ -55,7 +55,8 @@ export function formatWeekStripLabel(
   if (plannedCount === 0) {
     return `Open week plan. Today is ${dayName}, ${todayStatus}. No training days scheduled.`
   }
-  const doneCount = doneDays?.size ?? 0
+  // Count only planned training days, so an extra workout on a rest day can't read as "2 of 1 done".
+  const doneCount = doneDays ? [...doneDays].filter((day) => trainingDays.has(day)).length : 0
   const dayWord = plannedCount === 1 ? 'day' : 'days'
   return `Open week plan. Today is ${dayName}, ${todayStatus}. ${doneCount} of ${plannedCount} training ${dayWord} done this week.`
 }
