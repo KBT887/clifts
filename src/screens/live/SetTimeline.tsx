@@ -18,6 +18,7 @@ import {
 import { formatHoldClock, formatSeconds, formatSetScore, formatTargetRange, isTimedLift } from '../../lib/timed'
 import { listPriorSets } from './priorSets'
 import { weightCardText } from './repRange'
+import { addOptimistic, commitEdit, editingFieldFor, reconcileOptimistic, withOptimistic, type EditField, type EditTarget, type Optimistic, type SetPatch } from './setEditing'
 
 const TYPE_CYCLE: readonly SetType[] = ['working', 'failure', 'drop', 'warmup']
 const TYPE_NAME: Record<SetType, string> = {
@@ -46,11 +47,12 @@ export interface SetTimelineProps {
   unit: UnitSystem
   sets: readonly DraftSet[]
   activeSetId: string | null
-  busy: boolean
   weightError: string | null
-  onUpdateSet: (setId: string, patch: Partial<Pick<DraftSet, 'weight' | 'reps' | 'setType'>>) => void
+  onUpdateSet: (setId: string, patch: SetPatch) => void
   onCompleteSet?: (setId: string) => void
   onAddSet: () => void
+  /** Deletes a set from the completed-set editor (the host shows an Undo toast). */
+  onDeleteSet?: (setId: string) => void
 }
 
 interface SwipeRowProps {
@@ -229,15 +231,20 @@ export function SetTimeline({
   unit,
   sets,
   activeSetId,
-  busy,
   weightError,
   onUpdateSet,
   onCompleteSet,
   onAddSet,
+  onDeleteSet,
 }: SetTimelineProps) {
-  const [editingField, setEditingField] = useState<'reps' | 'weight' | null>(null)
+  // Which set and field is being typed into: only that row renders the input, and the commit always targets it.
+  const [editing, setEditing] = useState<EditTarget | null>(null)
   const [draftText, setDraftText] = useState('')
   const [editingCompletedId, setEditingCompletedId] = useState<string | null>(null)
+  // Stepper / typed values written but not yet echoed by the live query, so quick taps step from the latest value.
+  const [optimistic, setOptimistic] = useState<Optimistic>(() => new Map())
+  const reconciled = reconcileOptimistic(optimistic, sets)
+  if (reconciled !== optimistic) setOptimistic(reconciled)
   const [holdTimer, setHoldTimer] = useState<{ setId: string; startedAt: number } | null>(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
   const inputRef = useRef<HTMLInputElement>(null)
@@ -257,7 +264,7 @@ export function SetTimeline({
     if (holdTimer && holdTimer.setId === setId) {
       const elapsed = Math.min(600, Math.max(1, Math.round((now - holdTimer.startedAt) / 1000)))
       setHoldTimer(null)
-      onUpdateSet(setId, { reps: elapsed })
+      updateSet(setId, { reps: elapsed })
     } else {
       setNowMs(now)
       setHoldTimer({ setId, startedAt: now })
@@ -285,8 +292,18 @@ export function SetTimeline({
   const effectiveMax = slot.repMax + slot.tempRepMaxBonus
   const weightCard = weightCardText(gym ? weightStepHint(exercise, gym, unit) : null, unit, exercise.equipment === 'barbell' && exercise.loadMode === 'external')
 
-  const openEditor = (field: 'reps' | 'weight', initial: number | null) => {
-    setEditingField(field)
+  const updateSet = (setId: string, patch: SetPatch) => {
+    if (patch.weight !== undefined || patch.reps !== undefined) {
+      const values: Pick<SetPatch, 'weight' | 'reps'> = {}
+      if (patch.weight !== undefined) values.weight = patch.weight
+      if (patch.reps !== undefined) values.reps = patch.reps
+      setOptimistic((o) => addOptimistic(o, setId, values))
+    }
+    onUpdateSet(setId, patch)
+  }
+
+  const openEditor = (setId: string, field: EditField, initial: number | null) => {
+    setEditing({ setId, field })
     setDraftText(initial === null ? '' : String(initial))
     requestAnimationFrame(() => {
       const el = inputRef.current
@@ -299,25 +316,10 @@ export function SetTimeline({
     })
   }
 
-  const commitEditor = (set: DraftSet) => {
-    if (!editingField) return
-    const trimmed = draftText.trim()
-    if (editingField === 'reps') {
-      const n = Number(trimmed)
-      if (Number.isFinite(n) && n >= 0) {
-        onUpdateSet(set.id, { reps: timed ? Math.min(600, Math.max(1, Math.round(n))) : Math.min(100, Math.round(n)) })
-      }
-    } else {
-      if (trimmed === '') {
-        onUpdateSet(set.id, { weight: null })
-      } else {
-        const n = Number(trimmed.replace(',', '.'))
-        if (Number.isFinite(n) && n >= 0) {
-          onUpdateSet(set.id, { weight: Math.min(MAX_LOGGABLE_WEIGHT[unit], Math.round(n * 100) / 100) })
-        }
-      }
-    }
-    setEditingField(null)
+  const commitEditor = () => {
+    const committed = commitEdit(editing, draftText, { timed, maxWeight: MAX_LOGGABLE_WEIGHT[unit] })
+    setEditing(null)
+    if (committed) updateSet(committed.setId, committed.patch)
   }
 
   const numberedRows: { set: DraftSet; workNum: number }[] = []
@@ -329,7 +331,9 @@ export function SetTimeline({
 
   return (
     <ol className="mt-3" aria-label="Sets">
-      {numberedRows.map(({ set, workNum }) => {
+      {numberedRows.map(({ set: storedSet, workNum }) => {
+        const set = withOptimistic(storedSet, optimistic)
+        const editingField = editingFieldFor(editing, set.id)
         const isActive = set.id === activeSetId || set.id === editingCompletedId
         const isWarm = set.setType === 'warmup'
         const badge = badgeLabel(set, workNum)
@@ -358,11 +362,11 @@ export function SetTimeline({
             </svg>
           )
           const editorKeys = (e: KeyboardEvent<HTMLInputElement>) => {
-            if (e.key === 'Enter') commitEditor(set)
+            if (e.key === 'Enter') commitEditor()
             if (e.key === 'Escape') {
               e.preventDefault()
               e.stopPropagation()
-              setEditingField(null)
+              setEditing(null)
             }
           }
           return (
@@ -371,8 +375,7 @@ export function SetTimeline({
               <div className="flex min-h-12 items-center gap-2">
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={() => onUpdateSet(set.id, { setType: nextSetType(set.setType) })}
+                  onClick={() => updateSet(set.id, { setType: nextSetType(set.setType) })}
                   aria-label={`Set type: ${TYPE_NAME[set.setType]}. Tap to change`}
                   className="press relative -ml-2.5 grid size-12 shrink-0 place-items-center rounded-full"
                 >
@@ -385,7 +388,7 @@ export function SetTimeline({
               </div>
 
               <SwipeableSetRow
-                enabled={Boolean(onCompleteSet && !busy && !set.completed && set.weight !== null && editingField === null)}
+                enabled={Boolean(onCompleteSet && !set.completed && set.weight !== null && editingField === null)}
                 label="Log"
                 testId="active-set-swipe-row"
                 onComplete={() => onCompleteSet?.(set.id)}
@@ -403,15 +406,14 @@ export function SetTimeline({
                           aria-label="Weight value"
                           value={draftText}
                           onChange={(e) => setDraftText(e.target.value)}
-                          onBlur={() => commitEditor(set)}
+                          onBlur={commitEditor}
                           onKeyDown={editorKeys}
                           className="lv-card-num h-12"
                         />
                       ) : (
                         <button
                           type="button"
-                          disabled={busy}
-                          onClick={() => openEditor('weight', set.weight)}
+                          onClick={() => openEditor(set.id, 'weight', set.weight)}
                           aria-label={set.weight === null ? 'Enter weight' : `Weight: ${set.weight} ${unit}. Tap to type`}
                           data-long={weightText !== null && weightText.length >= 5 ? 'true' : undefined}
                           className={`hover-surface lv-card-num ${weightText === null ? 'lv-card-num-empty' : ''}`}
@@ -423,9 +425,9 @@ export function SetTimeline({
                     <div className="lv-card-keys">
                       <button
                         type="button"
-                        disabled={busy || (set.weight !== null && set.weight <= 0)}
+                        disabled={set.weight !== null && set.weight <= 0}
                         onClick={() =>
-                          onUpdateSet(set.id, {
+                          updateSet(set.id, {
                             weight: gym
                               ? stepWeight(set.weight, -1, exercise, gym, unit, slot.incrementOverrideKg)
                               : Math.max(0, (set.weight ?? 0) - (unit === 'lb' ? 5 : 2.5)),
@@ -439,9 +441,8 @@ export function SetTimeline({
                       <span className="lv-card-step">{weightCard.step}</span>
                       <button
                         type="button"
-                        disabled={busy}
                         onClick={() =>
-                          onUpdateSet(set.id, {
+                          updateSet(set.id, {
                             weight: gym
                               ? stepWeight(set.weight, 1, exercise, gym, unit, slot.incrementOverrideKg)
                               : (set.weight ?? 0) + (unit === 'lb' ? 5 : 2.5),
@@ -467,15 +468,14 @@ export function SetTimeline({
                           aria-label={timed ? 'Seconds value' : 'Reps value'}
                           value={draftText}
                           onChange={(e) => setDraftText(e.target.value)}
-                          onBlur={() => commitEditor(set)}
+                          onBlur={commitEditor}
                           onKeyDown={editorKeys}
                           className="lv-card-num h-12"
                         />
                       ) : (
                         <button
                           type="button"
-                          disabled={busy}
-                          onClick={() => openEditor('reps', set.reps)}
+                          onClick={() => openEditor(set.id, 'reps', set.reps)}
                           aria-label={timed ? `Seconds: ${set.reps}. Tap to type` : `Reps: ${set.reps}. Tap to type`}
                           data-long={repsText.length >= 5 ? 'true' : undefined}
                           className="hover-surface lv-card-num"
@@ -487,9 +487,9 @@ export function SetTimeline({
                     <div className="lv-card-keys">
                       <button
                         type="button"
-                        disabled={busy || set.reps <= (timed ? 5 : 0)}
+                        disabled={set.reps <= (timed ? 5 : 0)}
                         onClick={() =>
-                          onUpdateSet(set.id, {
+                          updateSet(set.id, {
                             reps: timed ? Math.max(5, set.reps - 5) : Math.max(0, set.reps - 1),
                           })
                         }
@@ -501,9 +501,9 @@ export function SetTimeline({
                       <span className="lv-card-step">{timed ? '5 sec' : '1 rep'}</span>
                       <button
                         type="button"
-                        disabled={busy || set.reps >= (timed ? 600 : 100)}
+                        disabled={set.reps >= (timed ? 600 : 100)}
                         onClick={() =>
-                          onUpdateSet(set.id, {
+                          updateSet(set.id, {
                             reps: timed ? Math.min(600, set.reps + 5) : Math.min(100, set.reps + 1),
                           })
                         }
@@ -520,7 +520,6 @@ export function SetTimeline({
                 {timed && (
                   <button
                     type="button"
-                    disabled={busy}
                     aria-pressed={isHolding}
                     data-testid="hold-timer-button"
                     onClick={() => handleToggleHold(set.id)}
@@ -546,7 +545,22 @@ export function SetTimeline({
                 )}
 
                 {editingCompletedId === set.id && (
-                  <div className="pt-2 text-right">
+                  <div className="flex items-center justify-between gap-2 pt-2">
+                    {onDeleteSet && sets.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditing(null)
+                          setEditingCompletedId(null)
+                          onDeleteSet(set.id)
+                        }}
+                        className="press hover-surface min-h-12 rounded-xl px-3 t-strong text-muted"
+                      >
+                        Delete set
+                      </button>
+                    ) : (
+                      <span />
+                    )}
                     <button
                       type="button"
                       onClick={() => setEditingCompletedId(null)}
@@ -636,8 +650,9 @@ export function SetTimeline({
             >
               {badge}
             </span>
+            {/* Swipe-to-log is for the active row only: an upcoming set is never logged out of order by a stray swipe. */}
             <SwipeableSetRow
-              enabled={Boolean(onCompleteSet && !busy && set.weight !== null)}
+              enabled={false}
               label="Log"
               testId="upcoming-set-swipe-row"
               onComplete={() => onCompleteSet?.(set.id)}
@@ -666,7 +681,6 @@ export function SetTimeline({
       <li className="grid grid-cols-[28px_1fr] items-center gap-3 pt-0.5">
         <button
           type="button"
-          disabled={busy}
           onClick={onAddSet}
           className="press hover-surface col-span-2 -ml-2 flex min-h-12 items-center gap-3 rounded-xl px-2 t-strong text-ink disabled:opacity-40"
         >

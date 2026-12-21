@@ -8,6 +8,7 @@ import type { RequireLegal } from '../components/Legal'
 import { LoadedBarbell } from '../components/LoadedBarbell'
 import { Sheet } from '../components/Sheet'
 import { StreakCard } from '../components/StreakCard'
+import { UndoToast, type UndoToastItem } from '../components/UndoToast'
 import { FIGURE_PAIR } from '../data/bodyart'
 import { getCoachKitForAsset } from '../data/coachKits'
 import { formatTargetMuscles, type MuscleId } from '../data/muscles'
@@ -19,18 +20,22 @@ import {
   getActiveGymProfile,
   getActiveSession,
   getSettings,
+  isUntouchedSession,
   listLifts,
   listExerciseHistory,
   listRoutines,
   logDraftSet,
   moveSessionSlot,
+  removeDraftSet,
   removeSessionSlot,
   replaceSessionSlot,
   resolveSessionReset,
+  restoreDraftSet,
   setActiveSlot,
   setDraftSetEffort,
   startActiveSession,
   toggleSessionOffDay,
+  unlogDraftSet,
   updateDraftSet,
   updateRestTimer,
   updateSettings,
@@ -76,7 +81,9 @@ import { RestTimerDock } from './live/RestTimerDock'
 import { SessionClock } from './live/SessionClock'
 import { SessionLiftsSheet } from './live/SessionLiftsSheet'
 import { SetTimeline } from './live/SetTimeline'
+import { createMutationQueue } from './live/mutationQueue'
 import { repRangeLabel } from './live/repRange'
+import { nextOpenSlotIndex, setDisplayName, workingSetNumber } from './live/liveNav'
 import { cleanBodyFigure } from '../lib/bodyFigure'
 
 const StarSheet = lazy(() => import('../components/PostWorkout').then((m) => ({ default: m.StarSheet })))
@@ -147,6 +154,20 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [startError, setStartError] = useState<string | null>(null)
+  const [startAttempt, setStartAttempt] = useState(0)
+  const [undoItem, setUndoItem] = useState<UndoToastItem | null>(null)
+  // Session (by startedAt) whose live view is reopened from the finish summary ("Back to workout").
+  const [reviewingKey, setReviewingKey] = useState<string | null>(null)
+  // Writes run one after another: a tap that lands while an earlier write is in flight is queued, never dropped.
+  const [queue] = useState(() =>
+    createMutationQueue({
+      onError: (e) => setError(e instanceof Error ? e.message : 'Could not save that change.'),
+      onBusyChange: setBusy,
+    }),
+  )
+  const undoIdRef = useRef(0)
+  const finishingRef = useRef(false)
   const [weightError, setWeightError] = useState<string | null>(null)
   const [cuesOpen, setCuesOpen] = useState(false)
   const [formGuideOpen, setFormGuideOpen] = useState(false)
@@ -193,16 +214,17 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   useEffect(() => {
     if (!open || sessionLoad === undefined || gymLoad === undefined || activeSession !== undefined || initRunningRef.current) return
     initRunningRef.current = true
+    setStartError(null)
     void import('../db/boot')
       .then((m) => m.bootSeed())
       .then(() => startActiveSession({ routine, gym, unit }))
       .catch((e: unknown) => {
-        setError(e instanceof Error ? e.message : 'Could not start workout.')
+        setStartError(e instanceof Error ? e.message : 'Could not start workout.')
       })
       .finally(() => {
         initRunningRef.current = false
       })
-  }, [open, sessionLoad, gymLoad, activeSession, routine, gym, unit])
+  }, [open, sessionLoad, gymLoad, activeSession, routine, gym, unit, startAttempt])
 
   const lifts: readonly Exercise[] = storedLifts && storedLifts.length > 0 ? storedLifts : LIFTS
   const liftById = useMemo(() => new Map(lifts.map((l) => [l.id, l])), [lifts])
@@ -456,18 +478,25 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
 
   const title = activeSession?.routineSnapshotName ?? routine?.name ?? SAMPLE_TODAY.title
 
-  const runMutation = async (fn: () => Promise<unknown>) => {
-    if (busy) return
-    setBusy(true)
+  const runMutation = (fn: () => Promise<unknown>) => {
     setError(null)
-    try {
-      await fn()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save that change.')
-    } finally {
-      setBusy(false)
-    }
+    return queue.run(fn)
   }
+
+  const showUndo = (label: string, undo: () => Promise<unknown>) => {
+    undoIdRef.current += 1
+    setUndoItem({
+      id: undoIdRef.current,
+      label,
+      undo: async () => {
+        await runMutation(undo)
+        return true
+      },
+    })
+  }
+
+  const reviewing = Boolean(sessionStartedAt && reviewingKey === sessionStartedAt)
+  const showSummary = allDone && !reviewing
 
   const handleUpdateSet = (setId: string, patch: Partial<Pick<DraftSet, 'weight' | 'reps' | 'setType'>>) => {
     setWeightError(null)
@@ -478,22 +507,34 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     void runMutation(() => setDraftSetEffort(setId, repsLeft))
   }
 
+  // Logs from the stored session, after any queued edit (e.g. the typed weight the tap just blurred) has landed.
+  const logQueued = (setId: string, before?: () => Promise<unknown>) => {
+    setWeightError(null)
+    void runMutation(async () => {
+      if (before) await before()
+      const cur = await getActiveSession()
+      const target = cur?.draftSets.find((s) => s.id === setId)
+      if (!cur || !target || target.completed) return
+      if (target.weight === null) {
+        setWeightError('Enter a working weight above before logging.')
+        return
+      }
+      hapticImpact('medium')
+      if (cur.draftSets.filter((s) => !s.completed).length === 1) {
+        setFinishHold(true)
+        setTimeout(() => setFinishHold(false), 800)
+      }
+      await logDraftSet(setId)
+      setReviewingKey(null)
+      showUndo(`${setDisplayName(cur.draftSets, target)} logged`, () => unlogDraftSet(setId))
+    })
+  }
+
   const handleLogSetById = (setId: string) => {
-    if (busy) return
     const target = draftSets.find((s) => s.id === setId)
     if (!target || target.completed) return
     primeRestAudio()
-    if (target.weight === null) {
-      setWeightError('Enter a working weight above before logging.')
-      return
-    }
-    setWeightError(null)
-    hapticImpact('medium')
-    if (allCompletedCount === draftSets.length - 1) {
-      setFinishHold(true)
-      setTimeout(() => setFinishHold(false), 800)
-    }
-    void runMutation(() => logDraftSet(target.id))
+    logQueued(setId)
   }
 
   const handleLogActiveSet = () => {
@@ -502,19 +543,27 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   }
 
   const handleVoiceConfirmSet = (setId: string, patch: { weight: number; reps: number; setType?: SetType }) => {
-    if (busy) return
     const target = draftSets.find((s) => s.id === setId)
     if (!target || target.completed) return
     primeRestAudio()
-    setWeightError(null)
-    hapticImpact('medium')
-    if (allCompletedCount === draftSets.length - 1) {
-      setFinishHold(true)
-      setTimeout(() => setFinishHold(false), 800)
-    }
+    logQueued(setId, () => updateDraftSet(setId, patch))
+  }
+
+  const handleAddSet = (slotIndex: number) => {
     void runMutation(async () => {
-      await updateDraftSet(setId, patch)
-      await logDraftSet(setId)
+      const next = await addDraftSet(slotIndex)
+      const added = next.draftSets.filter((s) => s.slotIndex === slotIndex).reduce((a, s) => (s.setOrder > a.setOrder ? s : a))
+      showUndo(`${setDisplayName(next.draftSets, added)} added`, () => removeDraftSet(added.id))
+    })
+  }
+
+  const handleDeleteSet = (setId: string) => {
+    const target = draftSets.find((s) => s.id === setId)
+    if (!target) return
+    const label = setDisplayName(draftSets, target)
+    void runMutation(async () => {
+      const { removed, position } = await removeDraftSet(setId)
+      showUndo(`${label} deleted`, () => restoreDraftSet(removed, position))
     })
   }
 
@@ -715,23 +764,32 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   }
 
   const handleFinish = () => {
-    if (busy) return
+    if (finishingRef.current) return
+    finishingRef.current = true
     cancelPendingWebRestPush()
+    setUndoItem(null)
+    const typedName = encourageSettings?.name === '' ? cleanFirstName(nameDraft) : ''
     void runMutation(async () => {
+      // A first name typed on the summary but not saved with its own button still counts.
+      if (typedName) await updateSettings({ firstName: typedName }).catch(() => {})
       await finishActiveSession(notes)
       hapticNotification('success')
       setNotes('')
+      setNameDraft('')
+      setReviewingKey(null)
       setConfirmDiscard(false)
       setManageOpen(false)
       setLiftsOverviewOpen(false)
       setPickerOpen(false)
       onClose()
+    }).finally(() => {
+      finishingRef.current = false
     })
   }
 
   const handleDiscard = () => {
-    if (busy) return
     cancelPendingWebRestPush()
+    setUndoItem(null)
     void runMutation(async () => {
       await discardActiveSession()
       setConfirmDiscard(false)
@@ -746,27 +804,66 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
     setManageOpen(false)
     setLiftsOverviewOpen(false)
     setPickerOpen(false)
+    setUndoItem(null)
     // Minimizing an untouched 0-set session cleans up its empty shell so Today keeps "Start workout".
+    // Checked against the stored session after queued edits land: added / removed / replaced lifts or edited weights keep it.
     if (activeSession && allCompletedCount === 0) {
-      cancelPendingWebRestPush()
-      void discardActiveSession().finally(() => onClose())
+      void queue
+        .run(async () => {
+          const cur = await getActiveSession()
+          if (!cur || !isUntouchedSession(cur)) return
+          cancelPendingWebRestPush()
+          await discardActiveSession()
+        })
+        .finally(() => onClose())
       return
     }
     onClose()
   }
 
-  // Label for the primary thumb CTA
-  const ctaLabel = (() => {
-    if (allDone) return 'Finish workout'
-    if (!activeSet) return 'Finish workout'
-    if (activeSet.setType === 'warmup') return 'Log warm-up'
-    const workingSets = currentSlotSets.filter((s) => s.setType !== 'warmup')
-    const idx = workingSets.findIndex((s) => s.id === activeSet.id)
-    return `Log set ${idx >= 0 ? idx + 1 : 1}`
-  })()
+  // The next lift that still has open sets (after the current one, wrapping), for the "Next lift" CTA.
+  const nextOpenSlot = allDone || activeSet ? null : nextOpenSlotIndex(orderedSlots, draftSets, currentSlot?.slotIndex ?? null)
+
+  const handleNextLift = () => {
+    if (nextOpenSlot === null) return
+    const targetPos = orderedSlots.findIndex((s) => s.slotIndex === nextOpenSlot)
+    if (targetPos >= 0 && targetPos !== activeIdx) setLiftAnim({ slotIndex: nextOpenSlot, dir: targetPos > activeIdx ? 'next' : 'prev' })
+    hapticSelection()
+    void runMutation(() => setActiveSlot(nextOpenSlot))
+  }
+
+  // Primary thumb CTA: log the active set, move to the next lift with sets left, or finish only once every set is done.
+  const activeSetNumber = activeSet ? workingSetNumber(currentSlotSets, activeSet) : 0
+  const ctaMode: 'log' | 'next' | 'finish' | 'summary' = allDone
+    ? reviewing
+      ? 'summary'
+      : 'finish'
+    : activeSet
+      ? 'log'
+      : nextOpenSlot !== null
+        ? 'next'
+        : 'finish'
+  const ctaLabel =
+    ctaMode === 'finish'
+      ? 'Finish workout'
+      : ctaMode === 'summary'
+        ? 'Review & finish'
+        : ctaMode === 'next'
+          ? 'Next lift'
+          : activeSet?.setType === 'warmup'
+            ? 'Log warm-up'
+            : `Log set ${activeSetNumber}`
+  const handleCta =
+    ctaMode === 'finish'
+      ? handleFinish
+      : ctaMode === 'summary'
+        ? () => setReviewingKey(null)
+        : ctaMode === 'next'
+          ? handleNextLift
+          : handleLogActiveSet
 
   const offDayActive = Boolean(activeSession?.isOffDayFrozen || currentSlot?.isOffDayFrozen)
-  const liveControls = Boolean(activeSession && !allDone && slots.length > 0 && currentExercise)
+  const liveControls = Boolean(activeSession && !showSummary && slots.length > 0 && currentExercise)
   const stageMounted = Boolean(liveControls && liftsWithHistory !== undefined && currentSlot)
   const nestedSheetOpen = cuesOpen || formGuideOpen || historyOpen || replaceOpen || manageOpen || pickerOpen || liftsOverviewOpen || feedbackOpen === true
 
@@ -779,7 +876,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
   })
   useEffect(() => {
     swipeStateRef.current = {
-      disabled: !open || busy || allDone || nestedSheetOpen,
+      disabled: !open || showSummary || nestedSheetOpen,
       liftCount: orderedSlots.length,
       canPrev: activeIdx > 0,
       canNext: activeIdx < orderedSlots.length - 1,
@@ -973,8 +1070,25 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
         <div ref={bodyRef} className="lv-root flex min-h-[calc(var(--app-h)-56px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col">
           <div className="flex-1 pb-6">
             {!activeSession || liftsWithHistory === undefined ? (
-              <p className="mt-4 t-body text-muted">Starting workout...</p>
-            ) : allDone ? (
+              startError && !activeSession ? (
+                <div className="mt-4 flex flex-col items-start gap-3">
+                  <p role="alert" className="t-body">
+                    Could not start the workout. {startError}
+                  </p>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setStartError(null)
+                      setStartAttempt((n) => n + 1)
+                    }}
+                  >
+                    Try again
+                  </Button>
+                </div>
+              ) : (
+                <p className="mt-4 t-body text-muted">Starting workout...</p>
+              )
+            ) : showSummary ? (
               <section className="mt-4 flex flex-col gap-4" aria-labelledby="finish-summary-heading">
                 <div className="rounded-xl border border-line bg-surface p-4">
                   <div className="flex items-start justify-between gap-3">
@@ -1061,6 +1175,20 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                       )
                     })}
                   </ul>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button variant="small" onClick={() => activeSession && setReviewingKey(activeSession.startedAt)}>
+                      Back to workout
+                    </Button>
+                    {currentSlot && (
+                      <Button
+                        variant="small"
+                        aria-label={`Add a set to ${currentExercise?.name ?? 'this lift'}`}
+                        onClick={() => handleAddSet(currentSlot.slotIndex)}
+                      >
+                        Add set
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 {finishStreak && (
@@ -1220,7 +1348,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                           {activeSet
                             ? activeSet.setType === 'warmup'
                               ? 'Warm-up ramp'
-                              : `Set ${Math.min(workingDoneInSlot + 1, workingTotalInSlot)} of ${workingTotalInSlot}`
+                              : `Set ${activeSetNumber} of ${workingTotalInSlot}`
                             : `Completed ${workingDoneInSlot} of ${workingTotalInSlot} sets`}
                         </span>
                         {activeSet && activeSet.setType !== 'warmup' && <span className="min-w-0 truncate whitespace-nowrap text-muted">{repRange}</span>}
@@ -1404,11 +1532,11 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                       unit={sessionUnit}
                       sets={currentSlotSets}
                       activeSetId={activeSet?.id ?? null}
-                      busy={busy}
                       weightError={weightError}
                       onUpdateSet={handleUpdateSet}
                       onCompleteSet={handleLogSetById}
-                      onAddSet={() => void runMutation(() => addDraftSet(currentSlot.slotIndex))}
+                      onAddSet={() => handleAddSet(currentSlot.slotIndex)}
+                      onDeleteSet={handleDeleteSet}
                     />
 
                     {/* Quick actions below sets so the active set stays above the fold */}
@@ -1506,19 +1634,19 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                     {/* Quiet finish-early / discard controls away from the primary thumb CTA */}
                     <div className="mt-5 flex items-center justify-between gap-2 border-t border-line pt-4">
                       {allCompletedCount > 0 && (
-                        <Button variant="secondary" disabled={busy} onClick={handleFinish}>
-                          Finish early ({allCompletedCount} logged)
+                        <Button variant="secondary" onClick={handleFinish}>
+                          {allDone ? 'Finish workout' : `Finish early (${allCompletedCount} logged)`}
                         </Button>
                       )}
                       {!confirmDiscard ? (
-                        <Button variant="quiet" disabled={busy} onClick={() => setConfirmDiscard(true)}>
+                        <Button variant="quiet" onClick={() => setConfirmDiscard(true)}>
                           Discard workout
                         </Button>
                       ) : (
                         <div className="flex w-full flex-col gap-2 rounded-xl border border-line-strong bg-surface p-3">
                           <p className="t-strong">Discard this workout? Logged sets in this session will not be saved.</p>
                           <div className="flex gap-2">
-                            <Button variant="small" disabled={busy} onClick={handleDiscard}>
+                            <Button variant="small" onClick={handleDiscard}>
                               Discard
                             </Button>
                             <Button variant="quiet" onClick={() => setConfirmDiscard(false)}>
@@ -1533,7 +1661,8 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
               </>
             ) : null}
 
-            {error && (
+            {/* Without the bottom dock (no lifts yet) errors show here; otherwise just above the main button. */}
+            {error && !(activeSession && slots.length > 0) && (
               <p role="alert" className="mt-3 rounded-xl border-[1.5px] border-ink bg-surface-2 px-3.5 py-2.5 t-small">
                 {error}
               </p>
@@ -1543,6 +1672,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
           {/* Sticky bottom dock: timestamp-driven Rest Timer + 1-tap Log Set / Finish CTA */}
           {activeSession && slots.length > 0 && (
             <div className="sticky bottom-0 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] border-t border-line/60 bg-canvas px-6 pt-2 pb-[max(24px,env(safe-area-inset-bottom))]">
+              <UndoToast item={undoItem} onDismiss={() => setUndoItem(null)} placement="dock" durationMs={5000} />
               <div className="dock-centered">
                 <RestTimerDock
                   endAt={activeSession.restTimerEndAt}
@@ -1556,7 +1686,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                   showCoach={resolvedShowCoach}
                   stageView={stageView}
                   onToggleStage={
-                    !allDone && showStageForm ? () => setCurrentStageView(stageView === 'load' ? 'form' : 'load') : undefined
+                    !showSummary && showStageForm ? () => setCurrentStageView(stageView === 'load' ? 'form' : 'load') : undefined
                   }
                   effortValue={rateableSet?.repsLeft ?? null}
                   onRateEffort={rateableSet ? (val) => handleRateEffort(rateableSet.id, val) : undefined}
@@ -1591,11 +1721,26 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                       : undefined
                   }
                 />
+                {error && (
+                  <div role="alert" className="mb-2 flex items-center gap-1 rounded-xl border-[1.5px] border-ink bg-surface-2 py-0.5 pr-0.5 pl-3.5 t-small">
+                    <span className="min-w-0 flex-1 py-2">{error}</span>
+                    <button
+                      type="button"
+                      aria-label="Dismiss error"
+                      onClick={() => setError(null)}
+                      className="press hover-surface grid size-12 shrink-0 place-items-center rounded-xl text-muted"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                        <path d="M5 5L15 15M15 5L5 15" />
+                      </svg>
+                    </button>
+                  </div>
+                )}
                 <div className="lv-cta-row">
                   <button
                     type="button"
-                    disabled={busy || (allDone && finishHold)}
-                    onClick={allDone || !activeSet ? handleFinish : handleLogActiveSet}
+                    disabled={ctaMode === 'finish' && finishHold}
+                    onClick={handleCta}
                     className="press btn-primary lv-log"
                   >
                     <span className="min-w-0 truncate">{ctaLabel}</span>
@@ -1603,7 +1748,7 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
                       <path d="M4 11H18M12.5 5.5L18 11L12.5 16.5" />
                     </svg>
                   </button>
-                  {NativeVoiceSetControl && activeSet && !allDone && currentExercise && (
+                  {NativeVoiceSetControl && activeSet && !showSummary && currentExercise && (
                     <Suspense fallback={null}>
                       <NativeVoiceSetControl
                         set={activeSet}
