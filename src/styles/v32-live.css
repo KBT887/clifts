@@ -477,6 +477,7 @@ dialog.sheet:has(.lv-root) .sheet-head h2 {
   gap: 10px;
 }
 .lv-card {
+  container: lv-card / inline-size;
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -543,6 +544,37 @@ input.lv-card-num {
   font-weight: 600;
   color: var(--text-muted);
   overflow-wrap: anywhere;
+}
+/* Narrow cards (phones under ~360 px, or larger text: rem scales with it): label over the number, step text under the − / + keys. */
+@container lv-card (max-width: 8.75rem) {
+  .lv-card-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding-left: 0;
+  }
+  .lv-card-label {
+    text-align: center;
+  }
+  .lv-card-num {
+    text-align: center;
+  }
+  .lv-card-keys {
+    grid-template-columns: minmax(48px, 1fr) minmax(48px, 1fr);
+    grid-template-areas:
+      "minus plus"
+      "step step";
+    row-gap: 2px;
+  }
+  .lv-card-keys > :first-child {
+    grid-area: minus;
+  }
+  .lv-card-keys > :last-child {
+    grid-area: plus;
+  }
+  .lv-card-step {
+    grid-area: step;
+  }
 }
 
 /* ---- Bottom CTA row: wide Log set + square voice button ---- */
@@ -611,6 +643,87 @@ input.lv-card-num {
   font-size: 0.875rem;
   font-weight: 600;
 }
+/* Countdown and −15s / +15s / Skip share a row and wrap (keys right-aligned) when they do not fit. */
+.lv-rest-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  column-gap: 12px;
+  row-gap: 6px;
+  margin-top: 2px;
+}
+.lv-rest-keys {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-bottom: 2px;
+}
+/* "More" folds the Next row and coach line on short screens; hidden where everything fits. */
+.lv-rest-more {
+  position: relative;
+  display: none;
+  flex-shrink: 0;
+  min-height: 36px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-default);
+  font-size: 0.75rem;
+  line-height: 1;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-ink);
+}
+.lv-rest-more::before {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+.lv-rest-more-chev {
+  transition: transform 160ms var(--ease-out);
+}
+.lv-rest-more[aria-expanded="true"] .lv-rest-more-chev {
+  transform: rotate(180deg);
+}
+@media (max-height: 740px) {
+  .lv-rest {
+    padding-top: 8px;
+    padding-bottom: 10px;
+  }
+  .lv-rest-count {
+    font-size: 2.25rem;
+    line-height: 2.5rem;
+    letter-spacing: -1px;
+  }
+  .lv-rest-more {
+    display: inline-flex;
+  }
+  .lv-rest[data-expanded="false"] .lv-rest-extra {
+    display: none;
+  }
+  .lv-rest .lv-rest-bar {
+    margin-top: 8px;
+  }
+  .lv-rest [data-testid="rest-effort-row"] {
+    margin-top: 8px;
+  }
+}
+@media (max-width: 360px) {
+  .lv-rest-main {
+    column-gap: 8px;
+  }
+  .lv-rest-keys {
+    gap: 4px;
+  }
+  .lv-rest-key {
+    min-width: 48px;
+    padding: 0 8px;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .lv-menu-pop {
@@ -623,7 +736,8 @@ input.lv-card-num {
   .lv-seg-bar,
   .lv-segs-count,
   .lv-toggle-opt,
-  .lv-cues-chev {
+  .lv-cues-chev,
+  .lv-rest-more-chev {
     transition: none;
   }
 }
