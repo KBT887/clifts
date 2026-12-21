@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import '../../styles/v32-progress.css'
 import {
   createTrainingBlock,
   getBlockStatus,

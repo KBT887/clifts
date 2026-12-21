@@ -515,20 +515,8 @@ dialog.sheet.sheet-instant::backdrop {
   }
 }
 
-/* Control motion: transform and opacity only, under 300 ms, played only in answer to a tap. */
-/* One animation, so its single animationend clears the flag only when the pop is over. */
-.set-pop {
-  animation: set-pop 220ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-}
-@keyframes set-pop {
-  from {
-    transform: scale(0.7);
-    opacity: 0;
-  }
-  36% {
-    opacity: 1;
-  }
-}
+/* Control motion: transform and opacity only, under 300 ms, played only in answer to a tap.
+   .set-pop lives in lazy styles/v32-live.css (SetTimeline is its only user). */
 /* Record tag on a logged set: fades in, opacity only. */
 .record-tag {
   animation: set-pop-fade 160ms var(--ease-out) backwards;
@@ -635,9 +623,6 @@ dialog.sheet.sheet-instant::backdrop {
   }
   .press:active:not(:disabled) {
     transform: none;
-  }
-  .set-pop {
-    animation: set-pop-fade 120ms linear backwards;
   }
   .seg-thumb {
     transition: none;
@@ -823,66 +808,8 @@ dialog.sheet.sheet-instant::backdrop {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.90), 0 4px 12px rgb(26 27 29 / 0.06);
 }
 
-/* Wave 6 Studio Glass machined controls (Figma 75:763): block tiles, week wells, recessed tracks, Reps left trough, Set editor. */
-.block-tile {
-  background-color: #212327;
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.055) 0%, rgb(255 255 255 / 0.015) 100%);
-  border: 1px solid rgb(255 255 255 / 0.12);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15), 0 3px 10px rgb(0 0 0 / 0.25);
-  transition: border-color 160ms var(--ease-out), transform 160ms var(--ease-out);
-}
-[data-theme="light"] .block-tile {
-  background-color: #f4f5f2;
-  background-image: linear-gradient(180deg, #ffffff 0%, #eceee9 100%);
-  border-color: rgb(26 27 29 / 0.12);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 2px 6px rgb(26 27 29 / 0.06);
-}
-.block-week {
-  background-color: #1b1d20;
-  border: 1px solid rgb(255 255 255 / 0.075);
-  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.50), 0 1px 0 rgb(255 255 255 / 0.05);
-}
-[data-theme="light"] .block-week {
-  background-color: #e6e7e3;
-  border-color: rgb(26 27 29 / 0.11);
-  box-shadow: inset 0 1px 2px rgb(26 27 29 / 0.08), 0 1px 0 rgb(255 255 255 / 0.78);
-}
-.block-week-active {
-  background-color: #ecece8;
-  background-image: linear-gradient(180deg, #f8f8f5 0%, #dfdfda 100%);
-  border: 1px solid rgb(255 255 255 / 0.52);
-  color: #141517;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 4px 12px rgb(0 0 0 / 0.34);
-}
-[data-theme="light"] .block-week-active {
-  background-color: #1f2125;
-  background-image: linear-gradient(180deg, #2b2e33 0%, #151618 100%);
-  border-color: rgb(255 255 255 / 0.14);
-  color: #f6f6f4;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 4px 10px rgb(26 27 29 / 0.22);
-}
-.block-week-easy {
-  background-color: #1c2c22;
-  background-image: linear-gradient(180deg, rgb(46 139 79 / 0.30) 0%, rgb(39 139 76 / 0.16) 100%);
-  border: 1.5px solid var(--emerald-end);
-  box-shadow: inset 0 1px 0 rgb(108 224 149 / 0.28), 0 0 14px rgb(69 198 114 / 0.18);
-}
-[data-theme="light"] .block-week-easy {
-  background-color: #dcece1;
-  background-image: linear-gradient(180deg, rgb(29 110 59 / 0.16) 0%, rgb(29 110 59 / 0.09) 100%);
-  border-color: var(--emerald-start);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.72), 0 2px 8px rgb(29 110 59 / 0.10);
-}
-.block-week-easy-planned {
-  background-color: #19221c;
-  border: 1px solid rgb(69 198 114 / 0.34);
-  box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
-}
-[data-theme="light"] .block-week-easy-planned {
-  background-color: #e4ece6;
-  border-color: rgb(29 110 59 / 0.38);
-  box-shadow: inset 0 1px 2px rgb(29 110 59 / 0.07), 0 1px 0 rgb(255 255 255 / 0.78);
-}
+/* Wave 6 Studio Glass machined controls (Figma 75:763): recessed tracks, Reps left trough, Set editor.
+   TrainingBlockCard's .block-tile/.block-week* live in lazy styles/v32-progress.css. */
 
 /* Unified recessed machined track & Reps left trough. */
 .recessed-track,
@@ -991,12 +918,6 @@ dialog.sheet.sheet-instant::backdrop {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .block-tile:hover:not(:disabled) {
-    border-color: rgb(255 255 255 / 0.24);
-  }
-  [data-theme="light"] .block-tile:hover:not(:disabled) {
-    border-color: rgb(26 27 29 / 0.24);
-  }
   .effort-seg:hover:not(.effort-seg-active) {
     opacity: 1;
   }
