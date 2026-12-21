@@ -383,6 +383,8 @@
           lockScene.dataset.done = 'true'
           return
         }
+        // First: the guides sit right under the hero, so their scroll room moves every scene below them.
+        const guides = $$('.install').map(installGuide)
         // Short screens cannot fit the pinned set card. Leave the complete illustrations in flow.
         if (conditions.tall) {
           bar(conditions.phone)
@@ -390,7 +392,6 @@
         }
         timer(conditions.phone)
         const undoLock = lock()
-        const guides = $$('.install').map(installGuide)
         // After the pins, so their spacing is counted in where each headline starts.
         headlines()
         return () => {
@@ -400,6 +401,8 @@
         }
       },
     )
+    // The guides' scroll room sits above most anchors and arrives after the browser's jump: land on the link's target again.
+    if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView()
 
     // Fonts change line heights; re-measure the pins once they are in.
     document.fonts?.ready.then(() => ScrollTrigger.refresh())
