@@ -235,6 +235,14 @@ export function LiveSession({ open, onClose, routine, unit, requireLegal, coachS
 
   const slots = useMemo(() => activeSession?.slots ?? [], [activeSession?.slots])
   const orderedSlots = useMemo(() => [...slots].sort((a, b) => a.slotIndex - b.slotIndex), [slots])
+  // Undo restores sets by slot position, so drop a pending Undo whenever lifts are added, removed, reordered or replaced.
+  const slotLayout = orderedSlots.map((sl) => `${sl.slotIndex}:${sl.exerciseId}`).join(',')
+  const lastSlotLayout = useRef(slotLayout)
+  useEffect(() => {
+    if (lastSlotLayout.current === slotLayout) return
+    lastSlotLayout.current = slotLayout
+    setUndoItem(null)
+  }, [slotLayout])
   const supersetLabelBySlot = useMemo(() => {
     const labels = supersetLabels(orderedSlots)
     const map = new Map<number, string>()
