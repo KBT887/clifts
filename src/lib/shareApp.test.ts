@@ -15,7 +15,7 @@ describe('shareApp', () => {
     expect(outcome).toBe('shared')
     expect(share).toHaveBeenCalledTimes(1)
     expect(share).toHaveBeenCalledWith(APP_SHARE_DATA)
-    expect(APP_SHARE_DATA.url).toBe('https://clifts.ghostaistudio.dev/')
+    expect(APP_SHARE_DATA.url).toBe('https://get.clifts.ghostaistudio.dev/')
     expect(APP_SHARE_DATA.url).not.toMatch(/[?&]|utm_/i)
     expect(writeText).not.toHaveBeenCalled()
   })

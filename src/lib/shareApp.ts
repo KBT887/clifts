@@ -1,9 +1,10 @@
-import { SITE_ORIGIN } from '../config/links'
+import { LANDING_URL } from '../config/links'
 
+// The landing page, not the app: most people don't know a website can install as an app, and it shows them how.
 export const APP_SHARE_DATA = {
   title: "C' Lifts",
-  text: 'Offline workout coach. No account, no ads.',
-  url: `${SITE_ORIGIN}/`,
+  text: 'Offline workout coach. No account, no ads. Installs from your browser like an app.',
+  url: LANDING_URL,
 } as const
 
 export type ShareOutcome = 'shared' | 'copied' | 'cancelled' | 'unavailable'
@@ -48,7 +49,7 @@ function nativeSharePayload(): ShareData {
 }
 
 /**
- * Shares the canonical C' Lifts link via the OS Share Sheet on phones/tablets (Web Share API),
+ * Shares the C' Lifts landing page link via the OS Share Sheet on phones/tablets (Web Share API),
  * invoked synchronously on the tap turn so iOS Safari/PWA user-activation holds, falling back to
  * clipboard copy on desktop or restricted browsers.
  */
