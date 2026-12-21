@@ -81,7 +81,7 @@ export function CoachSheet({
         <span id="show-coach-label" className="t-strong">
           Show the coach
         </span>
-        <Toggle id="show-coach-label" checked={showCoach} onChange={() => onToggleShow(!showCoach)} />
+        <Toggle labelledBy="show-coach-label" checked={showCoach} onChange={() => onToggleShow(!showCoach)} />
       </div>
 
       {/* Coaching style + live attributed preview + honest disclosure */}
