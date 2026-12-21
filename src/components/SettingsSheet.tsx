@@ -25,6 +25,7 @@ import { isNativeApp } from '../lib/native/bridge'
 import { isScopeLocked, markScopeUnlocked, readAppLockConfig } from '../lib/appLock'
 import { canStore, formatMb, readStorageHealth, type StorageHealth } from '../lib/storageHealth'
 import { THEME_KEY } from '../lib/theme'
+import { clearUsageCounterProgress } from '../lib/usageCounter'
 import notices from '../../THIRD_PARTY_NOTICES.md?raw'
 import { Button } from './Button'
 import { SettingsKitLink } from './CoachKitCredit'
@@ -33,7 +34,7 @@ import { LegalLinks } from './Legal'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
 import { Toggle } from './Toggle'
-import { AppLockSettingsCard, InlineLockPrompt, PhotoLockGuard, USAGE_COUNTER_KEY } from './UpdateBanner'
+import { AppLockSettingsCard, InlineLockPrompt, PhotoLockGuard } from './UpdateBanner'
 
 const ImportSheet = lazy(() => import('../screens/import/ImportSheet').then((m) => ({ default: m.ImportSheet })))
 const StarSheet = lazy(() => import('./PostWorkout').then((m) => ({ default: m.StarSheet })))
@@ -42,10 +43,10 @@ const NativeHealthMultimodalSettings = __NATIVE_SHELL__
   ? lazy(() => import('./native/NativeHealthMultimodalSettings').then((m) => ({ default: m.NativeHealthMultimodalSettings })))
   : null
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, danger = false }: { title: string; children: ReactNode; danger?: boolean }) {
   return (
-    <section className="mt-6 border-t border-line pt-4">
-      <h3 className="t-title">{title}</h3>
+    <section className={`mt-6 border-t pt-4 ${danger ? 'border-plate-red/45' : 'border-line'}`}>
+      <h3 className={`t-title${danger ? ' text-plate-red' : ''}`}>{title}</h3>
       {children}
     </section>
   )
@@ -206,7 +207,7 @@ export function SettingsSheet({
     run(async () => {
       await wipeAllData()
       localStorage.removeItem(THEME_KEY)
-      localStorage.removeItem(USAGE_COUNTER_KEY)
+      clearUsageCounterProgress()
       location.reload()
     })
 
@@ -253,7 +254,7 @@ export function SettingsSheet({
           <span id="settings-show-coach-label" className="t-strong">
             Show the coach
           </span>
-          <Toggle id="settings-show-coach-label" checked={settings.showCoach !== false} onChange={() => onChange({ showCoach: settings.showCoach === false })} />
+          <Toggle labelledBy="settings-show-coach-label" checked={settings.showCoach !== false} onChange={() => onChange({ showCoach: settings.showCoach === false })} />
         </div>
         {settings.showCoach !== false && <SettingsKitLink choice={settings.coachChoice ?? 'both'} />}
 
@@ -299,7 +300,7 @@ export function SettingsSheet({
         )}
 
         <Section title="Your data">
-          {unlockFor && (
+          {unlockFor && unlockFor.title !== 'Unlock to erase your data' && (
             <InlineLockPrompt
               title={unlockFor.title}
               subtitle="Your log, photos and backups are all behind the lock."
@@ -323,7 +324,7 @@ export function SettingsSheet({
                     Include progress photos{photoCount > 0 ? ` (${photoCount})` : ''}
                   </span>
                   <Toggle
-                    id="settings-backup-photos-label"
+                    labelledBy="settings-backup-photos-label"
                     checked={syncPref.includePhotos}
                     onChange={() => patchSyncPref({ includePhotos: !syncPref.includePhotos })}
                   />
@@ -383,7 +384,7 @@ export function SettingsSheet({
                         </p>
                         <div className={ROW}>
                           <span id="settings-auto-sync-label" className="t-small font-semibold">Sync after workout</span>
-                          <Toggle id="settings-auto-sync-label" checked={syncPref.autoSync} onChange={() => patchSyncPref({ autoSync: !syncPref.autoSync })} />
+                          <Toggle labelledBy="settings-auto-sync-label" checked={syncPref.autoSync} onChange={() => patchSyncPref({ autoSync: !syncPref.autoSync })} />
                         </div>
                         <div className="mt-2 grid grid-cols-2 gap-2">
                           <Button
@@ -443,22 +444,40 @@ export function SettingsSheet({
                 Anonymous user count
               </span>
               <Toggle
-                id="settings-anonymous-count-label"
+                labelledBy="settings-anonymous-count-label"
+                describedBy="settings-anonymous-count-desc"
                 checked={settings.anonymousCountEnabled !== false}
                 onChange={() => onChange({ anonymousCountEnabled: settings.anonymousCountEnabled === false })}
               />
             </div>
-            <p className={MUTED}>
+            <p id="settings-anonymous-count-desc" className={MUTED}>
               Sends one anonymous daily count (no user ID, no cookies, no IP stored, no workout data) so the developer can plan server capacity.
             </p>
           </div>
+        </Section>
 
+        <Section title="Danger zone" danger>
+          {unlockFor && unlockFor.title === 'Unlock to erase your data' && (
+            <InlineLockPrompt
+              title={unlockFor.title}
+              subtitle="Your log, photos and backups are all behind the lock."
+              onVerified={() => {
+                const { run: after } = unlockFor
+                const cfg = readAppLockConfig()
+                if (cfg.scope !== 'off') markScopeUnlocked(cfg.scope)
+                setUnlockFor(null)
+                after()
+              }}
+              onCancel={() => setUnlockFor(null)}
+            />
+          )}
+          <p className={MUTED}>This permanently erases every workout, photo and setting on this device.</p>
           {!deleting ? (
-            <Button variant={SEC} className="mt-4" onClick={() => requireUnlock('Unlock to erase your data', () => setDeleting(true))}>
+            <Button variant="quiet" className="btn-destructive-muted mt-4 w-full rounded-full" onClick={() => requireUnlock('Unlock to erase your data', () => setDeleting(true))}>
               Delete all data
             </Button>
           ) : (
-            <div className="mt-4 rounded-xl border-[1.5px] border-line-strong p-3">
+            <div className="mt-4 rounded-xl border-[1.5px] border-plate-red/50 p-3">
               <label htmlFor="confirm-delete" className="t-strong">
                 Type DELETE to erase every workout and setting on this device. This cannot be undone.
               </label>
@@ -472,7 +491,7 @@ export function SettingsSheet({
                 className="mt-3 h-12 w-full rounded-xl border-[1.5px] border-line-strong bg-canvas px-3 t-body"
               />
               <div className="mt-3 flex flex-col gap-2">
-                <Button disabled={confirmText !== 'DELETE'} onClick={() => void wipe()}>
+                <Button variant="quiet" className="btn-destructive-muted w-full rounded-full" disabled={confirmText !== 'DELETE'} onClick={() => void wipe()}>
                   Delete everything
                 </Button>
                 <Button

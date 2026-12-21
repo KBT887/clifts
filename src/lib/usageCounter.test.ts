@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setNativePlatformForTests } from './native/bridge'
 import {
+  clearUsageCounterProgress,
   detectAppPlatform,
   maybeReportUsage,
   resetUsageCounterForTests,
@@ -15,6 +16,9 @@ function makeMemoryStorage() {
     getItem: (key: string) => data.get(key) ?? null,
     setItem: (key: string, value: string) => {
       data.set(key, value)
+    },
+    removeItem: (key: string) => {
+      data.delete(key)
     },
   }
 }
@@ -36,6 +40,25 @@ describe('utcCounterKeys', () => {
       week: '2025-W01',
       month: '2024-12',
     })
+  })
+})
+
+describe('clearUsageCounterProgress', () => {
+  it('clears day/week/month counters but keeps the installed flag across a wipe', () => {
+    const storage = makeMemoryStorage()
+    storage.data.set(
+      USAGE_COUNTER_KEY,
+      JSON.stringify({ installed: true, day: '2026-12-20', week: '2026-W51', month: '2026-12' }),
+    )
+    clearUsageCounterProgress(storage)
+    expect(JSON.parse(storage.data.get(USAGE_COUNTER_KEY)!)).toEqual({ installed: true })
+  })
+
+  it('removes the record when the install has not been recorded yet', () => {
+    const storage = makeMemoryStorage()
+    storage.data.set(USAGE_COUNTER_KEY, JSON.stringify({ day: '2026-12-20' }))
+    clearUsageCounterProgress(storage)
+    expect(storage.data.has(USAGE_COUNTER_KEY)).toBe(false)
   })
 })
 
