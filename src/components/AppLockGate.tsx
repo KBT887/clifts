@@ -118,9 +118,9 @@ function LockVerifyPanel({
   }, [coolingDown])
 
   useEffect(() => {
-    if (!autoFocusPin || !hasPin || !showPin || recovering || coolingDown) return
+    if (!autoFocusPin || !hasPin || !showPin || recovering || coolingDown || busy) return
     pinInputRef.current?.focus()
-  }, [autoFocusPin, hasPin, showPin, recovering, coolingDown])
+  }, [autoFocusPin, hasPin, showPin, recovering, coolingDown, busy])
 
   const runBio = async () => {
     setBusy(true)
