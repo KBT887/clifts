@@ -384,15 +384,15 @@ dialog.fg-dialog{max-width:none}
 }
 /* Loading, offline and error states. */
 dialog.fg-dialog-notice{align-items:center;justify-content:center}
-.fg-notice{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:22rem;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));text-align:center;color:var(--text-ink)}
-.fg-notice-title{font-size:1.125rem;line-height:1.25;font-weight:750;letter-spacing:-.02em}
-.fg-notice-msg{font-size:.9rem;line-height:1.4;color:var(--text-muted);text-wrap:pretty;overflow-wrap:anywhere}
+.fg-notice{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:22rem;padding:24px;text-align:center}
+.fg-notice-title{font-size:1.125rem;font-weight:750}
+.fg-notice-msg{font-size:.9rem;color:var(--text-muted);overflow-wrap:anywhere}
 .fg-notice-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px}
-.fg-notice-btn{min-width:44px;min-height:44px;padding:0 18px;border-radius:999px;background:rgb(255 255 255/.09);box-shadow:inset 0 0 0 1px rgb(255 255 255/.14);color:var(--text-ink);font-size:.9rem;font-weight:650}
-.fg-notice-primary{background:var(--text-ink);box-shadow:none;color:var(--text-on-ink)}
-.fg-spinner{width:28px;height:28px;margin-bottom:6px;border-radius:999px;border:2.5px solid rgb(255 255 255/.16);border-top-color:var(--text-ink);animation:fg-spin 900ms linear infinite}
+.fg-notice-btn{min-height:44px;padding:0 18px;border-radius:999px;background:rgb(255 255 255/.09);font-weight:650}
+.fg-notice-primary{background:var(--text-ink);color:var(--text-on-ink)}
+.fg-spinner{width:28px;height:28px;border-radius:999px;border:2.5px solid rgb(255 255 255/.16);border-top-color:var(--text-ink);animation:fg-spin .9s linear infinite}
 @keyframes fg-spin{to{transform:rotate(1turn)}}
-@media(prefers-reduced-motion:reduce){.fg-spinner{animation:none;border-top-color:rgb(255 255 255/.16);opacity:.7}}
+@media(prefers-reduced-motion:reduce){.fg-spinner{animation:none}}
 @media(prefers-reduced-motion:reduce){.fg-stage-media,.fg-dock,.fg-dock-body,.fg-eq-echo,.fg-tip,.fg-sw,.fg-sw-k{transition:none}.fg-drawer{animation:none}}
 @media(prefers-reduced-transparency:reduce){.fg-stage-expand,.fg-icon-circle,.fg-rate-btn{background:#141517;-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media(prefers-contrast:more){.fg-stage-expand,.fg-icon-circle,.fg-eye-btn,.fg-rate-btn,.fg-tip,.fg-drawer-seg{background:#000;border:1px solid #f6f6f4}.fg-drawer{border-top-color:#f6f6f4}}

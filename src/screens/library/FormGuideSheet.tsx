@@ -22,7 +22,6 @@ import { cleanBodyFigure } from '../../lib/bodyFigure'
 import { COACH_NAMES, coachStyleLabel, nextCoachStyle, pickCoachForDate } from '../../lib/coach'
 import { DEMO_CACHE_NAME, isDataSaverOn, touchDemoLru } from '../../lib/demoCache'
 import { hapticSelection } from '../../lib/haptics'
-import { FormGuideNotice } from './SafeFormGuideSheet'
 
 type OverviewMode = 'rep' | 'orbit'
 type PlaybackRate = 1 | 0.5 | 0.75
@@ -160,6 +159,21 @@ function TipBtn({
       </button>
       <span id={id} role="tooltip" className="fg-tip">{tip}</span>
     </span>
+  )
+}
+
+/** Loading, offline and error copy, always with a way out. */
+function FormGuideNotice({ title, message, busy, onClose, onRetry }: { title: string; message: string; busy?: boolean; onClose: () => void; onRetry?: () => void }) {
+  return (
+    <div className="fg-notice" role={busy ? 'status' : 'alert'} data-testid={busy ? 'fg-loading' : 'fg-error'}>
+      {busy && <span className="fg-spinner" aria-hidden="true" />}
+      <h2 className="fg-notice-title">{title}</h2>
+      <p className="fg-notice-msg">{message}</p>
+      <div className="fg-notice-actions">
+        {onRetry && <button type="button" data-testid="fg-retry" onClick={onRetry} className="press fg-notice-btn">Try again</button>}
+        <button type="button" data-testid="fg-notice-close" onClick={onClose} className="press fg-notice-btn fg-notice-primary">Close</button>
+      </div>
+    </div>
   )
 }
 
