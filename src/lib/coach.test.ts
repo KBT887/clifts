@@ -21,9 +21,11 @@ import {
   coachPreviewLine,
   coachRestDayBriefing,
   coachStyleLabel,
+  clearLastCoachGreetingSlot,
   DAILY_COACH_STORAGE_KEY,
   defaultCoachStyleForExperience,
   FEMALE_KIT_COUNT,
+  isStandaloneColdLaunch,
   localDateKey,
   localGreetingSlot,
   localTimeOfDay,
@@ -383,6 +385,18 @@ describe('time-of-day coach check-in gating and copy', () => {
     expect(shouldPlayLaunchLogo(true, '2026-12-15:morning')).toBe(false)
     expect(shouldPlayLaunchLogo(false, null)).toBe(false)
     expect(shouldPlayLaunchLogo(false, '2026-12-15:morning')).toBe(false)
+
+    // Installed standalone PWA cold launches (`navigate` or missing nav entry) reset stale iOS sessionStorage;
+    // in-place reloads (`reload`) and browser tabs (`standalone = false`) do not.
+    expect(isStandaloneColdLaunch(true, 'navigate')).toBe(true)
+    expect(isStandaloneColdLaunch(true, undefined)).toBe(true)
+    expect(isStandaloneColdLaunch(true, 'reload')).toBe(false)
+    expect(isStandaloneColdLaunch(true, 'back_forward')).toBe(false)
+    expect(isStandaloneColdLaunch(false, 'navigate')).toBe(false)
+
+    const map = new Map<string, string>([[DAILY_COACH_STORAGE_KEY, '2026-12-15:morning']])
+    clearLastCoachGreetingSlot({ removeItem: (k) => void map.delete(k) })
+    expect(map.has(DAILY_COACH_STORAGE_KEY)).toBe(false)
   })
 
   it('honors coachChoice strictly and rotates to a different outfit on consecutive returning days', () => {
