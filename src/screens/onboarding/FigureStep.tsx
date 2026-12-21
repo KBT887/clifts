@@ -106,13 +106,13 @@ export function FigureStep({ questionId, value, onSelect }: FigureStepProps) {
                         figure={frontFigure}
                         view="front"
                         highContrast
-                        className="aspect-[1/2] h-auto max-h-[104px] w-full max-w-[44px] md:max-h-[136px] md:max-w-[62px]"
+                        className="onb-fig-pair aspect-[1/2] h-auto w-full"
                       />
                       <BodyMap
                         figure={backFigure}
                         view="back"
                         highContrast
-                        className="aspect-[1/2] h-auto max-h-[104px] w-full max-w-[44px] md:max-h-[136px] md:max-w-[62px]"
+                        className="onb-fig-pair aspect-[1/2] h-auto w-full"
                       />
                     </span>
                     <span className="relative z-20 grid h-5 w-full grid-cols-2 place-items-center px-1">
@@ -127,7 +127,7 @@ export function FigureStep({ questionId, value, onSelect }: FigureStepProps) {
                         figure={frontFigure}
                         view="front"
                         highContrast
-                        className="aspect-[1/2] h-auto max-h-[144px] w-full max-w-[72px] md:max-h-[178px] md:max-w-[90px]"
+                        className="onb-fig-solo aspect-[1/2] h-auto w-full"
                       />
                     </span>
                     <span className="relative z-20 flex h-5 w-full items-center justify-center">

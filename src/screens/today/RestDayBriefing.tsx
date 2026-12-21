@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import './restDayCaution.css'
 import { FIGURE_PAIR } from '../../data/bodyart'
 import { muscleName } from '../../data/muscles'
 import { useLive, type BodyFigure, type CoachChoice, type CoachStyle, type Exercise, type LoggedSet, type Routine, type Settings } from '../../db'

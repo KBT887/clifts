@@ -354,36 +354,9 @@
   cursor: pointer;
 }
 
-.v32-rest-section {
-  margin-top: 24px;
-}
-.v32-fresh {
-  color: var(--easy-ink);
-}
-.v32-recovery {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 16px;
-  margin-top: 8px;
-}
-.v32-recovery-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.v32-recovery-list > li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 64px;
-  border-bottom: 1px solid var(--line-default);
-}
-.v32-recovery-list > li:last-child {
-  border-bottom: 0;
-}
 
-/* Narrow viewports (320px and 375px @ 125% text): soften hero photo, drop lift load under name, stack recovery figures. */
+/* Narrow viewports (320px and 375px @ 125% text): soften hero photo, drop lift load under name
+   (the rest-day recovery stack rule lives with RestDayBriefing in today/restDayCaution.css). */
 @media (max-width: 389px) {
   .v32-hero-img {
     top: -8px;
@@ -416,10 +389,6 @@
     column-gap: 10px;
     row-gap: 2px;
     text-align: left;
-  }
-  .v32-recovery {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 12px;
   }
 }
 
