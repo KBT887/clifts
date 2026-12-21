@@ -447,6 +447,8 @@ export async function logDraftSet(setId: string, nowMs: number = Date.now()): Pr
       activeSlotIndex: action.nextSlotIndex,
       restTimerEndAt,
       restDurationSeconds,
+      // Logging carries weights forward and is a real change: Undo back to 0 logged sets must not read as untouched.
+      edited: true,
     }
     await db.activeSession.put(next)
     return next
@@ -494,6 +496,16 @@ export function isUntouchedSession(session: Pick<ActiveSession, 'draftSets' | 's
   return !session.edited || (session.slots ?? []).length === 0
 }
 
+/** Close cleanup, read fresh from the store (after queued writes land): discards an untouched session. True if it did. */
+export async function discardIfUntouched(): Promise<boolean> {
+  return db.transaction('rw', db.activeSession, async () => {
+    const current = await db.activeSession.get('current')
+    if (!current || !isUntouchedSession(current)) return false
+    await db.activeSession.delete('current')
+    return true
+  })
+}
+
 /**
  * Inverse of logDraftSet (Undo): marks the set open again, drops its effort rating, refocuses its lift and
  * stops the rest timer the log started. Weights carried forward to blank sets stay (they were blank before).
@@ -516,6 +528,7 @@ export async function unlogDraftSet(setId: string): Promise<ActiveSession> {
       activeSlotIndex: target.slotIndex,
       restTimerEndAt: null,
       restDurationSeconds: 0,
+      edited: true,
     }
     await db.activeSession.put(next)
     return next

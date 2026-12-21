@@ -49,6 +49,7 @@ export {
   removeDraftSet,
   restoreDraftSet,
   isUntouchedSession,
+  discardIfUntouched,
   addSessionSlot,
   removeSessionSlot,
   moveSessionSlot,

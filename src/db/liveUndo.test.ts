@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   addDraftSet,
   addSessionSlot,
+  discardIfUntouched,
   ensureGymProfiles,
   finishActiveSession,
   getActiveGymProfile,
@@ -10,6 +11,7 @@ import {
   isUntouchedSession,
   logDraftSet,
   removeDraftSet,
+  removeSessionSlot,
   restoreDraftSet,
   saveRoutine,
   seedBuiltInLifts,
@@ -22,6 +24,7 @@ import {
   updateRestTimer,
 } from './index'
 import { db } from './schema'
+import { createMutationQueue } from '../screens/live/mutationQueue'
 
 beforeEach(async () => {
   await db.delete()
@@ -176,5 +179,50 @@ describe('isUntouchedSession (close discards only an unchanged 0-set session)', 
     const empty = await startEmptySession({ gym, unit: 'lb' })
     expect(isUntouchedSession(empty)).toBe(true)
     expect(isUntouchedSession({ ...empty, edited: true })).toBe(true)
+  })
+
+  it('logging a prefilled set then undoing it still keeps the session on close', async () => {
+    const { bench } = await startPushDay()
+    expect(bench[0].weight).not.toBeNull()
+    await logDraftSet(bench[0].id)
+    await unlogDraftSet(bench[0].id)
+    const cur = (await getActiveSession())!
+    expect(cur.draftSets.some((s) => s.completed)).toBe(false)
+    expect(cur.edited).toBe(true)
+    expect(isUntouchedSession(cur)).toBe(false)
+    expect(await discardIfUntouched()).toBe(false)
+    expect(await getActiveSession()).toBeDefined()
+  })
+})
+
+describe('discardIfUntouched (close cleanup runs after queued writes, from the stored session)', () => {
+  it('cleans up a quick workout whose last lift is removed by a write still queued at close', async () => {
+    const gym = await getActiveGymProfile()
+    await startEmptySession({ gym, unit: 'lb' })
+    const withLift = await addSessionSlot('barbell_back_squat', gym, 'lb')
+    const squat = withLift.draftSets[0]
+    await updateDraftSet(squat.id, { weight: 135 })
+    await logDraftSet(squat.id)
+    // On screen 1 set is logged when Close is tapped, but the lift's removal is still queued ahead of the check.
+    const q = createMutationQueue({ onError: () => {} })
+    const gate = new Promise<void>((r) => setTimeout(r, 5))
+    void q.run(async () => {
+      await gate
+      await removeSessionSlot(withLift.slots![0].slotIndex)
+    })
+    const closed = q.run(() => discardIfUntouched())
+    await expect(closed).resolves.toBe(true)
+    expect(await getActiveSession()).toBeUndefined()
+  })
+
+  it('keeps a session with a logged set, and a fresh untouched one is discarded', async () => {
+    const { bench } = await startPushDay()
+    await logDraftSet(bench[0].id)
+    expect(await discardIfUntouched()).toBe(false)
+    await db.activeSession.delete('current')
+    await startPushDay()
+    expect(await discardIfUntouched()).toBe(true)
+    expect(await getActiveSession()).toBeUndefined()
+    expect(await discardIfUntouched()).toBe(false)
   })
 })
