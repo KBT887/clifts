@@ -103,12 +103,12 @@ export function Photos({ requireLegal }: { requireLegal: RequireLegal }) {
 
   return (
     <section className="mt-8" aria-labelledby={`${ids}-title`}>
-      <div className="flex min-h-12 items-center justify-between gap-3">
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 id={`${ids}-title`} className="t-title">
           Photos
         </h2>
         {photos.length > 0 && (
-          <span className="flex gap-2">
+          <span className="flex flex-wrap gap-2">
             {photos.length >= 2 &&
               (picking ? (
                 <Button variant="small" onClick={stopPicking}>

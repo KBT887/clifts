@@ -141,7 +141,7 @@ export function Progress() {
                   {shown.length > 0 ? (
                     view === 'chart' ? (
                       <div className="mt-4">
-                        <TrendChart points={shown} unitLabel={unitLabel} label={lift.name} />
+                        <TrendChart points={shown} unitLabel={metric === 'seconds' ? '' : unitLabel} label={lift.name} format={metric === 'seconds' ? (v) => formatSeconds(v) : undefined} />
                       </div>
                     ) : (
                       <table className="v32-table mt-4" data-testid="progress-table">
