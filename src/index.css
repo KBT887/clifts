@@ -19,6 +19,7 @@
   --emerald-end: #45c672;
   --emerald-dot: #45c672;
   --easy-ink: #56d682;
+  --danger-ink: #f07c7c;
   --progress-bg: linear-gradient(90deg, #278b4c 0%, #45c672 100%);
   --progress-ink: #141517;
   --text-ink: #ededea;
@@ -65,6 +66,7 @@
   --emerald-end: #217840;
   --emerald-dot: #217840;
   --easy-ink: #166534;
+  --danger-ink: #b91c1c;
   --progress-bg: linear-gradient(90deg, #1d6e3b 0%, #217840 100%);
   --progress-ink: #f6f6f4;
   --text-ink: #1a1b1d;
@@ -902,19 +904,21 @@ dialog.sheet.sheet-instant::backdrop {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 1.5px 4px rgb(26 27 29 / 0.10);
   color: var(--text-ink);
 }
+.danger-ink {
+  color: var(--danger-ink);
+}
 .btn-destructive-muted {
   background-color: rgb(215 38 46 / 0.12);
   background-image: linear-gradient(180deg, rgb(239 68 68 / 0.16) 0%, rgb(215 38 46 / 0.08) 100%);
   border: 1px solid rgb(239 102 102 / 0.42);
   box-shadow: inset 0 1px 0 rgb(255 170 170 / 0.12);
-  color: #f07c7c;
+  color: var(--danger-ink);
 }
 [data-theme="light"] .btn-destructive-muted {
   background-color: rgb(215 38 46 / 0.07);
   background-image: linear-gradient(180deg, rgb(215 38 46 / 0.09) 0%, rgb(215 38 46 / 0.05) 100%);
   border-color: rgb(215 38 46 / 0.34);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.72);
-  color: #b91c1c;
 }
 
 @media (hover: hover) and (pointer: fine) {

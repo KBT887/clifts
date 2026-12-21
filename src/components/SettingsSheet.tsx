@@ -46,7 +46,7 @@ const NativeHealthMultimodalSettings = __NATIVE_SHELL__
 function Section({ title, children, danger = false }: { title: string; children: ReactNode; danger?: boolean }) {
   return (
     <section className={`mt-6 border-t pt-4 ${danger ? 'border-plate-red/45' : 'border-line'}`}>
-      <h3 className={`t-title${danger ? ' text-plate-red' : ''}`}>{title}</h3>
+      <h3 className={`t-title${danger ? ' danger-ink' : ''}`}>{title}</h3>
       {children}
     </section>
   )
@@ -477,7 +477,7 @@ export function SettingsSheet({
               Delete all data
             </Button>
           ) : (
-            <div className="mt-4 rounded-xl border-[1.5px] border-plate-red/50 p-3">
+            <div className="mt-4 rounded-xl border-[1.5px] border-plate-red/45 p-3">
               <label htmlFor="confirm-delete" className="t-strong">
                 Type DELETE to erase every workout and setting on this device. This cannot be undone.
               </label>

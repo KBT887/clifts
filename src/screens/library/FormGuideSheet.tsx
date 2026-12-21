@@ -922,7 +922,7 @@ export default function FormGuideSheet({
               <div className="fg-coach-head">
                 {showCoach && <CoachAvatar choice={coachChoice} pose="form" size={36} testId="fg-coach-avatar" />}
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="fg-coach-name">{showCoach ? `${COACH_NAMES[coachSex]}’s cue` : activeCp ? activeCp.label : 'Technique'}</span>
                     {showCoach && onChangeCoachStyle && (
                       <button type="button" data-testid="fg-coach-style" onClick={() => { onChangeCoachStyle(nextCoachStyle(coachStyle)); void hapticSelection() }} className="press fg-style-pill">

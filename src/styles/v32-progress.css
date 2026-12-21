@@ -352,8 +352,8 @@ dialog.fg-expanded .fg-dock-inner{overflow:hidden}
 .fg-coach-ok{border-color:rgb(69 198 114/.42)}
 .fg-coach-err{border-style:dashed;border-color:rgb(215 38 46/.56)}
 .fg-coach-head{display:flex;align-items:center;gap:10px}
-.fg-coach-name{font-size:.82rem;font-weight:700;color:#ededea}
-.fg-style-pill{position:relative;min-height:22px;padding:0 8px;border-radius:999px;border:1px solid rgb(255 255 255/.18);background:rgb(255 255 255/.08);color:#ededea;font-size:.7rem;font-weight:600}
+.fg-coach-name{font-size:.82rem;font-weight:700;color:#ededea;white-space:nowrap}
+.fg-style-pill{position:relative;min-height:22px;padding:0 8px;border-radius:999px;border:1px solid rgb(255 255 255/.18);background:rgb(255 255 255/.08);color:#ededea;font-size:.7rem;font-weight:600;white-space:nowrap}
 .fg-style-pill::before,.fg-tips-btn::before{content:'';position:absolute;inset:-11px -4px}
 .fg-tips-btn{position:relative;flex-shrink:0;min-height:26px;padding:0 8px;border-radius:8px;color:var(--fg-ok-ink);font-size:.75rem;font-weight:700}
 .fg-coach-cue{margin-top:2px;font-size:.875rem;line-height:1.32;font-weight:500;color:#d6d8da;text-wrap:pretty}
