@@ -240,6 +240,8 @@ export function Sheet({
       const isTopmost = openSheetStack[openSheetStack.length - 1] === dialog
       const rect = dialog.getBoundingClientRect()
       const el = target instanceof Element ? target : null
+      // A <dialog> nested in this sheet's DOM (e.g. the Form Guide) bubbles its touches here: they are not ours.
+      if (el && el.closest('dialog') !== dialog) return false
 
       const edge =
         !el?.closest(BLOCKED_EDGE_TARGETS) &&

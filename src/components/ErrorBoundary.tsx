@@ -3,15 +3,6 @@ import { version } from '../../package.json'
 import { Button } from './Button'
 import { buildCrashLog } from './crashLog'
 
-function saveFile(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 interface State {
   error: Error | null
   stack: string | null
@@ -32,9 +23,17 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   private backup = async () => {
     try {
-      const { exportBackupJson } = await import('../db/backup')
-      saveFile(await exportBackupJson(), `clifts-emergency-backup-${new Date().toISOString().slice(0, 10)}.json`)
-      this.setState({ note: 'Backup downloaded.' })
+      const [{ exportBackupJson }, { deliverBackupFile }] = await Promise.all([import('../db/backup'), import('../lib/backupSync')])
+      const file = new File([await exportBackupJson()], `clifts-emergency-backup-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' })
+      const outcome = await deliverBackupFile(file)
+      this.setState({
+        note:
+          outcome === 'shared'
+            ? 'Backup shared.'
+            : outcome === 'downloaded'
+              ? 'Backup downloaded.'
+              : 'Backup cancelled. Nothing was saved.',
+      })
     } catch {
       this.setState({ note: 'The backup could not be made. Your data is still on this device; reload and try Settings > Export backup.' })
     }

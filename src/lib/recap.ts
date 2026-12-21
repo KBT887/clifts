@@ -1,6 +1,7 @@
 import { muscleName, type MuscleId } from '../data/muscles'
 import type { Exercise, LoggedSet } from '../db/schema'
 import { liftSeries, newRecord, type SetRow } from './analytics'
+import { isTimedLift } from './timed'
 import { displayWeightIn, type Unit } from './units'
 import { weeklyVolume } from './volume'
 import { weekStart } from './week'
@@ -167,7 +168,9 @@ export function yearFacts(i: { year: number; dates: readonly string[]; sets: rea
   let totalWeight = 0
   for (const s of working) {
     perLift.set(s.exerciseId, (perLift.get(s.exerciseId) ?? 0) + 1)
-    if (byId.get(s.exerciseId)?.loadMode === 'external' && s.reps >= 1) totalWeight += displayWeightIn(s, unit) * s.reps
+    const lift = byId.get(s.exerciseId)
+    // Timed lifts store seconds in `reps`: weight x seconds is not a lifted total.
+    if (lift?.loadMode === 'external' && !isTimedLift(lift) && s.reps >= 1) totalWeight += displayWeightIn(s, unit) * s.reps
   }
   const topLifts = [...perLift]
     .map(([id, n]) => ({ name: byId.get(id)?.name ?? id, sets: n }))
@@ -176,7 +179,7 @@ export function yearFacts(i: { year: number; dates: readonly string[]; sets: rea
 
   let biggestGain: YearFacts['biggestGain'] = null
   for (const lift of i.lifts) {
-    if (lift.loadMode !== 'external') continue
+    if (lift.loadMode !== 'external' || isTimedLift(lift)) continue
     const pts = liftSeries(working.filter((s) => s.exerciseId === lift.id), lift, unit)
     if (pts.length < 2) continue
     const from = pts[0].value

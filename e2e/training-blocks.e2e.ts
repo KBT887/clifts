@@ -216,10 +216,13 @@ test('Training blocks: 4-week block, Take easy week now, Live & Log badges, prog
   await expect(dbRow).toContainText('50')
   await expect(dbRow.getByTestId('lift-easy-label')).toHaveCount(0)
 
-  // 5) End the block -> removes chip cleanly.
+  // 5) End the block -> asks confirmation first, then removes chip cleanly.
   await blockChip.click()
   await expect(planner).toBeVisible()
   await card.getByRole('button', { name: 'End block' }).click()
+  const endConfirm = card.getByTestId('training-block-end-confirm')
+  await expect(endConfirm).toBeVisible()
+  await endConfirm.getByRole('button', { name: 'End block' }).click()
   await expect(card.getByRole('button', { name: /4 weeks/ })).toBeVisible()
   await planner.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByTestId('today-block-chip')).toHaveCount(0)

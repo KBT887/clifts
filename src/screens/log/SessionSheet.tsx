@@ -128,6 +128,7 @@ export function SessionSheet({
                         set={s}
                         label={s.setType === 'warmup' ? 'Warm-up' : `Set ${n}`}
                         unit={unit}
+                        lift={liftById.get(s.exerciseId)}
                         record={records.get(s.id)}
                         onDeleted={onDeleted}
                       />

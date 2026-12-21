@@ -602,3 +602,32 @@ dialog.sheet:has(.welcome-screen[data-intro='run']) .sheet-head {
     border: 2px solid ButtonText;
   }
 }
+
+/* Frosted bottom action dock (paired with .glass-chrome for blur + reduced-transparency solid fallback). */
+.onb-dock {
+  border-top-width: 1px;
+  border-left-width: 1px;
+  border-right-width: 1px;
+  border-top-left-radius: 28px;
+  border-top-right-radius: 28px;
+}
+
+/* FigureStep body-map thumbnails: 1:2 figures that shrink to fit narrow cards (pair = mixed option, solo = single figure). */
+.onb-fig-pair {
+  max-width: 44px;
+  max-height: 104px;
+}
+.onb-fig-solo {
+  max-width: 72px;
+  max-height: 144px;
+}
+@media (width >= 48rem) {
+  .onb-fig-pair {
+    max-width: 62px;
+    max-height: 136px;
+  }
+  .onb-fig-solo {
+    max-width: 90px;
+    max-height: 178px;
+  }
+}

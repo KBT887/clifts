@@ -4,7 +4,7 @@ import { deleteRoutineUndoable } from '../db/undoDelete'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
-import type { UndoAction } from '../components/UndoToast'
+import { UndoToast, type UndoAction, type UndoToastItem } from '../components/UndoToast'
 import { DAY_NAMES } from '../lib/week'
 import { primaryEquipmentId } from '../lib/liftEquipment'
 import { cleanSupersets, pairActionForSlot, supersetLabels, togglePairWithNext } from '../lib/supersets'
@@ -63,6 +63,8 @@ interface RoutineFormProps {
   onOpenPicker: (onPick: (lift: Exercise) => void) => void
   registerCloseGuard: (fn: (() => void) | null) => void
   onAskDiscard: () => void
+  onSlotUndo: (action: UndoAction) => void
+  hasUndoToast: boolean
 }
 
 function RoutineForm({
@@ -78,6 +80,8 @@ function RoutineForm({
   onOpenPicker,
   registerCloseGuard,
   onAskDiscard,
+  onSlotUndo,
+  hasUndoToast,
 }: RoutineFormProps) {
   const nameId = useId()
   const daysHeadingId = useId()
@@ -131,7 +135,30 @@ function RoutineForm({
   }
 
   const removeSlot = (uid: string) => {
+    const removedIndex = slots.findIndex((s) => s.uid === uid)
+    if (removedIndex === -1) return
+    const removed = slots[removedIndex]
+    const group = removed.supersetGroup
+    const partner = group !== undefined ? slots.find((s) => s.uid !== uid && s.supersetGroup === group) : undefined
+    const liftName = liftsById.get(removed.exerciseId)?.name ?? 'Lift'
     setSlots((prev) => cleanSupersets(prev.filter((s) => s.uid !== uid)))
+    onSlotUndo({
+      label: `Removed ${liftName}.`,
+      undo: async () => {
+        setSlots((prev) => {
+          if (prev.some((s) => s.uid === removed.uid)) return prev
+          const next = [...prev]
+          const insertAt = Math.min(removedIndex, next.length)
+          next.splice(insertAt, 0, removed)
+          if (partner && group !== undefined) {
+            const restored = next.map((s) => (s.uid === partner.uid ? { ...s, supersetGroup: group } : s))
+            return cleanSupersets(restored)
+          }
+          return cleanSupersets(next)
+        })
+        return true
+      },
+    })
   }
 
   const togglePair = (index: number) => {
@@ -208,7 +235,7 @@ function RoutineForm({
   }
 
   return (
-    <div className="pb-4">
+    <div className={hasUndoToast ? 'pb-24' : 'pb-4'}>
       <div className="mt-4">
         <label htmlFor={nameId} className="t-strong">
           Routine name
@@ -349,6 +376,12 @@ export function RoutineEditor({ routineId, onClose, onDeleted, requireLegal, dra
   const pickHandlerRef = useRef<((lift: Exercise) => void) | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [slotUndo, setSlotUndo] = useState<UndoToastItem | null>(null)
+  const nextUndoId = useRef(0)
+  const showSlotUndo = useCallback((action: UndoAction) => {
+    setSlotUndo({ id: ++nextUndoId.current, ...action })
+  }, [])
+  const dismissSlotUndo = useCallback(() => setSlotUndo(null), [])
 
   const routinesState = useLive<LoadResult<Routine[]>>(async () => {
     try {
@@ -383,6 +416,7 @@ export function RoutineEditor({ routineId, onClose, onDeleted, requireLegal, dra
   const finishClose = useCallback(() => {
     setPickerOpen(false)
     setConfirmDiscard(false)
+    setSlotUndo(null)
     pickHandlerRef.current = null
     onClose()
   }, [onClose])
@@ -433,6 +467,8 @@ export function RoutineEditor({ routineId, onClose, onDeleted, requireLegal, dra
               onOpenPicker={handleOpenPicker}
               registerCloseGuard={registerCloseGuard}
               onAskDiscard={handleAskDiscard}
+              onSlotUndo={showSlotUndo}
+              hasUndoToast={slotUndo !== null}
             />
           ) : routineId !== null ? (
             routinesState === undefined ? (
@@ -468,10 +504,13 @@ export function RoutineEditor({ routineId, onClose, onDeleted, requireLegal, dra
                 onOpenPicker={handleOpenPicker}
                 registerCloseGuard={registerCloseGuard}
                 onAskDiscard={handleAskDiscard}
+                onSlotUndo={showSlotUndo}
+                hasUndoToast={slotUndo !== null}
               />
             )
           ) : null}
         </div>
+        <UndoToast item={!pickerOpen && !confirmDiscard ? slotUndo : null} onDismiss={dismissSlotUndo} placement="sheet" />
       </Sheet>
 
       {pickerOpen && (

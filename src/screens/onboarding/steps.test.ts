@@ -135,9 +135,9 @@ describe('profile parsing and step completion', () => {
     // Optional weight & height step is complete when blank/valid, blocked only on invalid out-of-range input.
     expect(SURVEY_STEPS[5].isComplete(empty, null, null, true)).toBe(true)
     expect(SURVEY_STEPS[5].isComplete(empty, null, null, false)).toBe(false)
-    // First-name step needs a real name: blank or spaces only cannot continue.
-    expect(SURVEY_STEPS[6].isComplete(empty, null)).toBe(false)
-    expect(SURVEY_STEPS[6].isComplete(empty, null, null, true, '   ')).toBe(false)
+    // First-name step is optional (matches Privacy Policy): blank, spaces, or a name can all continue.
+    expect(SURVEY_STEPS[6].isComplete(empty, null)).toBe(true)
+    expect(SURVEY_STEPS[6].isComplete(empty, null, null, true, '   ')).toBe(true)
     expect(SURVEY_STEPS[6].isComplete(empty, null, null, true, ' Sam ')).toBe(true)
   })
 
@@ -243,6 +243,8 @@ describe('profile parsing and step completion', () => {
     expect(onboardingSrc).toContain('replacePlan(plan.days, profile)')
     expect(onboardingSrc).not.toMatch(/buildMatchInput\([^)]*bodyFigure/i)
     expect(onboardingSrc).not.toMatch(/buildOnboardingProfile\([^)]*bodyFigure/i)
+    expect(onboardingSrc).not.toMatch(/updateSettings\(\{\s*bodyFigure/)
+    expect(onboardingSrc).toContain('prefPatch.bodyFigure = figureToSave')
     expect(onboardingSrc).not.toMatch(/^import\s+.*from\s+['"]\.\.\/db\/bodyLog['"]/m)
     expect(onboardingSrc).toContain("import('../db/bodyLog')")
 

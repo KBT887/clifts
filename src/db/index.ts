@@ -44,7 +44,12 @@ export {
   updateDraftSet,
   setDraftSetEffort,
   logDraftSet,
+  unlogDraftSet,
   addDraftSet,
+  removeDraftSet,
+  restoreDraftSet,
+  isUntouchedSession,
+  discardIfUntouched,
   addSessionSlot,
   removeSessionSlot,
   moveSessionSlot,
@@ -55,6 +60,7 @@ export {
   resolveSessionReset,
   finishActiveSession,
   type FinishSessionResult,
+  type RemoveDraftSetResult,
 } from './sessions'
 export { useLive } from './useLive'
 export {

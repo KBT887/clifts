@@ -251,7 +251,7 @@ export default defineConfig({
               name: 'lazy-helpers',
               priority: 20,
               includeDependenciesRecursively: false,
-              test: /[\\/]src[\\/](config[\\/]links|data[\\/]formGuides|lib[\\/](liftEquipment|effort|similarLifts|coachVoice|shareApp)|screens[\\/](routine[\\/]days|live[\\/]hiddenSwaps)|db[\\/]liftNotes|components[\\/](Segmented|miniLoadMath|KbTechCredit|ShareAppButton))\.tsx?$/,
+              test: /[\\/]src[\\/](config[\\/]links|data[\\/]formGuides|lib[\\/](liftEquipment|effort|similarLifts|coachVoice|coachOptions|shareApp)|screens[\\/](routine[\\/]days|live[\\/]hiddenSwaps|today[\\/]TodaySheets)|db[\\/]liftNotes|components[\\/](Segmented|miniLoadMath|KbTechCredit|ShareAppButton))\.tsx?$/,
             },
             {
               // Keep static entry modules in one chunk (matches default Vite entry packing).

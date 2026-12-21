@@ -14,8 +14,6 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon-180.png" />
     <link rel="preload" href="/fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/styles.css" />
-    <script src="/vendor/gsap.min.js" defer></script>
-    <script src="/vendor/ScrollTrigger.min.js" defer></script>
     <script src="/motion.js" defer></script>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="C' Lifts" />
@@ -26,22 +24,28 @@
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="C' Lifts emblem beside the words: Offline workout coach. No account. No tracking. Stays on your phone." />
+    <meta property="og:image:alt" content="C' Lifts emblem beside the words: Offline workout coach. No account. No personal tracking. Stays on your phone." />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="C' Lifts: offline workout coach" />
+    <meta name="twitter:description" content="Your workout coach. Offline. No account. Free, and your training data stays on your phone." />
+    <meta name="twitter:image" content="https://clifts.ghostaistudio.dev/og-card.png" />
+    <meta name="twitter:image:alt" content="C' Lifts emblem beside the words: Offline workout coach. No account. No personal tracking. Stays on your phone." />
   </head>
   <body>
+    <a class="skip-link" href="#content">Skip to content</a>
     <header class="bar wrap">
       <a class="mark" href="/" aria-label="C' Lifts home">
         <svg viewBox="0 0 100 100" width="36" height="36" aria-hidden="true" focusable="false"><path d="M64.78 27.02A30 30 0 1 0 64.78 72.98" fill="none" stroke="currentColor" stroke-width="16"/><rect x="73.5" y="16" width="11" height="30" rx="3" fill="#d7262e"/><path d="M73.5 54h11v20h8v10H73.5z" fill="#2e8b4f"/></svg>
         <span>C' Lifts</span>
       </a>
-      <a class="star-link" href="https://github.com/KBT887/clifts">
+      <a class="btn" href="https://clifts.ghostaistudio.dev/">Open C' Lifts</a>
+      <a class="star-link" href="https://github.com/KBT887/clifts" aria-label="Star on GitHub">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3 6.5 7 1-5 5 .95 7L12 18l-6 3.5 1-7-5-5 7-1Z" /></svg>
-        Star on GitHub
+        <span>Star on GitHub</span>
       </a>
     </header>
 
-    <main>
+    <main id="content" tabindex="-1">
       <section class="hero wrap" aria-labelledby="title">
         <div class="hero-copy">
           <h1 id="title" class="rise"><span class="line"><span>Your workout coach.</span></span> <span class="line"><span>Offline.</span></span> <span class="line"><span>No account.</span></span></h1>
@@ -435,7 +439,7 @@
           <div class="privacy-text">
             <h2 id="privacy"><span class="line"><span>Your training stays on your phone.</span></span></h2>
             <div class="privacy-copy">
-              <p>There is no account to make, so there is nothing to sign into and no password to steal. No ads, no cookies, and no personal tracking—just an anonymous count of active users so we know when to scale servers (optional in Settings).</p>
+              <p>There is no account to make, so there is nothing to sign into and no password to steal. No ads, no cookies, and no personal tracking—just an anonymous count of active users on this page and in the app so we know when to scale servers. You can turn off the app's count in the app under Settings → Your data.</p>
               <p>Your log and photos are stored on the phone itself. Apart from rest alerts, they leave it only when you export a backup.</p>
               <p class="muted">Turn on rest alerts and the phone sends an anonymous push address, the countdown and the alert's text (the lift and your next set). All of it is deleted once the alert fires.</p>
             </div>
@@ -742,7 +746,8 @@
       <section class="built wrap" id="built" aria-labelledby="built-title">
         <h2 id="built-title"><span class="line"><span>Built by Kelvin Bonner</span></span></h2>
         <p>Kelvin designed and built C' Lifts: the plan builder, the plate maths, the screens and the code under them. It is open source under the AGPL-3.0 licence, so every line is there to read.</p>
-        <p>
+        <p class="built-actions">
+          <a class="btn" href="https://clifts.ghostaistudio.dev/">Open C' Lifts</a>
           <a class="star-link" href="https://github.com/KBT887/clifts">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3 6.5 7 1-5 5 .95 7L12 18l-6 3.5 1-7-5-5 7-1Z" /></svg>
             Star on GitHub
@@ -763,6 +768,9 @@
         <li><a href="https://clifts.ghostaistudio.dev/">Open C' Lifts</a></li>
         <li><a href="https://github.com/KBT887/clifts">Source code</a></li>
         <li><a href="https://github.com/KBT887/clifts/discussions">Discuss on GitHub</a></li>
+        <li><a href="https://clifts.ghostaistudio.dev/#/privacy">Privacy Policy</a></li>
+        <li><a href="https://clifts.ghostaistudio.dev/#/terms">Terms of Use</a></li>
+        <li><a href="https://clifts.ghostaistudio.dev/#/medical">Medical Disclaimer</a></li>
         <li><a href="https://github.com/KBT887/clifts/blob/main/LICENSE">Licence: AGPL-3.0</a></li>
       </ul>
       <p class="muted">© 2026 Kelvin Bonner</p>

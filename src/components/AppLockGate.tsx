@@ -47,7 +47,7 @@ const NOT_SAVED_STATUS = 'Your lock was not saved and will turn off when you clo
 const RESTORED_NOTICE = 'Your privacy lock was restored from local backup after browser storage was cleared.'
 const BLOCKED_HEALTH: LockStorageHealth = { localStorage: false, indexedDb: false, storageAvailable: false, canPersist: false }
 
-const INPUT_CLS = 'mt-2 h-12 w-full rounded-xl border-[1.5px] border-line-strong bg-canvas px-3 text-center t-num-m text-ink'
+const INPUT_CLS = 'mt-2 h-12 w-full rounded-xl border-[1.5px] border-line-strong bg-canvas px-3 text-center t-num-m text-ink disabled:opacity-50'
 
 function LockIcon() {
   return (
@@ -65,6 +65,7 @@ function LockVerifyPanel({
   title,
   subtitle,
   allowRecovery = false,
+  autoFocusPin = false,
   onVerified,
   onCancel,
 }: {
@@ -72,10 +73,12 @@ function LockVerifyPanel({
   title: string
   subtitle: string
   allowRecovery?: boolean
+  autoFocusPin?: boolean
   onVerified: () => void
   onCancel?: () => void
 }) {
   const id = useId()
+  const pinInputRef = useRef<HTMLInputElement>(null)
   const bioLabel = getAppLockAdapter().label
   const hasBio = Boolean(config.credentialId)
   const hasPin = Boolean(config.pinHash && config.pinSalt)
@@ -86,6 +89,14 @@ function LockVerifyPanel({
   const [recovering, setRecovering] = useState(false)
   const [confirmText, setConfirmText] = useState('')
   const [, setTick] = useState(0)
+
+  const cooldownSecs = Math.ceil(getPinCooldownMs() / 1000)
+  const coolingDown = cooldownSecs > 0
+  const [wasCoolingDown, setWasCoolingDown] = useState(coolingDown)
+  if (coolingDown !== wasCoolingDown) {
+    setWasCoolingDown(coolingDown)
+    if (!coolingDown) setError(null)
+  }
 
   // Pull the persisted attempt counter (localStorage + Dexie) so a reload never hides an active cooldown.
   useEffect(() => {
@@ -99,6 +110,17 @@ function LockVerifyPanel({
       alive = false
     }
   }, [])
+
+  useEffect(() => {
+    if (!coolingDown) return
+    const timer = setInterval(() => setTick((n) => n + 1), 500)
+    return () => clearInterval(timer)
+  }, [coolingDown])
+
+  useEffect(() => {
+    if (!autoFocusPin || !hasPin || !showPin || recovering || coolingDown || busy) return
+    pinInputRef.current?.focus()
+  }, [autoFocusPin, hasPin, showPin, recovering, coolingDown, busy])
 
   const runBio = async () => {
     setBusy(true)
@@ -117,7 +139,7 @@ function LockVerifyPanel({
 
   const submitPin = async (e: FormEvent) => {
     e.preventDefault()
-    if (busy) return
+    if (busy || getPinCooldownMs() > 0) return
     setBusy(true)
     setError(null)
     try {
@@ -128,7 +150,12 @@ function LockVerifyPanel({
         return
       }
       setPin('')
-      setError(res.message ?? 'Wrong passcode.')
+      if ((res.cooldownMs ?? 0) > 0 || getPinCooldownMs() > 0) {
+        setError(null)
+        setTick((n) => n + 1)
+      } else {
+        setError(res.message ?? 'Wrong passcode.')
+      }
     } finally {
       setBusy(false)
     }
@@ -146,14 +173,8 @@ function LockVerifyPanel({
     }
   }
 
-  const cooldownSecs = Math.ceil(getPinCooldownMs() / 1000)
-  const coolingDown = cooldownSecs > 0
-
-  useEffect(() => {
-    if (!coolingDown) return
-    const timer = setInterval(() => setTick((n) => n + 1), 1000)
-    return () => clearInterval(timer)
-  }, [coolingDown])
+  const cooldownMessage = coolingDown ? `Too many tries. Wait ${cooldownSecs}s and try again.` : null
+  const deleteConfirmed = confirmText.trim().toUpperCase() === 'DELETE'
 
   return (
     <div className="satin-card w-full rounded-2xl border border-line bg-surface p-5 text-center" data-testid="app-lock-panel">
@@ -175,12 +196,14 @@ function LockVerifyPanel({
                 Passcode (4–6 digits)
               </label>
               <input
+                ref={pinInputRef}
                 id={`${id}-pin`}
                 type="password"
                 inputMode="numeric"
                 pattern="[0-9]*"
                 autoComplete="off"
                 maxLength={6}
+                disabled={busy || coolingDown}
                 value={pin}
                 onChange={(e) => {
                   setPin(e.target.value.replace(/\D/g, '').slice(0, 6))
@@ -190,27 +213,42 @@ function LockVerifyPanel({
                 data-testid="lock-pin-input"
                 className={INPUT_CLS}
               />
-              <Button type="submit" variant={hasBio ? 'secondary' : 'primary'} disabled={busy || pin.length < 4} data-testid="lock-pin-submit">
+              <Button type="submit" variant={hasBio ? 'secondary' : 'primary'} disabled={busy || coolingDown || pin.length < 4} data-testid="lock-pin-submit">
                 Unlock with passcode
               </Button>
             </form>
           )}
 
           {hasBio && hasPin && !showPin && (
-            <Button variant="secondary" disabled={busy} onClick={() => setShowPin(true)} data-testid="lock-use-pin">
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => {
+                setShowPin(true)
+                requestAnimationFrame(() => pinInputRef.current?.focus())
+              }}
+              data-testid="lock-use-pin"
+            >
               Use passcode
             </Button>
           )}
 
-          {error && (
-            <p role="alert" className="mt-2 t-small text-ink" data-testid="lock-error">
-              {error}
-            </p>
-          )}
-          {!error && cooldownSecs > 0 && (
-            <p role="status" className="mt-2 t-small text-muted">
-              Try again in {cooldownSecs}s.
-            </p>
+          {cooldownMessage ? (
+            <>
+              {/* The seconds tick every 500 ms: show them, but announce the lockout once instead of every tick. */}
+              <p aria-hidden="true" className="mt-2 t-small text-ink" data-testid="lock-error">
+                {cooldownMessage}
+              </p>
+              <p role="status" className="sr-only">
+                Too many tries. Passcode entry is paused for a few seconds.
+              </p>
+            </>
+          ) : (
+            error && (
+              <p role="alert" aria-live="polite" className="mt-2 t-small text-ink" data-testid="lock-error">
+                {error}
+              </p>
+            )
           )}
 
           {onCancel && (
@@ -246,7 +284,7 @@ function LockVerifyPanel({
             className="mt-2 h-12 w-full rounded-xl border-[1.5px] border-line-strong bg-surface px-3 t-body text-ink"
           />
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <Button disabled={busy || confirmText !== 'DELETE'} onClick={() => void wipeLocked()} data-testid="lock-recovery-confirm">
+            <Button disabled={busy || !deleteConfirmed} onClick={() => void wipeLocked()} data-testid="lock-recovery-confirm">
               Erase data
             </Button>
             <Button
@@ -299,14 +337,15 @@ export function AppLockGate({
         aria-modal="true"
         aria-label="C' Lifts is locked"
         data-testid="app-lock-screen"
-        className="fixed inset-0 z-50 flex items-center justify-center bg-canvas px-6"
+        className="fixed inset-0 z-50 flex overflow-y-auto bg-canvas px-6 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]"
       >
-        <div className="w-full max-w-[520px]">
+        <div className="m-auto w-full max-w-[520px]">
           <LockVerifyPanel
             config={config}
             title="C' Lifts is locked"
             subtitle="Unlock on this device to view your log and photos."
             allowRecovery
+            autoFocusPin
             onVerified={handleVerified}
           />
         </div>
@@ -635,7 +674,7 @@ export function AppLockSettingsCard({ onLocked }: { onLocked: () => void }) {
           data-testid="lock-storage-warning"
           className="mt-3 rounded-xl border border-[rgb(245_158_11_/_0.4)] bg-[rgb(245_158_11_/_0.12)] px-3.5 py-2.5"
         >
-          <p className="t-small font-semibold text-[var(--caution-ink,#d97706)]">{health.canPersist ? 'Lock backup unavailable' : 'Lock cannot be saved'}</p>
+          <p className="t-small font-semibold text-ink">{health.canPersist ? 'Lock backup unavailable' : 'Lock cannot be saved'}</p>
           <p className="mt-0.5 t-small text-ink">{health.canPersist ? STORAGE_PARTIAL_MSG : `${STORAGE_BLOCKED_MSG} ${STORAGE_BLOCKED_HELP}`}</p>
         </div>
       )}
@@ -694,6 +733,7 @@ export function AppLockSettingsCard({ onLocked }: { onLocked: () => void }) {
                 type="password"
                 inputMode="numeric"
                 pattern="[0-9]*"
+                autoComplete="new-password"
                 maxLength={6}
                 value={pin1}
                 onChange={(e) => setPin1(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -709,6 +749,7 @@ export function AppLockSettingsCard({ onLocked }: { onLocked: () => void }) {
                 type="password"
                 inputMode="numeric"
                 pattern="[0-9]*"
+                autoComplete="new-password"
                 maxLength={6}
                 value={pin2}
                 onChange={(e) => setPin2(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -763,6 +804,7 @@ export function AppLockSettingsCard({ onLocked }: { onLocked: () => void }) {
                 type="password"
                 inputMode="numeric"
                 pattern="[0-9]*"
+                autoComplete="new-password"
                 maxLength={6}
                 value={pin1}
                 onChange={(e) => setPin1(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -778,6 +820,7 @@ export function AppLockSettingsCard({ onLocked }: { onLocked: () => void }) {
                 type="password"
                 inputMode="numeric"
                 pattern="[0-9]*"
+                autoComplete="new-password"
                 maxLength={6}
                 value={pin2}
                 onChange={(e) => setPin2(e.target.value.replace(/\D/g, '').slice(0, 6))}
