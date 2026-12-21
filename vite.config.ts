@@ -177,7 +177,6 @@ export default defineConfig({
         globPatterns: [
           '**/*.{js,css,html,svg}',
           'assets/archivo-latin-wdth-normal-*.woff2',
-          'grain.png',
           ...(coachArt.length > 0 ? ['coach/*-{ready,rest}.webp'] : []),
         ],
         // The static 404 page is served by Cloudflare Pages for missing paths only; never precache it.

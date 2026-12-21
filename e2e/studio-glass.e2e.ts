@@ -44,7 +44,7 @@ async function readMaterial(loc: Locator) {
   })
 }
 
-test('Studio Glass material system: zero One Sweep, Liquid Chalk / Obsidian CTA, Emerald progress, frosted chrome & reduced-transparency fallback', async ({ page }) => {
+test('Studio Glass material system: zero One Sweep, Liquid glass CTA, Emerald progress, frosted chrome & reduced-transparency fallback', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -76,9 +76,10 @@ test('Studio Glass material system: zero One Sweep, Liquid Chalk / Obsidian CTA,
 
   const startBtn = page.getByRole('button', { name: 'Start workout' })
   const darkCta = await readMaterial(startBtn)
-  expect(darkCta.backgroundImage).toContain('rgb(248, 248, 245)')
-  expect(darkCta.backgroundImage).toContain('rgb(223, 223, 218)')
-  expect(darkCta.color).toBe('rgb(20, 21, 23)')
+  // Liquid glass CTA: frosted, blurred, the floor reads through.
+  expect(darkCta.backgroundColor).toBe('rgba(255, 255, 255, 0.2)')
+  expect(darkCta.backdropFilter).toContain('blur(8px)')
+  expect(darkCta.color).toBe('rgb(246, 246, 243)')
 
   const nav = page.getByRole('navigation', { name: 'Main' })
   const darkNav = await readMaterial(nav)
@@ -105,8 +106,8 @@ test('Studio Glass material system: zero One Sweep, Liquid Chalk / Obsidian CTA,
   await assertNoHorizontalOverflow(page)
 
   const lightCta = await readMaterial(startBtn)
-  expect(lightCta.backgroundImage).toContain('rgb(43, 46, 51)')
-  expect(lightCta.backgroundImage).toContain('rgb(21, 22, 24)')
+  expect(lightCta.backgroundColor).toBe('rgba(22, 23, 26, 0.8)')
+  expect(lightCta.backdropFilter).toContain('blur(8px)')
   expect(lightCta.color).toBe('rgb(246, 246, 244)')
 
   const lightNav = await readMaterial(nav)
