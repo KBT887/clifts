@@ -1,8 +1,9 @@
-import { useId, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Button } from '../../components/Button'
 import { EquipmentIcon } from '../../components/EquipmentIcon'
 import type { RequireLegal } from '../../components/Legal'
 import { Sheet } from '../../components/Sheet'
+import { UndoToast, type UndoAction, type UndoToastItem } from '../../components/UndoToast'
 import { EQUIPMENT, EQUIPMENT_CATEGORIES, type EquipmentId } from '../../data/equipment'
 import { deleteGymProfile, updateGymProfile, type GymProfile, type UnitSystem } from '../../db'
 import { BarbellWeightsPanel, DumbbellWeightsPanel } from './WeightEditor'
@@ -43,6 +44,9 @@ export function GymEditor({
 }) {
   const nameInputId = useId()
   const searchInputId = useId()
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const discardRef = useRef<HTMLDivElement>(null)
+  const nextUndoId = useRef(0)
 
   const [nameDraft, setNameDraft] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
@@ -61,6 +65,12 @@ export function GymEditor({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
+  const [undo, setUndo] = useState<UndoToastItem | null>(null)
+
+  const showUndo = useCallback((action: UndoAction) => {
+    setUndo({ id: ++nextUndoId.current, ...action })
+  }, [])
+  const dismissUndo = useCallback(() => setUndo(null), [])
 
   const resetLocalState = () => {
     setNameDraft(null)
@@ -75,6 +85,7 @@ export function GymEditor({
     setDiscardPrompt(false)
     setConfirmDelete(false)
     setDeleteError(null)
+    setUndo(null)
   }
 
   const checkedSet = useMemo(() => new Set(profile?.equipmentIds ?? []), [profile?.equipmentIds])
@@ -102,12 +113,43 @@ export function GymEditor({
     onClose()
   }
 
+  // Prevent native Escape from closing the <dialog> while unsaved edits require confirmation.
+  useEffect(() => {
+    if (!open || !profile || !hasUnsavedText || discardPrompt) return
+    const dialog = bodyRef.current?.closest('dialog')
+    if (!dialog) return
+    const onCancel = (e: Event) => {
+      e.preventDefault()
+      setDiscardPrompt(true)
+    }
+    dialog.addEventListener('cancel', onCancel)
+    return () => dialog.removeEventListener('cancel', onCancel)
+  }, [open, profile, hasUnsavedText, discardPrompt])
+
+  // Ensure the dialog stays open and scroll/focus the discard prompt into view when triggered.
+  useEffect(() => {
+    if (!discardPrompt) return
+    const dialog = bodyRef.current?.closest('dialog')
+    if (dialog && !dialog.open) dialog.showModal()
+    if (dialog) dialog.scrollTop = 0
+    discardRef.current?.scrollIntoView?.({ block: 'nearest' })
+    discardRef.current?.focus()
+  }, [discardPrompt])
+
   const requestClose = () => {
     if (hasUnsavedText && !discardPrompt) {
+      const dialog = bodyRef.current?.closest('dialog')
+      if (dialog && !dialog.open) dialog.showModal()
       setDiscardPrompt(true)
       return
     }
     finishClose()
+  }
+
+  const keepEditing = () => {
+    setDiscardPrompt(false)
+    const dialog = bodyRef.current?.closest('dialog')
+    if (dialog && !dialog.open) dialog.showModal()
   }
 
   const handleNameSubmit = (e: FormEvent) => {
@@ -160,15 +202,21 @@ export function GymEditor({
   return (
     <Sheet full open={open && profile !== undefined} onClose={requestClose} title={profile?.name ?? 'Edit gym'}>
       {profile && (
-        <div className="pt-2 pb-6">
+        <div ref={bodyRef} className={undo ? 'pt-2 pb-24' : 'pt-2 pb-6'}>
           {discardPrompt && (
-            <div role="alert" className="mb-4 rounded-xl border-[1.5px] border-line-strong bg-surface p-4">
+            <div
+              ref={discardRef}
+              tabIndex={-1}
+              role="alert"
+              data-testid="gym-discard-prompt"
+              className="mb-4 rounded-xl border-[1.5px] border-line-strong bg-surface p-4 outline-none"
+            >
               <p className="t-strong">You have unsaved edits to the gym name or bar weight.</p>
               <div className="mt-3 flex flex-col gap-2">
                 <Button variant="secondary" onClick={finishClose}>
                   Discard and close
                 </Button>
-                <Button variant="quiet" onClick={() => setDiscardPrompt(false)}>
+                <Button variant="quiet" onClick={keepEditing}>
                   Keep editing
                 </Button>
               </div>
@@ -393,6 +441,7 @@ export function GymEditor({
                                     unit={unit}
                                     requireLegal={requireLegal}
                                     onBarDirtyChange={setBarDirty}
+                                    onUndo={showUndo}
                                   />
                                 )}
                               </div>
@@ -433,6 +482,7 @@ export function GymEditor({
                                     profile={profile}
                                     unit={unit}
                                     requireLegal={requireLegal}
+                                    onUndo={showUndo}
                                   />
                                 )}
                               </div>
@@ -486,6 +536,7 @@ export function GymEditor({
           </section>
         </div>
       )}
+      <UndoToast item={open && profile !== undefined ? undo : null} onDismiss={dismissUndo} placement="sheet" />
     </Sheet>
   )
 }
