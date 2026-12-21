@@ -91,6 +91,28 @@ function writeState(storage: Pick<Storage, 'setItem'> | null, state: UsageCounte
   }
 }
 
+/** Clears the current period counters for a data wipe while keeping the one-time installed flag. */
+export function clearUsageCounterProgress(
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null,
+): void {
+  let target = storage
+  if (target === undefined) {
+    try {
+      target = typeof localStorage !== 'undefined' ? localStorage : null
+    } catch {
+      target = null
+    }
+  }
+  if (!target) return
+  const prev = readState(target)
+  try {
+    target.removeItem(USAGE_COUNTER_KEY)
+  } catch {
+    // Ignore storage quota or private-mode errors silently.
+  }
+  if (prev.installed) writeState(target, { installed: true })
+}
+
 let inFlight: Promise<boolean> | null = null
 
 /** Clears the in-flight guard (for deterministic unit tests). */
