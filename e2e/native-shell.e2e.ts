@@ -125,6 +125,10 @@ test('live workout: right-swipe logs only the active set and ignores short drags
 test('native Capacitor shell suppresses PWA InstallGuide on Today, Settings, and Onboarding', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.addInitScript(() => {
+    // Capacitor detects iOS from the WebKit bridge when the native bundle loads.
+    ;(window as unknown as { webkit: unknown }).webkit = {
+      messageHandlers: { bridge: { postMessage: () => {} } },
+    }
     ;(window as unknown as { Capacitor?: { isNativePlatform: () => boolean; getPlatform: () => string } }).Capacitor = {
       isNativePlatform: () => true,
       getPlatform: () => 'ios',
