@@ -50,9 +50,26 @@ test('one h1 with the headline', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText(HEADLINE)
 })
 
-test('primary button opens the app', async ({ page }) => {
+test('all primary buttons open the app', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('link', { name: "Open C' Lifts" }).first()).toHaveAttribute('href', APP_URL)
+  const buttons = page.locator('.bar .btn, .hero .btn, .built .btn')
+  await expect(buttons).toHaveCount(3)
+  for (const button of await buttons.all()) await expect(button).toHaveAttribute('href', APP_URL)
+})
+
+test('skip link, legal links and social metadata are available', async ({ page }) => {
+  await page.goto('/')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.skip-link')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('main')).toBeFocused()
+  for (const slug of ['privacy', 'terms', 'medical']) {
+    await expect(page.locator(`.foot-links a[href="${APP_URL}#/${slug}"]`)).toHaveCount(1)
+  }
+  await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute('content', await page.locator('meta[property="og:title"]').getAttribute('content'))
+  await expect(page.locator('meta[name="twitter:description"]')).toHaveAttribute('content', await page.locator('meta[property="og:description"]').getAttribute('content'))
+  await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', await page.locator('meta[property="og:image"]').getAttribute('content'))
+  await expect(page.locator('meta[name="twitter:image:alt"]')).toHaveAttribute('content', await page.locator('meta[property="og:image:alt"]').getAttribute('content'))
 })
 
 test('images have alt, size and load', async ({ page }) => {
@@ -163,6 +180,20 @@ test('enlarged steps work on a short phone and return focus', async ({ page }) =
   }
 })
 
+test('dialog preserves step links and closes on the backdrop without motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const zoom = page.locator('#android .zoom')
+  await zoom.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Previous step' }).click()
+  await expect(dialog.getByRole('link', { name: "Open C' Lifts" })).toHaveAttribute('href', APP_URL)
+  await page.mouse.click(1, 1)
+  await expect(dialog).not.toBeVisible()
+  await expect(zoom).toBeFocused()
+})
+
 test('install guides work without JavaScript', async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled: false })
   await page.goto('/')
@@ -262,9 +293,10 @@ test('reduced motion shows final states without pinning', async ({ browser }) =>
   const context = await browser.newContext({ reducedMotion: 'reduce' })
   const page = await context.newPage()
   await page.goto('/')
-  await expect(page.locator('html')).toHaveClass(/js-motion/)
+  await expect(page.locator('html')).not.toHaveClass(/js-motion/)
+  await expect(page.locator('script[src^="/vendor/"]')).toHaveCount(0)
   await expect(page.locator('[data-scene="bar"] [data-count]')).toHaveText('185')
-  await expect(page.locator('[data-scene="lock"]')).toHaveAttribute('data-done', 'true')
+  await expect(page.locator('[data-scene="lock"] .lock-panel')).toBeVisible()
   await expect(page.locator('[data-scene="timer"] [data-count]')).toHaveText('1:00')
   await expect(page.locator('[data-scene="log"] [data-next]')).toHaveText('3')
   expect(await page.locator('.pin-spacer').count()).toBe(0)
@@ -333,8 +365,8 @@ test('textures stay light', async ({ page }) => {
   await page.waitForLoadState('networkidle')
   const total = (await Promise.all(bodies)).reduce((a, b) => a + b, 0)
   expect(total).toBeGreaterThan(0)
-  // 227_683 page images + 59_696 for the two coach figures, plus 60_000 for textures.
-  expect(total).toBeLessThan(227_683 + 59_696 + 60_000)
+  // 227_683 page images + 59_696 for the two coach figures + 70_000 for the two 3D form guide shots, plus 60_000 for textures.
+  expect(total).toBeLessThan(227_683 + 59_696 + 70_000 + 60_000)
 })
 
 test('Star on GitHub is in the first viewport on phones and desktop', async ({ page }) => {
@@ -354,7 +386,7 @@ test('Star on GitHub is in the first viewport on phones and desktop', async ({ p
 test('keyboard reaches the app and GitHub with a visible focus ring', async ({ page }) => {
   await page.goto('/')
   await page.locator('.mark').focus()
-  for (const link of ['.bar .star-link', '.hero .btn', '.bar-link', '.hint a:first-child', '.hint a:last-child', '#iphone a', '#iphone .zoom', '#android a', '#android .zoom', '.built .star-link'].map((s) => page.locator(s))) {
+  for (const link of ['.bar .btn', '.bar .star-link', '.hero .btn', '.bar-link', '.hint a:first-child', '.hint a:last-child', '#iphone a', '#iphone .zoom', '#android a', '#android .zoom', '.built .btn', '.built .star-link'].map((s) => page.locator(s))) {
     await page.keyboard.press('Tab')
     await expect(link).toBeFocused()
     await expect(link).toHaveCSS('outline-style', 'solid')
@@ -417,7 +449,8 @@ test('reduced motion has no wipes', async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: 'reduce' })
   const page = await context.newPage()
   await page.goto('/')
-  await expect(page.locator('html')).toHaveClass(/js-motion/)
+  await expect(page.locator('html')).not.toHaveClass(/js-motion/)
+  await expect(page.locator('script[src^="/vendor/"]')).toHaveCount(0)
   // Straight away, without scrolling: every line is in place, untransformed.
   const lines = await page.$$eval('h1 .line > span, h2 .line > span', (els) => els.map((el) => getComputedStyle(el).transform))
   expect(lines.length).toBeGreaterThanOrEqual(10)

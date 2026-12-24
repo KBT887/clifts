@@ -40,19 +40,17 @@ export function CoachKitBanner({
       target="_blank"
       rel="noopener noreferrer"
       data-testid={testId}
-      className={`press recessed-track hover-dim flex w-full flex-col gap-1.5 rounded-2xl px-3.5 py-2.5 text-left ${className}`}
+      className={`press hover-dim flex min-h-12 w-full flex-col gap-0.5 border-t border-line pt-3 text-left ${className}`}
     >
       <span className="flex items-center justify-between gap-2">
-        <span className="truncate text-[11px] leading-[15px] font-bold uppercase tracking-[0.06em] text-muted">{eyebrow}</span>
-        <span className="glass-pill inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap text-ink">
+        <span className="truncate text-[11.5px] leading-[16px] font-medium text-muted">{eyebrow}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-[12px] leading-[16px] font-semibold whitespace-nowrap text-muted">
           <span>{ctaLabel}</span>
           <ExternalArrowIcon className="size-3 shrink-0" />
         </span>
       </span>
-      <span className="min-w-0">
-        <span className="block truncate text-[13.5px] leading-[18px] font-semibold text-ink">{title}</span>
-        <span className="block truncate text-[11.5px] leading-[16px] text-muted">{attribution}</span>
-      </span>
+      <span className="truncate text-[13.5px] leading-[18px] font-semibold text-ink">{title}</span>
+      <span className="truncate text-[11.5px] leading-[16px] text-muted">{kit ? APPAREL_PARTNER.brand : attribution}</span>
     </a>
   )
 }
@@ -87,14 +85,16 @@ export function TodayKitCredit({
       rel="noopener noreferrer"
       data-testid={testId}
       aria-label={`Today's kit: ${kit.name}, by ${APPAREL_PARTNER.brand} at ${APPAREL_PARTNER.domain}`}
-      className={`press onb-info hover-dim flex min-h-9 w-full items-center justify-between gap-2.5 rounded-xl px-3 py-1.5 text-left ${className}`}
+      className={`press onb-info hover-dim flex min-h-11 w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left ${className}`}
     >
-      <span className="min-w-0 flex-1 truncate text-[12px] leading-[16px] text-muted">
+      <span className="min-w-0 flex-1 truncate t-small text-muted">
         <span className="font-semibold text-ink">Today&apos;s kit</span>
-        {' · '}
-        <span>{kit.name}</span>
+        <span className="hidden min-[390px]:inline">
+          {' · '}
+          {kit.name}
+        </span>
       </span>
-      <span className="inline-flex shrink-0 items-center gap-1 text-[12px] leading-[16px] font-semibold whitespace-nowrap text-ink">
+      <span className="inline-flex shrink-0 items-center gap-1 t-small font-semibold whitespace-nowrap text-ink">
         <span>{APPAREL_PARTNER.domain}</span>
         <ExternalArrowIcon className="size-3 shrink-0 text-muted" />
       </span>

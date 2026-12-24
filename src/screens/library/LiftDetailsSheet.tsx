@@ -11,7 +11,8 @@ import { EquipmentIcon } from '../../components/EquipmentIcon'
 import type { UndoAction } from '../../components/UndoToast'
 import { FIGURE_PAIR } from '../../data/bodyart'
 import { liftCoachingFor } from '../../data/coaching'
-import { demoDisclosureText, demoFor } from '../../data/demos'
+import { demoDisclosureText, demoFor, hasFormGuide } from '../../data/demos'
+import { useFormGuide, type FormGuideSelection } from '../../data/formGuides'
 import type { MuscleId } from '../../data/muscles'
 import { getSettings, updateSettings, useLive, type BodyFigure, type CoachChoice, type CoachStyle, type Exercise, type ProgressionRule } from '../../db'
 import { deleteCustomLiftUndoable } from '../../db/undoDelete'
@@ -20,6 +21,7 @@ import { PROGRESSION_RULE_OPTIONS, PROGRESSION_RULES, ruleForLift, withLiftRule 
 import { DemoFrame } from './DemoFrame'
 import { equipmentName, formatGuidance, muscleName } from './filter'
 import { LiftNoteBlock } from './LiftNoteBlock'
+import { SafeFormGuideSheet } from './SafeFormGuideSheet'
 import { cleanBodyFigure } from '../../lib/bodyFigure'
 
 const LiftDemo = lazy(() => import('./LiftDemo'))
@@ -189,6 +191,8 @@ export function LiftDetailsSheet({
 }: LiftDetailsSheetProps) {
   const [frontFigure, backFigure] = figure ? FIGURE_PAIR[cleanBodyFigure(figure)] : []
   const cuesId = useId()
+  const [guideOpenState, setGuideOpenState] = useState<{ liftId: string; sel: FormGuideSelection } | null>(null)
+  const guideOpen = Boolean(lift && guideOpenState?.liftId === lift.id)
   const storedCoach = useLive(
     () =>
       coachChoice !== undefined && showCoach !== undefined && coachStyle !== undefined
@@ -221,6 +225,8 @@ export function LiftDetailsSheet({
     return m
   }, [lift])
   const demo = lift && !lift.isCustom ? demoFor(lift.id) : undefined
+  const showFormGuide = Boolean(lift && !lift.isCustom && hasFormGuide(lift.id))
+  const formGuide = useFormGuide(lift?.id, showFormGuide)
   const coaching = lift ? liftCoachingFor(lift) : undefined
   const cuesAsset = useMemo(() => coachAssetFor(resolvedChoice, 'form'), [resolvedChoice])
   const briefing = useMemo(
@@ -228,6 +234,7 @@ export function LiftDetailsSheet({
     [lift, resolvedShowCoach, cuesAsset.sex, resolvedStyle],
   )
   return (
+    <>
     <Sheet open={lift !== null} onClose={onClose} title={lift?.name ?? ''}>
       {lift && (
         <div className="v32-details mt-3 flex flex-col gap-4">
@@ -244,7 +251,7 @@ export function LiftDetailsSheet({
             <Suspense
               fallback={
                 <div>
-                  <DemoFrame src={demo} />
+                  <DemoFrame src={demo} frameClassName={demo.coach === 'anatomy' ? 'fg-demo-hero' : ''} />
                   <p data-testid="demo-disclosure" className="mt-1.5 t-small text-muted">
                     {demoDisclosureText(demo.coach)}
                   </p>
@@ -256,11 +263,48 @@ export function LiftDetailsSheet({
                 src={demo}
                 liftName={lift.name}
                 describedById={lift.cues ? cuesId : undefined}
-                active={lift !== null}
+                active={lift !== null && !guideOpen}
                 cacheFirst
                 forceWarm
+                frameClassName={demo.coach === 'anatomy' ? 'fg-demo-hero' : ''}
+                overlay={
+                  showFormGuide ? (
+                    <button
+                      type="button"
+                      data-testid="open-form-guide-btn"
+                      onClick={() => setGuideOpenState({ liftId: lift.id, sel: 'overview' })}
+                      aria-label={`Open full-screen 3D Form Guide for ${lift.name}`}
+                      className="press fg-stage-expand"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9" />
+                      </svg>
+                      <span>Full screen · 360°</span>
+                    </button>
+                  ) : undefined
+                }
               />
             </Suspense>
+          )}
+
+          {formGuide && (
+            <div className="fg-sheet-strip" data-no-edge-swipe role="group" aria-label="3D form checkpoints">
+              {formGuide.checkpoints.map((cp) => (
+                <button
+                  key={cp.id}
+                  type="button"
+                  data-testid={`sheet-cp-${cp.id}`}
+                  onClick={() => setGuideOpenState({ liftId: lift.id, sel: cp.id })}
+                  className="press fg-sheet-tile"
+                >
+                  <span className="fg-sheet-thumb">
+                    <img src={cp.correctImage} alt="" decoding="async" draggable={false} />
+                    <span className="fg-thumb-dot fg-thumb-dot-ok" aria-hidden="true" />
+                  </span>
+                  <span className="fg-sheet-label">{cp.label}</span>
+                </button>
+              ))}
+            </div>
           )}
 
           {lift.cues && (
@@ -363,5 +407,23 @@ export function LiftDetailsSheet({
         </div>
       )}
     </Sheet>
+      {/* A sibling of the Lift Details <Sheet>, not a child: inside its <dialog>, the guide's swipes and close
+          events would bubble into the sheet's drag and edge-swipe dismiss. */}
+      {lift && showFormGuide && guideOpen && (
+        <SafeFormGuideSheet
+          open={guideOpen}
+          onClose={() => setGuideOpenState(null)}
+          liftId={lift.id}
+          liftName={lift.name}
+          lift={lift}
+          figure={figure}
+          initialCheckpoint={guideOpenState?.sel ?? 'overview'}
+          coachChoice={resolvedChoice}
+          coachStyle={resolvedStyle}
+          showCoach={resolvedShowCoach}
+          onChangeCoachStyle={handleCycleStyle}
+        />
+      )}
+    </>
   )
 }

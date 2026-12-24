@@ -114,6 +114,7 @@ export function PlanCatalogSheet({ open, onClose, requireLegal, existingRoutineC
   const topRef = useRef<HTMLDivElement>(null)
   const [filter, setFilter] = useState<PlanDaysFilter>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [confirmReplace, setConfirmReplace] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -154,16 +155,18 @@ export function PlanCatalogSheet({ open, onClose, requireLegal, existingRoutineC
 
   const handleClose = () => {
     setSelectedId(null)
+    setConfirmReplace(false)
     setSaveError(null)
     onClose()
   }
 
   const handleBackToList = () => {
+    setConfirmReplace(false)
     setSaveError(null)
     setSelectedId(null)
   }
 
-  const handleUsePlan = () => {
+  const doUsePlan = () => {
     if (!adapted || saving) return
     const daysToSave = adapted.days
     const profile = {
@@ -178,6 +181,7 @@ export function PlanCatalogSheet({ open, onClose, requireLegal, existingRoutineC
         setSaveError(null)
         try {
           await replacePlan(daysToSave, profile)
+          setConfirmReplace(false)
           setSelectedId(null)
           onClose()
         } catch (err) {
@@ -187,6 +191,16 @@ export function PlanCatalogSheet({ open, onClose, requireLegal, existingRoutineC
         }
       })()
     })
+  }
+
+  const handleUsePlan = () => {
+    if (!adapted || saving) return
+    if (existingRoutineCount > 0 && !confirmReplace) {
+      setSaveError(null)
+      setConfirmReplace(true)
+      return
+    }
+    doUsePlan()
   }
 
   return (
@@ -215,6 +229,7 @@ export function PlanCatalogSheet({ open, onClose, requireLegal, existingRoutineC
                   <button
                     type="button"
                     onClick={() => {
+                      setConfirmReplace(false)
                       setSaveError(null)
                       setSelectedId(plan.id)
                     }}
@@ -325,17 +340,39 @@ export function PlanCatalogSheet({ open, onClose, requireLegal, existingRoutineC
                     {saveError}
                   </p>
                 )}
-                {existingRoutineCount > 0 && (
-                  <p className="text-center t-small text-muted">
-                    Replaces your current weekly schedule. Past logged workouts stay.
-                  </p>
+                {confirmReplace && existingRoutineCount > 0 ? (
+                  <div
+                    role="alert"
+                    data-testid="plan-catalog-confirm-replace"
+                    className="rounded-xl border-[1.5px] border-line-strong bg-surface p-3.5"
+                  >
+                    <p className="t-strong text-ink">
+                      Replace your {existingRoutineCount} {existingRoutineCount === 1 ? 'routine' : 'routines'}? Past workouts stay.
+                    </p>
+                    <div className="mt-3 flex flex-col gap-2">
+                      <Button disabled={saving} onClick={doUsePlan} data-testid="plan-catalog-confirm-btn">
+                        {saving ? 'Saving...' : 'Replace and use plan'}
+                      </Button>
+                      <Button variant="quiet" disabled={saving} onClick={() => setConfirmReplace(false)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {existingRoutineCount > 0 && (
+                      <p className="text-center t-small text-muted">
+                        Replaces your current weekly schedule. Past logged workouts stay.
+                      </p>
+                    )}
+                    <Button disabled={saving} onClick={handleUsePlan}>
+                      {saving ? 'Saving...' : 'Use this plan'}
+                    </Button>
+                    <Button variant="quiet" disabled={saving} onClick={handleBackToList}>
+                      Back to plans
+                    </Button>
+                  </>
                 )}
-                <Button disabled={saving} onClick={handleUsePlan}>
-                  {saving ? 'Saving...' : 'Use this plan'}
-                </Button>
-                <Button variant="quiet" disabled={saving} onClick={handleBackToList}>
-                  Back to plans
-                </Button>
               </div>
             </div>
           </>

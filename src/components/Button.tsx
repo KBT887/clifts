@@ -2,8 +2,8 @@ import type { ButtonHTMLAttributes } from 'react'
 
 type Variant = 'primary' | 'secondary' | 'small' | 'quiet'
 
-// Studio Glass Button: Primary is the sculpted Liquid Chalk (dark) / Obsidian Glass (light) CTA (56px).
-// Secondary and Small use smoked/light glass pills (48px). Quiet is borderless.
+// Studio Glass Button: Primary is frosted liquid glass (dark) / smoked liquid glass (light), 56px.
+// Secondary and Small are clear liquid glass pills (48px). Quiet is borderless.
 const VARIANTS: Record<Variant, string> = {
   primary: 'h-14 w-full px-5 rounded-full btn-primary t-button disabled:opacity-40',
   secondary: 'min-h-12 w-full px-5 rounded-full glass-pill t-strong disabled:opacity-40',

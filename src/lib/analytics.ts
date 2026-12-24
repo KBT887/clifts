@@ -19,22 +19,55 @@ export type LiftMetric = 'e1rm' | 'reps' | 'seconds'
 export const metricFor = (lift: Pick<Exercise, 'loadMode' | 'trackingMode'>): LiftMetric =>
   isTimedLift(lift) ? 'seconds' : lift.loadMode === 'external' ? 'e1rm' : 'reps'
 
+/**
+ * What the Progress chart plots. Adds two metrics to `LiftMetric`: `weight` (best load, for external lifts whose sets are all above
+ * the 12 reps Epley allows) and `assistance` (assistance load on an assisted lift, where lower is better).
+ */
+export type ChartMetric = LiftMetric | 'weight' | 'assistance'
+
+/** True when a smaller value is the improvement (less assistance). */
+export const lowerIsBetter = (metric: ChartMetric): boolean => metric === 'assistance'
+
+/**
+ * The metric to chart for a lift given its sets. Differs from `metricFor` only where that one would hide progress:
+ * assisted rep lifts chart the assistance load, and an external lift with counting sets but none within Epley's 1-12 reps charts its best weight.
+ */
+export function chartMetric(lift: Pick<Exercise, 'loadMode' | 'trackingMode'>, sets: readonly SetRow[] = []): ChartMetric {
+  const base = metricFor(lift)
+  if (base === 'seconds') return base
+  if (lift.loadMode === 'assisted') return 'assistance'
+  if (base === 'e1rm') {
+    const counting = sets.filter(counts)
+    if (counting.length > 0 && counting.every((s) => epley(weightOf(s, 'kg'), s.reps) === null && weightOf(s, 'kg') > 0)) return 'weight'
+  }
+  return base
+}
+
 export interface Point {
   t: number
   value: number
 }
 
 /** Best value per session, oldest first: e1RM in `unit`, longest hold in seconds, or most reps for bodyweight lifts. */
-export function liftSeries(sets: readonly SetRow[], lift: Pick<Exercise, 'loadMode' | 'trackingMode'>, unit: Unit): Point[] {
-  const metric = metricFor(lift)
+export function liftSeries(
+  sets: readonly SetRow[],
+  lift: Pick<Exercise, 'loadMode' | 'trackingMode'>,
+  unit: Unit,
+  metric: ChartMetric = metricFor(lift),
+): Point[] {
   const best = new Map<string, Point>()
+  const lower = lowerIsBetter(metric)
   for (const s of sets) {
     if (!counts(s)) continue
-    const value = metric === 'e1rm' ? epley(weightOf(s, unit), s.reps) : s.reps
+    const w = weightOf(s, unit)
+    const value = metric === 'e1rm' ? epley(w, s.reps) : metric === 'weight' ? (w > 0 ? w : null) : metric === 'assistance' ? w : s.reps
     if (value === null) continue
     const t = new Date(s.completedAt).getTime()
     const cur = best.get(s.sessionId)
-    best.set(s.sessionId, { t: Math.max(t, cur?.t ?? 0), value: Math.max(value, cur?.value ?? 0) })
+    best.set(s.sessionId, {
+      t: Math.max(t, cur?.t ?? 0),
+      value: cur === undefined ? value : lower ? Math.min(value, cur.value) : Math.max(value, cur.value),
+    })
   }
   return [...best.values()].map((p) => ({ t: p.t, value: round1(p.value) })).sort((a, b) => a.t - b.t)
 }

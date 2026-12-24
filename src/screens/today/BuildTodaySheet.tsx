@@ -133,27 +133,36 @@ export function BuildTodaySheet({
             </div>
             <p className="mt-0.5 t-small text-muted">{trimmed.summary}</p>
 
-            <ol className="mt-3 divide-y divide-line rounded-xl border border-line bg-canvas px-3.5" aria-label="Trimmed lifts">
-              {trimmed.routine.slots.map((slot) => {
-                const lift = liftById.get(slot.exerciseId)
-                const origSets = originalSetsByOrder.get(slot.exerciseId)
-                const reduced = origSets !== undefined && slot.targetSets < origSets
-                return (
-                  <li key={`${slot.order}-${slot.exerciseId}`} className="flex items-center justify-between gap-3 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate t-strong">{lift?.name ?? slot.exerciseId}</p>
-                      {lift?.primaryMuscles[0] && (
-                        <p className="t-small text-muted">{muscleName(lift.primaryMuscles[0])}</p>
-                      )}
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="t-strong tabular-nums">{formatScheme(slot)}</p>
-                      {reduced && <p className="t-small text-muted tabular-nums">was {origSets} sets</p>}
-                    </div>
-                  </li>
-                )
-              })}
-            </ol>
+            {trimmed.routine.slots.length > 0 ? (
+              <ol className="mt-3 divide-y divide-line rounded-xl border border-line bg-canvas px-3.5" aria-label="Trimmed lifts">
+                {trimmed.routine.slots.map((slot) => {
+                  const lift = liftById.get(slot.exerciseId)
+                  const origSets = originalSetsByOrder.get(slot.exerciseId)
+                  const reduced = origSets !== undefined && slot.targetSets < origSets
+                  return (
+                    <li key={`${slot.order}-${slot.exerciseId}`} className="flex items-center justify-between gap-3 py-2.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate t-strong">{lift?.name ?? slot.exerciseId}</p>
+                        {lift?.primaryMuscles[0] && (
+                          <p className="t-small text-muted">{muscleName(lift.primaryMuscles[0])}</p>
+                        )}
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="t-strong tabular-nums">{formatScheme(slot)}</p>
+                        {reduced && <p className="t-small text-muted tabular-nums">was {origSets} sets</p>}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ol>
+            ) : (
+              <div
+                data-testid="build-today-empty"
+                className="mt-3 rounded-xl border border-line bg-canvas px-4 py-4 t-small text-muted"
+              >
+                No lifts to trim in this routine. Switch to Build fresh or start an empty workout below.
+              </div>
+            )}
 
             {trimmed.droppedCount > 0 ? (
               <p className="mt-2.5 t-small text-muted">
@@ -227,7 +236,7 @@ export function BuildTodaySheet({
                   type="button"
                   data-testid="build-today-switch-fresh"
                   onClick={() => setFocus('fresh')}
-                  className="press hover-dim self-start t-small font-semibold text-[var(--caution-ink)]"
+                  className="press hover-dim -my-1 -ml-2 inline-flex min-h-11 items-center self-start rounded-lg px-2 t-small font-semibold text-[var(--caution-ink)]"
                 >
                   Switch to Fresh muscles
                 </button>
@@ -242,22 +251,31 @@ export function BuildTodaySheet({
             </div>
             <p className="mt-0.5 t-small text-muted">{built.summary}</p>
 
-            <ol className="mt-3 divide-y divide-line rounded-xl border border-line bg-canvas px-3.5" aria-label="Built lifts">
-              {built.routine.slots.map((slot) => {
-                const lift = liftById.get(slot.exerciseId)
-                return (
-                  <li key={`${slot.order}-${slot.exerciseId}`} className="flex items-center justify-between gap-3 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate t-strong">{lift?.name ?? slot.exerciseId}</p>
-                      {lift?.primaryMuscles[0] && (
-                        <p className="t-small text-muted">{muscleName(lift.primaryMuscles[0])}</p>
-                      )}
-                    </div>
-                    <p className="shrink-0 t-strong tabular-nums">{formatScheme(slot)}</p>
-                  </li>
-                )
-              })}
-            </ol>
+            {built.routine.slots.length > 0 ? (
+              <ol className="mt-3 divide-y divide-line rounded-xl border border-line bg-canvas px-3.5" aria-label="Built lifts">
+                {built.routine.slots.map((slot) => {
+                  const lift = liftById.get(slot.exerciseId)
+                  return (
+                    <li key={`${slot.order}-${slot.exerciseId}`} className="flex items-center justify-between gap-3 py-2.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate t-strong">{lift?.name ?? slot.exerciseId}</p>
+                        {lift?.primaryMuscles[0] && (
+                          <p className="t-small text-muted">{muscleName(lift.primaryMuscles[0])}</p>
+                        )}
+                      </div>
+                      <p className="shrink-0 t-strong tabular-nums">{formatScheme(slot)}</p>
+                    </li>
+                  )
+                })}
+              </ol>
+            ) : (
+              <div
+                data-testid="build-today-empty"
+                className="mt-3 rounded-xl border border-line bg-canvas px-4 py-4 t-small text-muted"
+              >
+                No lifts match this focus with your current gym equipment. Try another focus or start an empty workout below.
+              </div>
+            )}
           </section>
 
           <div className="sticky bottom-0 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] mt-4 flex flex-col gap-1.5 border-t border-line bg-surface px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]">

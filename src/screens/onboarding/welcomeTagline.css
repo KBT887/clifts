@@ -1,4 +1,4 @@
-/* Welcome screen tagline motion graphics — lazy-loaded with Onboarding.tsx (+0 kB entry CSS).
+/* Welcome screen tagline motion graphics — lazy-loaded with Onboarding.tsx and DailyCoachCheckin.tsx (+0 kB entry CSS).
    GPU-only (transform + opacity). Runs once during first-open data-intro="run"; instant settle on tap or reduced motion. */
 
 .welcome-tagline-wrap {
@@ -122,6 +122,10 @@
   animation: welcome-clause-rise 310ms cubic-bezier(0.22, 1, 0.36, 1) 1090ms both;
 }
 
+.launch-splash[data-phase='play'] .kb-credit-in {
+  animation: welcome-copy-in 300ms cubic-bezier(0.22, 1, 0.36, 1) 1040ms both;
+}
+
 @keyframes welcome-rule-draw {
   from {
     opacity: 0;
@@ -186,7 +190,8 @@
   .launch-splash[data-phase='play'] .welcome-rule-sheen,
   .launch-splash[data-phase='play'] .welcome-line-lead,
   .launch-splash[data-phase='play'] .welcome-clause-1,
-  .launch-splash[data-phase='play'] .welcome-clause-2 {
+  .launch-splash[data-phase='play'] .welcome-clause-2,
+  .launch-splash[data-phase='play'] .kb-credit-in {
     animation: none;
   }
   .coach-welcome-hero-in,
@@ -204,31 +209,64 @@
 
 /* Post-personalization Coach Welcome & Daily Coach Check-in (lazy-loaded with CoachSpotlight). */
 .coach-spotlight-hero {
-  background-color: #202327;
-  background-image: radial-gradient(circle at 50% 34%, #464b54 0%, #23262b 62%, #181a1d 100%);
-  border: 1px solid rgb(255 255 255 / 0.10);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 10px 26px rgb(0 0 0 / 0.34);
+  height: 388px;
+  background-image: radial-gradient(ellipse 76% 62% at 50% 42%, rgb(255 255 255 / 0.11) 0%, rgb(255 255 255 / 0.03) 48%, transparent 74%);
 }
 [data-theme="light"] .coach-spotlight-hero {
-  background-color: #e3e5e1;
-  background-image: radial-gradient(circle at 50% 34%, #ffffff 0%, #e5e7e3 58%, #d6d9d4 100%);
-  border-color: rgb(26 27 29 / 0.10);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 10px 22px rgb(26 27 29 / 0.08);
+  background-image: radial-gradient(ellipse 76% 62% at 50% 42%, rgb(255 255 255 / 0.88) 0%, rgb(255 255 255 / 0.28) 48%, transparent 74%);
 }
-.coach-spotlight-fade-soft {
-  background: linear-gradient(180deg, transparent 0%, rgb(24 25 27 / 0.52) 100%);
+.coach-art {
+  top: 18px;
+  z-index: 2;
+  height: 350px;
+  filter: drop-shadow(0 14px 22px rgb(0 0 0 / 0.30));
 }
-[data-theme="light"] .coach-spotlight-fade-soft {
-  background: linear-gradient(180deg, transparent 0%, rgb(214 217 212 / 0.56) 100%);
+.coach-art-dual {
+  top: 42px;
+  z-index: 2;
+}
+.coach-art-pair {
+  height: 320px;
+  filter: drop-shadow(0 14px 20px rgb(0 0 0 / 0.28));
+}
+.coach-card-wrap {
+  margin-top: -132px;
 }
 .coach-stage-floor {
-  background: radial-gradient(ellipse at center, rgb(0 0 0 / 0.44) 0%, transparent 72%);
+  bottom: 16px;
+  z-index: 1;
+  background: radial-gradient(ellipse at center, rgb(0 0 0 / 0.42) 0%, transparent 72%);
 }
 [data-theme="light"] .coach-stage-floor {
   background: radial-gradient(ellipse at center, rgb(26 27 29 / 0.18) 0%, transparent 72%);
 }
 .coach-spotlight-card {
+  background: var(--bg-surface);
+  border: 1px solid rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10), 0 10px 28px rgb(0 0 0 / 0.28);
   transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+[data-theme="light"] .coach-spotlight-card {
+  border-color: rgb(26 27 29 / 0.08);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 8px 22px rgb(26 27 29 / 0.07);
+}
+.coach-checkin-dock {
+  background: linear-gradient(to top, var(--bg-canvas) 76%, transparent);
+}
+.coach-greeting {
+  font-size: 1.5rem;
+  line-height: 1.18;
+  font-weight: 700;
+  font-stretch: 100%;
+  letter-spacing: -0.03em;
+  color: var(--text-ink);
+  text-wrap: balance;
+}
+.coach-greeting-sub {
+  display: block;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--text-muted);
 }
 .coach-spotlight-fade-layer {
   transition: opacity 240ms var(--ease-out);
@@ -247,34 +285,28 @@
 .coach-drag-zone:active {
   cursor: grabbing;
 }
+.coach-grab-btn {
+  width: 72px;
+  height: 24px;
+  padding-top: 7px;
+  z-index: 2;
+}
 .coach-drag-pill {
-  background-color: rgb(255 255 255 / 0.28);
+  background-color: rgb(255 255 255 / 0.26);
   transition: background-color 160ms var(--ease-out), transform 160ms var(--ease-out);
 }
 [data-theme="light"] .coach-drag-pill {
-  background-color: rgb(26 27 29 / 0.24);
+  background-color: rgb(26 27 29 / 0.22);
 }
 .coach-drag-zone:active .coach-drag-pill {
-  background-color: rgb(255 255 255 / 0.50);
+  background-color: rgb(255 255 255 / 0.48);
   transform: scaleX(1.12);
 }
 [data-theme="light"] .coach-drag-zone:active .coach-drag-pill {
-  background-color: rgb(26 27 29 / 0.42);
+  background-color: rgb(26 27 29 / 0.40);
 }
 .coach-fit-chevron {
   transition: transform 220ms var(--ease-out);
-}
-.coach-spotlight-tag {
-  background-color: rgb(26 28 32 / 0.78);
-  border: 1px solid rgb(255 255 255 / 0.16);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  color: #ededea;
-}
-[data-theme="light"] .coach-spotlight-tag {
-  background-color: rgb(246 246 244 / 0.84);
-  border-color: rgb(26 27 29 / 0.12);
-  color: #1a1b1d;
 }
 .coach-welcome-hero-in {
   animation: coach-welcome-hero-in 240ms var(--ease-out) backwards;
@@ -292,5 +324,77 @@
   from {
     opacity: 0;
     transform: translateY(14px);
+  }
+}
+
+/* Cold-launch C' L medallion (DailyCoachCheckin .launch-splash): ring draw, plate slide, L drop, wordmark rise.
+   Moved out of index.css so the startup stylesheet carries none of it; intro-fade stays global in index.css. */
+.launch-splash .mark-c {
+  stroke-dasharray: 1;
+  transform-origin: 45.5px 50px; /* the circle's centre in viewBox units; the arc's own box is off-centre */
+  animation: mark-ring-draw 400ms var(--ease-out) 120ms both;
+}
+.launch-splash .mark-ring {
+  animation: mark-ring-nudge 130ms var(--ease-out) 650ms both;
+}
+.launch-splash .mark-plate {
+  animation:
+    mark-plate-in 260ms cubic-bezier(0.34, 1.56, 0.64, 1) 480ms both,
+    intro-fade 90ms linear 480ms both;
+}
+.launch-splash .mark-l {
+  animation:
+    mark-l-drop 240ms cubic-bezier(0.34, 1.3, 0.64, 1) 660ms both,
+    intro-fade 110ms linear 660ms both;
+}
+@keyframes mark-ring-draw {
+  from {
+    stroke-dashoffset: 1;
+    transform: rotate(-20deg);
+  }
+  to {
+    stroke-dashoffset: 0;
+    transform: rotate(0);
+  }
+}
+@keyframes mark-ring-nudge {
+  40% {
+    transform: translateX(-1.5px);
+  }
+}
+@keyframes mark-plate-in {
+  from {
+    transform: translateX(28px);
+  }
+}
+@keyframes mark-l-drop {
+  from {
+    transform: translateY(-14px);
+  }
+}
+@keyframes welcome-copy-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.launch-wordmark {
+  animation: welcome-copy-in 240ms var(--ease-out) 540ms backwards;
+}
+/* Hide the sheet header while the launch medallion plays, then fade it in with the greeting. */
+dialog.sheet:has(.launch-splash[data-phase='play']) .sheet-head {
+  opacity: 0;
+  pointer-events: none;
+}
+dialog.sheet:has(.launch-splash[data-phase='fade']) .sheet-head {
+  transition: opacity 260ms var(--ease-out) 90ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .launch-splash .mark-c,
+  .launch-splash .mark-ring,
+  .launch-splash .mark-plate,
+  .launch-splash .mark-l,
+  .launch-wordmark {
+    animation: none;
   }
 }

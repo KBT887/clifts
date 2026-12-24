@@ -1,7 +1,123 @@
+/* First-party anonymous aggregate visitor count for capacity planning (zero user IDs, cookies, or stored IPs).
+   Runs only on the live/staging landing hosts so local previews and tests make zero external requests. */
+;(() => {
+  const ENDPOINTS = {
+    'get.clifts.ghostaistudio.dev': 'https://clifts.ghostaistudio.dev/api/count',
+    'staging.clifts-landing.pages.dev': 'https://staging.clifts.pages.dev/api/count',
+  }
+  const endpoint = ENDPOINTS[location.hostname]
+  if (!endpoint || navigator.onLine === false || typeof fetch !== 'function') return
+
+  const KEY = 'clifts.landing.counter.v1'
+  const now = new Date()
+  const day = now.toISOString().slice(0, 10)
+  const month = day.slice(0, 7)
+  const target = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+  const dow = target.getUTCDay() || 7
+  target.setUTCDate(target.getUTCDate() + 4 - dow)
+  const isoYear = target.getUTCFullYear()
+  const weekNum = Math.ceil(((target.getTime() - Date.UTC(isoYear, 0, 1)) / 86_400_000 + 1) / 7)
+  const week = `${isoYear}-W${String(weekNum).padStart(2, '0')}`
+
+  let prev = {}
+  try {
+    prev = JSON.parse(localStorage.getItem(KEY) || '{}') || {}
+  } catch {
+    prev = {}
+  }
+  const newInstall = prev.installed !== true
+  const isNewDay = prev.day !== day
+  const isNewWeek = prev.week !== week
+  const isNewMonth = prev.month !== month
+  if (!newInstall && !isNewDay && !isNewWeek && !isNewMonth) return
+
+  fetch(endpoint, {
+    method: 'POST',
+    mode: 'cors',
+    credentials: 'omit',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      surface: 'landing',
+      platform: 'browser',
+      newInstall,
+      day: isNewDay,
+      week: isNewWeek,
+      month: isNewMonth,
+    }),
+    keepalive: true,
+  })
+    .then((res) => {
+      if (!res.ok) return
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ installed: true, day, week, month }))
+      } catch {
+        // Ignore storage failures in restricted browsing modes.
+      }
+    })
+    .catch(() => {})
+})()
+
+/* The installation dialog works without GSAP, including with reduced motion. */
+;(() => {
+  const detail = document.querySelector('#detail')
+  if (!detail) return
+
+  // Move the same SVG into the dialog so its icon references stay unique.
+  document.querySelectorAll('.zoom').forEach((zoom) => {
+    zoom.hidden = false
+    zoom.onclick = () => {
+      const guide = zoom.closest('.install')
+      const device = zoom.parentElement
+      const screen = device.querySelector('svg')
+      const steps = [...guide.querySelectorAll('li')]
+      const back = detail.querySelector('[data-back]')
+      const next = detail.querySelector('[data-next]')
+      let step = Number(guide.dataset.step || (guide.id === 'iphone' ? 3 : 2))
+      function update() {
+        detail.dataset.step = step
+        detail.querySelector('span').textContent = `Step ${step} of ${steps.length}`
+        detail.querySelector('.step-copy').innerHTML = steps[step - 1].innerHTML
+        back.disabled = step === 1
+        next.disabled = step === steps.length
+      }
+      back.onclick = () => {
+        step--
+        update()
+      }
+      next.onclick = () => {
+        step++
+        update()
+      }
+      detail.onclose = () => {
+        device.append(screen)
+        device.style.height = ''
+        window.ScrollTrigger?.refresh()
+      }
+      device.style.height = device.offsetHeight + 'px'
+      detail.querySelector('.detail-screen').append(screen)
+      update()
+      detail.showModal()
+    }
+  })
+  detail.addEventListener('click', (event) => {
+    if (event.target === detail) detail.close()
+  })
+})()
+
 /* C' Lifts landing: the scroll scenes (GSAP + ScrollTrigger, self-hosted in /vendor/).
    The HTML already shows every scene finished. This file only rewinds them and plays them back on scroll,
    so without it, or with reduced motion, the page is complete. Transform and opacity only. */
-;(() => {
+;(async () => {
+  if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+  for (const src of ['/vendor/gsap.min.js', '/vendor/ScrollTrigger.min.js']) {
+    await new Promise((resolve) => {
+      const script = document.createElement('script')
+      script.src = src
+      script.onload = resolve
+      script.onerror = resolve
+      document.head.append(script)
+    })
+  }
   const { gsap, ScrollTrigger } = window
   if (!gsap || !ScrollTrigger) return
   const $ = (sel, root = document) => root.querySelector(sel)
@@ -226,45 +342,6 @@
     )
   }
 
-  // Move the same SVG into the dialog so its icon references stay unique.
-  const detail = $('#detail')
-  $$('.zoom').forEach((zoom) => {
-    zoom.hidden = false
-    zoom.onclick = () => {
-      const guide = zoom.closest('.install')
-      const device = zoom.parentElement
-      const screen = $('svg', device)
-      const steps = $$('li', guide)
-      const back = $('[data-back]', detail)
-      const next = $('[data-next]', detail)
-      let step = Number(guide.dataset.step || (guide.id === 'iphone' ? 3 : 2))
-      function update() {
-        detail.dataset.step = step
-        $('span', detail).textContent = `Step ${step} of ${steps.length}`
-        $('.step-copy', detail).textContent = steps[step - 1].textContent
-        back.disabled = step === 1
-        next.disabled = step === steps.length
-      }
-      back.onclick = () => {
-        step--
-        update()
-      }
-      next.onclick = () => {
-        step++
-        update()
-      }
-      detail.onclose = () => {
-        device.append(screen)
-        device.style.height = ''
-        ScrollTrigger.refresh()
-      }
-      device.style.height = device.offsetHeight + 'px'
-      $('.detail-screen', detail).append(screen)
-      update()
-      detail.showModal()
-    }
-  })
-
   function installGuide(guide) {
     const stage = $('.walkthrough', guide)
     const steps = $$('li', guide)
@@ -306,6 +383,8 @@
           lockScene.dataset.done = 'true'
           return
         }
+        // First: the guides sit right under the hero, so their scroll room moves every scene below them.
+        const guides = $$('.install').map(installGuide)
         // Short screens cannot fit the pinned set card. Leave the complete illustrations in flow.
         if (conditions.tall) {
           bar(conditions.phone)
@@ -313,7 +392,6 @@
         }
         timer(conditions.phone)
         const undoLock = lock()
-        const guides = $$('.install').map(installGuide)
         // After the pins, so their spacing is counted in where each headline starts.
         headlines()
         return () => {
@@ -323,6 +401,8 @@
         }
       },
     )
+    // The guides' scroll room sits above most anchors and arrives after the browser's jump: land on the link's target again.
+    if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView()
 
     // Fonts change line heights; re-measure the pins once they are in.
     document.fonts?.ready.then(() => ScrollTrigger.refresh())

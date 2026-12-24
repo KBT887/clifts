@@ -84,7 +84,7 @@ async function acceptClickwrapIfOpen(page: Page) {
   }
 }
 
-test('live workout: right-swipe on active and upcoming set rows logs sets cleanly without misfiring on short drags or vertical scroll', async ({ page }) => {
+test('live workout: right-swipe logs only the active set and ignores short drags, vertical scroll, and upcoming rows', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openApp(page)
 
@@ -111,20 +111,24 @@ test('live workout: right-swipe on active and upcoming set rows logs sets cleanl
   await expect(page.getByTestId('rest-countdown')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Log set 2' })).toBeVisible()
 
-  // The sticky rest dock can cover the viewport center, so put Set 3 above it.
+  // Upcoming sets do NOT swipe-to-log out of order.
   const upcomingRow = page.getByTestId('upcoming-set-swipe-row').first()
   await expect(upcomingRow).toBeVisible()
   await upcomingRow.evaluate((el) => el.scrollIntoView({ block: 'start' }))
   const upBox = await upcomingRow.boundingBox()
   expect(upBox).not.toBeNull()
   await drag(page, { startX: upBox!.x + 60, startY: upBox!.y + upBox!.height / 2, endX: upBox!.x + 210, endY: upBox!.y + upBox!.height / 2, steps: 14 })
-  await expect(page.getByLabel('Set 3, done')).toBeVisible()
+  await expect(page.getByLabel('Set 3, done')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Log set 2' })).toBeVisible()
 })
 
 test('native Capacitor shell suppresses PWA InstallGuide on Today, Settings, and Onboarding', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.addInitScript(() => {
+    // Capacitor detects iOS from the WebKit bridge when the native bundle loads.
+    ;(window as unknown as { webkit: unknown }).webkit = {
+      messageHandlers: { bridge: { postMessage: () => {} } },
+    }
     ;(window as unknown as { Capacitor?: { isNativePlatform: () => boolean; getPlatform: () => string } }).Capacitor = {
       isNativePlatform: () => true,
       getPlatform: () => 'ios',

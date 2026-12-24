@@ -1,11 +1,22 @@
 /** The one switch style in Settings: a pill with a moving knob, labelled by the text next to it. */
-export function Toggle({ id, checked, onChange }: { id: string; checked: boolean; onChange: () => void }) {
+export function Toggle({
+  labelledBy,
+  describedBy,
+  checked,
+  onChange,
+}: {
+  labelledBy: string
+  describedBy?: string
+  checked: boolean
+  onChange: () => void
+}) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
-      aria-labelledby={id}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
       onClick={onChange}
       className="press grid size-[48px] shrink-0 place-items-center rounded-full"
     >

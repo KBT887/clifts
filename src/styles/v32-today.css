@@ -1,6 +1,15 @@
 /* v3.2 today styles. Owned by the today worker; only this file and its screen files change.
    Colours come from the theme variables (ink, muted, line); plate colours live in MiniLoad. */
 
+/* Reactive theme token for the KBTech Global launch credit ring (KbTechCredit.tsx). */
+:root,
+[data-theme="dark"] {
+  --kb-ring: #22e8ff;
+}
+[data-theme="light"] {
+  --kb-ring: #1649d8;
+}
+
 /* Header: gym picker left, gear right. */
 .v32-gear {
   display: grid;
@@ -21,15 +30,19 @@
   position: absolute;
   top: -20px;
   right: -24px;
-  width: 180px;
+  width: min(172px, 44vw);
   height: auto;
-  max-width: 48%;
+  max-width: 46%;
   pointer-events: none;
   user-select: none;
 }
 .v32-hero-copy {
   position: relative;
   z-index: 1;
+}
+.v32-hero .v32-mono,
+.v32-hero .v32-title {
+  max-width: 64%;
 }
 .v32-mono {
   display: flex;
@@ -56,12 +69,12 @@
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
+  text-align: left;
   cursor: pointer;
 }
 .v32-title {
-  max-width: 74%;
   margin: 0;
-  font-size: min(3.5rem, 60px);
+  font-size: clamp(2rem, 11vw, min(3.5rem, 60px));
   line-height: 1;
   font-weight: 800;
   font-stretch: 100%;
@@ -181,7 +194,7 @@
 }
 .v32-lift-load {
   align-items: flex-end;
-  white-space: nowrap;
+  text-align: right;
 }
 .v32-lift-name {
   margin: 0;
@@ -235,6 +248,19 @@
 }
 
 /* Start workout: wide chalk button, label left, arrow right (button itself lives in App.tsx). */
+.v32-start-dock {
+  z-index: 1;
+}
+.v32-start-dock::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 28px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--canvas-bottom));
+}
 .dock-centered > .btn-primary {
   justify-content: space-between;
   padding-inline: 28px;
@@ -328,33 +354,42 @@
   cursor: pointer;
 }
 
-.v32-rest-section {
-  margin-top: 24px;
-}
-.v32-fresh {
-  color: var(--easy-ink);
-}
-.v32-recovery {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 16px;
-  margin-top: 8px;
-}
-.v32-recovery-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.v32-recovery-list > li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 64px;
-  border-bottom: 1px solid var(--line-default);
-}
-.v32-recovery-list > li:last-child {
-  border-bottom: 0;
+
+/* Narrow viewports (320px and 375px @ 125% text): soften hero photo, drop lift load under name
+   (the rest-day recovery stack rule lives with RestDayBriefing in today/restDayCaution.css). */
+@media (max-width: 389px) {
+  .v32-hero-img {
+    top: -8px;
+    width: 132px;
+    max-width: 42%;
+    opacity: 0.28;
+    -webkit-mask-image: linear-gradient(to left, #000 35%, transparent 100%);
+    mask-image: linear-gradient(to left, #000 35%, transparent 100%);
+  }
+  .v32-hero .v32-mono,
+  .v32-hero .v32-title {
+    max-width: 82%;
+  }
+  .v32-lift-row {
+    grid-template-columns: 48px minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 4px;
+    align-items: start;
+  }
+  .v32-lift-icon {
+    grid-row: 1 / span 2;
+    align-self: center;
+    width: 48px;
+  }
+  .v32-lift-load {
+    grid-column: 2;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 10px;
+    row-gap: 2px;
+    text-align: left;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {

@@ -128,6 +128,20 @@ describe('yearFacts', () => {
   it('adds weight times reps without warm-ups', () => {
     expect(f.totalWeight).toBe((100 + 110 + 120 + 80 + 90) * 5)
   })
+  it('leaves timed external lifts (farmer carry) out of the total weight and biggest gain', () => {
+    const carry = { ...lift('carry', ['forearms'], 'external', 'Farmer carry'), trackingMode: 'seconds' as const }
+    const carrySets = [
+      set(day(0, 9), { sessionId: 'b', exerciseId: 'carry', reps: 60, weightKg: 40, displayWeight: 40 }),
+      set(day(0, 16), { sessionId: 'c', exerciseId: 'carry', reps: 90, weightKg: 60, displayWeight: 60 }),
+    ]
+    const only = yearFacts({ year: 2025, dates, sets: carrySets, lifts: [carry], unit: 'kg', planned: 0 })
+    expect(only.totalWeight).toBe(0)
+    expect(only.biggestGain).toBeNull()
+    expect(only.workingSets).toBe(2)
+    const mixed = yearFacts({ year: 2025, dates, sets: [...sets, ...carrySets], lifts: [...LIFTS, carry], unit: 'kg', planned: 0 })
+    expect(mixed.totalWeight).toBe(f.totalWeight)
+    expect(mixed.biggestGain?.name).toBe('Bench press')
+  })
   it('ranks lifts by working sets, then name', () => {
     expect(f.topLifts).toEqual([{ name: 'Bench press', sets: 3 }, { name: 'Row', sets: 2 }])
   })

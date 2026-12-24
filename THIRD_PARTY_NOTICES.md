@@ -38,6 +38,14 @@ SOFTWARE.
 
 The animated coach form demo clips and stills shown in C' Lifts by KB are original project media. They are excluded from the public git repository and are not covered by the app's AGPL licence. They are encoded into a build from a local media folder when present; a build without that folder succeeds with no demo clips.
 
+## 3D anatomy form guide
+
+The 3D anatomy form guide renders are original Blender outputs built from:
+- **Blender Studio Human Base Meshes v1.4.1** (CC0 1.0 Public Domain).
+- **BodyParts3D** (© The Database Center for Life Science, licensed under CC BY 4.0, https://lifesciencedb.jp/bp3d/), used solely as an anatomical muscle-relief reference map and not redistributed as raw geometry.
+
+Rendered clips and stills are excluded from the public git repository and encoded at build time when present.
+
 ## YouTube coaching research
 
 Public videos informed some original coaching paraphrases. Those videos, captions, thumbnails and channel identities remain their respective owners' material and are not redistributed under the app's AGPL licence. C' Lifts does not embed YouTube media or make automatic YouTube requests.

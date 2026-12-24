@@ -13,6 +13,7 @@ on:
           - all
           - android
           - ios
+          - iphone
 
 permissions:
   contents: read
@@ -63,9 +64,9 @@ jobs:
           retention-days: 7
 
   ios-simulator:
-    name: iOS Simulator Build & New iPhone Pro Visual Proof
+    name: iOS build (${{ inputs.platform }})
     needs: web-guardrails
-    if: inputs.platform == 'all' || inputs.platform == 'ios'
+    if: inputs.platform == 'all' || inputs.platform == 'ios' || inputs.platform == 'iphone'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -84,8 +85,7 @@ jobs:
           unzip -qo /tmp/xcodegen.zip -d /tmp
           sudo /tmp/xcodegen/install.sh
           xcodegen generate --spec ios/App/project.yml --project ios/App
-      - name: Select newest Xcode and discover matching newest iPhone Pro & Pro Max Simulators
-        id: sims
+      - name: Select newest Xcode
         run: |
           set -x
           ls -d /Applications/Xcode*.app || true
@@ -94,6 +94,34 @@ jobs:
             sudo xcode-select -s "$NEWEST_XCODE/Contents/Developer"
           fi
           xcodebuild -version
+      - name: Package iPhone IPA for local signing with xtool
+        if: inputs.platform == 'iphone'
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/iphone \
+            CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="" build
+          mkdir Payload
+          mv build/iphone/Build/Products/Release-iphoneos/App.app Payload/
+          app=Payload/App.app
+          widget="$app/PlugIns/LiveActivityWidget.appex"
+          test -s "$app/public/index.html"
+          test -s "$app/capacitor.config.json"
+          test -s "$widget/Info.plist"
+          # xtool reads capabilities from the embedded signatures before re-signing locally.
+          codesign -f -s - --entitlements ios/App/LiveActivityWidget/LiveActivityWidget.entitlements "$widget"
+          codesign -f -s - --entitlements ios/App/App/App.entitlements "$app"
+          zip -qry CLifts.ipa Payload
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: inputs.platform == 'iphone'
+        with:
+          name: clifts-iphone
+          path: CLifts.ipa
+          if-no-files-found: error
+          retention-days: 7
+      - name: Discover matching newest iPhone Pro & Pro Max Simulators
+        if: inputs.platform != 'iphone'
+        id: sims
+        run: |
           xcodebuild -showsdks | grep iphonesimulator || true
           python3 - <<'PY'
           import json, re, subprocess, os
@@ -133,6 +161,7 @@ jobs:
               f.write(f"runtime={pro[2]}\n")
           PY
       - name: Build App + LiveActivityWidget + AppUITests for iOS Simulator (ad-hoc signed, $0)
+        if: inputs.platform != 'iphone'
         run: |
           xcodebuild \
             -project ios/App/App.xcodeproj \
@@ -145,6 +174,7 @@ jobs:
             DEVELOPMENT_TEAM="" \
             build-for-testing
       - name: Verify App.app bundle includes public/, capacitor.config.json, PrivacyInfo.xcprivacy, and LiveActivityWidget.appex
+        if: inputs.platform != 'iphone'
         run: |
           APP_PATH="build/ios-sim/Build/Products/Debug-iphonesimulator/App.app"
           test -f "$APP_PATH/public/index.html"
@@ -157,6 +187,7 @@ jobs:
           ls -la "$APP_PATH"
           ls -la "$APP_PATH/PlugIns"
       - name: Capture iPhone Pro Simulator screenshots (WKWebView + Compact Dynamic Island)
+        if: inputs.platform != 'iphone'
         timeout-minutes: 10
         run: |
           set -x
@@ -185,6 +216,7 @@ jobs:
           echo "Simulator devices: Pro=${{ steps.sims.outputs.pro_name }}, ProMax=${{ steps.sims.outputs.promax_name }}, Runtime=${{ steps.sims.outputs.runtime }}" > build/sim-shots/devices.txt
           ls -la build/sim-shots
       - name: Run AppUITests on iPhone Pro for Expanded Dynamic Island & Lock Screen Live Activity
+        if: inputs.platform != 'iphone'
         timeout-minutes: 8
         continue-on-error: true
         run: |
@@ -211,6 +243,7 @@ jobs:
           xcrun simctl shutdown "$PRO_ID" || true
           ls -laR build/sim-shots
       - name: Capture iPhone Pro Max Simulator screenshots
+        if: inputs.platform != 'iphone'
         timeout-minutes: 10
         continue-on-error: true
         run: |
@@ -234,7 +267,7 @@ jobs:
           fi
           ls -laR build/sim-shots
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
+        if: always() && inputs.platform != 'iphone'
         with:
           name: clifts-ios-simulator-screenshots
           path: build/sim-shots

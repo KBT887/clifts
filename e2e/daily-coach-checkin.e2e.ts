@@ -112,7 +112,9 @@ test('Quit/relaunch greets for local time of day (morning -> afternoon -> evenin
   await expect(logoSplash).toBeVisible()
   await expect(logoSplash).toContainText("C' Lifts")
   await expect(logoSplash).toContainText('Offline workout coach.')
-  await expect(logoSplash).toContainText('No account, no tracking.')
+  await expect(logoSplash).toContainText('No account, no ads.')
+  await expect(logoSplash.getByTestId('kbtech-credit')).toContainText('Powered by')
+  await expect(logoSplash.getByTestId('kbtech-credit')).toContainText('KBTech Global')
   await expect(logoSplash.locator('.welcome-rule-dot')).toBeVisible()
   const checkin = checkinDialog.getByTestId('daily-coach-checkin')
   await expect(logoSplash).toHaveCount(0, { timeout: 3500 })
@@ -373,6 +375,169 @@ test('gymbuddies.online kit links appear cleanly across Today, CoachSheet (per-i
   await assertCleanGymbuddiesLink(finishKitLink)
   await expect(finishKitLink).toContainText('gymbuddies.online')
   await assertNoOverflow(page, live)
+
+  expect(errors).toEqual([])
+})
+
+test('Coach greeting Share button uses Web Share API when supported and falls back to clipboard copy cleanly', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+
+  // 1. Native Web Share path (plus AbortError cancel stays quiet).
+  await page.addInitScript(() => {
+    const win = window as unknown as { __shared?: unknown[]; __shareCancel?: boolean }
+    win.__shared = []
+    win.__shareCancel = false
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async (data: Record<string, string>) => {
+        const active = navigator.userActivation ? navigator.userActivation.isActive : true
+        if (win.__shareCancel) throw new DOMException('User cancelled', 'AbortError')
+        win.__shared?.push({ ...data, _gestureActive: String(active) })
+      },
+    })
+  })
+
+  await page.clock.install({ time: new Date('2026-12-14T09:00:00') })
+  await page.goto('/')
+  await completeOnboarding(page, { name: 'Kelvin', coach: 'Theo' })
+
+  await page.evaluate(() => sessionStorage.clear())
+  await page.reload()
+
+  const checkinDialog = page.getByRole('dialog', { name: 'Daily check-in' })
+  const logoSplash = checkinDialog.getByTestId('launch-logo-splash')
+  await expect(logoSplash).toBeVisible()
+  await logoSplash.click()
+  await expect(logoSplash).toHaveCount(0, { timeout: 2500 })
+
+  const shareBtn = checkinDialog.getByTestId('daily-checkin-share')
+  await expect(shareBtn).toBeVisible()
+  await expect(shareBtn).toContainText('Share')
+  const box = await shareBtn.boundingBox()
+  expect(box && box.height >= 44 && box.width >= 44).toBe(true)
+
+  // Cancel stays quiet
+  await page.evaluate(() => {
+    ;(window as unknown as { __shareCancel?: boolean }).__shareCancel = true
+  })
+  await shareBtn.click()
+  await expect(shareBtn).toContainText('Share')
+
+  // Real share sends canonical URL with zero user data / tracking
+  await page.evaluate(() => {
+    ;(window as unknown as { __shareCancel?: boolean }).__shareCancel = false
+  })
+  await shareBtn.click()
+  await expect(shareBtn).toContainText('Shared')
+  const shared = await page.evaluate(() => (window as unknown as { __shared?: Array<Record<string, string>> }).__shared)
+  expect(shared).toHaveLength(1)
+  expect(shared?.[0]).toEqual({
+    title: "C' Lifts",
+    text: 'Offline workout coach. No account, no ads. Installs from your browser like an app.',
+    url: 'https://get.clifts.ghostaistudio.dev/',
+    _gestureActive: 'true',
+  })
+  await assertNoOverflow(page, checkinDialog)
+
+  // Dismiss to Today and verify Web Share from Today on phone (390px) and tablet (1024px) viewports.
+  await checkinDialog.getByRole('button', { name: "See today's workout" }).click()
+  await expect(checkinDialog).toBeHidden()
+  const todayShare = page.getByTestId('today-share')
+  await expect(todayShare).toBeVisible()
+  await todayShare.click()
+  await expect(todayShare).toHaveAttribute('aria-label', "Shared C' Lifts")
+  const sharedBoth = await page.evaluate(() => (window as unknown as { __shared?: Array<Record<string, string>> }).__shared)
+  expect(sharedBoth).toHaveLength(2)
+  expect(sharedBoth?.[1]).toEqual(shared?.[0])
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await expect(todayShare).toBeVisible()
+  const tabletBox = await todayShare.boundingBox()
+  expect(tabletBox && tabletBox.height >= 44 && tabletBox.width >= 44).toBe(true)
+  await assertNoOverflow(page)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expect(todayShare).toBeVisible()
+  await assertNoOverflow(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  // 2. Clipboard fallback path when navigator.share is absent (e.g. desktop browsers).
+  await page.addInitScript(() => {
+    const win = window as unknown as { __copied?: string[] }
+    win.__copied = []
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined })
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          win.__copied?.push(text)
+        },
+      },
+    })
+  })
+
+  await page.evaluate(() => sessionStorage.clear())
+  await page.reload()
+  await expect(logoSplash).toBeVisible()
+  await logoSplash.click()
+  await expect(logoSplash).toHaveCount(0, { timeout: 2500 })
+
+  await expect(shareBtn).toContainText('Share')
+  await shareBtn.click()
+  await expect(shareBtn).toContainText('Link copied')
+  const copied = await page.evaluate(() => (window as unknown as { __copied?: string[] }).__copied)
+  expect(copied).toEqual(['https://get.clifts.ghostaistudio.dev/'])
+  await expect(checkinDialog.locator('[role="status"]')).toContainText("C' Lifts link copied.")
+  await assertNoOverflow(page, checkinDialog)
+
+  // Dismiss to Today and verify the Today top-bar Share button works too (clipboard fallback + 48px target).
+  await checkinDialog.getByRole('button', { name: "See today's workout" }).click()
+  await expect(checkinDialog).toBeHidden()
+  await expect(todayShare).toBeVisible()
+  const tBox = await todayShare.boundingBox()
+  expect(tBox && tBox.height >= 44 && tBox.width >= 44).toBe(true)
+  await todayShare.click()
+  await expect(page.getByText('Copied', { exact: true })).toBeVisible()
+  const copiedAll = await page.evaluate(() => (window as unknown as { __copied?: string[] }).__copied)
+  expect(copiedAll).toEqual(['https://get.clifts.ghostaistudio.dev/', 'https://get.clifts.ghostaistudio.dev/'])
+  await assertNoOverflow(page)
+
+  expect(errors).toEqual([])
+})
+
+test('iPhone Home Screen standalone PWA restarts from logo splash + greeting even when iOS persists sessionStorage and a panel hash', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+
+  await page.clock.install({ time: new Date('2026-12-14T09:00:00') })
+  await page.goto('/')
+  await completeOnboarding(page, { name: 'Kelvin', coach: 'Theo' })
+
+  // Emulate iOS Home Screen standalone PWA where swipe-up quit persisted sessionStorage AND #/lifts hash,
+  // while reopening from the Home Screen icon starts a fresh top-level `navigate` document load.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { configurable: true, value: true })
+  })
+  await page.goto('/?relaunch=1#/lifts')
+
+  const checkinDialog = page.getByRole('dialog', { name: 'Daily check-in' })
+  const logoSplash = checkinDialog.getByTestId('launch-logo-splash')
+  await expect(logoSplash).toBeVisible()
+  await expect(logoSplash.getByTestId('kbtech-credit')).toContainText('KBTech Global')
+  await logoSplash.click()
+  await expect(logoSplash).toHaveCount(0, { timeout: 2500 })
+  await expect(checkinDialog.getByTestId('daily-checkin-heading')).toContainText('Good morning, Kelvin.')
+  expect(new URL(page.url()).hash).toBe('')
+  await checkinDialog.getByRole('button', { name: "See today's workout" }).click()
+  await expect(checkinDialog).toBeHidden()
+
+  // An in-app reload (Pull-to-Refresh, navType === 'reload') inside the same slot stays cleanly on Today.
+  await page.reload()
+  await expect(page.getByTestId('today-coach')).toBeVisible()
+  await expect(page.getByTestId('daily-coach-checkin')).toHaveCount(0)
 
   expect(errors).toEqual([])
 })
