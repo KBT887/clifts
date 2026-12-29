@@ -338,7 +338,6 @@ dialog.sheet:has(.lv-root) .sheet-head h2 {
   padding-right: 112px;
 }
 .lv-fg-demo-hero {
-  aspect-ratio: 3 / 2;
   max-height: 29dvh;
 }
 .lv-fg-stage-btn {

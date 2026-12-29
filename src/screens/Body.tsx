@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { getSettings, listLifts, listLoggedSetsSince, listRoutines, updateSettings, useLive } from '../db'
 import { BodyMap } from '../components/BodyMap'
 import { Button } from '../components/Button'
@@ -14,6 +14,7 @@ import { weekStart } from '../lib/week'
 import { FRESHNESS_WINDOW_HOURS } from '../lib/freshness'
 import { Freshness } from './body/Freshness'
 import { Measurements } from './body/Measurements'
+import Nutrition from './body/Nutrition'
 import { cleanBodyFigure } from '../lib/bodyFigure'
 
 const MuscleGuide = lazy(() => import('./body/MuscleGuide').catch(() => ({
@@ -25,7 +26,7 @@ const weekLabel = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'num
 const LEGEND_STEPS = [0.15, 0.36, 0.58, 0.79, 1] as const
 // Two figures plus the gap must fit in the 24px page padding on 320px screens: each shrinks, 1:2, below 150px of width.
 const HERO_SIZE = 'aspect-[1/2] w-[min(150px,calc((100vw-4.5rem)/2))] md:h-[400px] md:w-[200px]'
-const VIEWS = [['muscles', 'Muscles'], ['measurements', 'Measurements'], ['guide', '3D guide']] as const
+const VIEWS = [['muscles', 'Muscles'], ['measurements', 'Measurements'], ['guide', '3D guide'], ['food', 'Food']] as const
 type View = (typeof VIEWS)[number][0]
 
 /** Body view switch: a tab list with arrow, Home and End keys, drawn like the Segmented control. */
@@ -41,8 +42,7 @@ function ViewTabs({ value, onChange, idBase }: { value: View; onChange: (v: View
     refs.current[i]?.focus()
   }
   return (
-    <div role="tablist" aria-label="Body view" onKeyDown={onKeyDown} className="relative mt-4 grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-surface p-1">
-      <span aria-hidden="true" className="seg-thumb pointer-events-none absolute inset-y-1 left-1 rounded-[9px] bg-ink" style={{ '--n': VIEWS.length, '--i': index } as CSSProperties} />
+    <div role="tablist" aria-label="Body view" onKeyDown={onKeyDown} className="mt-4 flex gap-1 rounded-xl bg-surface p-1">
       {VIEWS.map(([v, text], i) => (
         <button
           key={v}
@@ -51,13 +51,13 @@ function ViewTabs({ value, onChange, idBase }: { value: View; onChange: (v: View
           }}
           type="button"
           role="tab"
-          style={{ fontSize: 'clamp(11px, 3.55vw, 16px)' }}
+          style={{ fontSize: 'clamp(11px, 3.35vw, 16px)' }}
           id={`${idBase}-${v}`}
           aria-selected={v === value}
           aria-controls={`${idBase}-panel`}
           tabIndex={v === value ? 0 : -1}
           onClick={() => onChange(v)}
-          className={`press seg-label relative min-h-12 rounded-[9px] t-strong ${v === value ? 'text-on-ink' : 'hover-dim text-muted'}`}
+          className={`press seg-label min-h-12 min-w-11 grow rounded-[9px] t-strong ${v === value ? 'bg-ink text-on-ink' : 'hover-dim text-muted'}`}
         >
           {text}
         </button>
@@ -132,7 +132,7 @@ function BodyContent({ requireLegal, canLock, onLock }: { requireLegal: RequireL
       <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${view}`}>
         {view === 'measurements' ? (
           <Measurements requireLegal={requireLegal} />
-        ) : view === 'guide' ? (
+        ) : view === 'food' ? <Nutrition /> : view === 'guide' ? (
           <Suspense fallback={<p role="status">Loading exercises...</p>}>
             <MuscleGuide lifts={lifts ?? []} figure={figure} requireLegal={requireLegal} />
           </Suspense>

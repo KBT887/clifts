@@ -347,7 +347,7 @@ export function LiftDetailsSheet({
 
           <ProgressionRuleBlock key={`rule-${lift.id}`} exerciseId={lift.id} requireLegal={requireLegal} />
 
-          <LiftNoteBlock key={lift.id} exerciseId={lift.id} />
+          <LiftNoteBlock key={`note-${lift.id}`} exerciseId={lift.id} />
 
           <dl className="v32-block flex flex-col gap-2.5">
             <div className="flex gap-3.5">

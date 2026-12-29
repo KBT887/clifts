@@ -11,6 +11,7 @@ import {
   getActiveGymProfile,
   getSettings,
   listGymProfiles,
+  listLifts,
   listRoutines,
   replacePlan,
   setActiveGymProfile,
@@ -33,6 +34,7 @@ import {
   writeLastCoachGreetingSlot,
 } from '../lib/coach'
 import { coachIntroLine } from '../lib/coachOptions'
+import { guidePlan } from '../lib/guidePlan'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { cmToFeetInches, defaultHeightUnit, parseHeightCm } from '../lib/height'
 import { useInstallState } from '../lib/install'
@@ -377,6 +379,8 @@ function OnboardingContent({
     }
   }, [answers.experience, splitMode, scheduleDays, dayFocuses, splitId, allowSpacingReorder])
 
+  const [useVariations, setUseVariations] = useState(false)
+  const savedLifts = useLive(listLifts)
   const planResult: PlanResult | null = useMemo(() => {
     if ((view !== 'plan' && view !== 'welcome') || answers.days === null || answers.goal === null || !selectedGym) return null
     try {
@@ -386,6 +390,9 @@ function OnboardingContent({
       return { ok: false }
     }
   }, [view, answers.days, answers.goal, selectedGym, tuning, hiddenIds, existingRoutineInput])
+  const alternate = planResult?.ok && savedLifts && selectedGym && !existingRoutineInput
+    ? guidePlan(planResult.plan.days, savedLifts, selectedGym.equipmentIds, hiddenIds) : null
+  const variations = useVariations ? alternate : null
 
   const parsedWeight = useMemo(() => parseOptionalWeight(weightText, weightUnit), [weightText, weightUnit])
   const parsedHeight = useMemo(
@@ -690,7 +697,8 @@ function OnboardingContent({
         setSaveError(null)
         try {
           await (await import('../db/boot')).bootSeed()
-          await replacePlan(plan.days, profile)
+          if (variations) await replacePlan(variations.days, profile, variations.choices)
+          else await replacePlan(plan.days, profile)
           const prefPatch: Partial<Settings> = {}
           if (cleanedName) prefPatch.firstName = cleanedName
           if (figureToSave) prefPatch.bodyFigure = figureToSave
@@ -1051,20 +1059,29 @@ function OnboardingContent({
               fineTuned={Boolean(planResult?.ok && planResult.plan.advice.fineTune)}
             />
           ) : (
-            <PlanPreview
-              plan={planResult?.ok ? planResult.plan : null}
-              daysPerWeek={answers.days ?? DAY_OPTIONS[0]}
-              gymName={selectedGym?.name ?? ''}
-              tuning={tuning}
-              onToggleTuning={toggleTuning}
-              firstName={cleanFirstName(firstName)}
-              goalIntent={goalIntent}
-              coachChoice={coachPref.choice}
-              coachStyle={activeCoachStyle}
-              showCoach={coachPref.show}
-              allowSpacingReorder={allowSpacingReorder}
-              onToggleSpacingReorder={handleToggleSpacingReorder}
-            />
+            <>
+              {!!alternate?.choices.size && (
+                <label className="flex min-h-12 items-center gap-3 t-body">
+                  <input type="checkbox" checked={useVariations} onChange={e => setUseVariations(e.target.checked)} />
+                  Include {alternate.choices.size} Gym Guide {alternate.choices.size === 1 ? 'variation' : 'variations'} and save them to my lifts
+                </label>
+              )}
+              <PlanPreview
+                plan={planResult?.ok ? { ...planResult.plan, days: variations?.days ?? planResult.plan.days } : null}
+                variations={variations?.choices}
+                daysPerWeek={answers.days ?? DAY_OPTIONS[0]}
+                gymName={selectedGym?.name ?? ''}
+                tuning={tuning}
+                onToggleTuning={toggleTuning}
+                firstName={cleanFirstName(firstName)}
+                goalIntent={goalIntent}
+                coachChoice={coachPref.choice}
+                coachStyle={activeCoachStyle}
+                showCoach={coachPref.show}
+                allowSpacingReorder={allowSpacingReorder}
+                onToggleSpacingReorder={handleToggleSpacingReorder}
+              />
+            </>
           )}
         </div>
 

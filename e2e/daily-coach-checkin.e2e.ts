@@ -368,7 +368,7 @@ test('gymbuddies.online kit links appear cleanly across Today, CoachSheet (per-i
 
   // Complete all 15 working sets in sample Upper A to reach Finish summary.
   for (let i = 0; i < 15; i++) {
-    await live.getByRole('button', { name: /^Log (warm-up|set \d+)$/ }).click()
+    await live.getByRole('button', { name: `Log set ${i % 3 + 1}`, exact: true }).click()
   }
   await expect(live.getByRole('heading', { name: 'All sets logged' })).toBeVisible()
   const finishKitLink = live.getByTestId('finish-kit-link')

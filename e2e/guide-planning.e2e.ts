@@ -1,0 +1,83 @@
+import { expect, test, type Page } from '@playwright/test'
+import { openApp } from './open-app.js'
+
+async function accept(page: Page) {
+  const gate = page.getByRole('dialog', { name: 'Before your first workout' })
+  await gate.getByRole('checkbox').check()
+  await gate.getByRole('button', { name: 'Accept and continue' }).click()
+}
+
+test('the workout picker finds guide exercises and saves a single usable lift', async ({ page }) => {
+  await openApp(page)
+  await page.getByRole('button', { name: 'Swap' }).click()
+  await page.getByRole('button', { name: 'New routine' }).click()
+  const editor = page.getByRole('dialog', { name: 'New routine' })
+  await editor.getByRole('button', { name: 'Add a lift' }).click()
+  const picker = page.getByRole('dialog', { name: 'Lifts' })
+  await picker.getByPlaceholder('Search lifts').fill('Clock Push')
+  await picker.getByRole('button', { name: /^Clock Push-Up/ }).click()
+  await page.getByRole('button', { name: 'Save lift' }).click()
+  await accept(page)
+  await expect(editor.getByText('Clock Push-Up', { exact: true })).toBeVisible()
+  await editor.getByRole('button', { name: 'Add a lift' }).click()
+  await picker.getByPlaceholder('Search lifts').fill('Clock Push')
+  await expect(picker.getByRole('button', { name: /^Clock Push-Up/ })).toHaveCount(1)
+  await expect(picker.getByText('From the 3D guide')).toHaveCount(0)
+})
+
+test('weekly guide variations persist and print the same plan that was copied', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await openApp(page)
+  await page.getByRole('button', { name: 'Build my plan' }).click()
+  const builder = page.getByRole('dialog', { name: 'Build my plan' })
+  for (const name of [/4 days/, /^Next$/, /^Starting out/, /^Next$/, /^Build muscle/, /^Next$/, /^Commercial Gym/, /^Next/]) {
+    await builder.getByRole('button', { name }).click()
+  }
+  await builder.getByRole('button', { name: 'Prefer not to say' }).click()
+  for (const name of ['Next', 'Next', 'Continue', 'See my plan']) {
+    await builder.getByRole('button', { name, exact: true }).click()
+  }
+  await builder.getByRole('checkbox', { name: /Gym Guide/ }).check()
+  await expect(builder.getByText('Reverse Grip Triceps Pushdown', { exact: true })).toBeVisible()
+  await builder.getByRole('button', { name: 'Save this plan' }).click()
+  await accept(page)
+  await expect(builder).toBeHidden()
+  await page.reload()
+  await page.getByRole('button', { name: 'Open week plan' }).click()
+  const planner = page.getByRole('dialog', { name: 'Week plan' })
+  await planner.getByRole('button', { name: 'Copy week' }).click()
+  await expect(planner.getByText('Week copied.')).toBeVisible()
+  const copied = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')
+  expect(copied.split('\n\n')).toHaveLength(7)
+  expect(copied).toContain('Reverse Grip Triceps Pushdown')
+  expect(copied).not.toMatch(/guide_|custom_|Unavailable lift/)
+  const paper = planner.frameLocator('iframe').locator('body')
+  await paper.evaluate(el => { el.ownerDocument.defaultView!.print = () => { el.dataset.printed = 'yes' } })
+  await planner.getByRole('button', { name: 'Print week' }).click()
+  await expect(paper).toHaveAttribute('data-printed', 'yes')
+  expect((await paper.locator('section').allTextContents()).map(s => s.trim()).join('\n\n')).toBe(copied)
+  await planner.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: 'Body', exact: true }).click()
+  await page.getByRole('tab', { name: '3D guide' }).click()
+  await page.getByText('Warm-up and stretches').click()
+  await page.getByLabel('Prepare for').selectOption({ label: 'Upper A' })
+  await expect(page.getByText(/Sweep your arms/)).toBeVisible()
+  await expect(page.getByText(/Roll your shoulders|Reach forward|arm circles/).first()).toBeVisible()
+})
+
+test('training preparation follows the selected region and gym rack', async ({ page }) => {
+  await openApp(page)
+  await page.getByRole('button', { name: 'Body', exact: true }).click()
+  await page.getByRole('tab', { name: '3D guide' }).click()
+  await page.getByLabel('Muscle', { exact: true }).selectOption({ label: 'Quads' })
+  await page.getByText('Warm-up and stretches').click()
+  await expect(page.getByText(/shallow bodyweight squats/)).toBeVisible()
+  await page.getByText('Find a starting dumbbell weight').click()
+  await page.getByLabel('Weight tried per dumbbell').selectOption('10')
+  await page.getByLabel('How did the set feel?').selectOption('heavy')
+  await expect(page.getByText(/Try 5 lb per dumbbell/)).toBeVisible()
+  await page.getByLabel('Dumbbell units').selectOption('kg')
+  await page.getByLabel('Weight tried per dumbbell').selectOption('5')
+  await page.getByLabel('How did the set feel?').selectOption('heavy')
+  await expect(page.getByText(/Try 2.5 kg per dumbbell/)).toBeVisible()
+})

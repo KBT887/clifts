@@ -169,7 +169,7 @@ test('Hevy CSV import preserves exercise_notes in Lift details and 2-lift supers
   await expect(detail).toBeVisible()
   await expect(detail.getByTestId('lift-note-text')).toHaveText('Eyes under bar, pause 1s')
   await detail.getByRole('button', { name: 'Close' }).click()
-  await lib.getByRole('button', { name: 'Close' }).click()
+  await lib.getByRole('button', { name: 'Close', exact: true }).click()
 
   // 2. Verify "Save as routine" carries A1/A2 superset badges cleanly.
   await tab(page, 'Log').click()
