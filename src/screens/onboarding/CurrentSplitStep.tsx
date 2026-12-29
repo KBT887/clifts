@@ -64,7 +64,7 @@ export function CurrentSplitStep({
               type="button"
               aria-pressed={active}
               onClick={() => onChangeSplitMode(opt.id)}
-              className={`press min-h-11 rounded-[9px] px-2 text-[13px] leading-4 font-semibold whitespace-nowrap ${
+              className={`press min-h-11 min-w-0 rounded-[9px] px-2 py-2 text-center t-small font-semibold leading-snug ${
                 active ? 'onb-seg-active' : 'border border-transparent text-muted hover-dim'
               }`}
             >
@@ -96,7 +96,7 @@ export function CurrentSplitStep({
             <div
               role="group"
               aria-labelledby="split-weekdays-title"
-              className="mt-2.5 grid grid-cols-7 gap-1"
+              className="mt-2.5 grid grid-cols-4 gap-1.5 min-[420px]:grid-cols-7"
             >
               {DAY_NAMES.map((label, dayIdx) => {
                 const selected = scheduleDays.includes(dayIdx)
@@ -111,7 +111,7 @@ export function CurrentSplitStep({
                     data-testid={`split-day-${dayIdx}`}
                     disabled={lockedMin || lockedMax}
                     onClick={() => onToggleWeekday(dayIdx)}
-                    className={`press min-h-11 rounded-xl px-0.5 text-[12px] font-bold transition-colors disabled:opacity-45 ${
+                    className={`press min-h-11 min-w-11 rounded-xl px-1 t-small font-bold transition-colors disabled:opacity-45 ${
                       selected ? 'onb-chip-selected' : 'glass-pill text-muted'
                     }`}
                   >
@@ -178,7 +178,7 @@ export function CurrentSplitStep({
                       data-testid={`day-focus-${weekday}`}
                       value={focus}
                       onChange={(e) => onChangeDayFocus(idx, e.target.value as DayFocusId)}
-                      className="min-h-10 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 text-[13px] font-semibold text-ink"
+                      className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 t-small font-semibold text-ink"
                     >
                       {DAY_FOCUS_OPTIONS.map((opt) => (
                         <option key={opt.id} value={opt.id}>
@@ -205,7 +205,7 @@ export function CurrentSplitStep({
                 type="button"
                 aria-pressed={allowSpacingReorder}
                 onClick={onToggleSpacingReorder}
-                className={`press min-h-10 w-full rounded-xl px-3 text-[12.5px] font-semibold ${
+                className={`press min-h-11 w-full rounded-xl px-3 py-2 t-small font-semibold ${
                   allowSpacingReorder ? 'onb-chip-selected' : 'glass-pill text-ink'
                 }`}
               >

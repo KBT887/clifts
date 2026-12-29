@@ -57,4 +57,48 @@ Only files that export `onRequest*` become routes, so `api/feedback.test.ts` is 
 
 ## Security headers
 
-Responses built in `functions/` bypass `public/_headers`, so both functions attach the site's security headers themselves from `functions/_shared/headers.ts` (CSP, HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP). That helper is not a route: it exports no `onRequest*`. Keep it in sync with `public/_headers` when either changes; `test/functions/*.test.ts` asserts the headers are present on `/api/feedback` and `/demos/*` replies.
+Responses built in `functions/` bypass `public/_headers`, so every function attaches the site's security headers themselves from `functions/_shared/headers.ts` (CSP, HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP). That helper is not a route: it exports no `onRequest*`. Keep it in sync with `public/_headers` when either changes; `test/functions/*.test.ts` asserts the headers are present on `/api/feedback`, `/api/count` and `/demos/*` replies.
+
+---
+
+# Anonymous user counter (`POST /api/count`)
+
+A Cloudflare Pages Function (`api/count.ts`) backed by Cloudflare D1 (`METRICS_DB`) that counts anonymous aggregate installs and active users for the app (`clifts.ghostaistudio.dev`) and the landing page (`get.clifts.ghostaistudio.dev`).
+
+## Configuration
+
+Production and preview use **separate D1 databases** under the same `METRICS_DB` binding name:
+
+| Environment | Section in `wrangler.toml` | Database name | Database ID |
+| :--- | :--- | :--- | :--- |
+| Production (`main`) | `[[d1_databases]]` | `clifts-metrics` | `2d548495-3a2c-4e77-9536-dea8b923eb85` |
+| Preview / staging | `[[env.preview.d1_databases]]` | `clifts-metrics-preview` | `483eba18-797c-4206-b317-bfff3cbe5df5` |
+
+| Name | Kind | What it is |
+| :--- | :--- | :--- |
+| `METRICS_DB` | D1 database binding | Schema from `migrations/0001_usage_counters.sql`. Holds only integer counters (`usage_counters`): zero user/device IDs, zero IPs, zero cookies, zero workout data. |
+| `SITE_ORIGIN` | Variable | App origin allowed to post `surface: "app"` (`pwa`/`browser`). |
+| `LANDING_ORIGIN` | Variable | Landing origin allowed to post `surface: "landing"` (`browser`). Prod: `https://get.clifts.ghostaistudio.dev`; preview: `https://staging.clifts-landing.pages.dev`. |
+
+## Contract
+
+Request: `POST`, `Content-Type: application/json`, body at most 512 bytes, exact keys:
+`{ "surface": "app" | "landing", "platform": "pwa" | "browser" | "ios" | "android", "newInstall": boolean, "day": boolean, "week": boolean, "month": boolean }` (at least one boolean must be `true`; `landing` only allows `browser`).
+
+- `app` + `pwa | browser` requires `Origin === SITE_ORIGIN`.
+- `app` + `ios | android` requires a Capacitor native origin (`capacitor://localhost`, `http://localhost`, `https://localhost`).
+- `landing` + `browser` requires `Origin === LANDING_ORIGIN`.
+
+| Status | When |
+| :--- | :--- |
+| 204 | Upserted into D1 (or `OPTIONS` preflight allowed). |
+| 400 | Not exact `application/json`, body over 512 B, invalid/unknown keys, invalid surface/platform combo, or all flags `false`. |
+| 403 | Request URL origin does not match `SITE_ORIGIN`, missing/unlisted `Origin`, origin mismatch for surface/platform, or missing `CF-Connecting-IP`. |
+| 405 | Any method other than `POST` or `OPTIONS` (`Allow: POST, OPTIONS`). |
+| 429 | Per-IP ephemeral RAM-only limit (30 requests / 10 min) or per-isolate daily row-write ceiling (25,000 writes / UTC day). |
+| 503 | Missing `METRICS_DB`/`SITE_ORIGIN`, saturated IP map, or D1 write failure. |
+
+## Scaling guardrails
+
+- Cloudflare D1 Free allows 100,000 rows written/day. A returning daily active user sends **1 request (~2 row writes)** per UTC day (`day` + `hour`, plus `week`/`month` on boundary days, and `total` + `new_day` on first open), so the free tier comfortably covers tens of thousands of daily users before needing Workers Paid.
+- Read live totals and free-tier headroom anytime with `npm run stats` (`--preview` for staging).

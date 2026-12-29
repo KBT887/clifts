@@ -1,3 +1,4 @@
+import { useRef, type KeyboardEvent } from 'react'
 import type { HeightUnit } from '../../lib/height'
 import type { Unit } from '../../lib/units'
 import { InfoIcon } from './SelectionChrome'
@@ -85,7 +86,7 @@ function UnitPill<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt)}
-            className={`press min-h-8 min-w-[40px] rounded-full px-3 text-[13px] leading-[16px] font-bold ${
+            className={`press min-h-11 min-w-11 rounded-full px-3 t-small font-bold ${
               active ? 'bg-ink text-on-ink shadow-xs' : 'text-muted hover-dim'
             }`}
           >
@@ -133,6 +134,16 @@ export function StatsStep({
   onChangeInchesText,
   onSubmit,
 }: StatsStepProps) {
+  const cmRef = useRef<HTMLInputElement>(null)
+  const feetRef = useRef<HTMLInputElement>(null)
+  const inchesRef = useRef<HTMLInputElement>(null)
+
+  const focusNextOnEnter = (e: KeyboardEvent<HTMLInputElement>, target: HTMLInputElement | null) => {
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    target?.focus()
+  }
+
   return (
     <form
       key="l-stats"
@@ -145,7 +156,7 @@ export function StatsStep({
     >
       {/* Body weight satin card */}
       <section className="satin-card rounded-2xl border border-line bg-surface p-4" aria-labelledby="stats-weight-heading">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-3">
             <span className="hw-badge grid size-10 shrink-0 place-items-center rounded-[12px]" aria-hidden="true">
               <ScaleIcon />
@@ -180,6 +191,7 @@ export function StatsStep({
             placeholder={weightUnit === 'lb' ? '182' : '82.5'}
             value={weightText}
             onChange={(e) => onChangeWeightText(e.target.value)}
+            onKeyDown={(e) => focusNextOnEnter(e, heightUnit === 'cm' ? cmRef.current : feetRef.current)}
             className="w-full min-w-0 bg-transparent t-num-l text-ink placeholder:text-muted/40 focus:outline-none"
           />
           <span className="ml-2 shrink-0 t-strong text-muted" aria-hidden="true">
@@ -196,7 +208,7 @@ export function StatsStep({
 
       {/* Height satin card */}
       <section className="satin-card rounded-2xl border border-line bg-surface p-4" aria-labelledby="stats-height-heading">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-3">
             <span className="hw-badge grid size-10 shrink-0 place-items-center rounded-[12px]" aria-hidden="true">
               <RulerIcon />
@@ -222,6 +234,7 @@ export function StatsStep({
         {heightUnit === 'cm' ? (
           <div className="stat-well relative mt-3.5 flex h-[74px] items-center rounded-xl px-4 pb-3">
             <input
+              ref={cmRef}
               type="text"
               inputMode="decimal"
               autoComplete="off"
@@ -243,6 +256,7 @@ export function StatsStep({
           <div className="mt-3.5 grid grid-cols-2 gap-2.5">
             <div className="stat-well relative flex h-[74px] items-center rounded-xl px-3.5 pb-3">
               <input
+                ref={feetRef}
                 type="text"
                 inputMode="numeric"
                 autoComplete="off"
@@ -253,6 +267,7 @@ export function StatsStep({
                 placeholder="5"
                 value={feetText}
                 onChange={(e) => onChangeFeetText(e.target.value)}
+                onKeyDown={(e) => focusNextOnEnter(e, inchesRef.current)}
                 className="w-full min-w-0 bg-transparent t-num-l text-ink placeholder:text-muted/40 focus:outline-none"
               />
               <span className="ml-1.5 shrink-0 t-strong text-muted" aria-hidden="true">
@@ -262,6 +277,7 @@ export function StatsStep({
             </div>
             <div className="stat-well relative flex h-[74px] items-center rounded-xl px-3.5 pb-3">
               <input
+                ref={inchesRef}
                 type="text"
                 inputMode="numeric"
                 autoComplete="off"

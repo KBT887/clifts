@@ -194,6 +194,31 @@ a {
   color: var(--muted);
 }
 
+.skip-link {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link:focus {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  width: auto;
+  height: auto;
+  padding: 10px 16px;
+  clip-path: none;
+  border-radius: 8px;
+  background: var(--btn-bg);
+  color: var(--btn-ink);
+  font-weight: 700;
+}
+
 .wrap {
   width: 100%;
   max-width: 1280px;
@@ -307,9 +332,22 @@ h1 {
   transition: transform 160ms var(--ease-out);
 }
 
+.bar .btn {
+  min-height: 44px;
+  margin-inline-start: auto;
+  padding-inline: 18px;
+  font-size: 0.9375rem;
+}
+
+.built-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
 @media (max-width: 480px) {
   .bar {
-    flex-wrap: wrap;
     gap: 8px;
   }
 
@@ -318,14 +356,26 @@ h1 {
     font-size: 1rem;
   }
 
+  .bar .btn {
+    padding-inline: 14px;
+  }
+
   .bar .star-link {
-    gap: 7px;
-    padding-inline: 10px;
-    font-size: 0.9375rem;
+    padding-inline: 11px;
+  }
+
+  .bar .star-link span {
+    display: none;
   }
 
   .bar-link {
     font-size: 0.9375rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .bar .mark span {
+    display: none;
   }
 }
 
@@ -681,13 +731,14 @@ html:has(#detail[open]) {
 }
 
 .detail-controls button {
-  font: inherit;
-  color: inherit;
-  background: var(--surface-grad);
-  border: 1px solid var(--line);
-  border-radius: 24px;
   min-width: 44px;
   min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface-grad);
+  color: inherit;
+  font: inherit;
   cursor: pointer;
 }
 
@@ -1237,6 +1288,7 @@ svg > .target {
 
 .rest-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 0.75em;
@@ -1244,7 +1296,7 @@ svg > .target {
 }
 
 .rest-count {
-  font-size: 3em;
+  font-size: clamp(2.25em, 12vw, 3em);
   line-height: 1.08;
   font-weight: 800;
   letter-spacing: -1.5px;
@@ -1271,6 +1323,13 @@ svg > .target {
   box-shadow: var(--pill-shadow);
   font-size: 0.875em;
   font-weight: 600;
+}
+
+@media (max-width: 399px) {
+  .rest-key {
+    min-width: 2.75em;
+    padding-inline: 0.45em;
+  }
 }
 
 .rest-bar {

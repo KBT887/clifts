@@ -1,3 +1,4 @@
+import { DAILY_COACH_STORAGE_KEY } from './coach'
 import { waitForInstalledWorker, type SwContainerLike, type SwRegistrationLike, type SwWorkerLike } from './swUpdate'
 
 /** sessionStorage key: when the last automatic update reload happened (loop guard). */
@@ -31,7 +32,7 @@ export type LaunchUpdateResult =
 export interface LaunchUpdateOptions {
   sw?: SwContainerLike | null
   doc?: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'> | null
-  storage?: Pick<Storage, 'getItem' | 'setItem'> | null
+  storage?: (Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>) | null
   now?: () => number
   reload?: () => void
   isOnline?: () => boolean
@@ -59,7 +60,7 @@ export interface LaunchUpdateController {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, ms)))
 
-function defaultStorage(): Pick<Storage, 'getItem' | 'setItem'> | null {
+function defaultStorage(): (Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>) | null {
   try {
     return typeof sessionStorage === 'undefined' ? null : sessionStorage
   } catch {
@@ -135,6 +136,7 @@ export function createLaunchUpdater(options: LaunchUpdateOptions = {}): LaunchUp
       container.addEventListener('controllerchange', finish)
       try {
         storage?.setItem(LAUNCH_UPDATE_KEY, String(now()))
+        storage?.removeItem?.(DAILY_COACH_STORAGE_KEY)
       } catch {
         // Private mode without storage: the 60 s guard cannot persist, but the reload below still happens once.
       }

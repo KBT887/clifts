@@ -6,7 +6,7 @@ const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer,
 test('LiftDetailsSheet renders Editorial Briefing with 44 px bust, speaker, style pill, voice-rail, and 01/02/03 beats', async ({ page }) => {
   await openApp(page)
 
-  await page.getByRole('button', { name: /Barbell bench press, Chest/i }).click()
+  await page.getByRole('button', { name: /Barbell bench press.*Chest/i }).click()
   const details = page.getByRole('dialog', { name: 'Barbell bench press' })
   const card = details.getByTestId('lift-voice-card')
   await expect(card).toBeVisible()
@@ -60,7 +60,7 @@ test('Coaching style in CoachSheet updates live preview, persists across reload,
   await page.reload()
   await expect(page.getByTestId('today-coach')).toBeVisible()
 
-  await page.getByRole('button', { name: /Barbell bench press, Chest/i }).click()
+  await page.getByRole('button', { name: /Barbell bench press.*Chest/i }).click()
   const details = page.getByRole('dialog', { name: 'Barbell bench press' })
   await expect(details.getByTestId('coach-style-pill')).toHaveText('Straight')
   await expect(details.getByTestId('lift-voice-lead')).toHaveText('Barbell bench press: lock the setup, control every rep.')
@@ -80,7 +80,7 @@ test('Toggling Show the coach OFF removes portraits and voice-rail chrome while 
   await coachSheet.getByRole('switch', { name: 'Show the coach' }).click()
   await coachSheet.getByRole('button', { name: 'Close' }).click()
 
-  await page.getByRole('button', { name: /Barbell bench press, Chest/i }).click()
+  await page.getByRole('button', { name: /Barbell bench press.*Chest/i }).click()
   const details = page.getByRole('dialog', { name: 'Barbell bench press' })
   await expect(details.getByTestId('lift-voice-card')).toHaveCount(0)
   await expect(details.locator('[data-coach-asset]')).toHaveCount(0)

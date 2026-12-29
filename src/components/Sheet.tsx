@@ -87,6 +87,7 @@ export function Sheet({
   swipeBack = true,
   title,
   titleAside,
+  headLeft,
   children,
   full = false,
   wide = false,
@@ -101,6 +102,8 @@ export function Sheet({
   swipeBack?: boolean
   title: string
   titleAside?: ReactNode
+  /** Optional leading action in the sheet header (rendered even when `hideTitle` is true). */
+  headLeft?: ReactNode
   children: ReactNode
   full?: boolean
   /** Expands full-screen sheets (e.g., LiveSession) to 960px 2-pane width on tablet/landscape viewports. */
@@ -237,6 +240,8 @@ export function Sheet({
       const isTopmost = openSheetStack[openSheetStack.length - 1] === dialog
       const rect = dialog.getBoundingClientRect()
       const el = target instanceof Element ? target : null
+      // A <dialog> nested in this sheet's DOM (e.g. the Form Guide) bubbles its touches here: they are not ours.
+      if (el && el.closest('dialog') !== dialog) return false
 
       const edge =
         !el?.closest(BLOCKED_EDGE_TARGETS) &&
@@ -488,11 +493,12 @@ export function Sheet({
           </div>
         )}
         <div className="sheet-head flex items-center justify-between gap-[12px]">
-          <div className="flex min-w-0 items-baseline gap-2.5">
+          <div className={`flex min-w-0 gap-2.5 ${headLeft ? 'items-center' : 'items-baseline'}`}>
             <h2 id={titleId} className={hideTitle ? 'sr-only' : 't-title'}>
               {title}
             </h2>
             {!hideTitle && titleAside}
+            {headLeft}
           </div>
           <button type="button" onClick={onClose} className="press hover-dim -mr-[12px] grid size-[48px] shrink-0 place-items-center rounded-xl" aria-label="Close">
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

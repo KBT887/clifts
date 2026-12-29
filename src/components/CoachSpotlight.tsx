@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import type { CoachSex } from '../lib/coach'
 import {
   SPOTLIGHT_DRAG_DEADZONE,
   SPOTLIGHT_MAX_DRAG,
@@ -6,6 +7,24 @@ import {
   resolveFitSnap,
   rubberBandOffset,
 } from '../lib/spotlightDrag'
+
+export function CoachSilhouette({ sex }: { sex: CoachSex }) {
+  return (
+    <svg viewBox="0 0 120 180" className="mt-14 h-64 w-auto opacity-85" aria-hidden="true">
+      {sex === 'female' && (
+        <path
+          d="M72 24c10 0 16 8 16 18 0 6-2.5 11.5-6.5 15-2-7-5-13-12-17z"
+          fill="var(--bg-surface)"
+          stroke="var(--text-ink)"
+          strokeOpacity="0.28"
+          strokeWidth="2"
+        />
+      )}
+      <circle cx="60" cy="40" r="20" fill="var(--text-ink)" fillOpacity="0.88" />
+      <path d="M28 118c4-28 16-42 32-42s28 14 32 42v42H28z" fill="var(--text-ink)" fillOpacity="0.72" />
+    </svg>
+  )
+}
 
 interface DragSession {
   active: boolean
@@ -78,7 +97,6 @@ export function CoachSpotlight({
   const stageId = useId()
   const rootRef = useRef<HTMLElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
-  const fadeRef = useRef<HTMLDivElement>(null)
   const floorRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<DragSession>({ ...IDLE_DRAG })
   const suppressClickRef = useRef(false)
@@ -87,9 +105,6 @@ export function CoachSpotlight({
     const p = fitProgress(offset, SPOTLIGHT_MAX_DRAG)
     if (cardRef.current) {
       cardRef.current.style.transform = `translateY(${offset.toFixed(1)}px)`
-    }
-    if (fadeRef.current) {
-      fadeRef.current.style.opacity = (1 - p).toFixed(3)
     }
     if (floorRef.current) {
       floorRef.current.style.opacity = (0.18 + 0.82 * p).toFixed(3)
@@ -205,61 +220,43 @@ export function CoachSpotlight({
       ref={rootRef}
       data-testid={testId}
       aria-labelledby={labelledBy}
-      className={`pt-1 ${className}`}
+      className={className}
       style={{ paddingBottom: fullFit ? SPOTLIGHT_MAX_DRAG + 8 : 8 }}
     >
-      {/* Rim-lit Studio Glass full-body stage (Default card shows crisp 3/4 fit; drag down reveals head-to-sneakers) */}
+      {/* Open studio full-body stage: zero pills over the portrait; pull card down to reveal full fit */}
       <div
         id={stageId}
         data-testid="coach-spotlight-stage"
-        className="coach-spotlight-hero coach-welcome-hero-in relative flex h-[388px] items-start justify-center overflow-hidden rounded-[28px]"
+        className="coach-spotlight-hero coach-welcome-hero-in relative flex items-start justify-center overflow-hidden"
       >
-        <div className="absolute inset-x-3.5 top-3.5 z-10 flex items-center justify-between gap-2">
-          <span className="easy-pill inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] font-bold leading-none whitespace-nowrap">
-            <span className="size-1.5 rounded-full bg-[var(--emerald-dot)]" aria-hidden="true" />
-            {badge}
-          </span>
-          <span className="coach-spotlight-tag inline-flex h-7 items-center rounded-full px-3 text-[11.5px] font-semibold leading-none whitespace-nowrap">
-            {tag}
-          </span>
-        </div>
-
-        {/* Soft studio ground shadow that grounds the sneakers when the full fit is revealed */}
         <div
           ref={floorRef}
           aria-hidden="true"
-          className={`coach-stage-floor coach-spotlight-fade-layer pointer-events-none absolute bottom-[16px] left-1/2 z-[1] h-3.5 -translate-x-1/2 rounded-full ${
+          className={`coach-stage-floor coach-spotlight-fade-layer pointer-events-none absolute left-1/2 h-3.5 -translate-x-1/2 rounded-full ${
             dual ? 'w-56' : 'w-36'
           }`}
           style={{ opacity: 0.18 }}
         />
 
         {art}
-
-        {/* Subtle lip soften right behind the card's default overlap edge; fades completely out in Full Fit */}
-        <div
-          ref={fadeRef}
-          aria-hidden="true"
-          className="coach-spotlight-fade-soft coach-spotlight-fade-layer pointer-events-none absolute inset-x-0 top-[212px] z-[4] h-12"
-        />
       </div>
 
-      {/* Draggable Satin Briefing Card: pull header/intro down or tap handle / Full fit to inspect full outfit */}
-      <div className="coach-welcome-card-in relative z-10 -mt-[132px]">
+      {/* Draggable Editorial Briefing Card */}
+      <div className="coach-welcome-card-in coach-card-wrap relative z-10">
         <div
           ref={cardRef}
           data-testid="coach-spotlight-card"
           data-fit-state={fullFit ? 'full' : 'briefing'}
-          className="satin-card coach-spotlight-card flex flex-col gap-2 rounded-3xl border border-line bg-surface px-4 pt-2 pb-3.5"
+          className="coach-spotlight-card relative flex flex-col gap-2.5 rounded-3xl px-5 pt-4 pb-4"
         >
-          {/* Draggable top zone: grabber pill + eyebrow/toggle + heading + coach intro */}
+          {/* Draggable top zone: grabber pill + quiet status/toggle + heading + coach intro */}
           <div
             data-testid="coach-spotlight-drag-zone"
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={(e) => finishDrag(e, false)}
             onPointerCancel={(e) => finishDrag(e, true)}
-            className="coach-drag-zone flex flex-col gap-2 select-none"
+            className="coach-drag-zone flex flex-col gap-1.5 select-none"
           >
             <button
               type="button"
@@ -269,14 +266,15 @@ export function CoachSpotlight({
               aria-controls={stageId}
               aria-label={fullFit ? 'Pull card up to return to briefing' : 'Pull card down to see full outfit'}
               onClick={handleGrabberClick}
-              className="mx-auto -mt-0.5 flex h-5 w-24 items-center justify-center rounded-full focus-visible:outline-offset-0"
+              className="coach-grab-btn absolute top-0 left-1/2 flex -translate-x-1/2 items-start justify-center rounded-full focus-visible:outline-offset-0"
             >
-              <span className="coach-drag-pill block h-1 w-10 rounded-full" aria-hidden="true" />
+              <span className="coach-drag-pill block h-1 w-9 rounded-full" aria-hidden="true" />
             </button>
 
             <div className="flex items-center justify-between gap-2">
-              <p className="easy-ink min-w-0 truncate text-[11px] font-bold uppercase tracking-[0.08em]">
-                {eyebrow}
+              <p className="inline-flex min-w-0 items-center gap-1.5 truncate text-[12px] leading-[16px] font-semibold text-muted">
+                <span className="size-1.5 shrink-0 rounded-full bg-[var(--emerald-dot)]" aria-hidden="true" />
+                <span className="truncate">{badge || eyebrow}</span>
               </p>
               <button
                 type="button"
@@ -285,7 +283,7 @@ export function CoachSpotlight({
                 aria-expanded={fullFit}
                 aria-controls={stageId}
                 onClick={toggleFit}
-                className="press glass-pill inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold leading-none whitespace-nowrap text-ink"
+                className="press hover-dim -mr-1.5 inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full px-1.5 text-[12px] font-semibold leading-none whitespace-nowrap text-muted"
               >
                 <span>{fullFit ? 'Briefing' : 'Full fit'}</span>
                 <svg
@@ -304,6 +302,8 @@ export function CoachSpotlight({
             </div>
 
             {intro}
+
+            {tag && <p className="text-[12px] leading-[16px] font-medium text-muted">{tag}</p>}
           </div>
 
           {children}

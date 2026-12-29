@@ -112,6 +112,8 @@ export interface ActiveSession {
   slots?: SessionSlot[]
   draftSets: DraftSet[]
   swappedSlots: SwappedSlot[]
+  /** True once the lifter changed the plan (weights, reps, sets or lifts); an untouched 0-set session is cleaned up on close. */
+  edited?: boolean
 }
 export interface Session {
   id: string

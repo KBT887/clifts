@@ -1,5 +1,4 @@
 import type { CoachChoice } from '../db/settings'
-import { dayIndex, weekStart } from './week'
 
 export {
   COACH_STYLE_OPTIONS,
@@ -69,6 +68,35 @@ export function writeLastCoachGreetingSlot(slot: string, storage?: Pick<Storage,
   }
 }
 
+export function clearLastCoachGreetingSlot(storage?: Pick<Storage, 'removeItem'> | null): void {
+  try {
+    ;(storage ?? globalThis.sessionStorage)?.removeItem(DAILY_COACH_STORAGE_KEY)
+  } catch {
+    // Blocked or unavailable storage should never crash boot.
+  }
+}
+
+/**
+ * True when an installed Home Screen PWA was cold-launched from its icon rather than reloaded in-place.
+ * iOS standalone WebKit can persist sessionStorage (and URL hashes) across an App Switcher swipe-up
+ * while still starting a fresh `navigate` load on relaunch.
+ */
+export function isStandaloneColdLaunch(standalone?: boolean, navType?: string | null): boolean {
+  const isPwa =
+    standalone ??
+    (typeof window !== 'undefined' &&
+      (Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches) ||
+        (navigator as Navigator & { standalone?: boolean }).standalone === true))
+  if (!isPwa) return false
+  const type =
+    navType !== undefined
+      ? navType
+      : typeof performance !== 'undefined'
+        ? (performance.getEntriesByType?.('navigation')?.[0] as PerformanceNavigationTiming | undefined)?.type
+        : undefined
+  return type !== 'reload' && type !== 'back_forward'
+}
+
 export interface DailyCoachGateInput {
   currentSlot: string
   lastGreetingSlot: string | null
@@ -95,22 +123,7 @@ export function shouldPlayLaunchLogo(isFreshBoot: boolean, lastGreetingSlot: str
   return isFreshBoot && lastGreetingSlot === null
 }
 
-export const COACH_CHOICE_OPTIONS: readonly [CoachChoice, string][] = [
-  ['female', 'Tess'],
-  ['both', 'Both'],
-  ['male', 'Theo'],
-]
-
 export const COACH_NAMES: Record<CoachSex, string> = { male: 'Theo', female: 'Tess' }
-
-/** Onboarding intro. `firstName` is already cleaned by the caller. */
-export function coachIntroLine(choice: CoachChoice, firstName: string): string {
-  const intro =
-    choice === 'both'
-      ? `I'm ${COACH_NAMES.male}, this is ${COACH_NAMES.female}. We take turns coaching you.`
-      : `I'm ${COACH_NAMES[choice]}. I'll be coaching you.`
-  return firstName ? `Good to meet you, ${firstName}. ${intro}` : intro
-}
 
 export interface CoachAsset {
   assetId: string
@@ -172,30 +185,4 @@ export function coachAssetFor(
   }
 }
 
-export interface WeekCoachDay {
-  dayIndex: number
-  label: string
-  isToday: boolean
-  asset: CoachAsset
-}
-
-const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
-
-/** Mon–Sun daily kit strip for the current week, matching WeekStrip's Monday-first order. */
-export function weekCoachSchedule(
-  choice: CoachChoice = 'both',
-  now: Date = new Date(),
-  available?: readonly string[],
-): WeekCoachDay[] {
-  const monday = weekStart(now)
-  const todayIdx = dayIndex(now)
-  return SHORT_DAYS.map((label, idx) => {
-    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx)
-    return {
-      dayIndex: idx,
-      label,
-      isToday: idx === todayIdx,
-      asset: coachAssetFor(choice, 'kit', d, available),
-    }
-  })
-}
+// COACH_CHOICE_OPTIONS, coachIntroLine and weekCoachSchedule live in ./coachOptions (lazy screens only).

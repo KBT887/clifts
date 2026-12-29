@@ -114,7 +114,7 @@ export function GoalStep({ questionId, goalIntent, muscleFocus, onSelectGoal, on
                   type="button"
                   aria-pressed={active}
                   onClick={() => onSelectFocus(opt.id)}
-                  className={`press min-h-10 rounded-[9px] px-1 text-[12px] leading-4 font-semibold whitespace-nowrap ${
+                  className={`press min-h-11 min-w-0 rounded-[9px] px-1.5 py-1.5 text-center t-small font-semibold leading-tight ${
                     active ? 'onb-seg-active' : 'border border-transparent text-muted hover-dim'
                   }`}
                 >

@@ -14,8 +14,11 @@ export interface UndoToastItem extends UndoAction {
 export interface UndoToastProps {
   item: UndoToastItem | null
   onDismiss: () => void
-  /** `'page'` sits cleanly above the bottom TabBar; `'sheet'` docks at the bottom of a Sheet dialog. */
-  placement?: 'page' | 'sheet'
+  /**
+   * `'page'` sits cleanly above the bottom TabBar; `'sheet'` docks at the bottom of a Sheet dialog;
+   * `'dock'` floats just above a positioned (e.g. sticky) bottom dock so it never covers the dock's own buttons.
+   */
+  placement?: 'page' | 'sheet' | 'dock'
   /** Auto-dismiss delay in milliseconds (defaults to 8000). */
   durationMs?: number
 }
@@ -103,9 +106,11 @@ export function UndoToast({ item, onDismiss, placement = 'page', durationMs = DE
   }
 
   const position =
-    placement === 'sheet'
-      ? 'fixed inset-x-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-50 mx-auto max-w-[440px]'
-      : 'fixed inset-x-4 bottom-[calc(88px+env(safe-area-inset-bottom))] z-50 mx-auto max-w-[440px]'
+    placement === 'dock'
+      ? 'absolute inset-x-4 bottom-[calc(100%+8px)] z-20 mx-auto max-w-[440px]'
+      : placement === 'sheet'
+        ? 'fixed inset-x-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-50 mx-auto max-w-[440px]'
+        : 'fixed inset-x-4 bottom-[calc(88px+env(safe-area-inset-bottom))] z-50 mx-auto max-w-[440px]'
 
   return (
     <div className={`${position} ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open || undefined}>

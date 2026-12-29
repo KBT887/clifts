@@ -7,7 +7,7 @@ import { LiftForm } from '../components/LiftForm'
 import { MusclePicker } from '../components/MusclePicker'
 import { Sheet } from '../components/Sheet'
 import { UndoToast, type UndoAction, type UndoToastItem } from '../components/UndoToast'
-import { availableEquipment } from '../data/equipment'
+import { availableEquipment, canDo } from '../data/equipment'
 import type { MuscleId } from '../data/muscles'
 import { getActiveGymProfile, getSettings, listLifts, useLive, type Exercise } from '../db'
 import { primaryEquipmentId } from '../lib/liftEquipment'
@@ -15,10 +15,12 @@ import {
   equipmentKindLabel,
   filterLifts,
   liftCountLabel,
+  matchesSearch,
   missingEquipmentLabel,
   muscleName,
 } from './library/filter'
 import { LiftDetailsSheet } from './library/LiftDetailsSheet'
+import { distinctMoves, draftLift, guideAsset, guideKey, liftIndex, trackable, type Move } from './body/guide'
 
 export interface LiftLibraryProps {
   open: boolean
@@ -38,6 +40,16 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
   const figure = useLive(() => getSettings().then((s) => s.bodyFigure ?? 'mixed', () => 'mixed' as const))
 
   const [query, setQuery] = useState('')
+  const [guide, setGuide] = useState<Move[] | null>(null)
+  const [draft, setDraft] = useState<Move | null>(null)
+  const searching = open && query.trim().length > 1
+  useEffect(() => {
+    if (!searching || guide) return
+    const controller = new AbortController()
+    guideAsset('/gym-guide/exercises.json', controller.signal).then(r => r.json())
+      .then(setGuide).catch(() => { if (!controller.signal.aborted) setGuide([]) })
+    return () => controller.abort()
+  }, [searching, guide])
   const [selectedMuscles, setSelectedMuscles] = useState<MuscleId[]>(() => [...(initialMuscles ?? [])])
   const [musclesOpen, setMusclesOpen] = useState(false)
   const [onlyGym, setOnlyGym] = useState(true)
@@ -64,6 +76,8 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
       setUndo(null)
     } else if (!open && prevOpen.current) {
       setUndo(null)
+      setDraft(null)
+      setGuide(current => current?.length === 0 ? null : current)
     }
     prevOpen.current = open
   }, [open, initialMuscles])
@@ -73,17 +87,28 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
     [activeGym],
   )
 
+  const index = useMemo(() => liftIndex(lifts ?? []), [lifts])
+  const matches = useMemo(() => {
+    const term = guideKey(query)
+    return searching && term ? distinctMoves((guide ?? []).filter(m => trackable(m) && guideKey(m.n).includes(term)), index) : []
+  }, [guide, index, query, searching])
+  const suggestions = matches.filter(({ move, lift }) => {
+    if (lift) return false
+    const input = draftLift(move)
+    if (selectedMuscles.length && !input.primaryMuscles?.some(m => selectedMuscles.includes(m))) return false
+    return !onlyGym || !available || (input.equipment && input.equipment !== 'machine' && canDo({ requiredEquipment: input.requiredEquipment ?? [] }, available))
+  })
   const visible = useMemo(
     () =>
       lifts
-        ? filterLifts(lifts, {
-            query,
+        ? filterLifts(lifts.filter(lift => matches.some(m => m.lift === lift) || matchesSearch(lift, query)), {
+            query: '',
             muscles: selectedMuscles,
             onlyGym,
             available,
           })
         : [],
-    [lifts, query, selectedMuscles, onlyGym, available],
+    [lifts, matches, query, selectedMuscles, onlyGym, available],
   )
 
   const detailLift = useMemo(
@@ -251,7 +276,7 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
           <>
             <div className="mt-3 flex items-center justify-between pb-2">
               <p className="t-small text-muted" aria-live="polite">
-                {liftCountLabel(visible.length)}
+                {liftCountLabel(visible.length)}{suggestions.length > 0 && ' · ' + suggestions.length + ' from the guide'}
               </p>
               {(query.trim().length > 0 || selectedMuscles.length > 0) && (
                 <button
@@ -267,7 +292,7 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
               )}
             </div>
 
-            {visible.length === 0 ? (
+            {visible.length === 0 && !suggestions.length ? (
               <div className="mt-2 rounded-xl border border-line bg-surface p-5 text-center">
                 {hasFilters ? (
                   <>
@@ -381,6 +406,19 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
                 })}
               </ul>
             )}
+            {suggestions.length > 0 && <section className="mt-3">
+              <h3 className="t-title">From the 3D guide</h3>
+              {suggestions.map(({ move }) => (
+                <button key={move.n} className="press min-h-14 w-full border-b border-line py-2 text-left" onClick={() => {
+                  setDraft(move)
+                  openCreate()
+                }}>
+                  <span className="t-strong">{move.n}</span>
+                  <span className="block t-small text-muted">{move.e} · {onPick ? 'Save and use' : 'Add to my lifts'}</span>
+                </button>
+              ))}
+            </section>}
+            {searching && guide?.length === 0 && <p className="t-small text-muted">Connect to search the 3D guide.</p>}
           </>
         )}
         <UndoToast item={open ? undo : null} onDismiss={dismissUndo} placement="sheet" />
@@ -400,7 +438,10 @@ export function LiftLibrary({ open, onClose, requireLegal, onPick, initialMuscle
         onClose={() => {
           setFormOpen(false)
           setEditingLift(null)
+          setDraft(null)
         }}
+        draft={draft ? draftLift(draft) : undefined}
+        onSaved={draft && onPick ? lift => { onPick(lift); onClose() } : undefined}
         requireLegal={requireLegal}
         lift={editingLift}
       />

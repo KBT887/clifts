@@ -68,6 +68,7 @@ function makeEnv({
   const storage = {
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
   }
   const reload = vi.fn()
   const applying: boolean[] = []

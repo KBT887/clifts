@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { KbTechCredit } from './KbTechCredit'
 
 // The UA styles a modal <dialog> as a centred, padded box; this makes it a plain full-screen layer.
 const DIALOG_STYLE = {
@@ -58,6 +59,7 @@ export function LaunchUpdateScreen() {
           <p className="mt-6 t-body font-semibold text-ink">Updating to the newest version…</p>
           <p className="mt-1 t-small text-muted">Your workouts stay saved.</p>
         </div>
+        <KbTechCredit />
       </div>
     </dialog>
   )

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Routine } from '../db/schema'
-import { epley, inRange, liftPrs, liftSeries, newRecord, plannedDayIndices, plannedPerWeek, sessionVolume, streakNote, weeklyStreak, type SetRow } from './analytics'
+import { chartMetric, epley, inRange, liftPrs, liftSeries, lowerIsBetter, newRecord, plannedDayIndices, plannedPerWeek, sessionVolume, streakNote, weeklyStreak, type SetRow } from './analytics'
 import { makeStoredWeight, type Unit } from './units'
 
 const set = (w: number, reps: number, at: string, over: Partial<SetRow> & { unit?: Unit } = {}): SetRow => {
@@ -191,5 +191,45 @@ describe('newRecord', () => {
     const before = [set(0, 20, '2026-01-01T10:00:00Z')]
     expect(newRecord([set(0, 25, '2026-02-01T10:00:00Z')], before, pushUp, 'lb')).toEqual({ metric: 'reps', value: 25 })
     expect(newRecord([set(0, 30, '2026-02-01T10:00:00Z', { setType: 'warmup' })], before, pushUp, 'lb')).toBeNull()
+  })
+})
+
+describe('high-rep lifts (over 12 reps)', () => {
+  const curl = { loadMode: 'external' } as const
+  const sets = [set(40, 15, '2026-01-05T10:00:00Z'), set(45, 20, '2026-01-12T10:00:00Z'), set(50, 15, '2026-01-19T10:00:00Z')]
+
+  it('charts best weight instead of dropping every set', () => {
+    expect(liftSeries(sets, curl, 'lb')).toEqual([])
+    expect(chartMetric(curl, sets)).toBe('weight')
+    expect(liftSeries(sets, curl, 'lb', 'weight').map((p) => p.value)).toEqual([40, 45, 50])
+  })
+  it('keeps the e1RM chart when at least one set is within 12 reps', () => {
+    const mixed = [...sets, set(100, 5, '2026-01-26T10:00:00Z')]
+    expect(chartMetric(curl, mixed)).toBe('e1rm')
+  })
+  it('still reports PRs when the series is empty', () => {
+    const prs = liftPrs(sets, curl, 'lb')
+    expect(prs.map((p) => p.label)).toEqual(['Heaviest set', 'Best set volume'])
+    expect(prs.find((p) => p.label === 'Heaviest set')?.value).toBe(50)
+    expect(prs.find((p) => p.label === 'Best set volume')?.value).toBe(900)
+  })
+  it('does not switch to weight for a lift with no counting sets or no load', () => {
+    expect(chartMetric(curl, [])).toBe('e1rm')
+    expect(chartMetric(curl, [set(0, 15, '2026-01-05T10:00:00Z')])).toBe('e1rm')
+  })
+})
+
+describe('assisted lifts', () => {
+  const assisted = { loadMode: 'assisted' } as const
+  const sets = [set(60, 8, '2026-01-05T10:00:00Z'), set(50, 8, '2026-01-05T10:10:00Z'), set(40, 8, '2026-01-12T10:00:00Z')]
+
+  it('charts assistance, lowest per session, with lower as the improvement', () => {
+    expect(chartMetric(assisted, sets)).toBe('assistance')
+    expect(liftSeries(sets, assisted, 'lb', 'assistance').map((p) => p.value)).toEqual([50, 40])
+    expect(lowerIsBetter('assistance')).toBe(true)
+    expect(lowerIsBetter('weight')).toBe(false)
+  })
+  it('keeps timed assisted lifts on seconds', () => {
+    expect(chartMetric({ loadMode: 'assisted', trackingMode: 'seconds' }, sets)).toBe('seconds')
   })
 })

@@ -174,7 +174,7 @@ test('§11.4 tap budget (Auto Warm-up Sets ON) + deviations (weight step, add se
 
   // Deviation: +1 tap Add set
   await live.getByRole('button', { name: 'Add set' }).click()
-  await expect(live.getByText('Set 4')).toBeVisible()
+  await expect(live.getByText('Set 4', { exact: true })).toBeVisible()
 
   // Deviation: +3 taps Replace lift (Replace -> pick alternative -> Just today)
   await live.getByRole('button', { name: 'Replace' }).click()
@@ -386,7 +386,7 @@ test('Today shows target muscles and opens anatomy details; Live workout shows a
   await settings.getByRole('button', { name: 'Close' }).click()
 
   // Today lift rows display primary + secondary muscles and open LiftDetailsSheet with male silhouettes on tap.
-  const benchRow = page.getByRole('button', { name: /Barbell bench press, Chest · Triceps, Shoulders/i })
+  const benchRow = page.getByRole('button', { name: /Barbell bench press.*Chest · Triceps, Shoulders/i })
   await expect(benchRow).toBeVisible()
   await benchRow.click()
   const details = page.getByRole('dialog', { name: 'Barbell bench press' })

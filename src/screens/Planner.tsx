@@ -1,11 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { assignDay, getSettings, listRoutines, updateSettings, useLive, type Routine, type TrainingBlock } from '../db'
+import { assignDay, getSettings, listLifts, listRoutines, updateSettings, useLive, type Routine, type TrainingBlock } from '../db'
 import { Button } from '../components/Button'
 import type { RequireLegal } from '../components/Legal'
 import { Sheet } from '../components/Sheet'
 import { UndoToast, type UndoAction, type UndoToastItem } from '../components/UndoToast'
 import { dayIndex } from '../lib/week'
 import { TrainingBlockCard } from './planner/TrainingBlockCard'
+import { weeklyPlan } from './planner/weeklyPlan'
 import { FULL_DAY_NAMES, formatScheduleDays } from './routine/days'
 
 const RoutineEditor = lazy(() => import('./RoutineEditor').then((m) => ({ default: m.RoutineEditor })))
@@ -28,6 +29,52 @@ function Chevron() {
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted">
       <path d="M6 4L10 8L6 12" />
     </svg>
+  )
+}
+
+function ShareWeek({ routines }: { routines: Routine[] }) {
+  const lifts = useLive(listLifts)
+  const paper = useRef<HTMLIFrameElement>(null)
+  const [status, setStatus] = useState<'copied' | 'manual' | null>(null)
+  if (!lifts) return null
+  const days = weeklyPlan(routines, lifts)
+  const text = days.map(day => day.join('\n')).join('\n\n')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setStatus('copied')
+    } catch {
+      setStatus('manual')
+    }
+  }
+  function print() {
+    const doc = paper.current!.contentDocument!
+    doc.title = "C’ Lifts weekly plan"
+    doc.body.style.cssText = 'font: 11pt/1.45 system-ui; overflow-wrap: anywhere'
+    const title = doc.createElement('h1')
+    title.textContent = doc.title
+    doc.body.replaceChildren(title)
+    for (const [heading, ...lines] of days) {
+      const section = doc.createElement('section')
+      section.style.cssText = 'break-inside: avoid; white-space: pre-line; margin: 12pt 0'
+      const day = doc.createElement('strong')
+      day.textContent = heading
+      section.append(day, '\n' + lines.join('\n'))
+      doc.body.append(section)
+    }
+    paper.current!.contentWindow!.print()
+  }
+  return (
+    <div className="mt-3">
+      <div className="flex gap-2">
+        <Button variant="secondary" onClick={copy}>Copy week</Button>
+        <Button variant="secondary" onClick={print}>Print week</Button>
+      </div>
+      {status === 'copied' && <p role="status" className="mt-2 t-small">Week copied.</p>}
+      {status === 'manual' && <textarea aria-label="Select and copy your week" readOnly className="mt-2 w-full bg-surface" rows={8}
+        value={text} onFocus={e => e.currentTarget.select()} />}
+      <iframe ref={paper} title="Printable week" hidden />
+    </div>
   )
 }
 
@@ -63,8 +110,21 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild, trainingBloc
   const storedBlock = useLive(() => getSettings().then((s) => s.trainingBlock ?? null, () => null), [])
   const resolvedBlock = trainingBlock !== undefined ? trainingBlock : (storedBlock ?? null)
   const handleBlockChange = (next: TrainingBlock | null) => {
-    if (onChangeTrainingBlock) onChangeTrainingBlock(next)
-    else void updateSettings({ trainingBlock: next })
+    const prevBlock = resolvedBlock
+    const apply = (value: TrainingBlock | null) => {
+      if (onChangeTrainingBlock) onChangeTrainingBlock(value)
+      else return updateSettings({ trainingBlock: value })
+    }
+    void apply(next)
+    if (next === null && prevBlock) {
+      showUndo({
+        label: 'Training block ended.',
+        undo: async () => {
+          await apply(prevBlock)
+          return true
+        },
+      })
+    }
   }
 
   const today = dayIndex()
@@ -154,6 +214,8 @@ export function Planner({ open, onClose, requireLegal, onOpenBuild, trainingBloc
                   )
                 })}
               </ul>
+
+              {open && <ShareWeek routines={routines} />}
 
               <section className="mt-6" aria-labelledby="planner-routines-heading">
                 <h3 id="planner-routines-heading" className="t-title">

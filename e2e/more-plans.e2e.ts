@@ -106,8 +106,10 @@ test('adapts previewed lifts to a dumbbell-only gym and warns before replacing a
   await expect(catalog.getByText(/Barbell bench press, swapped for Dumbbell bench press/)).toBeVisible()
   await expect(catalog.getByText('Dumbbell bench press').first()).toBeVisible()
 
-  // Applying replaces the schedule without re-prompting clickwrap.
+  // Applying asks for confirmation before replacing the existing schedule (without re-prompting clickwrap).
   await catalog.getByRole('button', { name: 'Use this plan' }).click()
+  await expect(catalog.getByText('Replace your 3 routines? Past workouts stay.')).toBeVisible()
+  await catalog.getByRole('button', { name: 'Replace and use plan' }).click()
   await expect(catalog).toBeHidden()
   await expect(planner.getByRole('button', { name: /^Monday.*Push A$/ })).toBeVisible()
 })

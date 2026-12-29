@@ -2,34 +2,19 @@ import { useEffect, useMemo, useState } from 'react'
 import '../onboarding/welcomeTagline.css'
 import { Button } from '../../components/Button'
 import { CoachKitBanner } from '../../components/CoachKitCredit'
-import { CoachSpotlight } from '../../components/CoachSpotlight'
+import { CoachSilhouette, CoachSpotlight } from '../../components/CoachSpotlight'
+import { KbTechCredit } from '../../components/KbTechCredit'
+import { ShareAppButton } from '../../components/ShareAppButton'
 import { Sheet } from '../../components/Sheet'
 import { getCoachKit } from '../../data/coachKits'
 import type { Routine } from '../../db/schema'
 import type { CoachChoice, CoachStyle, TrainingBlock } from '../../db/settings'
-import { coachAssetFor, coachStyleLabel, localDayNumber, localGreetingSlot, localTimeOfDay, type CoachSex } from '../../lib/coach'
+import { coachAssetFor, coachStyleLabel, localDayNumber, localGreetingSlot, localTimeOfDay } from '../../lib/coach'
+import { hapticSelection } from '../../lib/haptics'
 import { easyWeekSets, getBlockStatus } from '../../lib/trainingBlock'
 import { dayIndex } from '../../lib/week'
 import { estimateMinutes, FULL_DAY_NAMES, nextTrainingDay, todayRoutine } from '../today/helpers'
 import { dailyCoachCopy } from './dailyCoachCopy'
-
-function SilhouetteFallback({ sex }: { sex: CoachSex }) {
-  return (
-    <svg viewBox="0 0 120 180" className="mt-14 h-64 w-auto opacity-85" aria-hidden="true">
-      {sex === 'female' && (
-        <path
-          d="M72 24c10 0 16 8 16 18 0 6-2.5 11.5-6.5 15-2-7-5-13-12-17z"
-          fill="var(--bg-surface)"
-          stroke="var(--text-ink)"
-          strokeOpacity="0.28"
-          strokeWidth="2"
-        />
-      )}
-      <circle cx="60" cy="40" r="20" fill="var(--text-ink)" fillOpacity="0.88" />
-      <path d="M28 118c4-28 16-42 32-42s28 14 32 42v42H28z" fill="var(--text-ink)" fillOpacity="0.72" />
-    </svg>
-  )
-}
 
 export interface DailyCoachCheckinProps {
   open: boolean
@@ -39,7 +24,8 @@ export interface DailyCoachCheckinProps {
   coachChoice: CoachChoice
   coachStyle: CoachStyle
   firstName: string
-  routines: readonly Routine[]
+  /** Undefined while IndexedDB routines are still loading. */
+  routines: readonly Routine[] | undefined
   trainingBlock: TrainingBlock | null
   onClose: () => void
   onStartWorkout: () => void
@@ -74,6 +60,7 @@ export function DailyCoachCheckin({
     typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   const launchKey = open && launchIntro ? `${date.getTime()}` : ''
   const [settled, setSettled] = useState<{ key: string; phase: 'fade' | 'done' } | null>(null)
+  const openKey = open ? `${date.getTime()}` : ''
   const launchPhase: LaunchPhase = !launchKey ? 'done' : settled?.key === launchKey ? settled.phase : 'play'
 
   useEffect(() => {
@@ -98,8 +85,9 @@ export function DailyCoachCheckin({
   const asset = useMemo(() => coachAssetFor(coachChoice, 'kit', date), [coachChoice, date])
   const kit = useMemo(() => getCoachKit(asset.sex, asset.kitNumber), [asset.sex, asset.kitNumber])
   const todayIdx = dayIndex(date)
-  const scheduled = useMemo(() => todayRoutine(routines, todayIdx), [routines, todayIdx])
-  const next = useMemo(() => (scheduled ? null : nextTrainingDay(routines, todayIdx)), [routines, scheduled, todayIdx])
+  const routinesReady = routines !== undefined
+  const scheduled = useMemo(() => (routines ? todayRoutine(routines, todayIdx) : null), [routines, todayIdx])
+  const next = useMemo(() => (routines && !scheduled ? nextTrainingDay(routines, todayIdx) : null), [routines, scheduled, todayIdx])
   const blockStatus = useMemo(() => getBlockStatus(trainingBlock, date), [trainingBlock, date])
   const isEasyWeek = Boolean(blockStatus?.isEasyWeek)
 
@@ -139,11 +127,11 @@ export function DailyCoachCheckin({
       alt=""
       data-coach-asset={asset.assetId}
       data-coach-kit={kit.id}
-      className="pointer-events-none relative top-[18px] z-[2] h-[350px] w-auto max-w-none select-none object-contain drop-shadow-[0_14px_22px_rgba(0,0,0,0.32)]"
+      className="coach-art pointer-events-none relative w-auto max-w-none select-none object-contain"
     />
   ) : (
     <div data-coach-asset={asset.assetId} data-coach-kit={kit.id}>
-      <SilhouetteFallback sex={asset.sex} />
+      <CoachSilhouette sex={asset.sex} />
     </div>
   )
 
@@ -184,8 +172,18 @@ export function DailyCoachCheckin({
           }
         : undefined
 
+  const shareButton = (
+    <ShareAppButton
+      variant="bar"
+      testId="daily-checkin-share"
+      hidden={launchPhase === 'play'}
+      resetKey={openKey}
+      onPress={() => void hapticSelection()}
+    />
+  )
+
   return (
-    <Sheet open={open} onClose={onClose} swipeBack={launchPhase === 'done'} title="Daily check-in" full instant={launchIntro} hideTitle>
+    <Sheet open={open} onClose={onClose} swipeBack={launchPhase === 'done'} title="Daily check-in" headLeft={shareButton} full instant={launchIntro} hideTitle>
       {launchPhase !== 'done' && (
         <div
           data-testid="launch-logo-splash"
@@ -229,109 +227,92 @@ export function DailyCoachCheckin({
                     <span className="welcome-clause welcome-clause-1">No account,</span>
                   </span>{' '}
                   <span className="welcome-mask">
-                    <span className="welcome-clause welcome-clause-2">no tracking.</span>
+                    <span className="welcome-clause welcome-clause-2">no ads.</span>
                   </span>
                 </span>
               </p>
             </div>
           </div>
+          <KbTechCredit animated />
         </div>
       )}
       <div
         data-testid="daily-coach-checkin"
         data-launch={launchState}
         aria-hidden={launchPhase === 'play' || undefined}
+        aria-busy={!routinesReady || undefined}
         style={checkinStyle}
         className="flex min-h-[calc(var(--app-h)-48px-max(8px,env(safe-area-inset-top))-max(24px,env(safe-area-inset-bottom)))] flex-col"
       >
-        <div className="flex-1 pb-4">
-          <CoachSpotlight
-            key={open ? localGreetingSlot(date) : 'closed'}
-            labelledBy="daily-checkin-heading"
-            badge={copy.badge}
-            tag={`${copy.speaker} · ${coachStyleLabel(coachStyle)}`}
-            art={art}
-            eyebrow={copy.eyebrow}
-            intro={
-              <>
-                <h3
-                  id="daily-checkin-heading"
-                  data-testid="daily-checkin-heading"
-                  className="text-[24px] leading-[29px] font-extrabold tracking-[-0.5px] text-ink"
-                  style={{ fontStretch: '125%' }}
-                >
-                  {copy.greetingTop}
-                  <br />
-                  {copy.greetingBottom}
-                </h3>
+        {!routinesReady ? (
+          <div className="flex-1 pb-4" />
+        ) : (
+          <>
+            <div className="flex-1 pb-4">
+              <CoachSpotlight
+                key={open ? localGreetingSlot(date) : 'closed'}
+                labelledBy="daily-checkin-heading"
+                badge={copy.badge}
+                tag={`${copy.speaker} · ${coachStyleLabel(coachStyle)}`}
+                art={art}
+                eyebrow={copy.eyebrow}
+                intro={
+                  <>
+                    <h3 id="daily-checkin-heading" data-testid="daily-checkin-heading" className="coach-greeting">
+                      {copy.greetingTop}
+                      <span className="coach-greeting-sub">{copy.greetingBottom}</span>
+                    </h3>
 
-                <p
-                  data-testid="daily-checkin-line"
-                  className="border-l-[2.5px] border-ink pl-3 text-[14px] leading-[20px] text-muted"
-                >
-                  {copy.lead}
+                    <p data-testid="daily-checkin-line" className="text-[14px] leading-[20px] text-muted">
+                      {copy.lead}
+                    </p>
+                  </>
+                }
+              >
+                {/* Clean typographic session summary (zero pill clutter) */}
+                <p aria-label="Today's summary" className="t-small text-muted" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  {scheduled ? (
+                    <>
+                      <strong className="font-semibold text-ink">{liftCount}</strong> {liftCount === 1 ? 'lift' : 'lifts'}
+                      {' · '}
+                      <strong className="font-semibold text-ink">{totalSets}</strong> {totalSets === 1 ? 'set' : 'sets'}
+                      {' · '}
+                      <strong className="font-semibold text-ink">~{minutes}</strong> min
+                      {isEasyWeek && <span className="easy-ink font-semibold"> · Easy week</span>}
+                    </>
+                  ) : (
+                    <>
+                      <strong className="font-semibold text-ink">Recovery day</strong>
+                      {next && ` · Next: ${next.routine.name} (${next.dayName})`}
+                    </>
+                  )}
                 </p>
-              </>
-            }
-          >
-            {/* Session facts chips */}
-            <ul aria-label="Today's summary" className="flex flex-wrap gap-1.5">
+
+                {/* Borderless hairline outfit link to gymbuddies.online */}
+                <CoachKitBanner kit={kit} eyebrow="Today's outfit" testId="daily-checkin-kit-link" />
+              </CoachSpotlight>
+            </div>
+
+            {/* Seamless canvas-fade bottom action area (zero floating box chrome) */}
+            <div className="coach-checkin-dock sticky bottom-0 z-20 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-2 px-6 pt-3 pb-[max(20px,env(safe-area-inset-bottom))]">
               {scheduled ? (
                 <>
-                  <li className="recessed-track inline-flex h-7 items-center rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap text-ink">
-                    {liftCount} {liftCount === 1 ? 'lift' : 'lifts'}
-                  </li>
-                  <li className="recessed-track inline-flex h-7 items-center rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap text-ink">
-                    {totalSets} {totalSets === 1 ? 'set' : 'sets'}
-                  </li>
-                  <li className="recessed-track inline-flex h-7 items-center rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap text-ink">
-                    ~{minutes} min
-                  </li>
-                  {isEasyWeek && (
-                    <li className="easy-pill inline-flex h-7 items-center rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap">
-                      Easy week
-                    </li>
+                  <Button onClick={onStartWorkout}>{copy.primaryCta}</Button>
+                  {copy.secondaryCta && (
+                    <Button variant="quiet" onClick={onClose}>
+                      {copy.secondaryCta}
+                    </Button>
                   )}
                 </>
               ) : (
-                <>
-                  <li className="recessed-track inline-flex h-7 items-center rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap text-ink">
-                    Recovery day
-                  </li>
-                  {next && (
-                    <li className="recessed-track inline-flex h-7 items-center rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap text-ink">
-                      Next: {next.routine.name} · {next.dayName}
-                    </li>
-                  )}
-                </>
+                <Button onClick={onClose}>{copy.primaryCta}</Button>
               )}
-            </ul>
-
-            {/* Today's rotating outfit link to gymbuddies.online */}
-            <div className="border-t border-line pt-2.5">
-              <CoachKitBanner kit={kit} eyebrow="Today's outfit" testId="daily-checkin-kit-link" />
+              <p data-testid="daily-checkin-disclosure" className="text-center text-[11.5px] leading-[15px] text-muted">
+                {copy.disclosure}
+              </p>
             </div>
-          </CoachSpotlight>
-        </div>
-
-        {/* Frosted bottom action dock */}
-        <div className="onb-dock glass-chrome sticky bottom-0 z-20 -mx-6 -mb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-2 px-6 pt-3.5 pb-[max(24px,env(safe-area-inset-bottom))]">
-          {scheduled ? (
-            <>
-              <Button onClick={onStartWorkout}>{copy.primaryCta}</Button>
-              {copy.secondaryCta && (
-                <Button variant="quiet" onClick={onClose}>
-                  {copy.secondaryCta}
-                </Button>
-              )}
-            </>
-          ) : (
-            <Button onClick={onClose}>{copy.primaryCta}</Button>
-          )}
-          <p data-testid="daily-checkin-disclosure" className="text-center text-[11.5px] leading-[15px] text-muted">
-            {copy.disclosure}
-          </p>
-        </div>
+          </>
+        )}
       </div>
     </Sheet>
   )

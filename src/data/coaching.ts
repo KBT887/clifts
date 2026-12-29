@@ -55,6 +55,14 @@ const LIFT_COACHING: Readonly<Record<string, LiftCoaching>> = {
     refine: 'Centre the bar and bench, wrap your thumbs and stack the bar over your forearms. Set your feet and shoulder blades. Finish the press and stabilise before guiding the bar back to the rack.',
     adapt: 'Grip width changes with arm length and comfort; do not copy someone else’s finger mark. Use appropriate rack safeties or a spotter, and reduce the load while learning the setup.',
   },
+  barbell_incline_bench_press: {
+    refine: 'Set the bench to a low incline near 30 degrees and place your eyes under the bar. Lower smoothly to the upper chest below your collarbone, then press back in a slight arc with steady feet.',
+    adapt: 'A flatter incline or dumbbells can feel easier on the shoulders than a steep fixed bar. Adjust grip width and bench height around comfort rather than chasing one exact angle.',
+  },
+  barbell_close_grip_bench_press: {
+    refine: 'Grip around shoulder width so your wrists stay stacked over your forearms. Keep elbows tucked near your ribs as you lower to the lower chest, then press up smoothly through the triceps.',
+    adapt: 'Avoid forcing hands right next to each other; moving just inside your regular grip is enough if narrow spacing bends your wrists. Dumbbells or an EZ bar are comfortable alternatives.',
+  },
   dumbbell_bench_press: {
     refine: 'Set your feet and shoulder blades before bringing the weights into position. Keep wrists stacked over forearms, lower with control and finish each rep before adjusting for the next one.',
     adapt: 'Choose a grip and elbow path that feel controlled rather than chasing one exact angle. Dumbbells allow a lighter start and a comfortable range without copying a barbell setup.',

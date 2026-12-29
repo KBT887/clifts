@@ -65,7 +65,7 @@ export function StreakCard({
           </span>
         </div>
 
-        <ol aria-label="Workouts this week" className="mt-3.5 grid grid-cols-7 justify-items-center gap-1.5">
+        <ol aria-label="Workouts this week" className="mt-3.5 grid grid-cols-7 justify-items-center gap-1 min-[360px]:gap-1.5">
           {DAY_INITIALS.map((letter, idx) => {
             const isDone = doneSet.has(idx)
             const isToday = idx === todayIndex
@@ -88,11 +88,11 @@ export function StreakCard({
                   ? 'planned'
                   : 'rest day'
             return (
-              <li key={DAY_FULL[idx]} className="flex items-center justify-center">
+              <li key={DAY_FULL[idx]} className="flex w-full items-center justify-center">
                 <span
                   aria-hidden="true"
                   data-done={isDone ? 'true' : 'false'}
-                  className={`grid size-9 place-items-center rounded-full border-[1.5px] t-small font-semibold select-none ${nodeClass}`}
+                  className={`grid aspect-square w-full max-w-9 place-items-center rounded-full border-[1.5px] t-small font-semibold select-none ${nodeClass}`}
                 >
                   {isDone ? (
                     <svg

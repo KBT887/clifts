@@ -58,13 +58,20 @@ function syncStatusBarTheme(statusBar: NonNullable<NativePluginBundle['statusBar
   }
 }
 
-/** Closes the topmost open <dialog> sheet if present; returns true when handled. */
+/**
+ * Android back on the topmost open <dialog>, handled like Escape: it first gets a cancelable `cancel`
+ * event so its own back logic runs (e.g. the Form Guide closes its details drawer first, the update
+ * screen refuses), and it is closed only when no handler prevented that. Returns true when a dialog
+ * was there to take the back press.
+ */
 export function dismissTopmostDialog(doc: Document | undefined = typeof document !== 'undefined' ? document : undefined): boolean {
   if (!doc) return false
   const dialogs = Array.from(doc.querySelectorAll('dialog[open]')) as HTMLDialogElement[]
   const top = dialogs[dialogs.length - 1]
   if (!top) return false
-  top.close()
+  const proceed = typeof top.dispatchEvent === 'function' && typeof Event === 'function' ? top.dispatchEvent(new Event('cancel', { cancelable: true })) : true
+  // A cancel handler may already have closed it; closing twice would fire a second close event.
+  if (proceed && top.open !== false) top.close()
   return true
 }
 

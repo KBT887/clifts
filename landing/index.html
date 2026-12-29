@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>C' Lifts: offline workout coach</title>
-    <meta name="description" content="A free workout coach that lives on your phone. Works offline, no account, no tracking. Plan the day, log every set, see the plates to load." />
+    <meta name="description" content="A free workout coach that lives on your phone. Works offline, no account, no personal tracking. Plan the day, log every set, see the plates to load." />
     <link rel="canonical" href="https://get.clifts.ghostaistudio.dev/" />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#1c1d1f" media="(prefers-color-scheme: dark)" />
@@ -14,8 +14,6 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon-180.png" />
     <link rel="preload" href="/fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/styles.css" />
-    <script src="/vendor/gsap.min.js" defer></script>
-    <script src="/vendor/ScrollTrigger.min.js" defer></script>
     <script src="/motion.js" defer></script>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="C' Lifts" />
@@ -26,22 +24,28 @@
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="C' Lifts emblem beside the words: Offline workout coach. No account. No tracking. Stays on your phone." />
+    <meta property="og:image:alt" content="C' Lifts emblem beside the words: Offline workout coach. No account. No personal tracking. Stays on your phone." />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="C' Lifts: offline workout coach" />
+    <meta name="twitter:description" content="Your workout coach. Offline. No account. Free, and your training data stays on your phone." />
+    <meta name="twitter:image" content="https://clifts.ghostaistudio.dev/og-card.png" />
+    <meta name="twitter:image:alt" content="C' Lifts emblem beside the words: Offline workout coach. No account. No personal tracking. Stays on your phone." />
   </head>
   <body>
+    <a class="skip-link" href="#content">Skip to content</a>
     <header class="bar wrap">
       <a class="mark" href="/" aria-label="C' Lifts home">
         <svg viewBox="0 0 100 100" width="36" height="36" aria-hidden="true" focusable="false"><path d="M64.78 27.02A30 30 0 1 0 64.78 72.98" fill="none" stroke="currentColor" stroke-width="16"/><rect x="73.5" y="16" width="11" height="30" rx="3" fill="#d7262e"/><path d="M73.5 54h11v20h8v10H73.5z" fill="#2e8b4f"/></svg>
         <span>C' Lifts</span>
       </a>
-      <a class="star-link" href="https://github.com/KBT887/clifts">
+      <a class="btn" href="https://clifts.ghostaistudio.dev/">Open C' Lifts</a>
+      <a class="star-link" href="https://github.com/KBT887/clifts" aria-label="Star on GitHub">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3 6.5 7 1-5 5 .95 7L12 18l-6 3.5 1-7-5-5 7-1Z" /></svg>
-        Star on GitHub
+        <span>Star on GitHub</span>
       </a>
     </header>
 
-    <main>
+    <main id="content" tabindex="-1">
       <section class="hero wrap" aria-labelledby="title">
         <div class="hero-copy">
           <h1 id="title" class="rise"><span class="line"><span>Your workout coach.</span></span> <span class="line"><span>Offline.</span></span> <span class="line"><span>No account.</span></span></h1>
@@ -50,12 +54,295 @@
             <a class="btn" href="https://clifts.ghostaistudio.dev/">Open C' Lifts</a>
             <a class="bar-link" href="#built">Who built it</a>
           </p>
-          <p class="muted hint rise">How to install on <a href="#iphone">iPhone</a> or <a href="#android">Android</a></p>
+          <p class="muted hint rise">No app store needed: it installs from your browser like an app. See how on <a href="#iphone">iPhone</a> or <a href="#android">Android</a></p>
         </div>
         <figure class="phone">
           <img src="/img/hero.webp" width="780" height="1688" alt="The C' Lifts Today screen: an Upper A day with five lifts, starting weights and a Start workout button." fetchpriority="high" />
         </figure>
       </section>
+
+      <section class="install" id="iphone" aria-labelledby="iphone-title">
+        <div class="walkthrough wrap">
+          <h2 id="iphone-title">Install on iPhone</h2>
+          <ol role="list">
+            <li><a href="https://clifts.ghostaistudio.dev/">Open C' Lifts</a> in Safari. Tap <strong>Page Menu</strong> beside the address.</li>
+            <li>Tap <strong>Share</strong>. On other layouts, tap Share directly or look under <strong>More</strong> (…).</li>
+            <li>Scroll down and tap <strong>Add to Home Screen</strong>. If it’s missing, use <strong>Edit Actions</strong>.</li>
+            <li>Keep <strong>Open as Web App</strong> on. Tap <strong>Add</strong>, then open C' Lifts from your Home Screen.</li>
+          </ol>
+          <p class="install-note">Already logged workouts in Safari? Export a backup in Settings first, then import it in the Home Screen app.</p>
+          <div class="device">
+            <button type="button" class="zoom" aria-label="Enlarge iPhone installation steps" aria-haspopup="dialog" hidden></button>
+            <svg aria-hidden="true" viewBox="0 0 320 690">
+              <defs>
+                <g id="status">
+                  <text x="42" y="28" font-size="14" font-weight="700">9:41</text>
+                  <path d="M232 24v-3h3v3zm5 0v-6h3v6zm5 0v-9h3v9zm5 0V12h3v12zM255 16q8-7 16 0l-1.8 1.9q-6.2-5.4-12.4 0zm3 3q5-4.2 10 0l-1.8 1.9q-3.2-2.8-6.4 0zm3.1 3q1.9-1.7 3.8 0l-1.9 2z"/>
+                  <rect x="276" y="14" width="18" height="10" rx="3" stroke="currentColor" fill="none"/>
+                  <rect x="278" y="16" width="14" height="6" rx="1"/>
+                  <rect x="296" y="17" width="2" height="4" rx="1"/>
+                </g>
+                <g id="share-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 10H1v13h18V10h-4M10 15V1m-5 5 5-5 5 5"/>
+                </g>
+                <clipPath id="badge-mask"><rect width="46" height="46" rx="11"/></clipPath>
+                <g id="app-badge" clip-path="url(#badge-mask)">
+                  <rect width="46" height="46" rx="11" fill="#1c1d1f"/>
+                  <image href="/icon-192.png" width="46" height="46"/>
+                </g>
+              </defs>
+              <use href="#status" color="white"/>
+              <rect x="109" y="10" width="102" height="29" rx="15" fill="#000"/>
+              <image href="/img/welcome.webp" y="48" width="320" height="557"/>
+              <g fill="#323337" stroke="#646568">
+                <circle cx="47" cy="643" r="20"/>
+                <rect x="72" y="623" width="176" height="40" rx="20"/>
+                <circle cx="273" cy="643" r="20"/>
+              </g>
+              <g fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m50 636-7 7 7 7" opacity=".55" stroke-width="2"/>
+                <path d="M231 637a6 6 0 1 0 3 7m-6-10 3 3-3 3M277 638v-3a2 2 0 0 0-2-2h-11a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3" stroke-width="1.6"/>
+                <rect x="267" y="638" width="14" height="14" rx="3" stroke-width="1.6"/>
+                <path d="M86 638h12m-12 5h12m-12 5h7" stroke-width="2"/>
+              </g>
+              <text x="106" y="647" font-size="10.5">clifts.ghostaistudio.dev</text>
+              <circle class="target" cx="92" cy="643" r="16"/>
+              <g class="sheet screen-2">
+                <rect width="320" height="690" fill="#000" opacity=".16"/>
+                <rect class="panel" x="64" y="247" width="192" height="413" rx="23" opacity=".97"/>
+                <use href="#share-icon" transform="translate(87 265) scale(.62)"/>
+                <text x="113" y="278">Share</text>
+                <rect class="target" x="71" y="254" width="178" height="36" rx="17"/>
+                <g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M89 310v-13h9v13l-4.5-4zM86 332q4-2 8 1 4-3 8-1v11q-4-2-8 1-4-3-8-1zM94 333v11"/>
+                  <path d="M88 381h9v12h-9zM90 384h5m-5 3h4m4 6 3 3M96 422l5 5M87 460h13l-2-4v-4a4.5 4.5 0 0 0-9 0v4zM92 462h3M85 494q9-12 18 0-9 12-18 0zm2-7 14 14"/>
+                  <circle cx="96" cy="391" r="2.5"/><circle cx="92" cy="418" r="5"/>
+                  <path d="M87 544h5a2.5 2.5 0 1 1 4 0h4v5a2.5 2.5 0 1 1 0 4v4H87v-5a2.5 2.5 0 1 0 0-4zM90 584h7m-3.5-3.5v7M90 636l6-6m-4 0h4v4m137-5 4 4-4 4"/>
+                  <rect x="87" y="577" width="13" height="13" rx="3"/>
+                  <rect x="87" y="627" width="13" height="13" rx="2"/>
+                </g>
+                <g font-size="13.3">
+                  <text x="113" y="309">Add to Bookmarks</text>
+                  <text x="113" y="342">Add Bookmark to…</text>
+                  <text x="113" y="392">Find on Page</text>
+                  <text x="113" y="424">Page Zoom</text>
+                  <text x="113" y="460">Notify Me</text>
+                  <text x="113" y="492">Hide Distracting</text>
+                  <text x="113" y="508">Items</text>
+                  <text x="113" y="555">Manage Extensions</text>
+                  <text x="113" y="589">Describe Extension</text>
+                  <text x="113" y="638">Tab Actions</text>
+                </g>
+                <path d="M80 364h160M80 529h160M80 610h160" stroke="#d1d1d6"/>
+              </g>
+              <g class="sheet screen-3">
+                <rect width="320" height="690" fill="#fafafa"/>
+                <use href="#status" fill="#080808" color="#080808"/>
+                <rect x="109" y="10" width="102" height="29" rx="15" fill="#000"/>
+                <rect y="48" width="320" height="680" rx="27" fill="white" stroke="#eee" stroke-width=".5"/>
+                <use href="#app-badge" transform="translate(24 72) scale(1.12)"/>
+                <text x="86" y="85" font-weight="600" font-size="14">C' Lifts by KB</text>
+                <text x="86" y="102" fill="#6c6c70" font-size="13">clifts.ghostaistudio.dev</text>
+                <rect x="85" y="115" width="75" height="25" rx="13" fill="#f8f8fa"/>
+                <text x="96" y="133" font-size="13">Options  ›</text>
+                <circle cx="289" cy="76" r="17" fill="white" stroke="#ccc"/>
+                <path d="m283 70 12 12m-12 0 12-12" stroke="currentColor" stroke-width="2"/>
+                <path d="M24 154H296M24 265H296" stroke="#d8d8dc"/>
+                <defs>
+                  <path id="app-tile" d="M18 0h17Q53 0 53 18v17q0 18-18 18H18Q0 53 0 35V18Q0 0 18 0Z"/>
+                  <linearGradient id="drop-blue" x2="0" y2="1">
+                    <stop stop-color="#24adff"/><stop offset=".05" stop-color="#0086ff"/><stop offset="1" stop-color="#0079ff"/>
+                  </linearGradient>
+                  <linearGradient id="message-green" x2="0" y2="1">
+                    <stop stop-color="#82ff94"/><stop offset=".045" stop-color="#54f06d"/><stop offset=".55" stop-color="#36df53"/><stop offset=".96" stop-color="#1dd03d"/><stop offset="1" stop-color="#36e54c"/>
+                  </linearGradient>
+                  <linearGradient id="bubble-white" x2="0" y2="1">
+                    <stop stop-color="#fbfffc"/><stop offset="1" stop-color="#e2f9e7"/>
+                  </linearGradient>
+                  <linearGradient id="mail-blue" x2="0" y2="1">
+                    <stop stop-color="#19bfff"/><stop offset=".04" stop-color="#009aff"/><stop offset="1" stop-color="#0078ff"/>
+                  </linearGradient>
+                  <linearGradient id="envelope" x2="0" y2="1">
+                    <stop stop-color="#e2ebfd"/><stop offset=".65" stop-color="#b6dfff"/><stop offset="1" stop-color="#97d1ff"/>
+                  </linearGradient>
+                  <linearGradient id="note-paper" x2="0" y2="1">
+                    <stop stop-color="white"/><stop offset="1" stop-color="#f5f5f6"/>
+                  </linearGradient>
+                  <linearGradient id="note-yellow" x2="0" y2="1">
+                    <stop stop-color="#fff05b"/><stop offset=".25" stop-color="#ffd634"/><stop offset="1" stop-color="#ffd509"/>
+                  </linearGradient>
+                  <linearGradient id="ring-blue" x2="0" y2="1">
+                    <stop stop-color="#69baff"/><stop offset="1" stop-color="#399aff"/>
+                  </linearGradient>
+                  <linearGradient id="ring-light" x2="0" y2="1">
+                    <stop stop-color="#c4e3ff"/><stop offset="1" stop-color="#8ac4ff"/>
+                  </linearGradient>
+                  <linearGradient id="drop-center" x2="0" y2="1">
+                    <stop stop-color="white"/><stop offset=".5" stop-color="#f9fcff"/><stop offset="1" stop-color="#aad5ff"/>
+                  </linearGradient>
+                </defs>
+                <g transform="translate(24 167)">
+                  <use href="#app-tile" fill="url(#drop-blue)"/>
+                  <path d="M15.7 45a21.25 21.25 0 1 1 21.6 0L26.5 26.5Z" fill="url(#ring-blue)" stroke="#136ad3" stroke-width=".45"/>
+                  <path d="M19.8 37.9a13.25 13.25 0 1 1 13.4 0l-6.7-11.4Z" fill="url(#ring-light)" stroke="#459af0" stroke-width=".6"/>
+                  <circle cx="26.5" cy="26.5" r="5.4" fill="url(#drop-center)" stroke="#90c4fe" stroke-width=".6"/>
+                </g>
+                <g transform="translate(97 167)">
+                  <use href="#app-tile" fill="url(#message-green)"/>
+                  <path d="M26.5 9.3C15.9 9.3 7.2 16.4 7.2 25.4c0 3.6 1.45 6.9 3.85 9.4 1 1.25.75 3.5-1.36 5.69-.45.48-.11.98.55.93 2.44-.18 4.52-.97 6.13-2.12a22.1 22.1 0 0 0 10.13 2.13c10.7 0 19.28-7.13 19.28-16.03S37.2 9.3 26.5 9.3Z" fill="url(#bubble-white)" stroke="#fff" stroke-width=".55"/>
+                </g>
+                <g transform="translate(170 167)">
+                  <use href="#app-tile" fill="url(#mail-blue)"/>
+                  <rect x="6.7" y="13" width="39.6" height="27" rx="4" fill="url(#envelope)"/>
+                  <path d="m7 37.1 17-14.8h5l17 14.8Q45.3 40 42.5 40h-32Q7.7 40 7 37.1Z" fill="#dcecff" stroke="#f2f8ff" stroke-width=".45"/>
+                  <path d="M7 16.8Q7 13 11 13h31q4 0 4 3.8L30.2 31q-3.7 3.2-7.4 0Z" fill="#0c5899" opacity=".13"/>
+                  <path d="M7 16.1Q7.4 13 11 13h31q3.6 0 4 3.1L30.2 30q-3.7 3.3-7.4 0Z" fill="#fdfeff"/>
+                </g>
+                <g transform="translate(243 167)">
+                  <use href="#app-tile" fill="url(#note-paper)" stroke="#dedee0" stroke-width=".7"/>
+                  <path d="M0 13Q.6 0 18 0h17q17.4 0 18 13Z" fill="url(#note-yellow)"/>
+                  <path d="M2 15h49" stroke="#c5bca5" stroke-dasharray="1 2.3" stroke-width="1.2"/>
+                  <path d="M6.5 26.5h40m-40 13.2h40" stroke="#c4c4c6" stroke-width=".95"/>
+                </g>
+                <g text-anchor="middle" font-size="11">
+                  <text x="50" y="238">AirDrop</text><text x="123" y="238">Messages</text>
+                  <text x="196" y="238">Mail</text><text x="269" y="238">Notes</text>
+                  <text x="50" y="347">Copy</text><text x="123" y="347">Add to</text><text x="123" y="360">Bookmarks</text>
+                  <text x="196" y="347">Add to</text><text x="196" y="360">Reading List</text><text x="269" y="347">View Less</text>
+                </g>
+                <g fill="#ebebed">
+                  <circle cx="50" cy="305" r="27"/><circle cx="123" cy="305" r="27"/>
+                  <circle cx="196" cy="305" r="27"/><circle cx="269" cy="305" r="27"/>
+                  <rect x="13" y="383" width="294" height="205" rx="19"/>
+                  <rect x="13" y="604" width="294" height="96" rx="19"/>
+                </g>
+                <g stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none">
+                  <path d="M45 297v-3q0-2 2-2h7l7 7v11q0 2-2 2h-3M54 292v7h7M40 300q0-2 2-2h7l7 7v11q0 2-2 2H42q-2 0-2-2ZM48 298v7h8M116 317v-22q0-2 2-2h10q2 0 2 2v22l-7-7zM178 305h3m13 0q2-3 5 0m13 0h3m45 5 9-9 9 9" stroke-linecap="round"/>
+                  <circle cx="187" cy="305" r="6.5"/><circle cx="205.5" cy="305" r="6.5"/>
+                </g>
+                <path d="M58 424H292M58 465H292M58 506H292M58 547H292M58 645H292" stroke="#d7d7da"/>
+                <g font-size="14.5">
+                  <text x="58" y="409">Add Bookmark to…</text>
+                  <text x="58" y="450">Add to Favorites</text>
+                  <text x="58" y="491">Add to Quick Note</text>
+                  <text x="58" y="532">Find on Page</text>
+                  <text x="58" y="573">Add to Home Screen</text>
+                  <text x="58" y="630">Markup</text>
+                  <text x="58" y="670">Print</text>
+                </g>
+                <g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+                  <path d="M30 398q5-2 9 1 4-3 9-1v12q-5-2-9 1-4-3-9-1zM39 399v12m0 25 3 6h6l-5 4 2 7-6-4-6 4 2-7-5-4h6zM31 482h16M34.5 490q4-11 3.2-3t4.2-1l2 4M43 531l4 4M35 523h7m-7 3h7"/>
+                  <rect x="31" y="479" width="16" height="15" rx="2"/>
+                  <rect x="31" y="479" width="16" height="3" rx="1.5" fill="currentColor"/>
+                  <rect x="32" y="519" width="13" height="15" rx="2"/>
+                  <circle cx="41" cy="530" r="3.5" fill="#ebebed"/>
+                  <rect x="31" y="560" width="16" height="16" rx="4"/><path d="M34 568h10m-5-5v10"/>
+                  <circle cx="39" cy="625" r="9"/><path d="m36 633 3-14 3 14m-9 27v-4h12v4m-14 0h16v9H31zm3 6h10v7H34z"/>
+                </g>
+                <rect class="target" x="14" y="548" width="292" height="39" rx="15"/>
+              </g>
+              <g class="sheet screen-4">
+                <rect width="320" height="690" fill="#000" opacity=".42"/>
+                <rect y="50" width="320" height="670" rx="26" fill="#f2f2f7"/>
+                <circle cx="28" cy="85" r="18" fill="white"/>
+                <path d="m22 79 12 12m-12 0 12-12" stroke="currentColor" stroke-width="2"/>
+                <text x="157" y="90" text-anchor="middle" font-weight="650" font-size="14">Add to Home Screen</text>
+                <rect x="260" y="67" width="48" height="36" rx="18" fill="#087cff"/>
+                <text x="284" y="91" text-anchor="middle" fill="white" font-size="15">Add</text>
+                <rect class="target" x="256" y="63" width="56" height="44" rx="22"/>
+                <rect y="126" width="320" height="79" fill="white"/>
+                <use href="#app-badge" x="15" y="142"/>
+                <text x="77" y="151">C' Lifts</text>
+                <path d="M131 135v21" stroke="#007aff" stroke-width="2"/>
+                <path d="M77 165H320" stroke="#dedee1"/>
+                <text x="77" y="190" font-size="13" fill="#6c6c70">https://clifts.ghostaistudio.dev/</text>
+                <rect y="233" width="320" height="41" fill="white"/>
+                <text x="15" y="259" font-size="15">Open as Web App</text>
+                <rect x="251" y="242" width="53" height="24" rx="12" fill="#34c759"/>
+                <rect x="271" y="244" width="31" height="20" rx="10" fill="white"/>
+                <text x="15" y="292" font-size="12" fill="#65656a">An icon will be added to your Home Screen so</text>
+                <text x="15" y="307" font-size="12" fill="#65656a">you can quickly access this website.</text>
+                <rect y="443" width="320" height="260" rx="22" fill="#d9dbe0"/>
+                <defs><rect id="key" width="28" height="36" rx="7" fill="white"/></defs>
+                <use href="#key" x="5" y="460"/><use href="#key" x="36.2" y="460"/><use href="#key" x="67.4" y="460"/><use href="#key" x="98.6" y="460"/><use href="#key" x="129.8" y="460"/><use href="#key" x="161" y="460"/><use href="#key" x="192.2" y="460"/><use href="#key" x="223.4" y="460"/><use href="#key" x="254.6" y="460"/><use href="#key" x="285.8" y="460"/>
+                <use href="#key" x="20.6" y="502"/><use href="#key" x="51.8" y="502"/><use href="#key" x="83" y="502"/><use href="#key" x="114.19999999999999" y="502"/><use href="#key" x="145.4" y="502"/><use href="#key" x="176.6" y="502"/><use href="#key" x="207.79999999999998" y="502"/><use href="#key" x="239" y="502"/><use href="#key" x="270.2" y="502"/>
+                <use href="#key" x="51.8" y="544"/><use href="#key" x="83" y="544"/><use href="#key" x="114.19999999999999" y="544"/><use href="#key" x="145.39999999999998" y="544"/><use href="#key" x="176.6" y="544"/><use href="#key" x="207.8" y="544"/><use href="#key" x="239" y="544"/>
+                <g font-size="19" text-anchor="middle">
+                  <text x="160" y="483" textLength="291" lengthAdjust="spacing">qwertyuiop</text>
+                  <text x="160" y="525" textLength="259" lengthAdjust="spacing">asdfghjkl</text>
+                  <text x="160" y="567" textLength="197" lengthAdjust="spacing">zxcvbnm</text>
+                  <text x="24" y="567">⇧</text><text x="294" y="567">⌫</text>
+                  <text x="28" y="609" font-size="15">123</text>
+                </g>
+                <rect x="80" y="586" width="164" height="36" rx="8" fill="white"/>
+                <rect x="249" y="586" width="66" height="36" rx="8" fill="#087cff"/>
+                <path d="m274 604 6 6 11-12" fill="none" stroke="white" stroke-width="2"/>
+                <g fill="none" stroke="currentColor" stroke-width="1.6">
+                  <circle cx="33" cy="650" r="10"/><ellipse cx="33" cy="650" rx="4" ry="10"/>
+                  <path d="M24 646h18m0 8H24m257-4a7 7 0 0 0 14 0m-7 7v5"/>
+                  <rect x="285" y="641" width="6" height="12" rx="3"/>
+                </g>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <section class="install" id="android" aria-labelledby="android-title">
+        <div class="walkthrough wrap">
+          <h2 id="android-title">Install on Android</h2>
+          <ol role="list">
+            <li><a href="https://clifts.ghostaistudio.dev/">Open C' Lifts</a> in Chrome and tap <strong>Get started</strong>.</li>
+            <li>On “Install on your phone,” tap <strong>Install C' Lifts</strong> if it appears.</li>
+            <li>In Chrome’s confirmation, tap <strong>Install</strong>. When it finishes, open C' Lifts from your apps or home screen.</li>
+          </ol>
+          <p class="install-note">No install button? In Chrome, tap <strong>More</strong> (⋮), then <strong>Install and create shortcut</strong> and <strong>Install</strong>. Older menus may say <strong>Add to Home screen</strong> or <strong>Install app</strong>.</p>
+          <div class="device">
+            <button type="button" class="zoom" aria-label="Enlarge Android installation steps" aria-haspopup="dialog" hidden></button>
+            <svg aria-hidden="true" viewBox="0 0 320 664">
+              <use href="#status" color="white"/>
+              <circle cx="160" cy="18" r="8" fill="black"/>
+              <rect y="36" width="320" height="52" fill="#292a2d"/>
+              <rect x="36" y="43" width="181" height="38" rx="19" fill="#424448"/>
+              <path d="M45 59h13m-13 6h13m-9-9v6m5 0v6M229 62h14m-7-7v14M7 62l10-9 10 9m-18-2v10h6v-6h4v6h6v-10" stroke="white" stroke-width="1.6" fill="none"/>
+              <text x="65" y="67" font-size="13">clifts.ghostaistudio.dev</text>
+              <rect x="255" y="52" width="20" height="20" rx="4" fill="none" stroke="white" stroke-width="2"/>
+              <text x="261" y="67" font-size="13">1</text>
+              <circle cx="298" cy="55" r="2.1"/><circle cx="298" cy="62" r="2.1"/><circle cx="298" cy="69" r="2.1"/>
+              <image href="/img/welcome.webp" y="88" width="320" height="556"/>
+              <rect class="target" x="16" y="550" width="288" height="53" rx="16"/>
+              <g class="sheet screen-2">
+                <image href="/img/install.webp" y="88" width="320" height="556"/>
+                <rect class="target" x="30" y="274" width="260" height="53" rx="16"/>
+              </g>
+              <g class="sheet screen-3">
+                <image href="/img/install.webp" y="88" width="320" height="556"/>
+                <rect width="320" height="664" fill="#000" opacity=".55"/>
+                <rect x="8" y="249" width="304" height="166" rx="19" fill="#f6faff"/>
+                <text x="26" y="281" font-size="18">Install app</text>
+                <use href="#app-badge" transform="translate(26 309) scale(.64)"/>
+                <text x="68" y="322" font-size="16">C' Lifts by KB</text>
+                <text x="68" y="340" font-size="13">clifts.ghostaistudio.dev</text>
+                <text x="172" y="391" fill="#1357a5" font-size="14">Cancel</text>
+                <text x="250" y="391" fill="#1357a5" font-size="14">Install</text>
+                <rect class="target" x="238" y="368" width="61" height="35" rx="16"/>
+              </g>
+              <rect x="104" y="649" width="112" height="4" rx="2" fill="#85878a"/>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <dialog id="detail" aria-label="Installation steps">
+        <div class="detail-screen"></div>
+        <p class="step-copy" aria-live="polite"></p>
+        <div class="detail-controls">
+          <button type="button" data-back aria-label="Previous step">←</button>
+          <span aria-live="polite"></span>
+          <button type="button" data-next aria-label="Next step">→</button>
+          <form method="dialog"><button autofocus>Close</button></form>
+        </div>
+      </dialog>
 
       <!-- A div, not a section: the proof sections alternate sides with section:nth-of-type, and one more section here would flip them all. -->
       <div class="coaches wrap" role="region" aria-labelledby="c-title">
@@ -388,7 +675,7 @@
 
       <section class="proof wrap" aria-labelledby="p-set">
         <figure class="phone">
-          <img src="/img/set.webp" width="780" height="1688" alt="A live workout: bench press set 2 of 3, a rest timer at 1:59 and the next set, 185 lb for 6." loading="lazy" decoding="async" />
+          <img src="/img/set.webp" width="780" height="1688" alt="A live workout: bench press set 2 of 3, a rest timer at 1:59, the next set at 185 lb for 6, and a calm cue from coach Theo." loading="lazy" decoding="async" />
         </figure>
         <div class="proof-copy">
           <h2 id="p-set"><span class="line"><span>Every set is saved the moment you log it.</span></span></h2>
@@ -410,12 +697,34 @@
 
       <section class="proof wrap" aria-labelledby="p-form">
         <figure class="phone">
-          <img src="/img/form.webp" width="780" height="1688" alt="The Form view: an animated demo of the barbell bench press above the set logger." loading="lazy" decoding="async" />
+          <img src="/img/form.webp" width="780" height="1688" alt="The Form view: a 3D anatomy demo of the barbell bench press with a Full screen 360° button, above the set logger." loading="lazy" decoding="async" />
         </figure>
         <div class="proof-copy">
           <h2 id="p-form"><span class="line"><span>Check your form between sets.</span></span></h2>
-          <p>Tap Form to watch an animated demo of the lift, with its key cues right underneath.</p>
+          <p>Tap Form to watch a 3D anatomy demo of the lift, with its key cues right underneath.</p>
           <p class="muted">Tap Load to flip back to the bar. Your set stays where you left it.</p>
+        </div>
+      </section>
+
+      <section class="proof wrap" aria-labelledby="p-guide">
+        <figure class="phone">
+          <img src="/img/guide.webp" width="780" height="1688" alt="The full-screen 3D form guide on its Overview: the bench press figure with chest, triceps and shoulders listed, a Drag to move hint, five joint checkpoints and Theo's cue." loading="lazy" decoding="async" />
+        </figure>
+        <div class="proof-copy">
+          <h2 id="p-guide"><span class="line"><span>Turn the lift all the way around.</span></span></h2>
+          <p>Tap Full screen · 360° for the Overview. Drag the figure to see the lift from any side, and see which muscles it works.</p>
+          <p class="muted">Checkpoints walk you through the joints that matter for the lift, with your coach's cue for each.</p>
+        </div>
+      </section>
+
+      <section class="proof wrap" aria-labelledby="p-mistake">
+        <figure class="phone">
+          <img src="/img/mistake.webp" width="780" height="1688" alt="The Wrists checkpoint set to Common mistake: a close-up of a wrist bent back under the bar, marked in red, with the fix to stack the bar over a straight forearm." loading="lazy" decoding="async" />
+        </figure>
+        <div class="proof-copy">
+          <h2 id="p-mistake"><span class="line"><span>See the mistake before you make it.</span></span></h2>
+          <p>On each checkpoint, flip between Correct form and Common mistake. The joint that goes wrong is marked in red.</p>
+          <p class="muted">Tap Why and your coach explains what the mistake costs you and how to fix it.</p>
         </div>
       </section>
 
@@ -435,7 +744,7 @@
           <div class="privacy-text">
             <h2 id="privacy"><span class="line"><span>Your training stays on your phone.</span></span></h2>
             <div class="privacy-copy">
-              <p>There is no account to make, so there is nothing to sign into and no password to steal. No analytics, no tracking.</p>
+              <p>There is no account to make, so there is nothing to sign into and no password to steal. No ads, no cookies, and no personal tracking—just an anonymous count of active users on this page and in the app so we know when to scale servers. You can turn off the app's count in the app under Settings → Your data.</p>
               <p>Your log and photos are stored on the phone itself. Apart from rest alerts, they leave it only when you export a backup.</p>
               <p class="muted">Turn on rest alerts and the phone sends an anonymous push address, the countdown and the alert's text (the lift and your next set). All of it is deleted once the alert fires.</p>
             </div>
@@ -456,293 +765,11 @@
         </div>
       </section>
 
-      <section class="install" id="iphone" aria-labelledby="iphone-title">
-        <div class="walkthrough wrap">
-          <h2 id="iphone-title">Install on iPhone</h2>
-          <ol role="list">
-            <li><a href="https://clifts.ghostaistudio.dev/">Open C' Lifts</a> in Safari. Tap <strong>Page Menu</strong> beside the address.</li>
-            <li>Tap <strong>Share</strong>. On other layouts, tap Share directly or look under <strong>More</strong> (…).</li>
-            <li>Scroll down and tap <strong>Add to Home Screen</strong>. If it’s missing, use <strong>Edit Actions</strong>.</li>
-            <li>Keep <strong>Open as Web App</strong> on. Tap <strong>Add</strong>, then open C' Lifts from your Home Screen.</li>
-          </ol>
-          <p class="install-note">Already logged workouts in Safari? Export a backup in Settings first, then import it in the Home Screen app.</p>
-          <div class="device">
-            <button type="button" class="zoom" aria-label="Enlarge iPhone installation steps" aria-haspopup="dialog" hidden></button>
-            <svg aria-hidden="true" viewBox="0 0 320 690">
-              <defs>
-                <g id="status">
-                  <text x="42" y="28" font-size="14" font-weight="700">9:41</text>
-                  <path d="M232 24v-3h3v3zm5 0v-6h3v6zm5 0v-9h3v9zm5 0V12h3v12zM255 16q8-7 16 0l-1.8 1.9q-6.2-5.4-12.4 0zm3 3q5-4.2 10 0l-1.8 1.9q-3.2-2.8-6.4 0zm3.1 3q1.9-1.7 3.8 0l-1.9 2z"/>
-                  <rect x="276" y="14" width="18" height="10" rx="3" stroke="currentColor" fill="none"/>
-                  <rect x="278" y="16" width="14" height="6" rx="1"/>
-                  <rect x="296" y="17" width="2" height="4" rx="1"/>
-                </g>
-                <g id="share-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M5 10H1v13h18V10h-4M10 15V1m-5 5 5-5 5 5"/>
-                </g>
-                <clipPath id="badge-mask"><rect width="46" height="46" rx="11"/></clipPath>
-                <g id="app-badge" clip-path="url(#badge-mask)">
-                  <rect width="46" height="46" rx="11" fill="#1c1d1f"/>
-                  <image href="/icon-192.png" width="46" height="46"/>
-                </g>
-              </defs>
-              <use href="#status" color="white"/>
-              <rect x="109" y="10" width="102" height="29" rx="15" fill="#000"/>
-              <image href="/img/welcome.webp" y="48" width="320" height="557"/>
-              <g fill="#323337" stroke="#646568">
-                <circle cx="47" cy="643" r="20"/>
-                <rect x="72" y="623" width="176" height="40" rx="20"/>
-                <circle cx="273" cy="643" r="20"/>
-              </g>
-              <g fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round">
-                <path d="m50 636-7 7 7 7" opacity=".55" stroke-width="2"/>
-                <path d="M231 637a6 6 0 1 0 3 7m-6-10 3 3-3 3M277 638v-3a2 2 0 0 0-2-2h-11a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3" stroke-width="1.6"/>
-                <rect x="267" y="638" width="14" height="14" rx="3" stroke-width="1.6"/>
-                <path d="M86 638h12m-12 5h12m-12 5h7" stroke-width="2"/>
-              </g>
-              <text x="106" y="647" font-size="10.5">clifts.ghostaistudio.dev</text>
-              <circle class="target" cx="92" cy="643" r="16"/>
-              <g class="sheet screen-2">
-                <rect width="320" height="690" fill="#000" opacity=".16"/>
-                <rect class="panel" x="64" y="247" width="192" height="413" rx="23" opacity=".97"/>
-                <use href="#share-icon" transform="translate(87 265) scale(.62)"/>
-                <text x="113" y="278">Share</text>
-                <rect class="target" x="71" y="254" width="178" height="36" rx="17"/>
-                <g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M89 310v-13h9v13l-4.5-4zM86 332q4-2 8 1 4-3 8-1v11q-4-2-8 1-4-3-8-1zM94 333v11"/>
-                  <path d="M88 381h9v12h-9zM90 384h5m-5 3h4m4 6 3 3M96 422l5 5M87 460h13l-2-4v-4a4.5 4.5 0 0 0-9 0v4zM92 462h3M85 494q9-12 18 0-9 12-18 0zm2-7 14 14"/>
-                  <circle cx="96" cy="391" r="2.5"/><circle cx="92" cy="418" r="5"/>
-                  <path d="M87 544h5a2.5 2.5 0 1 1 4 0h4v5a2.5 2.5 0 1 1 0 4v4H87v-5a2.5 2.5 0 1 0 0-4zM90 584h7m-3.5-3.5v7M90 636l6-6m-4 0h4v4m137-5 4 4-4 4"/>
-                  <rect x="87" y="577" width="13" height="13" rx="3"/>
-                  <rect x="87" y="627" width="13" height="13" rx="2"/>
-                </g>
-                <g font-size="13.3">
-                  <text x="113" y="309">Add to Bookmarks</text>
-                  <text x="113" y="342">Add Bookmark to…</text>
-                  <text x="113" y="392">Find on Page</text>
-                  <text x="113" y="424">Page Zoom</text>
-                  <text x="113" y="460">Notify Me</text>
-                  <text x="113" y="492">Hide Distracting</text>
-                  <text x="113" y="508">Items</text>
-                  <text x="113" y="555">Manage Extensions</text>
-                  <text x="113" y="589">Describe Extension</text>
-                  <text x="113" y="638">Tab Actions</text>
-                </g>
-                <path d="M80 364h160M80 529h160M80 610h160" stroke="#d1d1d6"/>
-              </g>
-              <g class="sheet screen-3">
-                <rect width="320" height="690" fill="#fafafa"/>
-                <use href="#status" fill="#080808" color="#080808"/>
-                <rect x="109" y="10" width="102" height="29" rx="15" fill="#000"/>
-                <rect y="48" width="320" height="680" rx="27" fill="white" stroke="#eee" stroke-width=".5"/>
-                <use href="#app-badge" transform="translate(24 72) scale(1.12)"/>
-                <text x="86" y="85" font-weight="600" font-size="14">C' Lifts by KB</text>
-                <text x="86" y="102" fill="#6c6c70" font-size="13">clifts.ghostaistudio.dev</text>
-                <rect x="85" y="115" width="75" height="25" rx="13" fill="#f8f8fa"/>
-                <text x="96" y="133" font-size="13">Options  ›</text>
-                <circle cx="289" cy="76" r="17" fill="white" stroke="#ccc"/>
-                <path d="m283 70 12 12m-12 0 12-12" stroke="currentColor" stroke-width="2"/>
-                <path d="M24 154H296M24 265H296" stroke="#d8d8dc"/>
-                <defs>
-                  <path id="app-tile" d="M18 0h17Q53 0 53 18v17q0 18-18 18H18Q0 53 0 35V18Q0 0 18 0Z"/>
-                  <linearGradient id="drop-blue" x2="0" y2="1">
-                    <stop stop-color="#24adff"/><stop offset=".05" stop-color="#0086ff"/><stop offset="1" stop-color="#0079ff"/>
-                  </linearGradient>
-                  <linearGradient id="message-green" x2="0" y2="1">
-                    <stop stop-color="#82ff94"/><stop offset=".045" stop-color="#54f06d"/><stop offset=".55" stop-color="#36df53"/><stop offset=".96" stop-color="#1dd03d"/><stop offset="1" stop-color="#36e54c"/>
-                  </linearGradient>
-                  <linearGradient id="bubble-white" x2="0" y2="1">
-                    <stop stop-color="#fbfffc"/><stop offset="1" stop-color="#e2f9e7"/>
-                  </linearGradient>
-                  <linearGradient id="mail-blue" x2="0" y2="1">
-                    <stop stop-color="#19bfff"/><stop offset=".04" stop-color="#009aff"/><stop offset="1" stop-color="#0078ff"/>
-                  </linearGradient>
-                  <linearGradient id="envelope" x2="0" y2="1">
-                    <stop stop-color="#e2ebfd"/><stop offset=".65" stop-color="#b6dfff"/><stop offset="1" stop-color="#97d1ff"/>
-                  </linearGradient>
-                  <linearGradient id="note-paper" x2="0" y2="1">
-                    <stop stop-color="white"/><stop offset="1" stop-color="#f5f5f6"/>
-                  </linearGradient>
-                  <linearGradient id="note-yellow" x2="0" y2="1">
-                    <stop stop-color="#fff05b"/><stop offset=".25" stop-color="#ffd634"/><stop offset="1" stop-color="#ffd509"/>
-                  </linearGradient>
-                  <linearGradient id="ring-blue" x2="0" y2="1">
-                    <stop stop-color="#69baff"/><stop offset="1" stop-color="#399aff"/>
-                  </linearGradient>
-                  <linearGradient id="ring-light" x2="0" y2="1">
-                    <stop stop-color="#c4e3ff"/><stop offset="1" stop-color="#8ac4ff"/>
-                  </linearGradient>
-                  <linearGradient id="drop-center" x2="0" y2="1">
-                    <stop stop-color="white"/><stop offset=".5" stop-color="#f9fcff"/><stop offset="1" stop-color="#aad5ff"/>
-                  </linearGradient>
-                </defs>
-                <g transform="translate(24 167)">
-                  <use href="#app-tile" fill="url(#drop-blue)"/>
-                  <path d="M15.7 45a21.25 21.25 0 1 1 21.6 0L26.5 26.5Z" fill="url(#ring-blue)" stroke="#136ad3" stroke-width=".45"/>
-                  <path d="M19.8 37.9a13.25 13.25 0 1 1 13.4 0l-6.7-11.4Z" fill="url(#ring-light)" stroke="#459af0" stroke-width=".6"/>
-                  <circle cx="26.5" cy="26.5" r="5.4" fill="url(#drop-center)" stroke="#90c4fe" stroke-width=".6"/>
-                </g>
-                <g transform="translate(97 167)">
-                  <use href="#app-tile" fill="url(#message-green)"/>
-                  <path d="M26.5 9.3C15.9 9.3 7.2 16.4 7.2 25.4c0 3.6 1.45 6.9 3.85 9.4 1 1.25.75 3.5-1.36 5.69-.45.48-.11.98.55.93 2.44-.18 4.52-.97 6.13-2.12a22.1 22.1 0 0 0 10.13 2.13c10.7 0 19.28-7.13 19.28-16.03S37.2 9.3 26.5 9.3Z" fill="url(#bubble-white)" stroke="#fff" stroke-width=".55"/>
-                </g>
-                <g transform="translate(170 167)">
-                  <use href="#app-tile" fill="url(#mail-blue)"/>
-                  <rect x="6.7" y="13" width="39.6" height="27" rx="4" fill="url(#envelope)"/>
-                  <path d="m7 37.1 17-14.8h5l17 14.8Q45.3 40 42.5 40h-32Q7.7 40 7 37.1Z" fill="#dcecff" stroke="#f2f8ff" stroke-width=".45"/>
-                  <path d="M7 16.8Q7 13 11 13h31q4 0 4 3.8L30.2 31q-3.7 3.2-7.4 0Z" fill="#0c5899" opacity=".13"/>
-                  <path d="M7 16.1Q7.4 13 11 13h31q3.6 0 4 3.1L30.2 30q-3.7 3.3-7.4 0Z" fill="#fdfeff"/>
-                </g>
-                <g transform="translate(243 167)">
-                  <use href="#app-tile" fill="url(#note-paper)" stroke="#dedee0" stroke-width=".7"/>
-                  <path d="M0 13Q.6 0 18 0h17q17.4 0 18 13Z" fill="url(#note-yellow)"/>
-                  <path d="M2 15h49" stroke="#c5bca5" stroke-dasharray="1 2.3" stroke-width="1.2"/>
-                  <path d="M6.5 26.5h40m-40 13.2h40" stroke="#c4c4c6" stroke-width=".95"/>
-                </g>
-                <g text-anchor="middle" font-size="11">
-                  <text x="50" y="238">AirDrop</text><text x="123" y="238">Messages</text>
-                  <text x="196" y="238">Mail</text><text x="269" y="238">Notes</text>
-                  <text x="50" y="347">Copy</text><text x="123" y="347">Add to</text><text x="123" y="360">Bookmarks</text>
-                  <text x="196" y="347">Add to</text><text x="196" y="360">Reading List</text><text x="269" y="347">View Less</text>
-                </g>
-                <g fill="#ebebed">
-                  <circle cx="50" cy="305" r="27"/><circle cx="123" cy="305" r="27"/>
-                  <circle cx="196" cy="305" r="27"/><circle cx="269" cy="305" r="27"/>
-                  <rect x="13" y="383" width="294" height="205" rx="19"/>
-                  <rect x="13" y="604" width="294" height="96" rx="19"/>
-                </g>
-                <g stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none">
-                  <path d="M45 297v-3q0-2 2-2h7l7 7v11q0 2-2 2h-3M54 292v7h7M40 300q0-2 2-2h7l7 7v11q0 2-2 2H42q-2 0-2-2ZM48 298v7h8M116 317v-22q0-2 2-2h10q2 0 2 2v22l-7-7zM178 305h3m13 0q2-3 5 0m13 0h3m45 5 9-9 9 9" stroke-linecap="round"/>
-                  <circle cx="187" cy="305" r="6.5"/><circle cx="205.5" cy="305" r="6.5"/>
-                </g>
-                <path d="M58 424H292M58 465H292M58 506H292M58 547H292M58 645H292" stroke="#d7d7da"/>
-                <g font-size="14.5">
-                  <text x="58" y="409">Add Bookmark to…</text>
-                  <text x="58" y="450">Add to Favorites</text>
-                  <text x="58" y="491">Add to Quick Note</text>
-                  <text x="58" y="532">Find on Page</text>
-                  <text x="58" y="573">Add to Home Screen</text>
-                  <text x="58" y="630">Markup</text>
-                  <text x="58" y="670">Print</text>
-                </g>
-                <g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
-                  <path d="M30 398q5-2 9 1 4-3 9-1v12q-5-2-9 1-4-3-9-1zM39 399v12m0 25 3 6h6l-5 4 2 7-6-4-6 4 2-7-5-4h6zM31 482h16M34.5 490q4-11 3.2-3t4.2-1l2 4M43 531l4 4M35 523h7m-7 3h7"/>
-                  <rect x="31" y="479" width="16" height="15" rx="2"/>
-                  <rect x="31" y="479" width="16" height="3" rx="1.5" fill="currentColor"/>
-                  <rect x="32" y="519" width="13" height="15" rx="2"/>
-                  <circle cx="41" cy="530" r="3.5" fill="#ebebed"/>
-                  <rect x="31" y="560" width="16" height="16" rx="4"/><path d="M34 568h10m-5-5v10"/>
-                  <circle cx="39" cy="625" r="9"/><path d="m36 633 3-14 3 14m-9 27v-4h12v4m-14 0h16v9H31zm3 6h10v7H34z"/>
-                </g>
-                <rect class="target" x="14" y="548" width="292" height="39" rx="15"/>
-              </g>
-              <g class="sheet screen-4">
-                <rect width="320" height="690" fill="#000" opacity=".42"/>
-                <rect y="50" width="320" height="670" rx="26" fill="#f2f2f7"/>
-                <circle cx="28" cy="85" r="18" fill="white"/>
-                <path d="m22 79 12 12m-12 0 12-12" stroke="currentColor" stroke-width="2"/>
-                <text x="157" y="90" text-anchor="middle" font-weight="650" font-size="14">Add to Home Screen</text>
-                <rect x="260" y="67" width="48" height="36" rx="18" fill="#087cff"/>
-                <text x="284" y="91" text-anchor="middle" fill="white" font-size="15">Add</text>
-                <rect class="target" x="256" y="63" width="56" height="44" rx="22"/>
-                <rect y="126" width="320" height="79" fill="white"/>
-                <use href="#app-badge" x="15" y="142"/>
-                <text x="77" y="151">C' Lifts</text>
-                <path d="M131 135v21" stroke="#007aff" stroke-width="2"/>
-                <path d="M77 165H320" stroke="#dedee1"/>
-                <text x="77" y="190" font-size="13" fill="#6c6c70">https://clifts.ghostaistudio.dev/</text>
-                <rect y="233" width="320" height="41" fill="white"/>
-                <text x="15" y="259" font-size="15">Open as Web App</text>
-                <rect x="251" y="242" width="53" height="24" rx="12" fill="#34c759"/>
-                <rect x="271" y="244" width="31" height="20" rx="10" fill="white"/>
-                <text x="15" y="292" font-size="12" fill="#65656a">An icon will be added to your Home Screen so</text>
-                <text x="15" y="307" font-size="12" fill="#65656a">you can quickly access this website.</text>
-                <rect y="443" width="320" height="260" rx="22" fill="#d9dbe0"/>
-                <defs><rect id="key" width="28" height="36" rx="7" fill="white"/></defs>
-                <use href="#key" x="5" y="460"/><use href="#key" x="36.2" y="460"/><use href="#key" x="67.4" y="460"/><use href="#key" x="98.6" y="460"/><use href="#key" x="129.8" y="460"/><use href="#key" x="161" y="460"/><use href="#key" x="192.2" y="460"/><use href="#key" x="223.4" y="460"/><use href="#key" x="254.6" y="460"/><use href="#key" x="285.8" y="460"/>
-                <use href="#key" x="20.6" y="502"/><use href="#key" x="51.8" y="502"/><use href="#key" x="83" y="502"/><use href="#key" x="114.19999999999999" y="502"/><use href="#key" x="145.4" y="502"/><use href="#key" x="176.6" y="502"/><use href="#key" x="207.79999999999998" y="502"/><use href="#key" x="239" y="502"/><use href="#key" x="270.2" y="502"/>
-                <use href="#key" x="51.8" y="544"/><use href="#key" x="83" y="544"/><use href="#key" x="114.19999999999999" y="544"/><use href="#key" x="145.39999999999998" y="544"/><use href="#key" x="176.6" y="544"/><use href="#key" x="207.8" y="544"/><use href="#key" x="239" y="544"/>
-                <g font-size="19" text-anchor="middle">
-                  <text x="160" y="483" textLength="291" lengthAdjust="spacing">qwertyuiop</text>
-                  <text x="160" y="525" textLength="259" lengthAdjust="spacing">asdfghjkl</text>
-                  <text x="160" y="567" textLength="197" lengthAdjust="spacing">zxcvbnm</text>
-                  <text x="24" y="567">⇧</text><text x="294" y="567">⌫</text>
-                  <text x="28" y="609" font-size="15">123</text>
-                </g>
-                <rect x="80" y="586" width="164" height="36" rx="8" fill="white"/>
-                <rect x="249" y="586" width="66" height="36" rx="8" fill="#087cff"/>
-                <path d="m274 604 6 6 11-12" fill="none" stroke="white" stroke-width="2"/>
-                <g fill="none" stroke="currentColor" stroke-width="1.6">
-                  <circle cx="33" cy="650" r="10"/><ellipse cx="33" cy="650" rx="4" ry="10"/>
-                  <path d="M24 646h18m0 8H24m257-4a7 7 0 0 0 14 0m-7 7v5"/>
-                  <rect x="285" y="641" width="6" height="12" rx="3"/>
-                </g>
-              </g>
-            </svg>
-          </div>
-        </div>
-      </section>
-
-      <section class="install" id="android" aria-labelledby="android-title">
-        <div class="walkthrough wrap">
-          <h2 id="android-title">Install on Android</h2>
-          <ol role="list">
-            <li><a href="https://clifts.ghostaistudio.dev/">Open C' Lifts</a> in Chrome and tap <strong>Get started</strong>.</li>
-            <li>On “Install on your phone,” tap <strong>Install C' Lifts</strong> if it appears.</li>
-            <li>In Chrome’s confirmation, tap <strong>Install</strong>. When it finishes, open C' Lifts from your apps or home screen.</li>
-          </ol>
-          <p class="install-note">No install button? In Chrome, tap <strong>More</strong> (⋮), then <strong>Install and create shortcut</strong> and <strong>Install</strong>. Older menus may say <strong>Add to Home screen</strong> or <strong>Install app</strong>.</p>
-          <div class="device">
-            <button type="button" class="zoom" aria-label="Enlarge Android installation steps" aria-haspopup="dialog" hidden></button>
-            <svg aria-hidden="true" viewBox="0 0 320 664">
-              <use href="#status" color="white"/>
-              <circle cx="160" cy="18" r="8" fill="black"/>
-              <rect y="36" width="320" height="52" fill="#292a2d"/>
-              <rect x="36" y="43" width="181" height="38" rx="19" fill="#424448"/>
-              <path d="M45 59h13m-13 6h13m-9-9v6m5 0v6M229 62h14m-7-7v14M7 62l10-9 10 9m-18-2v10h6v-6h4v6h6v-10" stroke="white" stroke-width="1.6" fill="none"/>
-              <text x="65" y="67" font-size="13">clifts.ghostaistudio.dev</text>
-              <rect x="255" y="52" width="20" height="20" rx="4" fill="none" stroke="white" stroke-width="2"/>
-              <text x="261" y="67" font-size="13">1</text>
-              <circle cx="298" cy="55" r="2.1"/><circle cx="298" cy="62" r="2.1"/><circle cx="298" cy="69" r="2.1"/>
-              <image href="/img/welcome.webp" y="88" width="320" height="556"/>
-              <rect class="target" x="16" y="550" width="288" height="53" rx="16"/>
-              <g class="sheet screen-2">
-                <image href="/img/install.webp" y="88" width="320" height="556"/>
-                <rect class="target" x="30" y="274" width="260" height="53" rx="16"/>
-              </g>
-              <g class="sheet screen-3">
-                <image href="/img/install.webp" y="88" width="320" height="556"/>
-                <rect width="320" height="664" fill="#000" opacity=".55"/>
-                <rect x="8" y="249" width="304" height="166" rx="19" fill="#f6faff"/>
-                <text x="26" y="281" font-size="18">Install app</text>
-                <use href="#app-badge" transform="translate(26 309) scale(.64)"/>
-                <text x="68" y="322" font-size="16">C' Lifts by KB</text>
-                <text x="68" y="340" font-size="13">clifts.ghostaistudio.dev</text>
-                <text x="172" y="391" fill="#1357a5" font-size="14">Cancel</text>
-                <text x="250" y="391" fill="#1357a5" font-size="14">Install</text>
-                <rect class="target" x="238" y="368" width="61" height="35" rx="16"/>
-              </g>
-              <rect x="104" y="649" width="112" height="4" rx="2" fill="#85878a"/>
-            </svg>
-          </div>
-        </div>
-      </section>
-
-      <dialog id="detail" aria-label="Installation steps">
-        <div class="detail-screen"></div>
-        <p class="step-copy" aria-live="polite"></p>
-        <div class="detail-controls">
-          <button type="button" data-back aria-label="Previous step">←</button>
-          <span aria-live="polite"></span>
-          <button type="button" data-next aria-label="Next step">→</button>
-          <form method="dialog"><button autofocus>Close</button></form>
-        </div>
-      </dialog>
-
       <section class="built wrap" id="built" aria-labelledby="built-title">
         <h2 id="built-title"><span class="line"><span>Built by Kelvin Bonner</span></span></h2>
         <p>Kelvin designed and built C' Lifts: the plan builder, the plate maths, the screens and the code under them. It is open source under the AGPL-3.0 licence, so every line is there to read.</p>
-        <p>
+        <p class="built-actions">
+          <a class="btn" href="https://clifts.ghostaistudio.dev/">Open C' Lifts</a>
           <a class="star-link" href="https://github.com/KBT887/clifts">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3 6.5 7 1-5 5 .95 7L12 18l-6 3.5 1-7-5-5 7-1Z" /></svg>
             Star on GitHub
@@ -763,6 +790,9 @@
         <li><a href="https://clifts.ghostaistudio.dev/">Open C' Lifts</a></li>
         <li><a href="https://github.com/KBT887/clifts">Source code</a></li>
         <li><a href="https://github.com/KBT887/clifts/discussions">Discuss on GitHub</a></li>
+        <li><a href="https://clifts.ghostaistudio.dev/#/privacy">Privacy Policy</a></li>
+        <li><a href="https://clifts.ghostaistudio.dev/#/terms">Terms of Use</a></li>
+        <li><a href="https://clifts.ghostaistudio.dev/#/medical">Medical Disclaimer</a></li>
         <li><a href="https://github.com/KBT887/clifts/blob/main/LICENSE">Licence: AGPL-3.0</a></li>
       </ul>
       <p class="muted">© 2026 Kelvin Bonner</p>

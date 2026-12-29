@@ -1,8 +1,25 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '../../components/Button'
 import type { RequireLegal } from '../../components/Legal'
 import { bumperPlateSpec, dumbbellSize } from '../../components/miniLoadMath'
+import type { UndoAction } from '../../components/UndoToast'
 import { updateGymProfile, type GymProfile, type UnitSystem } from '../../db'
+import { DEFAULT_BAR, DEFAULT_PLATES } from '../../lib/plates'
+
+const range = (from: number, to: number, step: number) =>
+  Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step)
+
+const DEFAULT_DUMBBELLS: Record<UnitSystem, readonly number[]> = {
+  lb: range(5, 100, 5),
+  kg: range(2.5, 50, 2.5),
+}
+
+function sameNumbers(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length !== b.length) return false
+  const sa = [...a].sort((x, y) => x - y)
+  const sb = [...b].sort((x, y) => x - y)
+  return sa.every((n, i) => n === sb[i])
+}
 
 function parseWeight(raw: string): number {
   const trimmed = raw.trim()
@@ -115,35 +132,45 @@ function DumbbellChipGlyph({ weight, unit }: { weight: number; unit: UnitSystem 
 
 function WeightListEditor({
   label,
+  itemLabel,
   unit,
   sizes,
   emptyText,
   placeholder,
   renderGlyph,
   onSaveSizes,
+  onUndo,
   requireLegal,
 }: {
   label: string
+  itemLabel: string
   unit: UnitSystem
   sizes: number[]
   emptyText: string
   placeholder: string
   renderGlyph: (size: number) => ReactNode
   onSaveSizes: (next: number[]) => Promise<void>
+  onUndo?: (action: UndoAction) => void
   requireLegal: RequireLegal
 }) {
   const inputId = useId()
   const [draft, setDraft] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Undo runs later, after other edits may have landed; read the latest list, not the one captured at delete time.
+  const sizesRef = useRef(sizes)
+  useEffect(() => {
+    sizesRef.current = sizes
+  }, [sizes])
 
-  const commit = (next: number[], clearInput: boolean) => {
+  const commit = (next: number[], clearInput: boolean, onSuccess?: () => void) => {
     setError(null)
     requireLegal(() => {
       setBusy(true)
       void onSaveSizes(next)
         .then(() => {
           if (clearInput) setDraft('')
+          onSuccess?.()
         })
         .catch((e: unknown) => {
           setError(e instanceof Error ? e.message : 'Could not save weights.')
@@ -162,6 +189,17 @@ function WeightListEditor({
     commit(
       sizes.filter((w) => w !== size),
       false,
+      () => {
+        onUndo?.({
+          label: `Removed ${size} ${unit} ${itemLabel}.`,
+          undo: async () => {
+            // Put back only the removed size, so sizes added after the delete survive the undo.
+            const current = sizesRef.current
+            if (!current.includes(size)) await onSaveSizes([...current, size])
+            return true
+          },
+        })
+      },
     )
   }
 
@@ -230,11 +268,13 @@ export function BarbellWeightsPanel({
   unit,
   requireLegal,
   onBarDirtyChange,
+  onUndo,
 }: {
   profile: GymProfile
   unit: UnitSystem
   requireLegal: RequireLegal
   onBarDirtyChange?: (dirty: boolean) => void
+  onUndo?: (action: UndoAction) => void
 }) {
   const barInputId = useId()
   const savedBar = unit === 'lb' ? profile.barWeightLb : profile.barWeightKg
@@ -244,9 +284,12 @@ export function BarbellWeightsPanel({
   const [barError, setBarError] = useState<string | null>(null)
   const [barSaved, setBarSaved] = useState(false)
   const [barBusy, setBarBusy] = useState(false)
+  const [resetBusy, setResetBusy] = useState(false)
+  const [resetError, setResetError] = useState<string | null>(null)
 
   const displayBar = barDraft ?? String(savedBar)
   const barDirty = barDraft !== null && barDraft.trim() !== String(savedBar)
+  const isDefault = savedBar === DEFAULT_BAR[unit] && sameNumbers(plates, DEFAULT_PLATES[unit]) && !barDirty
 
   const handleBarChange = (next: string) => {
     setBarDraft(next)
@@ -273,6 +316,40 @@ export function BarbellWeightsPanel({
           setBarError(err instanceof Error ? err.message : 'Could not save bar weight.')
         })
         .finally(() => setBarBusy(false))
+    })
+  }
+
+  const handleResetDefaults = () => {
+    setResetError(null)
+    const prevBar = savedBar
+    const prevPlates = [...plates]
+    requireLegal(() => {
+      setResetBusy(true)
+      const patch =
+        unit === 'lb'
+          ? { barWeightLb: DEFAULT_BAR.lb, platesLb: [...DEFAULT_PLATES.lb] }
+          : { barWeightKg: DEFAULT_BAR.kg, platesKg: [...DEFAULT_PLATES.kg] }
+      void updateGymProfile(profile.id, patch)
+        .then(() => {
+          setBarDraft(null)
+          setBarError(null)
+          setBarSaved(false)
+          onBarDirtyChange?.(false)
+          onUndo?.({
+            label: `Reset ${unit} barbell weights to defaults.`,
+            undo: async () => {
+              await updateGymProfile(
+                profile.id,
+                unit === 'lb' ? { barWeightLb: prevBar, platesLb: prevPlates } : { barWeightKg: prevBar, platesKg: prevPlates },
+              )
+              return true
+            },
+          })
+        })
+        .catch((err: unknown) => {
+          setResetError(err instanceof Error ? err.message : 'Could not reset barbell weights.')
+        })
+        .finally(() => setResetBusy(false))
     })
   }
 
@@ -315,16 +392,29 @@ export function BarbellWeightsPanel({
       <div className="border-t border-line pt-4">
         <WeightListEditor
           label={`Plate sizes (${unit}, per side)`}
+          itemLabel="plate"
           unit={unit}
           sizes={plates}
           emptyText="No plate sizes listed."
           placeholder={unit === 'lb' ? 'e.g. 1.25' : 'e.g. 0.5'}
           renderGlyph={(size) => <PlateDiscGlyph weight={size} unit={unit} />}
+          onUndo={onUndo}
           requireLegal={requireLegal}
           onSaveSizes={async (next) => {
             await updateGymProfile(profile.id, unit === 'lb' ? { platesLb: next } : { platesKg: next })
           }}
         />
+      </div>
+
+      <div className="border-t border-line pt-3">
+        <Button variant="quiet" disabled={isDefault || barBusy || resetBusy} onClick={handleResetDefaults}>
+          Reset to defaults
+        </Button>
+        {resetError && (
+          <p role="alert" className="mt-2 rounded-xl border border-line-strong bg-surface-2 px-3 py-2 t-small">
+            {resetError}
+          </p>
+        )}
       </div>
     </div>
   )
@@ -334,12 +424,46 @@ export function DumbbellWeightsPanel({
   profile,
   unit,
   requireLegal,
+  onUndo,
 }: {
   profile: GymProfile
   unit: UnitSystem
   requireLegal: RequireLegal
+  onUndo?: (action: UndoAction) => void
 }) {
   const sizes = unit === 'lb' ? profile.dumbbellWeightsLb : profile.dumbbellWeightsKg
+  const [resetBusy, setResetBusy] = useState(false)
+  const [resetError, setResetError] = useState<string | null>(null)
+  const isDefault = sameNumbers(sizes, DEFAULT_DUMBBELLS[unit])
+
+  const handleResetDefaults = () => {
+    setResetError(null)
+    const prevSizes = [...sizes]
+    requireLegal(() => {
+      setResetBusy(true)
+      const patch =
+        unit === 'lb'
+          ? { dumbbellWeightsLb: [...DEFAULT_DUMBBELLS.lb] }
+          : { dumbbellWeightsKg: [...DEFAULT_DUMBBELLS.kg] }
+      void updateGymProfile(profile.id, patch)
+        .then(() => {
+          onUndo?.({
+            label: `Reset ${unit} dumbbells to defaults.`,
+            undo: async () => {
+              await updateGymProfile(
+                profile.id,
+                unit === 'lb' ? { dumbbellWeightsLb: prevSizes } : { dumbbellWeightsKg: prevSizes },
+              )
+              return true
+            },
+          })
+        })
+        .catch((err: unknown) => {
+          setResetError(err instanceof Error ? err.message : 'Could not reset dumbbell sizes.')
+        })
+        .finally(() => setResetBusy(false))
+    })
+  }
 
   return (
     <div id="dumbbell-weights-editor" className="mt-2 flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
@@ -348,16 +472,28 @@ export function DumbbellWeightsPanel({
       </p>
       <WeightListEditor
         label={`Dumbbell sizes (${unit}, per hand)`}
+        itemLabel="dumbbell"
         unit={unit}
         sizes={sizes}
         emptyText="No dumbbell sizes listed."
         placeholder={unit === 'lb' ? 'e.g. 12.5' : 'e.g. 7.5'}
         renderGlyph={(size) => <DumbbellChipGlyph weight={size} unit={unit} />}
+        onUndo={onUndo}
         requireLegal={requireLegal}
         onSaveSizes={async (next) => {
           await updateGymProfile(profile.id, unit === 'lb' ? { dumbbellWeightsLb: next } : { dumbbellWeightsKg: next })
         }}
       />
+      <div className="border-t border-line pt-3">
+        <Button variant="quiet" disabled={isDefault || resetBusy} onClick={handleResetDefaults}>
+          Reset to defaults
+        </Button>
+        {resetError && (
+          <p role="alert" className="mt-2 rounded-xl border border-line-strong bg-surface-2 px-3 py-2 t-small">
+            {resetError}
+          </p>
+        )}
+      </div>
     </div>
   )
 }

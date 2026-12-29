@@ -3,15 +3,16 @@ import { CoachVoiceCard } from '../../components/CoachVoiceCard'
 import { EquipmentIcon } from '../../components/EquipmentIcon'
 import { COACHING_GUIDES } from '../../data/coaching'
 import { formatTargetMuscles, muscleName } from '../../data/muscles'
-import type { CoachChoice, CoachStyle } from '../../db'
+import type { CoachChoice, CoachStyle, Exercise } from '../../db'
 import { COACH_NAMES, coachAssetFor, coachStyleLabel } from '../../lib/coach'
 import { primaryEquipmentId } from '../../lib/liftEquipment'
 import { TUNING_OPTIONS, type DaysPerWeek, type MatchedPlan, type ScheduleTuning, type TuningKey } from '../../lib/matcher'
 import { DAY_NAMES } from '../../lib/week'
-import { formatScheme, formatSwap, liftById, liftName, type GoalIntent } from './steps'
+import { formatScheme, formatSwap, liftById as builtIn, type GoalIntent } from './steps'
 
 export interface PlanPreviewProps {
   plan: MatchedPlan | null
+  variations?: ReadonlyMap<string, Exercise>
   daysPerWeek: DaysPerWeek
   gymName: string
   tuning: ScheduleTuning
@@ -35,6 +36,7 @@ const SHORT_TUNING_LABELS: Partial<Record<TuningKey, string>> = {
 
 export function PlanPreview({
   plan,
+  variations,
   daysPerWeek,
   gymName,
   tuning,
@@ -59,6 +61,7 @@ export function PlanPreview({
   }
 
   const fineTune = plan.advice.fineTune
+  const liftById = (id: string) => variations?.get(id) ?? builtIn(id)
   const visibleTuning = fineTune
     ? VISIBLE_TUNING_OPTIONS.filter((opt) => opt.id !== 'backToBackOrShifting')
     : VISIBLE_TUNING_OPTIONS
@@ -161,7 +164,7 @@ export function PlanPreview({
                 aria-pressed={active}
                 aria-describedby={active ? `tune-hint-${opt.id}` : 'onboarding-tune-help'}
                 onClick={() => onToggleTuning(opt.id)}
-                className={`press min-h-9 rounded-full px-3 py-1.5 text-[12px] leading-4 font-semibold whitespace-nowrap ${
+                className={`press min-h-11 rounded-full px-3.5 py-2 t-small font-semibold ${
                   active ? 'onb-chip-selected' : 'glass-pill'
                 }`}
               >
@@ -174,7 +177,7 @@ export function PlanPreview({
               type="button"
               aria-pressed={!allowSpacingReorder}
               onClick={onToggleSpacingReorder}
-              className={`press min-h-9 rounded-full px-3 py-1.5 text-[12px] leading-4 font-semibold whitespace-nowrap ${
+              className={`press min-h-11 rounded-full px-3.5 py-2 t-small font-semibold ${
                 !allowSpacingReorder ? 'onb-chip-selected' : 'glass-pill'
               }`}
             >
@@ -247,7 +250,7 @@ export function PlanPreview({
                           </span>
                         )}
                         <span className="min-w-0 flex-1">
-                          <span className="block t-body text-ink">{liftName(slot.exerciseId)}</span>
+                          <span className="block t-body text-ink">{lift?.name ?? slot.exerciseId}</span>
                           {muscles?.summary && <span className="block t-small text-muted">{muscles.summary}</span>}
                         </span>
                       </span>

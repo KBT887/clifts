@@ -127,7 +127,7 @@ test('timed lifts: create custom Wall sit, build routine with Forearm plank, run
 
   await tab(page, 'Progress').click()
   await expect(page.getByText('Longest hold, best set each session')).toBeVisible()
-  await expect(page.getByRole('img', { name: /Forearm plank: 1 session, latest \d+ sec/ })).toBeVisible()
+  await expect(page.getByRole('img', { name: /Forearm plank: 1 session, latest (?:\d+s|\d+:\d{2})/ })).toBeVisible()
   await expect(page.getByText('Longest hold', { exact: true })).toBeVisible()
   await expect(page.getByTestId('strength-ratio')).toHaveCount(0)
 

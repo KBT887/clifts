@@ -92,7 +92,7 @@ export function TrainingCalendar({ selected, onSelect }: Props) {
                 if (!trained) {
                   return (
                     <td key={di} className="p-0 text-center">
-                      <span aria-current={isToday ? 'date' : undefined} className={`mx-auto flex size-11 items-center justify-center t-body ${future ? 'text-muted' : 'text-ink'}`}>
+                      <span aria-current={isToday ? 'date' : undefined} className={`mx-auto flex h-11 w-full max-w-11 items-center justify-center t-body ${future ? 'text-muted' : 'text-ink'}`}>
                         <span className="relative flex size-9 items-center justify-center rounded-full">
                           {day}
                           {dot}
@@ -111,7 +111,7 @@ export function TrainingCalendar({ selected, onSelect }: Props) {
                       aria-pressed={isSel}
                       aria-current={isToday ? 'date' : undefined}
                       onClick={() => onSelect(isSel ? null : { year: shown.year, month: shown.month, day })}
-                      className="press mx-auto flex size-11 items-center justify-center rounded-full"
+                      className="press mx-auto flex h-11 w-full max-w-11 items-center justify-center rounded-full"
                     >
                       <span
                         className={`relative flex size-9 items-center justify-center rounded-full t-strong ${

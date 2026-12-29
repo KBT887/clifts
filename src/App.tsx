@@ -10,6 +10,8 @@ import type { RequireLegal } from './components/Legal'
 import { TAB_LABELS, TabBar, type Tab } from './components/TabBar'
 import { LEGAL_VERSION, type LegalSlug } from './config/legalVersion'
 import {
+  clearLastCoachGreetingSlot,
+  isStandaloneColdLaunch,
   localGreetingSlot,
   readLastCoachGreetingSlot,
   shouldPlayLaunchLogo,
@@ -20,7 +22,14 @@ import { resolveCoachStyle } from './lib/coachStyle'
 import { applyTheme, followSystemTheme } from './lib/theme'
 import { dayIndex } from './lib/week'
 import { Today } from './screens/Today'
-import { safeRead, todayRoutine } from './screens/today/helpers'
+import {
+  isRestDayStartGuarded,
+  isSameLocalDay,
+  msUntilNextLocalMidnight,
+  resolveStartWorkoutAction,
+  safeRead,
+  todayRoutine,
+} from './screens/today/helpers'
 
 const loadLegal = () => import('./components/Legal')
 const LegalGate = lazy(() => loadLegal().then((m) => ({ default: m.LegalGate })))
@@ -70,25 +79,70 @@ export default function App() {
   const [adhocRoutine, setAdhocRoutine] = useState<Routine | null>(null)
   const [afterFinish, setAfterFinish] = useState<Settings | null>(null)
   const [legal, setLegal] = useState(legalFromHash)
-  const [panel, setPanel] = useState(panelFromHash)
+  const [coldPwa] = useState(() => isStandaloneColdLaunch())
+  const [panel, setPanel] = useState<Panel | null>(() => (coldPwa ? null : panelFromHash()))
   const [mountedPanels, setMountedPanels] = useState<Partial<Record<Panel, true>>>(() => {
-    const initial = panelFromHash()
+    const initial = coldPwa ? null : panelFromHash()
     return initial ? { [initial]: true } : {}
   })
   const [firstOpen, setFirstOpen] = useState(false)
   const [dailyCheckin, setDailyCheckin] = useState<{ open: boolean; date: Date; launchIntro: boolean } | null>(null)
   const [appLocked, setAppLocked] = useState(isAppLockOn)
+  const [pendingUnlockCheckin, setPendingUnlockCheckin] = useState(false)
+  const [bootRoutines, setBootRoutines] = useState<Routine[] | undefined>(undefined)
+  const [now, setNow] = useState(() => new Date())
   const pending = useRef<(() => void) | null>(null)
   const hashNavigated = useRef(false)
   const mainRef = useRef<HTMLElement>(null)
   const shellRef = useRef<HTMLDivElement>(null)
-  const routines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
+  const liveRoutines = useLive(() => safeRead(() => listRoutines(), [] as Routine[]), [])
+  const routines = liveRoutines ?? bootRoutines
   const activeSession = useLive(() => safeRead<ActiveSession | undefined>(() => getActiveSession(), undefined), [])
   const activeLoggedCount = activeSession ? activeSession.draftSets.filter((s) => s.completed).length : 0
-  const scheduledToday = routines && routines.length > 0 ? todayRoutine(routines, dayIndex()) : null
+  const todayIdx = dayIndex(now)
+  const scheduledToday = routines && routines.length > 0 ? todayRoutine(routines, todayIdx) : null
   const currentRoutine = scheduledToday ?? (routines && routines.length > 0 ? routines[0] : null)
-  const isRestDayGuard = Boolean(routines && routines.length > 0 && scheduledToday === null && activeLoggedCount === 0 && settings.completedWorkoutsCount > 0)
+  const isRestDayGuard = isRestDayStartGuarded({
+    routines,
+    scheduledToday,
+    activeLoggedCount,
+    completedWorkoutsCount: settings.completedWorkoutsCount,
+  })
   const [restCautionTick, setRestCautionTick] = useState(0)
+
+  // Keep the active local calendar day fresh across midnight, wake-from-sleep, and tab switches.
+  useEffect(() => {
+    let timerId = 0
+    const refresh = () => {
+      const fresh = new Date()
+      setNow((prev) => (isSameLocalDay(prev, fresh) ? prev : fresh))
+    }
+    const schedule = () => {
+      window.clearTimeout(timerId)
+      // +50ms avoids firing 1ms before local midnight due to timer coalescing.
+      timerId = window.setTimeout(() => {
+        refresh()
+        schedule()
+      }, msUntilNextLocalMidnight(new Date()) + 50)
+    }
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      refresh()
+      schedule()
+    }
+    const onFocus = () => {
+      refresh()
+      schedule()
+    }
+    schedule()
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onFocus)
+    return () => {
+      window.clearTimeout(timerId)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [])
 
   const autoResume = liveMode === 'auto' && activeLoggedCount > 0
   const liveOpen = liveMode === 'open' || autoResume
@@ -97,6 +151,14 @@ export default function App() {
   const openLive = () => {
     setLiveMountedUser(true)
     setLiveMode('open')
+  }
+
+  const startWorkout = () => {
+    if (resolveStartWorkoutAction(isRestDayGuard) === 'rest_caution') {
+      setRestCautionTick((t) => t + 1)
+    } else {
+      requireLegal(openLive)
+    }
   }
 
   const closeLive = () => {
@@ -143,10 +205,11 @@ export default function App() {
     hasOverlay: boolean,
     isFirst: boolean,
     isFreshBoot = false,
+    forceColdLaunch = false,
   ) => {
     const now = new Date()
     const currentSlot = localGreetingSlot(now)
-    const lastGreetingSlot = readLastCoachGreetingSlot()
+    const lastGreetingSlot = forceColdLaunch ? null : readLastCoachGreetingSlot()
     if (
       !shouldShowDailyCoachCheckin({
         currentSlot,
@@ -166,6 +229,10 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false
+    if (coldPwa) {
+      clearLastCoachGreetingSlot()
+      if (panelFromHash()) history.replaceState(null, '', location.pathname + location.search)
+    }
     void Promise.all([
       safeRead(() => getSettings(), DEFAULT_SETTINGS),
       safeRead(() => listRoutines(), [] as Routine[]),
@@ -178,9 +245,10 @@ export default function App() {
     ]).then(([s, rs, active, locked]) => {
       if (cancelled) return
       setSettings(s)
+      setBootRoutines(rs)
       setAppLocked(locked)
       setLoaded(true)
-      const hasDeepLink = Boolean(panelFromHash() || legalFromHash())
+      const hasDeepLink = Boolean((!coldPwa && panelFromHash()) || legalFromHash())
       // First open only: no plan, builder never left, not a returning user. Opens on the welcome intro.
       const fresh =
         rs.length === 0 && !s.firstBuilderDoneAt && !s.onboardingProfile && !s.legalAcceptedAt && s.completedWorkoutsCount === 0
@@ -191,7 +259,11 @@ export default function App() {
         return
       }
       const activeLogged = active ? active.draftSets.filter((d) => d.completed).length : 0
-      openDailyCheckinIfDue(s, rs.length > 0, activeLogged, hasDeepLink || isAppLockOn(), false, true)
+      if (locked && !hasDeepLink && rs.length > 0 && activeLogged === 0 && s.showCoach !== false) {
+        setPendingUnlockCheckin(true)
+        return
+      }
+      openDailyCheckinIfDue(s, rs.length > 0, activeLogged, hasDeepLink || locked, false, true, coldPwa)
     })
     const onHash = () => {
       hashNavigated.current = true
@@ -208,7 +280,7 @@ export default function App() {
       cancelled = true
       removeEventListener('hashchange', onHash)
     }
-  }, [])
+  }, [coldPwa])
 
   const hasOverlay = Boolean(
     appLocked || liveOpen || panel || legal !== null || settingsOpen || gateOpen || afterFinish || dailyCheckin?.open,
@@ -241,7 +313,21 @@ export default function App() {
     requireLegal(openLive)
   }
 
-  // Wait for stored settings so the default never overwrites what theme-boot.js already painted.
+  const onAppLockChange = (nextLocked: boolean) => {
+    setAppLocked(nextLocked)
+    if (!nextLocked && pendingUnlockCheckin) {
+      setPendingUnlockCheckin(false)
+      openDailyCheckinIfDue(
+        settings,
+        (routines?.length ?? 0) > 0,
+        activeLoggedCount,
+        Boolean(liveOpen || panel || legal !== null || settingsOpen || gateOpen || afterFinish),
+        firstOpen,
+        true,
+        coldPwa,
+      )
+    }
+  }
   useEffect(() => {
     if (!loaded) return
     applyTheme(settings.theme)
@@ -277,6 +363,28 @@ export default function App() {
       stop?.()
     }
   }, [loaded])
+
+  // Anonymous daily/weekly/monthly aggregate user count (lives inside lazy UpdateBanner chunk: 0 kB entry JS).
+  useEffect(() => {
+    if (!loaded || settings.anonymousCountEnabled === false) return
+    let gone = false
+    const report = () => {
+      void import('./components/UpdateBanner').then((m) => {
+        if (!gone) void m.maybeReportUsage()
+      }, () => {})
+    }
+    report()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') report()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', report)
+    return () => {
+      gone = true
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', report)
+    }
+  }, [loaded, settings.anonymousCountEnabled])
 
   // Idle maintenance: prune/LRU-cap demo cache, warm chosen coach kit art, check storage pressure once a day, and request persistence in standalone mode.
   const coachChoice = settings.coachChoice ?? 'both'
@@ -344,7 +452,7 @@ export default function App() {
   if (appLocked) {
     return (
       <Suspense fallback={BLANK}>
-        <PullToRefresh locked scrollRef={mainRef} shellRef={shellRef} disabled onAppLockChange={setAppLocked} />
+        <PullToRefresh locked scrollRef={mainRef} shellRef={shellRef} disabled onAppLockChange={onAppLockChange} />
       </Suspense>
     )
   }
@@ -355,7 +463,7 @@ export default function App() {
         Skip to content
       </a>
       <Suspense fallback={null}>
-        <PullToRefresh scrollRef={mainRef} shellRef={shellRef} disabled={hasOverlay} tab={tab} onAppLockChange={setAppLocked} />
+        <PullToRefresh scrollRef={mainRef} shellRef={shellRef} disabled={hasOverlay} tab={tab} onAppLockChange={onAppLockChange} />
       </Suspense>
       <div ref={shellRef} className="ptr-shell flex h-full flex-col">
         <main id="main-content" tabIndex={-1} ref={mainRef} className="flex-1 overflow-y-auto overscroll-contain pt-[env(safe-area-inset-top)]">
@@ -363,6 +471,9 @@ export default function App() {
           <Today
             settings={settings}
             requireLegal={requireLegal}
+            now={now}
+            todayIndex={todayIdx}
+            routines={routines}
             onChangeSettings={change}
             onOpenSettings={() => {
               setSettingsMounted(true)
@@ -374,6 +485,7 @@ export default function App() {
             onOpenPlan={() => openPanel('plan')}
             onOpenBuild={() => openPanel('build')}
             onStartAdhocWorkout={startAdhocWorkout}
+            onStartWorkout={startWorkout}
             onResumeWorkout={openLive}
             restCautionTick={restCautionTick}
             onStartPlannedAnyway={() => requireLegal(openLive)}
@@ -388,8 +500,8 @@ export default function App() {
         </main>
 
         {tab === 'workout' && (
-          <div className="dock-centered px-6 pt-2 pb-1.5">
-            <Button onClick={() => (isRestDayGuard ? setRestCautionTick((t) => t + 1) : requireLegal(openLive))}>
+          <div className="v32-start-dock dock-centered relative px-6 pt-2 pb-1.5">
+            <Button onClick={startWorkout}>
               {activeLoggedCount > 0 ? 'Resume workout' : 'Start workout'}
             </Button>
           </div>
@@ -463,7 +575,7 @@ export default function App() {
             coachChoice={coachChoice}
             coachStyle={resolveCoachStyle(settings)}
             firstName={(settings.firstName ?? '').trim()}
-            routines={routines ?? []}
+            routines={routines}
             trainingBlock={settings.trainingBlock ?? null}
             onClose={closeDailyCheckin}
             onStartWorkout={startFromDailyCheckin}

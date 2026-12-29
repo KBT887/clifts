@@ -1,0 +1,1136 @@
+{
+ "assisted_dip": {
+  "slug": "assisted_dip",
+  "stage": "crop=478:786:338:338,pad=1208:786:364:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=758:758:198:352,scale=768:768:flags=lanczos",
+  "orbit": "crop=924:692:78:400,scale=800:600:flags=lanczos",
+  "muscle": "03-chest-triceps",
+  "muscleVf": "crop=824:1246:188:104,pad=1246:1246:210:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-shoulders-correct",
+   "11-shoulders-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-spine-correct",
+   "17-spine-mistake"
+  ]
+ },
+ "assisted_pull_up": {
+  "slug": "assisted_pull_up",
+  "stage": "crop=500:878:324:366,pad=1350:878:424:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=846:846:150:382,scale=768:768:flags=lanczos",
+  "orbit": "crop=1046:784:18:394,scale=800:600:flags=lanczos",
+  "muscle": "03-lats",
+  "muscleVf": "crop=742:1246:186:104,pad=1246:1246:252:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-shoulders-correct",
+   "11-shoulders-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-spine-correct",
+   "17-spine-mistake"
+  ]
+ },
+ "back_extension": {
+  "slug": "back_extension",
+  "stage": "crop=678:792:178:314,pad=1218:792:270:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=766:766:134:326,scale=768:768:flags=lanczos",
+  "orbit": "crop=762:938:158:254,pad=1250:938:244:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-lower-back",
+  "muscleVf": "crop=760:1228:220:122,pad=1228:1228:234:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-hyperext-correct",
+   "11-hyperext-mistake",
+   "12-spine-correct",
+   "13-spine-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-pad-correct",
+   "17-pad-mistake"
+  ]
+ },
+ "barbell_calf_raise": {
+  "slug": "barbell_calf_raise",
+  "stage": "crop=732:822:238:268,pad=1264:822:266:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=794:794:206:282,scale=768:768:flags=lanczos",
+  "orbit": "crop=1046:1060:16:218,pad=1412:1060:182:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-calves",
+  "muscleVf": "crop=1080:1350:0:0,pad=1350:1350:134:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-knees-correct",
+   "11-knees-mistake",
+   "12-range-correct",
+   "13-range-mistake",
+   "14-ankles-correct",
+   "15-ankles-mistake",
+   "16-spine-correct",
+   "17-spine-mistake"
+  ]
+ },
+ "barbell_good_morning": {
+  "slug": "barbell_good_morning",
+  "stage": "crop=776:824:204:242,pad=1268:824:246:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=796:796:194:256,scale=768:768:flags=lanczos",
+  "orbit": "crop=1074:1068:2:174,pad=1424:1068:174:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-lower_back",
+  "muscleVf": "crop=1080:1350:0:0,pad=1350:1350:134:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-spine-correct",
+   "11-spine-mistake",
+   "12-knees-correct",
+   "13-knees-mistake",
+   "14-depth-correct",
+   "15-depth-mistake",
+   "16-bar-correct",
+   "17-bar-mistake"
+  ]
+ },
+ "barbell_reverse_curl": {
+  "slug": "barbell_reverse_curl",
+  "stage": "crop=750:724:166:340,pad=1114:724:182:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=724:724:178:340,scale=768:768:flags=lanczos",
+  "orbit": "crop=1054:790:12:312,scale=800:600:flags=lanczos",
+  "muscle": "03-forearms",
+  "muscleVf": "crop=1080:1202:0:148,pad=1202:1202:60:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-wrists-correct",
+   "11-wrists-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-spine-correct",
+   "15-spine-mistake",
+   "16-range-correct",
+   "17-range-mistake"
+  ]
+ },
+ "barbell_rollout": {
+  "slug": "barbell_rollout",
+  "stage": "crop=1074:732:0:326,pad=1126:732:26:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=1036:1036:18:174,scale=768:768:flags=lanczos",
+  "orbit": "crop=1080:762:0:470,pad=1080:810:0:24:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-abs",
+  "muscleVf": "crop=1080:674:0:488,pad=1080:1080:0:202:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-spine-correct",
+   "11-spine-mistake",
+   "12-hips-correct",
+   "13-hips-mistake",
+   "14-elbows-correct",
+   "15-elbows-mistake",
+   "16-range-correct",
+   "17-range-mistake"
+  ]
+ },
+ "barbell_skullcrusher": {
+  "slug": "barbell_skullcrusher",
+  "stage": "crop=1008:946:72:244,pad=1454:946:222:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=972:972:108:230,scale=768:768:flags=lanczos",
+  "orbit": "crop=1080:756:0:434,pad=1080:810:0:26:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-triceps",
+  "muscleVf": "crop=1080:1338:0:12,pad=1338:1338:128:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-elbows-correct",
+   "11-elbows-mistake",
+   "12-shoulder-correct",
+   "13-shoulder-mistake",
+   "14-hips-correct",
+   "15-hips-mistake",
+   "16-wrists-correct",
+   "17-wrists-mistake"
+  ]
+ },
+ "barbell_upright_row": {
+  "slug": "barbell_upright_row",
+  "stage": "crop=806:738:154:350,pad=1134:738:164:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=778:778:168:330,scale=768:768:flags=lanczos",
+  "orbit": "crop=1062:816:8:324,pad=1088:816:12:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-shoulders",
+  "muscleVf": "crop=1080:1096:0:254,pad=1096:1096:8:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-height-correct",
+   "11-height-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-spine-correct",
+   "15-spine-mistake",
+   "16-bar-correct",
+   "17-bar-mistake"
+  ]
+ },
+ "bodyweight_calf_raise": {
+  "slug": "bodyweight_calf_raise",
+  "stage": "crop=498:894:250:226,pad=1374:894:438:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=862:862:68:242,scale=768:768:flags=lanczos",
+  "orbit": "crop=632:996:222:194,pad=1328:996:348:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-calves",
+  "muscleVf": "crop=1062:1062:0:0,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-stretch-correct",
+   "11-stretch-mistake",
+   "12-peak-correct",
+   "13-peak-mistake",
+   "14-knee-correct",
+   "15-knee-mistake",
+   "16-ankle-correct",
+   "17-ankle-mistake"
+  ]
+ },
+ "bodyweight_split_squat": {
+  "slug": "bodyweight_split_squat",
+  "stage": "crop=438:888:342:230,pad=1366:888:464:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=858:858:132:244,scale=768:768:flags=lanczos",
+  "orbit": "crop=1024:768:28:304,scale=800:600:flags=lanczos",
+  "muscle": "03-quads",
+  "muscleVf": "crop=974:974:86:100,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-stance-correct",
+   "11-stance-mistake",
+   "12-torso-correct",
+   "13-torso-mistake",
+   "14-depth-correct",
+   "15-depth-mistake",
+   "16-knees-correct",
+   "17-knees-mistake"
+  ]
+ },
+ "cable_chest_fly": {
+  "slug": "cable_chest_fly",
+  "stage": "crop=848:854:206:234,pad=1314:854:232:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=824:824:218:248,scale=768:768:flags=lanczos",
+  "orbit": "crop=874:894:100:254,pad=1192:894:158:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-chest",
+  "muscleVf": "crop=1028:1232:52:118,pad=1232:1232:102:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-elbows-correct",
+   "11-elbows-mistake",
+   "12-shoulders-correct",
+   "13-shoulders-mistake",
+   "14-spine-correct",
+   "15-spine-mistake",
+   "16-range-correct",
+   "17-range-mistake"
+  ]
+ },
+ "cable_crunch": {
+  "slug": "cable_crunch",
+  "stage": "crop=874:1090:72:0,pad=1676:1090:400:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=1052:1052:0:14,scale=768:768:flags=lanczos",
+  "orbit": "crop=982:1248:48:0,pad=1664:1248:340:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-abs",
+  "muscleVf": "crop=1080:1350:0:0,pad=1350:1350:134:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-hips-correct",
+   "11-hips-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-lower_back-correct",
+   "17-lower_back-mistake"
+  ]
+ },
+ "cable_curl": {
+  "slug": "cable_curl",
+  "stage": "crop=674:1026:50:122,pad=1578:1026:452:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=990:990:0:140,scale=768:768:flags=lanczos",
+  "orbit": "crop=1062:1212:8:38,pad=1616:1212:276:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-biceps",
+  "muscleVf": "crop=602:1178:184:172,pad=1178:1178:288:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-spine-correct",
+   "11-spine-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-wrists-correct",
+   "17-wrists-mistake"
+  ]
+ },
+ "cable_face_pull": {
+  "slug": "cable_face_pull",
+  "stage": "crop=690:958:144:230,pad=1474:958:392:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=924:924:28:248,scale=768:768:flags=lanczos",
+  "orbit": "crop=770:930:154:242,pad=1240:930:234:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-rear-delts",
+  "muscleVf": "crop=786:1252:46:98,pad=1252:1252:232:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-elbows-correct",
+   "11-elbows-mistake",
+   "12-torso-correct",
+   "13-torso-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-wrists-correct",
+   "17-wrists-mistake"
+  ]
+ },
+ "cable_glute_kickback": {
+  "slug": "cable_glute_kickback",
+  "stage": "crop=828:930:54:144,pad=1430:930:300:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=898:898:20:160,scale=768:768:flags=lanczos",
+  "orbit": "crop=1046:1206:16:32,pad=1608:1206:280:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-glutes",
+  "muscleVf": "crop=1066:1066:0:30,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-spine-correct",
+   "11-spine-mistake",
+   "12-knees-correct",
+   "13-knees-mistake",
+   "14-hips-correct",
+   "15-hips-mistake",
+   "16-range-correct",
+   "17-range-mistake"
+  ]
+ },
+ "cable_hip_adduction": {
+  "slug": "cable_hip_adduction",
+  "stage": "crop=638:856:144:186,pad=1316:856:338:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=826:826:48:200,scale=768:768:flags=lanczos",
+  "orbit": "crop=922:1132:78:62,pad=1508:1132:292:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-hips",
+  "muscleVf": "crop=860:1134:0:0,pad=1134:1134:136:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-torso-correct",
+   "11-torso-mistake",
+   "12-knees-correct",
+   "13-knees-mistake",
+   "14-hips-correct",
+   "15-hips-mistake",
+   "16-range-correct",
+   "17-range-mistake"
+  ]
+ },
+ "cable_lateral_raise": {
+  "slug": "cable_lateral_raise",
+  "stage": "crop=712:804:150:234,pad=1236:804:262:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=776:776:118:248,scale=768:768:flags=lanczos",
+  "orbit": "crop=752:882:164:244,pad=1176:882:212:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-shoulders",
+  "muscleVf": "crop=970:1198:0:94,pad=1198:1198:114:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-shrug-correct",
+   "11-shrug-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-height-correct",
+   "15-height-mistake",
+   "16-swing-correct",
+   "17-swing-mistake"
+  ]
+ },
+ "cable_seated_row": {
+  "slug": "cable_seated_row",
+  "stage": "crop=694:906:104:180,pad=1394:906:350:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=876:876:14:196,scale=768:768:flags=lanczos",
+  "orbit": "crop=756:824:162:248,pad=1098:824:170:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-upper-back",
+  "muscleVf": "crop=788:1244:0:20,pad=1244:1244:228:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-torso-correct",
+   "11-torso-mistake",
+   "12-spine-correct",
+   "13-spine-mistake",
+   "14-elbows-correct",
+   "15-elbows-mistake",
+   "16-shoulders-correct",
+   "17-shoulders-mistake"
+  ]
+ },
+ "cable_triceps_pushdown": {
+  "slug": "cable_triceps_pushdown",
+  "stage": "crop=604:994:116:142,pad=1528:994:462:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=958:958:0:160,scale=768:768:flags=lanczos",
+  "orbit": "crop=924:1148:78:72,pad=1530:1148:302:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-triceps",
+  "muscleVf": "crop=838:1350:0:0,pad=1350:1350:256:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-torso-correct",
+   "11-torso-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-shoulders-correct",
+   "17-shoulders-mistake"
+  ]
+ },
+ "chin_up": {
+  "slug": "chin_up",
+  "stage": "crop=500:886:276:304,pad=1362:886:430:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=856:856:98:318,scale=768:768:flags=lanczos",
+  "orbit": "crop=594:964:242:320,pad=1284:964:344:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-biceps",
+  "muscleVf": "crop=942:1172:70:178,pad=1172:1172:114:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-neck-correct",
+   "11-neck-mistake",
+   "12-range-correct",
+   "13-range-mistake",
+   "14-elbows-correct",
+   "15-elbows-mistake",
+   "16-swing-correct",
+   "17-swing-mistake"
+  ]
+ },
+ "crunch": {
+  "slug": "crunch",
+  "stage": "crop=1080:840:0:368,pad=1292:840:106:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=1078:1078:0:248,scale=768:768:flags=lanczos",
+  "orbit": "crop=1080:834:0:394,pad=1112:834:16:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-abs",
+  "muscleVf": "crop=1066:1092:0:258,pad=1092:1092:12:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-neck-correct",
+   "11-neck-mistake",
+   "12-curl-correct",
+   "13-curl-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-elbows-correct",
+   "17-elbows-mistake"
+  ]
+ },
+ "dead_hang": {
+  "slug": "dead_hang",
+  "stage": "crop=546:928:272:250,pad=1428:928:440:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=894:894:98:266,scale=768:768:flags=lanczos",
+  "orbit": "crop=602:1000:238:224,pad=1332:1000:364:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-grip",
+  "muscleVf": "crop=778:1080:186:270,pad=1080:1080:150:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-shrug-correct",
+   "11-shrug-mistake",
+   "12-swing-correct",
+   "13-swing-mistake",
+   "14-elbows-correct",
+   "15-elbows-mistake",
+   "16-wrists-correct",
+   "17-wrists-mistake"
+  ]
+ },
+ "dip": {
+  "slug": "dip",
+  "stage": "crop=490:930:302:304,pad=1430:930:470:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=898:898:98:320,scale=768:768:flags=lanczos",
+  "orbit": "crop=598:960:240:358,pad=1280:960:340:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-chest-triceps",
+  "muscleVf": "crop=740:1102:230:248,pad=1102:1102:180:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-depth-correct",
+   "11-depth-mistake",
+   "12-shoulders-correct",
+   "13-shoulders-mistake",
+   "14-elbows-correct",
+   "15-elbows-mistake",
+   "16-lean-correct",
+   "17-lean-mistake"
+  ]
+ },
+ "dumbbell_bench_press": {
+  "slug": "dumbbell_bench_press",
+  "stage": "crop=1048:682:0:352,scale=800:520:flags=lanczos",
+  "rep": "crop=658:658:174:364,scale=768:768:flags=lanczos",
+  "orbit": "crop=750:562:164:502,scale=800:600:flags=lanczos",
+  "muscle": "03-chest",
+  "muscleVf": "crop=1080:956:0:394,pad=1080:1080:0:62:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-elbows-correct",
+   "11-elbows-mistake",
+   "12-wrists-correct",
+   "13-wrists-mistake",
+   "14-depth-correct",
+   "15-depth-mistake",
+   "16-hips-correct",
+   "17-hips-mistake"
+  ]
+ },
+ "dumbbell_bulgarian_split_squat": {
+  "slug": "dumbbell_bulgarian_split_squat",
+  "stage": "crop=660:828:262:250,pad=1274:828:306:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=798:798:194:266,scale=768:768:flags=lanczos",
+  "orbit": "crop=978:734:50:416,scale=800:600:flags=lanczos",
+  "muscle": "03-quads",
+  "muscleVf": "crop=836:836:218:252,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-stance-correct",
+   "11-stance-mistake",
+   "12-knees-correct",
+   "13-knees-mistake",
+   "14-torso-correct",
+   "15-torso-mistake",
+   "16-depth-correct",
+   "17-depth-mistake"
+  ]
+ },
+ "dumbbell_calf_raise": {
+  "slug": "dumbbell_calf_raise",
+  "stage": "crop=376:852:354:242,pad=1310:852:466:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=822:822:130:256,scale=768:768:flags=lanczos",
+  "orbit": "crop=458:900:310:228,pad=1200:900:370:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-calves",
+  "muscleVf": "crop=658:1102:168:0,pad=1102:1102:222:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-ankles-correct",
+   "11-ankles-mistake",
+   "12-range-correct",
+   "13-range-mistake",
+   "14-knees-correct",
+   "15-knees-mistake",
+   "16-torso-correct",
+   "17-torso-mistake"
+  ]
+ },
+ "dumbbell_chest_supported_row": {
+  "slug": "dumbbell_chest_supported_row",
+  "stage": "crop=546:738:256:316,pad=1134:738:294:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=712:712:174:330,scale=768:768:flags=lanczos",
+  "orbit": "crop=850:638:112:388,scale=800:600:flags=lanczos",
+  "muscle": "03-upper_back",
+  "muscleVf": "crop=770:1170:58:180,pad=1170:1170:200:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-chest-correct",
+   "11-chest-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-shrug-correct",
+   "17-shrug-mistake"
+  ]
+ },
+ "dumbbell_curl": {
+  "slug": "dumbbell_curl",
+  "stage": "crop=520:932:220:232,pad=1434:932:456:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=900:900:30:248,scale=768:768:flags=lanczos",
+  "orbit": "crop=1006:754:36:330,scale=800:600:flags=lanczos",
+  "muscle": "03-biceps",
+  "muscleVf": "crop=764:1140:114:210,pad=1140:1140:188:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-range-correct",
+   "11-range-mistake",
+   "12-spine-correct",
+   "13-spine-mistake",
+   "14-elbows-correct",
+   "15-elbows-mistake",
+   "16-wrists-correct",
+   "17-wrists-mistake"
+  ]
+ },
+ "dumbbell_farmers_carry": {
+  "slug": "dumbbell_farmers_carry",
+  "stage": "crop=482:918:312:246,pad=1412:918:464:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=886:886:110:262,scale=768:768:flags=lanczos",
+  "orbit": "crop=988:740:46:330,scale=800:600:flags=lanczos",
+  "muscle": "03-forearms",
+  "muscleVf": "crop=958:958:78:270,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-lean-correct",
+   "11-lean-mistake",
+   "12-shoulders-correct",
+   "13-shoulders-mistake",
+   "14-shrug-correct",
+   "15-shrug-mistake",
+   "16-swing-correct",
+   "17-swing-mistake"
+  ]
+ },
+ "dumbbell_goblet_squat": {
+  "slug": "dumbbell_goblet_squat",
+  "stage": "crop=490:1110:210:0,pad=1708:1110:608:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=1070:1070:0:14,scale=768:768:flags=lanczos",
+  "orbit": "crop=1018:764:30:310,scale=800:600:flags=lanczos",
+  "muscle": "03-quads",
+  "muscleVf": "crop=1058:1058:0:58,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-fold-correct",
+   "11-fold-mistake",
+   "12-knees-correct",
+   "13-knees-mistake",
+   "14-depth-correct",
+   "15-depth-mistake",
+   "16-heels-correct",
+   "17-heels-mistake"
+  ]
+ },
+ "dumbbell_hammer_curl": {
+  "slug": "dumbbell_hammer_curl",
+  "stage": "crop=504:932:250:232,pad=1434:932:464:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=900:900:52:248,scale=768:768:flags=lanczos",
+  "orbit": "crop=1006:754:36:330,scale=800:600:flags=lanczos",
+  "muscle": "03-biceps",
+  "muscleVf": "crop=718:1148:134:202,pad=1148:1148:214:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-spine-correct",
+   "11-spine-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-wrists-correct",
+   "17-wrists-mistake"
+  ]
+ },
+ "dumbbell_hip_thrust": {
+  "slug": "dumbbell_hip_thrust",
+  "stage": "crop=1054:684:26:308,scale=800:520:flags=lanczos",
+  "rep": "crop=668:668:316:318,scale=768:768:flags=lanczos",
+  "orbit": "crop=1080:774:0:394,pad=1080:810:0:18:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-glutes",
+  "muscleVf": "crop=832:832:248:344,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-heels-correct",
+   "11-heels-mistake",
+   "12-feet-correct",
+   "13-feet-mistake",
+   "14-spine-correct",
+   "15-spine-mistake",
+   "16-knees-correct",
+   "17-knees-mistake"
+  ]
+ },
+ "dumbbell_incline_bench_press": {
+  "slug": "dumbbell_incline_bench_press",
+  "stage": "crop=592:960:248:198,pad=1476:960:442:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=926:926:82:216,scale=768:768:flags=lanczos",
+  "orbit": "crop=828:622:124:510,scale=800:600:flags=lanczos",
+  "muscle": "03-upper-chest",
+  "muscleVf": "crop=1040:1040:20:308,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-angle-correct",
+   "11-angle-mistake",
+   "12-wrists-correct",
+   "13-wrists-mistake",
+   "14-elbows-correct",
+   "15-elbows-mistake",
+   "16-heels-correct",
+   "17-heels-mistake"
+  ]
+ },
+ "dumbbell_lateral_raise": {
+  "slug": "dumbbell_lateral_raise",
+  "stage": "crop=718:762:172:330,pad=1172:762:226:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=734:734:164:344,scale=768:768:flags=lanczos",
+  "orbit": "crop=796:596:142:426,scale=800:600:flags=lanczos",
+  "muscle": "03-shoulders",
+  "muscleVf": "crop=1012:1012:38:266,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-shrug-correct",
+   "11-shrug-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-height-correct",
+   "15-height-mistake",
+   "16-swing-correct",
+   "17-swing-mistake"
+  ]
+ },
+ "dumbbell_one_arm_row": {
+  "slug": "dumbbell_one_arm_row",
+  "stage": "crop=876:570:44:470,scale=800:520:flags=lanczos",
+  "rep": "crop=550:550:208:480,scale=768:768:flags=lanczos",
+  "orbit": "crop=782:586:148:464,scale=800:600:flags=lanczos",
+  "muscle": "03-lats",
+  "muscleVf": "crop=934:934:104:342,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-twist-correct",
+   "11-twist-mistake",
+   "12-spine-correct",
+   "13-spine-mistake",
+   "14-elbows-correct",
+   "15-elbows-mistake",
+   "16-range-correct",
+   "17-range-mistake"
+  ]
+ },
+ "dumbbell_overhead_triceps_extension": {
+  "slug": "dumbbell_overhead_triceps_extension",
+  "stage": "crop=302:824:390:296,pad=1268:824:482:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=796:796:142:310,scale=768:768:flags=lanczos",
+  "orbit": "crop=960:720:60:406,scale=800:600:flags=lanczos",
+  "muscle": "03-triceps",
+  "muscleVf": "crop=946:946:56:404,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-spine-correct",
+   "11-spine-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-depth-correct",
+   "15-depth-mistake",
+   "16-head-correct",
+   "17-head-mistake"
+  ]
+ },
+ "dumbbell_reverse_fly": {
+  "slug": "dumbbell_reverse_fly",
+  "stage": "crop=834:542:174:442,scale=800:520:flags=lanczos",
+  "rep": "crop=552:552:314:438,scale=768:768:flags=lanczos",
+  "orbit": "crop=650:488:214:488,scale=800:600:flags=lanczos",
+  "muscle": "03-rear_delts",
+  "muscleVf": "crop=1008:1008:0:296,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-swing-correct",
+   "11-swing-mistake",
+   "12-spine-correct",
+   "13-spine-mistake",
+   "14-elbows-correct",
+   "15-elbows-mistake",
+   "16-shrug-correct",
+   "17-shrug-mistake"
+  ]
+ },
+ "dumbbell_romanian_deadlift": {
+  "slug": "dumbbell_romanian_deadlift",
+  "stage": "crop=484:894:274:154,pad=1374:894:444:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=862:862:86:170,scale=768:768:flags=lanczos",
+  "orbit": "crop=680:510:198:478,scale=800:600:flags=lanczos",
+  "muscle": "03-hamstrings",
+  "muscleVf": "crop=798:798:112:244,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-drift-correct",
+   "11-drift-mistake",
+   "12-spine-correct",
+   "13-spine-mistake",
+   "14-knees-correct",
+   "15-knees-mistake",
+   "16-hips-correct",
+   "17-hips-mistake"
+  ]
+ },
+ "dumbbell_shoulder_press": {
+  "slug": "dumbbell_shoulder_press",
+  "stage": "crop=368:792:330:322,pad=1218:792:424:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=766:766:130:334,scale=768:768:flags=lanczos",
+  "orbit": "crop=920:690:78:368,scale=800:600:flags=lanczos",
+  "muscle": "03-shoulders",
+  "muscleVf": "crop=488:1158:286:192,pad=1158:1158:334:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-spine-correct",
+   "11-spine-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-path-correct",
+   "15-path-mistake",
+   "16-wrists-correct",
+   "17-wrists-mistake"
+  ]
+ },
+ "dumbbell_side_bend": {
+  "slug": "dumbbell_side_bend",
+  "stage": "crop=456:890:312:254,pad=1368:890:456:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=860:860:110:268,scale=768:768:flags=lanczos",
+  "orbit": "crop=972:730:54:340,scale=800:600:flags=lanczos",
+  "muscle": "03-abs",
+  "muscleVf": "crop=536:1148:290:202,pad=1148:1148:306:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-both-correct",
+   "11-both-mistake",
+   "12-twist-correct",
+   "13-twist-mistake",
+   "14-hips-correct",
+   "15-hips-mistake",
+   "16-range-correct",
+   "17-range-mistake"
+  ]
+ },
+ "dumbbell_wrist_curl": {
+  "slug": "dumbbell_wrist_curl",
+  "stage": "crop=782:886:270:320,pad=1362:886:290:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=856:856:224:334,scale=768:768:flags=lanczos",
+  "orbit": "crop=1080:942:0:386,pad=1256:942:88:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-forearms",
+  "muscleVf": "crop=1080:1350:0:0,pad=1350:1350:134:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-forearm-correct",
+   "11-forearm-mistake",
+   "12-range-correct",
+   "13-range-mistake",
+   "14-spine-correct",
+   "15-spine-mistake",
+   "16-elbow-correct",
+   "17-elbow-mistake"
+  ]
+ },
+ "ez_bar_curl": {
+  "slug": "ez_bar_curl",
+  "stage": "crop=502:750:234:328,pad=1154:750:326:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=724:724:122:340,scale=768:768:flags=lanczos",
+  "orbit": "crop=1036:776:22:318,scale=800:600:flags=lanczos",
+  "muscle": "03-biceps",
+  "muscleVf": "crop=932:1164:66:186,pad=1164:1164:116:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-shoulders-correct",
+   "11-shoulders-mistake",
+   "12-spine-correct",
+   "13-spine-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-wrists-correct",
+   "17-wrists-mistake"
+  ]
+ },
+ "floor_back_extension": {
+  "slug": "floor_back_extension",
+  "stage": "crop=1026:666:0:414,scale=800:520:flags=lanczos",
+  "rep": "crop=990:990:2:252,scale=768:768:flags=lanczos",
+  "orbit": "crop=1080:706:0:384,pad=1080:810:0:52:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-lower-back",
+  "muscleVf": "crop=1080:968:0:294,pad=1080:1080:0:56:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-neck-correct",
+   "11-neck-mistake",
+   "12-arch-correct",
+   "13-arch-mistake",
+   "14-legs-correct",
+   "15-legs-mistake",
+   "16-shoulders-correct",
+   "17-shoulders-mistake"
+  ]
+ },
+ "forearm_plank": {
+  "slug": "forearm_plank",
+  "stage": "crop=1080:564:0:510,pad=1080:702:0:68:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=1060:1060:0:262,scale=768:768:flags=lanczos",
+  "orbit": "crop=1080:774:0:398,pad=1080:810:0:18:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-abs",
+  "muscleVf": "crop=1080:602:0:428,pad=1080:1080:0:238:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-sag-correct",
+   "11-sag-mistake",
+   "12-pike-correct",
+   "13-pike-mistake",
+   "14-elbows-correct",
+   "15-elbows-mistake",
+   "16-neck-correct",
+   "17-neck-mistake"
+  ]
+ },
+ "glute_bridge": {
+  "slug": "glute_bridge",
+  "stage": "crop=1080:682:0:456,pad=1080:702:0:10:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=1080:642:0:476,pad=1080:1080:0:218:color=black,scale=768:768:flags=lanczos",
+  "orbit": "crop=1080:708:0:434,pad=1080:810:0:50:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-glutes",
+  "muscleVf": "crop=1080:628:0:448,pad=1080:1080:0:226:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-spine-correct",
+   "11-spine-mistake",
+   "12-feet-correct",
+   "13-feet-mistake",
+   "14-knees-correct",
+   "15-knees-mistake",
+   "16-heels-correct",
+   "17-heels-mistake"
+  ]
+ },
+ "hanging_leg_raise": {
+  "slug": "hanging_leg_raise",
+  "stage": "crop=620:902:230:258,pad=1388:902:384:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=870:870:104:274,scale=768:768:flags=lanczos",
+  "orbit": "crop=686:1032:196:220,pad=1376:1032:344:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-abs",
+  "muscleVf": "crop=822:1294:126:56,pad=1294:1294:236:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-swing-correct",
+   "11-swing-mistake",
+   "12-pelvis-correct",
+   "13-pelvis-mistake",
+   "14-shoulders-correct",
+   "15-shoulders-mistake",
+   "16-knees-correct",
+   "17-knees-mistake"
+  ]
+ },
+ "lat_pulldown": {
+  "slug": "lat_pulldown",
+  "stage": "crop=598:990:200:178,pad=1522:990:462:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=954:954:22:196,scale=768:768:flags=lanczos",
+  "orbit": "crop=672:912:204:220,pad=1216:912:272:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-lats",
+  "muscleVf": "crop=664:1350:102:0,pad=1350:1350:342:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-torso-correct",
+   "11-torso-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-wrists-correct",
+   "17-wrists-mistake"
+  ]
+ },
+ "leg_extension": {
+  "slug": "leg_extension",
+  "stage": "crop=634:800:238:266,pad=1230:800:298:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=772:772:170:280,scale=768:768:flags=lanczos",
+  "orbit": "crop=912:910:84:296,pad=1212:910:150:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-quads",
+  "muscleVf": "crop=1012:1276:68:4,pad=1276:1276:132:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-range-correct",
+   "11-range-mistake",
+   "12-hips-correct",
+   "13-hips-mistake",
+   "14-knees-correct",
+   "15-knees-mistake",
+   "16-ankles-correct",
+   "17-ankles-mistake"
+  ]
+ },
+ "leg_press": {
+  "slug": "leg_press",
+  "stage": "crop=856:868:60:290,pad=1334:868:238:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=838:838:70:306,scale=768:768:flags=lanczos",
+  "orbit": "crop=1080:912:0:334,pad=1216:912:68:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-quads",
+  "muscleVf": "crop=1080:1198:0:130,pad=1198:1198:58:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-hips-correct",
+   "11-hips-mistake",
+   "12-knees-correct",
+   "13-knees-mistake",
+   "14-depth-correct",
+   "15-depth-mistake",
+   "16-heels-correct",
+   "17-heels-mistake"
+  ]
+ },
+ "lying_leg_raise": {
+  "slug": "lying_leg_raise",
+  "stage": "crop=1080:804:0:344,pad=1236:804:78:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=1052:1052:0:220,scale=768:768:flags=lanczos",
+  "orbit": "crop=1080:782:0:370,pad=1080:810:0:14:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-abs",
+  "muscleVf": "crop=1066:1066:0:282,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-back-correct",
+   "11-back-mistake",
+   "12-knees-correct",
+   "13-knees-mistake",
+   "14-bottom-correct",
+   "15-bottom-mistake",
+   "16-range-correct",
+   "17-range-mistake"
+  ]
+ },
+ "machine_chest_press": {
+  "slug": "machine_chest_press",
+  "stage": "crop=662:1036:222:188,pad=1594:1036:466:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=1000:1000:54:206,scale=768:768:flags=lanczos",
+  "orbit": "crop=1030:772:24:296,scale=800:600:flags=lanczos",
+  "muscle": "03-chest",
+  "muscleVf": "crop=822:1350:174:0,pad=1350:1350:264:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-shoulders-correct",
+   "11-shoulders-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-spine-correct",
+   "17-spine-mistake"
+  ]
+ },
+ "machine_shoulder_press": {
+  "slug": "machine_shoulder_press",
+  "stage": "crop=538:818:286:300,pad=1258:818:360:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=790:790:160:314,scale=768:768:flags=lanczos",
+  "orbit": "crop=1002:752:38:338,scale=800:600:flags=lanczos",
+  "muscle": "03-shoulders",
+  "muscleVf": "crop=720:1240:220:110,pad=1240:1240:260:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-spine-correct",
+   "11-spine-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-wrists-correct",
+   "17-wrists-mistake"
+  ]
+ },
+ "pec_deck_fly": {
+  "slug": "pec_deck_fly",
+  "stage": "crop=544:856:276:260,pad=1316:856:386:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=826:826:134:274,scale=768:768:flags=lanczos",
+  "orbit": "crop=1028:770:26:310,scale=800:600:flags=lanczos",
+  "muscle": "03-chest",
+  "muscleVf": "crop=662:1350:226:0,pad=1350:1350:344:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-shoulders-correct",
+   "11-shoulders-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-range-correct",
+   "15-range-mistake",
+   "16-spine-correct",
+   "17-spine-mistake"
+  ]
+ },
+ "pike_push_up": {
+  "slug": "pike_push_up",
+  "stage": "crop=1080:898:0:356,pad=1382:898:150:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=1046:1046:0:280,scale=768:768:flags=lanczos",
+  "orbit": "crop=1080:946:0:368,pad=1260:946:90:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-shoulders",
+  "muscleVf": "crop=1080:1122:0:228,pad=1122:1122:20:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-pike-correct",
+   "11-pike-mistake",
+   "12-headpath-correct",
+   "13-headpath-mistake",
+   "14-elbows-correct",
+   "15-elbows-mistake",
+   "16-depth-correct",
+   "17-depth-mistake"
+  ]
+ },
+ "prone_y_raise": {
+  "slug": "prone_y_raise",
+  "stage": "crop=1080:676:0:484,pad=1080:702:0:12:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=1080:636:0:504,pad=1080:1080:0:222:color=black,scale=768:768:flags=lanczos",
+  "orbit": "crop=1080:834:0:382,pad=1112:834:16:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-upper-back",
+  "muscleVf": "crop=1080:1088:0:262,pad=1088:1088:4:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-neck-correct",
+   "11-neck-mistake",
+   "12-angle-correct",
+   "13-angle-mistake",
+   "14-shrug-correct",
+   "15-shrug-mistake",
+   "16-arch-correct",
+   "17-arch-mistake"
+  ]
+ },
+ "pull_up": {
+  "slug": "pull_up",
+  "stage": "crop=500:886:276:304,pad=1362:886:430:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=856:856:98:318,scale=768:768:flags=lanczos",
+  "orbit": "crop=594:964:242:320,pad=1284:964:344:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-lats",
+  "muscleVf": "crop=776:1108:50:214,pad=1108:1108:166:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-range-correct",
+   "11-range-mistake",
+   "12-kip-correct",
+   "13-kip-mistake",
+   "14-shoulders-correct",
+   "15-shoulders-mistake",
+   "16-grip-correct",
+   "17-grip-mistake"
+  ]
+ },
+ "push_up": {
+  "slug": "push_up",
+  "stage": "crop=1068:694:0:462,scale=800:520:flags=lanczos",
+  "rep": "crop=1032:1032:0:294,scale=768:768:flags=lanczos",
+  "orbit": "crop=1080:742:0:454,pad=1080:810:0:34:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-chest",
+  "muscleVf": "crop=1080:602:0:500,pad=1080:1080:0:238:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-hips-correct",
+   "11-hips-mistake",
+   "12-depth-correct",
+   "13-depth-mistake",
+   "14-elbows-correct",
+   "15-elbows-mistake",
+   "16-neck-correct",
+   "17-neck-mistake"
+  ]
+ },
+ "reverse_pec_deck_fly": {
+  "slug": "reverse_pec_deck_fly",
+  "stage": "crop=508:820:264:260,pad=1262:820:376:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=792:792:122:274,scale=768:768:flags=lanczos",
+  "orbit": "crop=1014:762:32:312,scale=800:600:flags=lanczos",
+  "muscle": "03-upper-back",
+  "muscleVf": "crop=1002:1350:10:0,pad=1350:1350:174:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-shoulders-correct",
+   "11-shoulders-mistake",
+   "12-elbows-correct",
+   "13-elbows-mistake",
+   "14-spine-correct",
+   "15-spine-mistake",
+   "16-wrists-correct",
+   "17-wrists-mistake"
+  ]
+ },
+ "seated_leg_curl": {
+  "slug": "seated_leg_curl",
+  "stage": "crop=662:798:198:260,pad=1228:798:282:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=770:770:144:274,scale=768:768:flags=lanczos",
+  "orbit": "crop=898:904:90:278,pad=1204:904:152:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-hamstrings",
+  "muscleVf": "crop=940:1274:140:0,pad=1274:1274:166:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-hips-correct",
+   "11-hips-mistake",
+   "12-range-correct",
+   "13-range-mistake",
+   "14-torso-correct",
+   "15-torso-mistake",
+   "16-ankles-correct",
+   "17-ankles-mistake"
+  ]
+ },
+ "single_leg_glute_bridge": {
+  "slug": "single_leg_glute_bridge",
+  "stage": "crop=1080:808:0:370,pad=1242:808:80:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=1076:1076:0:236,scale=768:768:flags=lanczos",
+  "orbit": "crop=1080:794:0:376,pad=1080:810:0:8:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-glutes",
+  "muscleVf": "crop=1080:696:0:376,pad=1080:1080:0:192:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-pelvis-correct",
+   "11-pelvis-mistake",
+   "12-spine-correct",
+   "13-spine-mistake",
+   "14-leg-correct",
+   "15-leg-mistake",
+   "16-heels-correct",
+   "17-heels-mistake"
+  ]
+ },
+ "smith_machine_squat": {
+  "slug": "smith_machine_squat",
+  "stage": "crop=814:1126:188:92,pad=1732:1126:458:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=774:1086:208:112,pad=1086:1086:156:0:color=black,scale=768:768:flags=lanczos",
+  "orbit": "crop=994:1160:42:16,pad=1546:1160:276:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-quads",
+  "muscleVf": "crop=1080:1322:0:0,pad=1322:1322:120:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-knees-correct",
+   "11-knees-mistake",
+   "12-depth-correct",
+   "13-depth-mistake",
+   "14-spine-correct",
+   "15-spine-mistake",
+   "16-heels-correct",
+   "17-heels-mistake"
+  ]
+ },
+ "standing_calf_raise": {
+  "slug": "standing_calf_raise",
+  "stage": "crop=496:894:226:174,pad=1374:894:438:0:color=black,scale=800:520:flags=lanczos",
+  "rep": "crop=862:862:44:190,scale=768:768:flags=lanczos",
+  "orbit": "crop=766:1090:156:140,pad=1452:1090:342:0:color=black,scale=800:600:flags=lanczos",
+  "muscle": "03-calves",
+  "muscleVf": "crop=774:1130:0:0,pad=1130:1130:178:0:color=black,scale=768:768:flags=lanczos",
+  "pairs": [
+   "10-range-correct",
+   "11-range-mistake",
+   "12-knees-correct",
+   "13-knees-mistake",
+   "14-spine-correct",
+   "15-spine-mistake",
+   "16-ankles-correct",
+   "17-ankles-mistake"
+  ]
+ }
+}

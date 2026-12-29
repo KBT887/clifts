@@ -33,7 +33,7 @@ test('first open in browser: logo loads ~1.4 s into welcome CTA, Get started sho
   for (const name of WELCOME_KEYFRAMES) await expect.poll(anims, { timeout: 4000 }).toContain(name)
   await expect(build(page).locator('.welcome-screen')).not.toHaveAttribute('data-intro', /.+/)
   await expect(build(page).getByRole('heading', { name: "C' Lifts" })).toBeVisible()
-  await expect(build(page).getByText('Offline workout coach. No account, no tracking.')).toBeVisible()
+  await expect(build(page).getByText('Offline workout coach. No account, no ads.')).toBeVisible()
   await expect(build(page).locator('.wv-stats')).toBeVisible()
   await expect(build(page).locator('.wv-stats li')).toHaveCount(3)
   await expect(build(page).getByText('Built for basement gyms')).toHaveCount(0)

@@ -27,8 +27,9 @@ dist-ssr
 test-results
 playwright-report
 
-# Animated coach form demos: project media, never in git
+# Animated coach form demos & generated 3D guide metadata: project media, never in git
 public/demos/
+public/form-guides/
 
 # Cloudflare wrangler local state
 .wrangler/

@@ -37,7 +37,10 @@ export function BodyEntrySheet({
   const [busy, setBusy] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const label = BODY_LABELS[kind]
-  const recent = entries.slice(-HISTORY).reverse()
+  const [showAll, setShowAll] = useState(false)
+  const newestFirst = [...entries].reverse()
+  const recent = showAll ? newestFirst : newestFirst.slice(0, HISTORY)
+  const older = newestFirst.length - recent.length
 
   const startEdit = (e: BodyEntry) => {
     setEditing(e)
@@ -168,7 +171,7 @@ export function BodyEntrySheet({
       {recent.length > 0 && (
         <section className="mt-6" aria-labelledby={`${ids}-history`}>
           <h3 id={`${ids}-history`} className="t-strong">
-            Recent entries
+            {showAll ? 'All entries' : 'Recent entries'}
           </h3>
           <ul className="mt-1">
             {recent.map((e) => {
@@ -207,6 +210,16 @@ export function BodyEntrySheet({
               )
             })}
           </ul>
+          {(older > 0 || (showAll && newestFirst.length > HISTORY)) && (
+            <button
+              type="button"
+              aria-expanded={showAll}
+              onClick={() => setShowAll((v) => !v)}
+              className="press hover-dim mt-1 min-h-12 w-full rounded-xl px-3 t-strong text-muted"
+            >
+              {showAll ? 'Show fewer' : `Show older (${older})`}
+            </button>
+          )}
         </section>
       )}
     </Sheet>

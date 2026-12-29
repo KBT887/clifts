@@ -1,9 +1,9 @@
 import { useRef } from 'react'
 import { CoachKitBanner } from '../../components/CoachKitCredit'
-import { CoachSpotlight } from '../../components/CoachSpotlight'
+import { CoachSilhouette, CoachSpotlight } from '../../components/CoachSpotlight'
 import { getCoachKitForAsset } from '../../data/coachKits'
 import type { CoachChoice, CoachStyle } from '../../db'
-import { coachAssetFor, coachStyleLabel, type CoachSex } from '../../lib/coach'
+import { coachAssetFor, coachStyleLabel } from '../../lib/coach'
 import type { DaysPerWeek } from '../../lib/matcher'
 import { coachWelcomeCopy } from './coachWelcomeCopy'
 import type { GoalIntent } from './steps'
@@ -18,24 +18,6 @@ const GOAL_CHIP_LABEL: Record<GoalIntent, string> = {
   muscle: 'Build muscle',
   strength: 'Get stronger',
   lean: 'Lose weight',
-}
-
-function SilhouetteFallback({ sex }: { sex: CoachSex }) {
-  return (
-    <svg viewBox="0 0 120 180" className="mt-14 h-64 w-auto opacity-85" aria-hidden="true">
-      {sex === 'female' && (
-        <path
-          d="M72 24c10 0 16 8 16 18 0 6-2.5 11.5-6.5 15-2-7-5-13-12-17z"
-          fill="var(--bg-surface)"
-          stroke="var(--text-ink)"
-          strokeOpacity="0.28"
-          strokeWidth="2"
-        />
-      )}
-      <circle cx="60" cy="40" r="20" fill="var(--text-ink)" fillOpacity="0.88" />
-      <path d="M28 118c4-28 16-42 32-42s28 14 32 42v42H28z" fill="var(--text-ink)" fillOpacity="0.72" />
-    </svg>
-  )
 }
 
 export interface CoachWelcomeProps {
@@ -90,17 +72,17 @@ export function CoachWelcome({
 
   const art =
     choice === 'both' ? (
-      <div className="relative top-[42px] z-[2] flex items-start justify-center">
+      <div className="coach-art-dual relative flex items-start justify-center">
         {theoAsset.artUrl ? (
           <img
             key={theoAsset.assetId}
             src={theoAsset.artUrl}
             alt=""
             data-coach-asset={theoAsset.assetId}
-            className="pointer-events-none relative z-[2] -mr-6 h-[320px] w-auto max-w-none select-none object-contain drop-shadow-[0_14px_20px_rgba(0,0,0,0.32)]"
+            className="coach-art-pair pointer-events-none relative z-[2] -mr-6 w-auto max-w-none select-none object-contain"
           />
         ) : (
-          <SilhouetteFallback sex="male" />
+          <CoachSilhouette sex="male" />
         )}
         {tessAsset.artUrl ? (
           <img
@@ -108,10 +90,10 @@ export function CoachWelcome({
             src={tessAsset.artUrl}
             alt=""
             data-coach-asset={tessAsset.assetId}
-            className="pointer-events-none relative z-[1] -ml-6 h-[320px] w-auto max-w-none select-none object-contain drop-shadow-[0_14px_20px_rgba(0,0,0,0.32)]"
+            className="coach-art-pair pointer-events-none relative z-[1] -ml-6 w-auto max-w-none select-none object-contain"
           />
         ) : (
-          <SilhouetteFallback sex="female" />
+          <CoachSilhouette sex="female" />
         )}
       </div>
     ) : singleAsset.artUrl ? (
@@ -120,10 +102,10 @@ export function CoachWelcome({
         src={singleAsset.artUrl}
         alt=""
         data-coach-asset={singleAsset.assetId}
-        className="pointer-events-none relative top-[18px] z-[2] h-[350px] w-auto max-w-none select-none object-contain drop-shadow-[0_14px_22px_rgba(0,0,0,0.32)]"
+        className="coach-art pointer-events-none relative w-auto max-w-none select-none object-contain"
       />
     ) : (
-      <SilhouetteFallback sex={singleAsset.sex} />
+      <CoachSilhouette sex={singleAsset.sex} />
     )
 
   return (
@@ -137,54 +119,40 @@ export function CoachWelcome({
       eyebrow="Personalized for you"
       intro={
         <>
-          <h3
-            id="coach-welcome-heading"
-            data-testid="coach-welcome-heading"
-            className="text-[24px] leading-[29px] font-extrabold tracking-[-0.5px] text-ink"
-            style={{ fontStretch: '125%' }}
-          >
+          <h3 id="coach-welcome-heading" data-testid="coach-welcome-heading" className="coach-greeting">
             {copy.greetingTop}
-            <br />
-            {copy.greetingBottom}
+            <span className="coach-greeting-sub">{copy.greetingBottom}</span>
           </h3>
 
-          <p
-            data-testid="coach-welcome-line"
-            className="border-l-[2.5px] border-ink pl-3 text-[14px] leading-[20px] text-muted"
-          >
+          <p data-testid="coach-welcome-line" className="text-[14px] leading-[20px] text-muted">
             <strong className="font-bold text-ink">{copy.leadPrefix}</strong> {copy.leadBody}
           </p>
         </>
       }
     >
-      {/* Personalized setup recap chips */}
-      <ul aria-label="Your personalized setup" className="flex flex-wrap gap-1.5">
-        <li className="recessed-track inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-ink">
-          {daysPerWeek} days / week
-        </li>
+      {/* Clean typographic personalized setup recap */}
+      <ul aria-label="Your personalized setup" className="flex flex-wrap items-center gap-x-2 gap-y-1 t-small font-medium text-muted">
+        <li className="text-ink font-semibold">{daysPerWeek} days / week</li>
         {goalChip && (
-          <li className="recessed-track inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-ink">
-            {goalChip}
-          </li>
+          <>
+            <li aria-hidden="true">·</li>
+            <li>{goalChip}</li>
+          </>
         )}
         {gymName && (
-          <li className="recessed-track inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-ink">
-            {gymName}
-          </li>
+          <>
+            <li aria-hidden="true">·</li>
+            <li>{gymName}</li>
+          </>
         )}
       </ul>
 
-      {/* Apparel partner kit credit (zero tracking params) */}
-      <CoachKitBanner
-        kit={welcomeKit}
-        eyebrow="Coach kit"
-        ctaLabel="View kit · gymbuddies.online"
-        testId="welcome-kit-link"
-      />
+      {/* Borderless hairline apparel partner credit */}
+      <CoachKitBanner kit={welcomeKit} eyebrow="Coach kit" testId="welcome-kit-link" />
 
       {/* Live 1-tap Coach switcher */}
-      <div ref={switcherRef} className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
-        <span className="text-[12.5px] font-semibold text-muted">Coach on deck</span>
+      <div ref={switcherRef} className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
+        <span className="t-small font-semibold text-muted">Coach on deck</span>
         <div
           role="group"
           aria-label="Coach on deck"
@@ -198,7 +166,7 @@ export function CoachWelcome({
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleSelectCoach(id)}
-                className={`press min-h-8 rounded-full px-3 text-[12px] whitespace-nowrap ${
+                className={`press min-h-11 min-w-11 rounded-full px-3 t-small whitespace-nowrap ${
                   active ? 'track-pill-active font-bold' : 'font-semibold text-muted hover-dim'
                 }`}
               >

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import '../../styles/v32-progress.css'
 import {
   createTrainingBlock,
   getBlockStatus,
@@ -17,6 +18,12 @@ export interface TrainingBlockCardProps {
 /** Studio Glass satin card inside Week plan for starting, adjusting, or ending a multi-week training block. */
 export function TrainingBlockCard({ trainingBlock, onChange, now }: TrainingBlockCardProps) {
   const [mountNow] = useState(() => new Date())
+  const [confirmEnd, setConfirmEnd] = useState(false)
+  const [prevBlock, setPrevBlock] = useState(trainingBlock)
+  if (trainingBlock !== prevBlock) {
+    setPrevBlock(trainingBlock)
+    if (!trainingBlock && confirmEnd) setConfirmEnd(false)
+  }
   const refNow = now ?? mountNow
   const status = useMemo(() => getBlockStatus(trainingBlock, refNow), [trainingBlock, refNow])
 
@@ -149,7 +156,7 @@ export function TrainingBlockCard({ trainingBlock, onChange, now }: TrainingBloc
       </ol>
 
       {/* Recessed block length capsule track */}
-      <div className="mt-3.5 flex items-center justify-between gap-2">
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
         <span className="t-small text-muted">Block length</span>
         <div
           role="group"
@@ -164,7 +171,7 @@ export function TrainingBlockCard({ trainingBlock, onChange, now }: TrainingBloc
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleLengthChange(len)}
-                className={`press min-h-9 rounded-full px-3 text-[12px] font-semibold whitespace-nowrap ${
+                className={`press min-h-11 min-w-11 rounded-full px-3 t-small font-semibold whitespace-nowrap ${
                   active ? 'track-pill-active font-bold' : 'text-muted hover-dim'
                 }`}
               >
@@ -175,22 +182,54 @@ export function TrainingBlockCard({ trainingBlock, onChange, now }: TrainingBloc
         </div>
       </div>
 
-      {/* Hairline divider + balanced smoked-glass pill & quiet End block */}
-      <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-line/70 pt-3.5">
-        <button
-          type="button"
-          onClick={handleEasyAction}
-          className="press glass-pill inline-flex min-h-11 items-center justify-center rounded-xl px-4 t-small font-semibold whitespace-nowrap"
-        >
-          {actionLabel}
-        </button>
-        <button
-          type="button"
-          onClick={() => onChange(null)}
-          className="press hover-dim inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl px-2.5 t-small font-medium text-muted"
-        >
-          End block
-        </button>
+      {/* Hairline divider + balanced smoked-glass pill & confirmed End block */}
+      <div className="mt-3.5 border-t border-line/70 pt-3.5">
+        {!confirmEnd ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={handleEasyAction}
+              className="press glass-pill inline-flex min-h-11 items-center justify-center rounded-xl px-4 t-small font-semibold whitespace-nowrap"
+            >
+              {actionLabel}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmEnd(true)}
+              className="press hover-dim inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl px-3 t-small font-medium text-muted"
+            >
+              End block
+            </button>
+          </div>
+        ) : (
+          <div
+            role="alert"
+            data-testid="training-block-end-confirm"
+            className="rounded-xl border-[1.5px] border-line-strong bg-canvas p-3"
+          >
+            <p className="t-strong text-ink">End this training block?</p>
+            <p className="mt-0.5 t-small text-muted">Past logged workouts stay.</p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmEnd(false)
+                  onChange(null)
+                }}
+                className="press btn-destructive-muted inline-flex min-h-11 flex-1 items-center justify-center rounded-xl px-3 t-small font-semibold"
+              >
+                End block
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmEnd(false)}
+                className="press hover-surface inline-flex min-h-11 flex-1 items-center justify-center rounded-xl px-3 t-small font-semibold text-muted"
+              >
+                Keep block
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   )

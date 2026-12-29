@@ -11,6 +11,7 @@ import {
   getActiveGymProfile,
   getSettings,
   listGymProfiles,
+  listLifts,
   listRoutines,
   replacePlan,
   setActiveGymProfile,
@@ -26,13 +27,14 @@ import {
 import {
   cleanCoachStyle,
   COACH_DISCLOSURE,
-  coachIntroLine,
   COACH_NAMES,
   coachStyleLabel,
   defaultCoachStyleForExperience,
   localGreetingSlot,
   writeLastCoachGreetingSlot,
 } from '../lib/coach'
+import { coachIntroLine } from '../lib/coachOptions'
+import { guidePlan } from '../lib/guidePlan'
 import { cleanFirstName, MAX_NAME } from '../lib/encourage'
 import { cmToFeetInches, defaultHeightUnit, parseHeightCm } from '../lib/height'
 import { useInstallState } from '../lib/install'
@@ -156,10 +158,12 @@ function OnboardingContent({
   onImport,
   onBackFromStart,
   onBackChange,
+  onProgressChange,
 }: Pick<OnboardingProps, 'requireLegal' | 'onBuildOwn' | 'onSaved'> & {
   onImport: (leaves: boolean) => void
   onBackFromStart?: () => void
   onBackChange?: (back: (() => void) | undefined) => void
+  onProgressChange?: (hasProgress: boolean) => void
 }) {
   const topRef = useRef<HTMLDivElement>(null)
   const questionId = useId()
@@ -375,6 +379,8 @@ function OnboardingContent({
     }
   }, [answers.experience, splitMode, scheduleDays, dayFocuses, splitId, allowSpacingReorder])
 
+  const [useVariations, setUseVariations] = useState(false)
+  const savedLifts = useLive(listLifts)
   const planResult: PlanResult | null = useMemo(() => {
     if ((view !== 'plan' && view !== 'welcome') || answers.days === null || answers.goal === null || !selectedGym) return null
     try {
@@ -384,6 +390,9 @@ function OnboardingContent({
       return { ok: false }
     }
   }, [view, answers.days, answers.goal, selectedGym, tuning, hiddenIds, existingRoutineInput])
+  const alternate = planResult?.ok && savedLifts && selectedGym && !existingRoutineInput
+    ? guidePlan(planResult.plan.days, savedLifts, selectedGym.equipmentIds, hiddenIds) : null
+  const variations = useVariations ? alternate : null
 
   const parsedWeight = useMemo(() => parseOptionalWeight(weightText, weightUnit), [weightText, weightUnit])
   const parsedHeight = useMemo(
@@ -488,7 +497,6 @@ function OnboardingContent({
   const selectFigure = (figure: BodyFigure) => {
     figureTouchedRef.current = true
     setBodyFigure(figure)
-    void updateSettings({ bodyFigure: figure }).catch(() => {})
   }
   const selectCoachChoice = (choice: CoachChoice) => {
     coachChoiceTouchedRef.current = true
@@ -558,9 +566,16 @@ function OnboardingContent({
         heightTouchedRef.current = false
       }
     }
+    if (currentStep.id === 'name') {
+      setFirstName('')
+      nameTouchedRef.current = false
+    }
     if (stepIndex < steps.length - 1) {
       setDir('next')
       setStepIndex((i) => i + 1)
+    } else {
+      setSaveError(null)
+      setView(coachPref.show ? 'welcome' : 'plan')
     }
   }
 
@@ -570,9 +585,6 @@ function OnboardingContent({
       // Lock in the preselected gym so going back preserves it.
       setGymTouched(true)
       setAnswers((a) => ({ ...a, gymId: selectedGym.id }))
-    }
-    if (currentStep.id === 'figure' && bodyFigure) {
-      void updateSettings({ bodyFigure }).catch(() => {})
     }
     if (stepIndex < steps.length - 1) {
       setDir('next')
@@ -635,6 +647,12 @@ function OnboardingContent({
 
   useEffect(() => () => onBackChange?.(undefined), [onBackChange])
 
+  useEffect(() => {
+    onProgressChange?.(stepIndex > 0 || view !== 'survey')
+  }, [stepIndex, view, onProgressChange])
+
+  useEffect(() => () => onProgressChange?.(false), [onProgressChange])
+
   const handleChangeAnswers = () => {
     setDir('back')
     setSaveError(null)
@@ -658,6 +676,7 @@ function OnboardingContent({
     const gym = selectedGym
     const profile = buildOnboardingProfile(answers.days, answers.goal, gym.equipmentIds, tuning, goalIntent, existingRoutineInput)
     const cleanedName = cleanFirstName(firstName)
+    const figureToSave = figureTouchedRef.current ? bodyFigure : null
     const weightToSave = !('error' in parsedWeight) && !parsedWeight.empty ? parsedWeight.value : null
     const heightToSave = !('error' in parsedHeight) && !parsedHeight.empty ? parsedHeight.cm : null
     const heightCleared = heightTouchedRef.current && initialHeightCmRef.current !== null && !('error' in parsedHeight) && parsedHeight.empty
@@ -678,9 +697,11 @@ function OnboardingContent({
         setSaveError(null)
         try {
           await (await import('../db/boot')).bootSeed()
-          await replacePlan(plan.days, profile)
+          if (variations) await replacePlan(variations.days, profile, variations.choices)
+          else await replacePlan(plan.days, profile)
           const prefPatch: Partial<Settings> = {}
           if (cleanedName) prefPatch.firstName = cleanedName
+          if (figureToSave) prefPatch.bodyFigure = figureToSave
           if (coachChoiceTouchedRef.current) prefPatch.coachChoice = coachPref.choice
           if (!coachPref.explicitStyle) prefPatch.coachStyle = defaultCoachStyleForExperience(answers.experience)
           if (saveWeightUnit) prefPatch.unitSystem = unitToSave
@@ -721,8 +742,7 @@ function OnboardingContent({
           ? 'Continue'
           : 'See my plan'
         : 'Next'
-  // The name step has no Skip: a first name is required to reach the plan.
-  const showTopSkip = currentStep.phase === 'personalize' && currentStep.id !== 'name'
+  const showPersonalizeSkip = currentStep.phase === 'personalize'
   const activeCoachStyle = coachPref.explicitStyle ?? defaultCoachStyleForExperience(answers.experience)
   const welcomeDisclosure = coachWelcomeCopy(coachPref.choice, cleanFirstName(firstName)).disclosure
 
@@ -735,21 +755,12 @@ function OnboardingContent({
         <div className="flex-1 pb-6" data-dir={dir ?? 'next'}>
           {view === 'survey' ? (
             <>
-              <div className="flex min-h-12 items-center justify-between gap-3">
+              <div className="flex min-h-10 items-center justify-between gap-3">
                 <p className="v32-eyebrow" data-testid="onboarding-phase-label">
                   <span className="text-ink">{currentStep.phase === 'plan' ? 'Your plan' : 'Personalize'}</span>
                   {' / '}
                   {currentStep.phaseIndex} of {currentStep.phaseTotal}
                 </p>
-                {showTopSkip && (
-                  <button
-                    type="button"
-                    onClick={handleSkipStep}
-                    className="press glass-pill inline-flex min-h-10 min-w-12 items-center justify-center rounded-full px-3.5 t-small font-semibold text-ink"
-                  >
-                    Skip
-                  </button>
-                )}
               </div>
 
               <div className="flex w-full gap-1.5" aria-hidden="true" data-testid="onboarding-progress-tracks">
@@ -982,7 +993,7 @@ function OnboardingContent({
                     handleNext()
                   }}
                 >
-                  <p className="t-small text-muted">Stays on your phone.</p>
+                  <p className="t-small text-muted">Optional. Stays on your phone.</p>
                   <input
                     type="text"
                     value={firstName}
@@ -1048,20 +1059,29 @@ function OnboardingContent({
               fineTuned={Boolean(planResult?.ok && planResult.plan.advice.fineTune)}
             />
           ) : (
-            <PlanPreview
-              plan={planResult?.ok ? planResult.plan : null}
-              daysPerWeek={answers.days ?? DAY_OPTIONS[0]}
-              gymName={selectedGym?.name ?? ''}
-              tuning={tuning}
-              onToggleTuning={toggleTuning}
-              firstName={cleanFirstName(firstName)}
-              goalIntent={goalIntent}
-              coachChoice={coachPref.choice}
-              coachStyle={activeCoachStyle}
-              showCoach={coachPref.show}
-              allowSpacingReorder={allowSpacingReorder}
-              onToggleSpacingReorder={handleToggleSpacingReorder}
-            />
+            <>
+              {!!alternate?.choices.size && (
+                <label className="flex min-h-12 items-center gap-3 t-body">
+                  <input type="checkbox" checked={useVariations} onChange={e => setUseVariations(e.target.checked)} />
+                  Include {alternate.choices.size} Gym Guide {alternate.choices.size === 1 ? 'variation' : 'variations'} and save them to my lifts
+                </label>
+              )}
+              <PlanPreview
+                plan={planResult?.ok ? { ...planResult.plan, days: variations?.days ?? planResult.plan.days } : null}
+                variations={variations?.choices}
+                daysPerWeek={answers.days ?? DAY_OPTIONS[0]}
+                gymName={selectedGym?.name ?? ''}
+                tuning={tuning}
+                onToggleTuning={toggleTuning}
+                firstName={cleanFirstName(firstName)}
+                goalIntent={goalIntent}
+                coachChoice={coachPref.choice}
+                coachStyle={activeCoachStyle}
+                showCoach={coachPref.show}
+                allowSpacingReorder={allowSpacingReorder}
+                onToggleSpacingReorder={handleToggleSpacingReorder}
+              />
+            </>
           )}
         </div>
 
@@ -1084,15 +1104,22 @@ function OnboardingContent({
                 </div>
               </div>
             ) : (
-              <div className="flex gap-3">
-                <Button variant="small" className="h-14 min-w-[104px] shrink-0" onClick={handleBack}>
-                  Back
-                </Button>
-                <div className="min-w-0 flex-1">
-                  <Button disabled={!canAdvance} onClick={handleNext}>
-                    {nextLabel}
+              <div className="flex flex-col gap-2">
+                <div className="flex gap-3">
+                  <Button variant="small" className="h-14 min-w-[104px] shrink-0" onClick={handleBack}>
+                    Back
                   </Button>
+                  <div className="min-w-0 flex-1">
+                    <Button disabled={!canAdvance} onClick={handleNext}>
+                      {nextLabel}
+                    </Button>
+                  </div>
                 </div>
+                {showPersonalizeSkip && (
+                  <Button variant="quiet" onClick={handleSkipStep}>
+                    Skip
+                  </Button>
+                )}
               </div>
             )
           ) : view === 'welcome' ? (
@@ -1177,7 +1204,7 @@ function WelcomeScreen({
           </svg>
         </div>
         <h3 className="wv-title t-display text-ink">C&apos; Lifts</h3>
-        <p className="wv-tag t-body">Offline workout coach. No account, no tracking.</p>
+        <p className="wv-tag t-body">Offline workout coach. No account, no ads.</p>
         <div className="wv-bb" aria-hidden="true">
           <span className="wv-sheen">
             <i />
@@ -1260,8 +1287,21 @@ export function Onboarding({ open, intro = false, onClose, requireLegal, onBuild
   const [importOpen, setImportOpen] = useState<boolean | null>(null) // null until first opened, so the chunk loads on demand
   const [importLeaves, setImportLeaves] = useState(true) // Welcome & Skip: Done leaves the builder. Step-1 offer: Done returns to it.
   const [builderBack, setBuilderBack] = useState<(() => void) | undefined>(undefined)
+  const [hasProgress, setHasProgress] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (!open) {
+      setConfirmDiscard(false)
+      setHasProgress(false)
+    }
+  }
   const registerBuilderBack = useCallback((fn: (() => void) | undefined) => {
     setBuilderBack(() => fn)
+  }, [])
+  const handleProgressChange = useCallback((next: boolean) => {
+    setHasProgress(next)
   }, [])
 
   const activeStage: 'welcome' | 'install' | 'builder' = open && intro ? stage : 'builder'
@@ -1318,49 +1358,98 @@ export function Onboarding({ open, intro = false, onClose, requireLegal, onBuild
   )
 
   const sheetOnBack = showInstall ? () => setStage('welcome') : activeStage === 'builder' ? builderBack : undefined
+  const shouldConfirmClose = activeStage === 'builder' && hasProgress
+
+  // Prevent native Escape from closing the builder <dialog> while survey answers are in progress.
+  useEffect(() => {
+    if (!open || !shouldConfirmClose || confirmDiscard) return
+    const dialog = hostRef.current?.closest('dialog')
+    if (!dialog) return
+    const onCancel = (e: Event) => {
+      e.preventDefault()
+      setConfirmDiscard(true)
+    }
+    dialog.addEventListener('cancel', onCancel)
+    return () => dialog.removeEventListener('cancel', onCancel)
+  }, [open, shouldConfirmClose, confirmDiscard])
+
+  const handleRequestClose = () => {
+    if (shouldConfirmClose && !confirmDiscard) {
+      setConfirmDiscard(true)
+      return
+    }
+    setConfirmDiscard(false)
+    onClose()
+  }
+
+  const keepGoing = () => {
+    setConfirmDiscard(false)
+    const dialog = hostRef.current?.closest('dialog')
+    if (dialog && !dialog.open) dialog.showModal()
+  }
+
+  const confirmAndClose = () => {
+    setConfirmDiscard(false)
+    onClose()
+  }
 
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      onBack={sheetOnBack}
-      swipeBack={!playing}
-      title="Build my plan"
-      full
-      instant={intro}
-      hideTitle={showWelcome || showInstall}
-    >
-      <div ref={hostRef} className="v32-onb">
-        {open &&
-          (showWelcome ? (
-            <WelcomeScreen
-              phase={phase}
-              onSettled={() => setSettled(true)}
-              onStart={() => {
-                setSettled(true)
-                setStage(installed ? 'builder' : 'install')
-              }}
-              onImport={() => openImport(true)}
-              onSample={onClose}
-            />
-          ) : showInstall ? (
-            <InstallStep hasNativePrompt={promptEvent !== null} onContinue={() => setStage('builder')} />
-          ) : (
-            <OnboardingContent
-              requireLegal={requireLegal}
-              onBuildOwn={onBuildOwn}
-              onSaved={onSaved}
-              onImport={openImport}
-              onBackFromStart={handleBackFromBuilderStart}
-              onBackChange={registerBuilderBack}
-            />
-          ))}
-      </div>
-      {importOpen !== null && (
-        <Suspense fallback={null}>
-          <ImportSheet open={importOpen} onClose={() => setImportOpen(false)} onDone={importLeaves ? onSaved : () => setImportOpen(false)} />
-        </Suspense>
-      )}
-    </Sheet>
+    <>
+      <Sheet
+        open={open}
+        onClose={handleRequestClose}
+        onBack={sheetOnBack}
+        swipeBack={!playing}
+        title="Build my plan"
+        full
+        instant={intro}
+        hideTitle={showWelcome || showInstall}
+      >
+        <div ref={hostRef} className="v32-onb">
+          {open &&
+            (showWelcome ? (
+              <WelcomeScreen
+                phase={phase}
+                onSettled={() => setSettled(true)}
+                onStart={() => {
+                  setSettled(true)
+                  setStage(installed ? 'builder' : 'install')
+                }}
+                onImport={() => openImport(true)}
+                onSample={onClose}
+              />
+            ) : showInstall ? (
+              <InstallStep hasNativePrompt={promptEvent !== null} onContinue={() => setStage('builder')} />
+            ) : (
+              <OnboardingContent
+                requireLegal={requireLegal}
+                onBuildOwn={onBuildOwn}
+                onSaved={onSaved}
+                onImport={openImport}
+                onBackFromStart={handleBackFromBuilderStart}
+                onBackChange={registerBuilderBack}
+                onProgressChange={handleProgressChange}
+              />
+            ))}
+        </div>
+        {importOpen !== null && (
+          <Suspense fallback={null}>
+            <ImportSheet open={importOpen} onClose={() => setImportOpen(false)} onDone={importLeaves ? onSaved : () => setImportOpen(false)} />
+          </Suspense>
+        )}
+      </Sheet>
+
+      <Sheet open={open && confirmDiscard} onClose={keepGoing} title="Discard answers?">
+        <p className="mt-1 t-body text-muted">Your plan answers so far will not be saved.</p>
+        <div className="mt-4 flex flex-col gap-2">
+          <Button variant="primary" onClick={confirmAndClose} data-testid="onboarding-discard-confirm">
+            Discard answers
+          </Button>
+          <Button variant="quiet" onClick={keepGoing}>
+            Keep going
+          </Button>
+        </div>
+      </Sheet>
+    </>
   )
 }

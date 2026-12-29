@@ -1,3 +1,5 @@
+import { frame } from './guidePose'
+
 // Gym Guide's packed mesh stores indexed triangles, positions, normals and region IDs.
 const vertex = `#version 300 es
 layout(location=0) in vec3 position;
@@ -6,6 +8,8 @@ layout(location=2) in float region;
 uniform vec4 view;
 uniform float offsetY;
 uniform float selected;
+uniform mat4 bones[8];
+uniform vec4 offset;
 out vec3 lightNormal;
 out vec3 uv;
 out float highlight;
@@ -14,10 +18,35 @@ void main() {
   mat2 turn = mat2(view.x,-view.y,view.y,view.x);
   vec3 p = position * 1.2;
   uv = vec3(p.x*960./966., .5-p.y*960./1850., normal.z);
+  // Blend adjacent joints in bind space. Keep the artwork attached to the resting mesh.
+  float side = sign(p.x);
+  float x = abs(p.x), y = p.y;
+  mat4 skin = bones[0];
+  if (y > .60) {
+    side = 1.; // Head turns as a unit, unlike the paired limbs.
+    skin += (bones[7]-skin)*smoothstep(.60,.72,y);
+  } else if (x > .125 && y > -.2 && (x > .21 || y > .28)) {
+    mat4 arm = bones[1];
+    arm += (bones[2]-arm)*(1.-smoothstep(.245,.355,y));
+    arm += (bones[3]-arm)*(1.-smoothstep(.01,.085,y));
+    float edge = .18 + .028*smoothstep(.02,.095,p.z);
+    float shoulder = smoothstep(edge-.04,edge+.043,x) * (1.-smoothstep(.54,.62,y));
+    skin += (arm-skin)*mix(smoothstep(.18,.21,x),shoulder,smoothstep(.29,.43,y));
+  } else if (y < .13) {
+    mat4 leg = bones[4];
+    leg += (bones[5]-leg)*(1.-smoothstep(-.47,-.35,y));
+    leg += (bones[6]-leg)*(1.-smoothstep(-.84,-.76,y));
+    if (selected == 12. && side < 0.) leg = mat4(1.);
+    skin += (leg-skin)*(1.-smoothstep(-.09,.12,y));
+  }
+  vec3 mirror = vec3(side,1.,1.);
+  p = (skin*vec4(p*mirror,1.)).xyz*mirror;
+  p.xy += offset.xw*clamp(p.y*2.,0.,1.);
+  p.yz += offset.yz;
   p.xz = turn*p.xz;
   gl_Position = vec4(p.x*view.z, (p.y+offsetY)*view.w, -p.z, 1.);
-  lightNormal = normal;
-  lightNormal.xz = turn*normal.xz;
+  lightNormal = mat3(skin)*(normal*mirror)*mirror;
+  lightNormal.xz = turn*lightNormal.xz;
   highlight = region == selected ? 1. : 0.;
   id = region;
 }`
@@ -37,12 +66,20 @@ void main() {
   float art = mix(texture(backArt,vec2(.5-uv.x,uv.y)).r,
                   texture(frontArt,vec2(.5+uv.x,uv.y)).r, smoothstep(-.15,.15,uv.z));
   vec3 n = normalize(lightNormal);
-  float shade = .34 + .45*art + .28*max(dot(n,normalize(vec3(-.4,.65,.8))),0.);
-  vec3 base = mix(vec3(.65,.68,.72),vec3(1.,.32,.09),smoothstep(.15,.85,highlight));
-  color = vec4(base*shade,1.);
+  float key = max(dot(n,normalize(vec3(-.4,.65,.8))),0.);
+  float rim = pow(1.-abs(n.z),3.);
+  // Chest fibres fan toward the shoulder. Arm and leg fibres follow the limb.
+  float x = abs(uv.x);
+  float across = id == 1. ? uv.y + x*(uv.y-.24)*2. :
+    (id >= 2. && id <= 5. ? x - .69*uv.y : x);
+  float phase = across*680. + 3.*sin(uv.y*37.+x*22.);
+  float fibre = id == 0. ? 0. : sin(phase)*(1.-smoothstep(1.8,4.,fwidth(phase)));
+  float shade = .17 + .61*art + .32*key + .052*fibre*smoothstep(.2,.8,art);
+  vec3 base = mix(vec3(.74,.76,.79),vec3(1.,.36,.12),smoothstep(.15,.85,highlight));
+  color = vec4(base*shade + .14*rim,1.);
 }`
 
-export function createModel(canvas: HTMLCanvasElement, data: ArrayBuffer, art: HTMLImageElement[]) {
+export function createModel(canvas: HTMLCanvasElement, data: ArrayBuffer, art: HTMLImageElement[], label: HTMLElement) {
   const gl = canvas.getContext('webgl2', { antialias: false })
   if (!gl) throw Error('WebGL unavailable')
   const program = gl.createProgram()!
@@ -87,11 +124,29 @@ export function createModel(canvas: HTMLCanvasElement, data: ArrayBuffer, art: H
     gl.uniform1i(uniform(i ? 'backArt' : 'frontArt'), i)
     return texture
   })
-  const state = { angle: 0, zoom: 1, y: 0, selected: 1 }
+  const state = { angle: 0, zoom: 1, y: 0, selected: 1, rep: null as number | null, idle: 0 }
   const draw = (pick = false) => {
-    const scale = Math.min(1, canvas.width / canvas.height * 2) * state.zoom
+    if (!canvas.height || !canvas.width) return
+    const { matrices, offset, anchor } = frame(state.selected, state.rep,
+      .006 * Math.sin(state.idle * 1.5), .012 * Math.sin(state.idle * .85))
+    const reach = state.rep !== null && [1, 2, 12].includes(state.selected) ? .9 : .5
+    const scale = Math.min(state.selected === 16 && state.rep !== null ? .95 : 1, canvas.width / canvas.height / reach) * state.zoom
+    const c = Math.cos(state.angle), s = Math.sin(state.angle)
+    const width = scale * canvas.height / canvas.width
+    const [x, y, z] = anchor
+    const side = s > .001 && state.selected !== 12 && state.selected !== 17 ? -1 : 1
+    const px = ((side*x + offset[0]*Math.min(1, Math.max(0, y*2)))*c + z*s)*width
+    const py = (y+state.y)*scale
+    label.hidden = Math.abs(px) > .97 || Math.abs(py) > .95 || (state.rep === null && z*c-side*x*s < -.035)
+    label.style.left = (1+px)*50+'%'
+    label.style.top = (1-py)*50+'%'
+    const left = px < 0 ? px > -.32 : px > .32
+    label.style.transform = left ? 'translate(-100%,-50%)' : 'translateY(-50%)'
+    label.style.flexDirection = left ? 'row-reverse' : 'row'
     gl.viewport(0, 0, canvas.width, canvas.height)
-    gl.uniform4f(uniform('view'), Math.cos(state.angle), Math.sin(state.angle), scale * canvas.height / canvas.width, scale)
+    gl.uniformMatrix4fv(uniform('bones[0]'), false, matrices)
+    gl.uniform4fv(uniform('offset'), offset)
+    gl.uniform4f(uniform('view'), c, s, width, scale)
     gl.uniform1f(uniform('offsetY'), state.y)
     gl.uniform1f(uniform('selected'), state.selected)
     gl.uniform1i(uniform('picking'), Number(pick))

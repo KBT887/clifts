@@ -72,8 +72,9 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         heading: 'The short version',
         body: [
-          "C' Lifts has no accounts, no analytics, no ads, no trackers and no cookies. Your training log stays on your device.",
-          'Apart from the optional features described below, the only thing that leaves your device is a feedback message, and only when you choose to send one.',
+          "C' Lifts has no accounts, no ads, no cookies and no personal tracking. Your training log stays on your device.",
+          "To plan server capacity, C' Lifts sends one anonymous daily count to Cloudflare (no user or device ID, no IP address stored, no workout data). You can turn it off in Settings.",
+          'Apart from the optional features described below, the only other thing that leaves your device is a feedback message, and only when you choose to send one.',
           ...(typeof __NATIVE_SHELL__ !== 'undefined' && __NATIVE_SHELL__
             ? [
                 "In the iOS and Android app, two optional features you turn on can also reach your phone's own services: voice set logging may send your spoken words to Apple or Google speech recognition when on-device recognition is not available, and a workout you sync may be copied to your Apple or Google account if your phone's health app syncs there. C' Lifts itself does not save or store your audio.",
@@ -111,6 +112,15 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
             },
           ]
         : []),
+      {
+        heading: 'Anonymous user count',
+        body: [
+          "To know how many people use C' Lifts and plan server capacity, the app (and the landing page) sends at most one anonymous count per UTC day to a Cloudflare Pages Function.",
+          'What is sent: whether this is a first open on this browser/app, whether it is the first open this UTC day, week, or month, and the platform type (installed web app, browser, iOS, or Android).',
+          'What is never sent or stored: no account, no user or device identifier, no cookies, no workout, body, or photo data, and no IP address is stored in the database. For spam prevention, an ephemeral random hash exists only briefly in server memory.',
+          'Only aggregate integer totals are stored in Cloudflare D1 (global/US infrastructure, currently East North America). To stop the app from sending this count, turn off Anonymous user count under Settings > Your data.',
+        ],
+      },
       {
         heading: 'Feedback you choose to send',
         body: [

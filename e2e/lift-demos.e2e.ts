@@ -3,7 +3,31 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { openApp } from './open-app.js'
 
 const CLICKWRAP = 'I confirm I am 18 or older and accept the Medical Disclaimer, Terms of Use, and Privacy Policy'
-const HAS_CLIPS = existsSync('public/demos') && readdirSync('public/demos').some((f) => f.startsWith('barbell_bench_press.') && f.endsWith('.mp4'))
+const clips = existsSync('public/demos') ? readdirSync('public/demos') : []
+const hasStage = (id: string) => clips.some(f => f.startsWith('fg_' + id + '_stage.') && f.endsWith('.mp4'))
+const stage = (id: string) => hasStage(id) ? 'fg_' + id + '_stage' : id
+const HAS_CLIPS = clips.some(f => f.startsWith(stage('barbell_bench_press') + '.') && f.endsWith('.mp4'))
+
+async function expectDisclosure(host: Locator, id: string, coach: string) {
+  await expect(host.getByTestId('demo-disclosure')).toHaveText(hasStage(id)
+    ? '3D anatomy demo. General technique guide.'
+    : `Animated demo. ${coach} is not a real person.`)
+}
+
+async function expectClip(sheet: Locator, lift: { id: string; minDuration: number; coach?: string }) {
+  const frame = sheet.getByTestId('lift-demo')
+  await expect(frame).toBeVisible()
+  await expectDisclosure(sheet, lift.id, lift.coach ?? 'Tess')
+  const width = hasStage(lift.id) ? 800 : 960
+  await expect.poll(() => frame.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(width)
+  const video = frame.locator('video')
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true)
+  const meta = await video.evaluate((v: HTMLVideoElement) => ({ width: v.videoWidth, duration: v.duration, src: v.currentSrc || v.src }))
+  // Anatomy files encode 800 columns with non-square pixels. Chrome rounds the display width.
+  expect(Math.abs(meta.width - width)).toBeLessThanOrEqual(hasStage(lift.id) ? 1 : 0)
+  expect(meta.src).toContain('/demos/' + stage(lift.id) + '.')
+  expect(meta.duration).toBeGreaterThanOrEqual(lift.minDuration)
+}
 
 async function acceptClickwrapIfOpen(page: Page) {
   const gate = page.getByRole('dialog', { name: 'Before your first workout' })
@@ -109,7 +133,7 @@ test('Check 1 (fold test): new 2-line lift at 390x760 opens on Form with active 
   await expectTapTarget(switcher)
   await expect(switcher.getByRole('radio', { name: 'Form' })).toHaveAttribute('aria-checked', 'true')
   await expect(live.getByTestId('lift-demo')).toBeVisible()
-  await expect(live.getByTestId('demo-disclosure')).toHaveText('Animated demo. Theo is not a real person.')
+  await expectDisclosure(live, 'dumbbell_incline_bench_press', 'Theo')
   await expect(live.getByTestId('live-muscle-card')).toHaveAttribute('data-compact', 'true')
 
   // Wait for Sheet transition to finish before measuring boxes.
@@ -204,12 +228,12 @@ test('Check 4: Start workout warms only workout lifts, Replace warms incoming li
   // Wait for workout warm-up of all 5 Upper A lifts (all 75 built-in lifts now have clips).
   await expect
     .poll(() => new Set(demoReqs.map((f) => f.split('.')[0])))
-    .toEqual(new Set(['barbell_bench_press', 'dumbbell_incline_bench_press', 'cable_seated_row', 'cable_lateral_raise', 'cable_triceps_pushdown']))
+    .toEqual(new Set(['barbell_bench_press', 'dumbbell_incline_bench_press', 'cable_seated_row', 'cable_lateral_raise', 'cable_triceps_pushdown'].map(stage)))
 
   // Unrelated lifts outside Upper A (e.g. barbell_back_squat, lat_pulldown, ez_bar_curl) were NOT requested.
-  expect(demoReqs.some((f) => f.startsWith('barbell_back_squat.'))).toBe(false)
-  expect(demoReqs.some((f) => f.startsWith('lat_pulldown.'))).toBe(false)
-  expect(demoReqs.some((f) => f.startsWith('ez_bar_curl.'))).toBe(false)
+  expect(demoReqs.some((f) => f.startsWith(stage('barbell_back_squat') + '.'))).toBe(false)
+  expect(demoReqs.some((f) => f.startsWith(stage('lat_pulldown') + '.'))).toBe(false)
+  expect(demoReqs.some((f) => f.startsWith(stage('ez_bar_curl') + '.'))).toBe(false)
 
   // Replace lift 3 (Seated cable row) with Barbell bent-over row -> warms barbell_bent_over_row.
   await live.getByRole('tablist', { name: 'Session lifts' }).getByRole('tab', { name: /Seated cable row/ }).click()
@@ -219,7 +243,7 @@ test('Check 4: Start workout warms only workout lifts, Replace warms incoming li
   await replaceDlg.getByRole('button', { name: /^Barbell bent-over row/ }).click()
   await page.getByRole('dialog', { name: /Swap to Barbell bent-over row/ }).getByRole('button', { name: 'Just today' }).click()
   await expect(live.getByRole('heading', { name: 'Barbell bent-over row' })).toBeVisible()
-  await expect.poll(() => demoReqs.some((f) => f.startsWith('barbell_bent_over_row.'))).toBe(true)
+  await expect.poll(() => demoReqs.some((f) => f.startsWith(stage('barbell_bent_over_row') + '.'))).toBe(true)
 
   // Data Saver in a separate page: workout fetches zero demos and hides Load / Form switch; Sheet D fetches on tap and stays paused.
   const saverPage = await context.newPage()
@@ -349,9 +373,9 @@ test('Check 7: Sheet D places clip above cues, pauses stage clip when open, and 
   expect(demoBox).not.toBeNull()
   expect(cuesBox).not.toBeNull()
   expect(demoBox!.y + demoBox!.height).toBeLessThan(cuesBox!.y)
-  await expect(sheet.getByTestId('demo-disclosure')).toHaveText('Animated demo. Theo is not a real person.')
+  await expectDisclosure(sheet, 'barbell_bench_press', 'Theo')
 
-  const sheetBtn = sheet.getByTestId('lift-demo').getByRole('button')
+  const sheetBtn = sheet.getByTestId('lift-demo').getByRole('button', { name: /demo of Barbell bench press/ })
   const describedBy = await sheetBtn.getAttribute('aria-describedby')
   expect(describedBy).toBeTruthy()
 
@@ -457,8 +481,7 @@ test('Check 10: offline after first view plays demo clip directly from Cache Sto
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
 
   // Open Barbell bench press in Sheet D while online -> populates 'lift-demos' Cache Storage.
-  await page.getByRole('button', { name: /Barbell bench press, Chest/i }).click()
-  const sheet = page.getByRole('dialog', { name: 'Barbell bench press' })
+  const sheet = await openSheetFromLibrary(page, 'Barbell bench press')
   await expect(sheet).toBeVisible()
   await expect.poll(() => sheet.locator('video').evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true)
   await sheet.getByRole('button', { name: 'Close' }).click()
@@ -469,12 +492,12 @@ test('Check 10: offline after first view plays demo clip directly from Cache Sto
     const keys = await cache.keys()
     return keys.map((r) => new URL(r.url).pathname)
   })
-  expect(cachedNames.some((p) => p.includes('barbell_bench_press.') && p.endsWith('.mp4'))).toBe(true)
-  expect(cachedNames.some((p) => p.includes('barbell_bench_press.') && p.endsWith('.webp'))).toBe(true)
+  expect(cachedNames.some((p) => p.includes('/' + stage('barbell_bench_press') + '.') && p.endsWith('.mp4'))).toBe(true)
+  expect(cachedNames.some((p) => p.includes('/' + stage('barbell_bench_press') + '.') && p.endsWith('.webp'))).toBe(true)
 
   // Go offline and reopen Sheet D -> clip plays cleanly from cache!
   await context.setOffline(true)
-  await page.getByRole('button', { name: /Barbell bench press, Chest/i }).click()
+  await page.getByRole('dialog', { name: 'Lifts' }).getByRole('button', { name: /^Barbell bench press/ }).first().click()
   const offlineSheet = page.getByRole('dialog', { name: 'Barbell bench press' })
   await expect(offlineSheet).toBeVisible()
   await expect.poll(() => offlineSheet.locator('video').evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true)
@@ -485,13 +508,14 @@ test('Check 11: zero download links, and a failed clip leaves Sheet D poster alo
   test.skip(!HAS_CLIPS, 'no local demo clips')
   await page.route('**/demos/*.mp4', (r) => r.abort())
 
-  // Sheet D: leaves poster alone, zero video/button/svg inside lift-demo, zero download links.
+  // Sheet D: keeps poster and independent full-screen guide, no playback controls, zero download links.
   const sheet = await openSheetFromLibrary(page, 'Barbell bench press')
   const frame = sheet.getByTestId('lift-demo')
   await expect(frame.locator('img')).toBeVisible()
   await expect(frame.locator('video')).toHaveCount(0)
-  await expect(frame.locator('svg')).toHaveCount(0)
-  await expect(frame.getByRole('button')).toHaveCount(0)
+  await expect(frame.getByRole('button', { name: /demo of/ })).toHaveCount(0)
+  await expect(frame.getByRole('button')).toHaveCount(hasStage('barbell_bench_press') ? 1 : 0)
+  if (hasStage('barbell_bench_press')) await expect(frame.getByTestId('open-form-guide-btn')).toBeVisible()
   await expect(sheet.locator('a[href$=".mp4"], [download]')).toHaveCount(0)
   await sheet.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('dialog', { name: 'Lifts' }).getByRole('button', { name: 'Close' }).click()
@@ -520,14 +544,14 @@ test('Check 12: newly wired Seated cable row and rebuilt Pec deck fly clips play
   await live.getByRole('tablist', { name: 'Session lifts' }).getByRole('tab', { name: /Seated cable row/ }).click()
   await expect(live.getByRole('heading', { name: 'Seated cable row' })).toBeVisible()
   await expect(live.getByTestId('lift-demo')).toBeVisible()
-  await expect(live.getByTestId('demo-disclosure')).toHaveText('Animated demo. Tess is not a real person.')
+  await expectDisclosure(live, 'cable_seated_row', 'Tess')
   await expect.poll(() => live.getByTestId('lift-demo').locator('video').evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true)
 
   // Rebuilt Pec deck fly plays in Sheet D from Lift Library.
   const sheet = await openSheetFromLibrary(page, 'Pec deck fly')
   const frame = sheet.getByTestId('lift-demo')
   await expect(frame).toBeVisible()
-  await expect(sheet.getByTestId('demo-disclosure')).toHaveText('Animated demo. Tess is not a real person.')
+  await expectDisclosure(sheet, 'pec_deck_fly', 'Tess')
   await expect.poll(() => frame.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
   await expect.poll(() => frame.locator('video').evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true)
 })
@@ -557,26 +581,7 @@ test('Check 13: 4 new Tess clips (curvy Cable glute kickback, Cable crunch, Leg 
     await lib.getByRole('button', { name: new RegExp(`^${lift.name}`) }).first().click()
     const sheet = page.getByRole('dialog', { name: lift.name })
     await expect(sheet).toBeVisible()
-    const frame = sheet.getByTestId('lift-demo')
-    await expect(frame).toBeVisible()
-    await expect(sheet.getByTestId('demo-disclosure')).toHaveText('Animated demo. Tess is not a real person.')
-    await expect.poll(() => frame.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960)
-    await expect
-      .poll(() =>
-        frame.locator('video').evaluate((v: HTMLVideoElement) => ({
-          playing: !v.paused && v.currentTime > 0,
-          width: v.videoWidth,
-          duration: v.duration,
-          src: v.currentSrc || v.src,
-        })),
-      )
-      .toMatchObject({ playing: true, width: 960 })
-    const meta = await frame.locator('video').evaluate((v: HTMLVideoElement) => ({
-      duration: v.duration,
-      src: v.currentSrc || v.src,
-    }))
-    expect(meta.src).toContain(`/demos/${lift.id}.`)
-    expect(meta.duration).toBeGreaterThanOrEqual(lift.minDuration)
+    await expectClip(sheet, lift)
     await sheet.getByRole('button', { name: 'Close' }).click()
     await expect(sheet).toBeHidden()
   }
@@ -606,26 +611,7 @@ test('Check 14: newly wired v4 approved Batch 1 + Batch 2 Wave 5 clips (53 total
     await lib.getByRole('button', { name: new RegExp(`^${lift.name}`) }).first().click()
     const sheet = page.getByRole('dialog', { name: lift.name })
     await expect(sheet).toBeVisible()
-    const frame = sheet.getByTestId('lift-demo')
-    await expect(frame).toBeVisible()
-    await expect(sheet.getByTestId('demo-disclosure')).toHaveText(`Animated demo. ${lift.coach} is not a real person.`)
-    await expect.poll(() => frame.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960)
-    await expect
-      .poll(() =>
-        frame.locator('video').evaluate((v: HTMLVideoElement) => ({
-          playing: !v.paused && v.currentTime > 0,
-          width: v.videoWidth,
-          duration: v.duration,
-          src: v.currentSrc || v.src,
-        })),
-      )
-      .toMatchObject({ playing: true, width: 960 })
-    const meta = await frame.locator('video').evaluate((v: HTMLVideoElement) => ({
-      duration: v.duration,
-      src: v.currentSrc || v.src,
-    }))
-    expect(meta.src).toContain(`/demos/${lift.id}.`)
-    expect(meta.duration).toBeGreaterThanOrEqual(lift.minDuration)
+    await expectClip(sheet, lift)
     await sheet.getByRole('button', { name: 'Close' }).click()
     await expect(sheet).toBeHidden()
   }
@@ -719,26 +705,7 @@ test('Check 16: final 22 approved Batch 2 Wave 6-9 clips complete 75/75 full bui
     await lib.getByRole('button', { name: new RegExp(`^${lift.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first().click()
     const sheet = page.getByRole('dialog', { name: lift.name })
     await expect(sheet).toBeVisible()
-    const frame = sheet.getByTestId('lift-demo')
-    await expect(frame).toBeVisible()
-    await expect(sheet.getByTestId('demo-disclosure')).toHaveText(`Animated demo. ${lift.coach} is not a real person.`)
-    await expect.poll(() => frame.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960)
-    await expect
-      .poll(() =>
-        frame.locator('video').evaluate((v: HTMLVideoElement) => ({
-          playing: !v.paused && v.currentTime > 0,
-          width: v.videoWidth,
-          duration: v.duration,
-          src: v.currentSrc || v.src,
-        })),
-      )
-      .toMatchObject({ playing: true, width: 960 })
-    const meta = await frame.locator('video').evaluate((v: HTMLVideoElement) => ({
-      duration: v.duration,
-      src: v.currentSrc || v.src,
-    }))
-    expect(meta.src).toContain(`/demos/${lift.id}.`)
-    expect(meta.duration).toBeGreaterThanOrEqual(lift.minDuration)
+    await expectClip(sheet, lift)
     await sheet.getByRole('button', { name: 'Close' }).click()
     await expect(sheet).toBeHidden()
   }

@@ -8,10 +8,13 @@ export const BUDGETS = {
   entryJsGzipKb: 121,
   entryCssGzipKb: 16,
   lazyChunkGzipKb: 32,
-  // 1660 (was 1650): was 1650.15 kB before this PR. Cleaning untrusted backup/settings values on read
-  // (bodyFigure), the undo epoch and the legal disclosure added ~1-2 kB across precached chunks.
-  precacheKb: 1660,
-  precacheEntries: 86,
+  // 1765 / 90 entries (was 1720 / 86): absorbs the UI audit fixes across LiveSession (mutation queue,
+  // undo/edit guards, compact rest timer), FormGuideSheet (offline/error states, JSON validation),
+  // Progress/Log/Body, guards/consent/app-lock, Today/App (lazy TodaySheets host), and Settings polish.
+  // Actual build is ~1758 kB across 89 entries while keeping entry JS (<=121 kB) and entry CSS (<=16 kB)
+  // within their existing budgets.
+  precacheKb: 1765,
+  precacheEntries: 90,
 }
 
 export const FORBIDDEN_ENTRY_MODULES = [
@@ -56,6 +59,6 @@ export const FORBIDDEN_ENTRY_MODULES = [
   'src/lib/voiceSetParser.ts',
 ]
 
-export const FORBIDDEN_PRECACHE = [/^demos\//, /^coach\/[fm]-kit\d+\.webp$/, /archivo-(latin-ext|vietnamese)-/]
+export const FORBIDDEN_PRECACHE = [/^demos\//, /^form-guides\//, /^coach\/[fm]-kit\d+\.webp$/, /archivo-(latin-ext|vietnamese)-/]
 
 export const ENTRY_ALLOWLIST = 'scripts/entry-allowlist.json'

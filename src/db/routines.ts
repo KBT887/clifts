@@ -1,6 +1,7 @@
 import { cleanSupersets } from '../lib/supersets'
 import { normalizeTuning } from '../lib/tuning'
 import { listRoutines, sortRoutines } from './routineReads'
+import { createCustomLift } from './lifts'
 import type { Settings } from './settings'
 import { db, type Exercise, type PlanDay, type Routine, type RoutineSlot } from './schema'
 
@@ -162,11 +163,16 @@ export async function assignDay(day: number, routineId: string | null): Promise<
 }
 
 /** Onboarding save: replaces every user routine with the matched plan and stores settings.onboardingProfile, in one transaction. */
-export async function replacePlan(days: readonly PlanDay[], profile: NonNullable<Settings['onboardingProfile']>): Promise<Routine[]> {
+export async function replacePlan(days: readonly PlanDay[], profile: NonNullable<Settings['onboardingProfile']>, guideLifts?: ReadonlyMap<string, Exercise>): Promise<Routine[]> {
   return db.transaction('rw', db.routines, db.exercises, db.settings, async () => {
     if (!Array.isArray(days) || days.length === 0) throw new Error('A plan needs at least one training day.')
     if (!profile || typeof profile.daysPerWeek !== 'number' || typeof profile.focus !== 'string' || !Array.isArray(profile.equipment)) {
       throw new Error('The plan settings are incomplete.')
+    }
+    // Materialize preview-only variations in the same transaction as the plan.
+    const ids = new Map<string, string>()
+    for (const [id, lift] of guideLifts ?? []) {
+      if (id.startsWith('guide_')) ids.set(id, (await createCustomLift(lift)).id)
     }
     const exercisesById = await exerciseMap()
     const seenDays = new Set<number>()
@@ -177,7 +183,7 @@ export async function replacePlan(days: readonly PlanDay[], profile: NonNullable
       const scheduleDay = checkDay(d.scheduleDay)
       if (seenDays.has(scheduleDay)) throw new Error('Each training day in a plan can be used once.')
       seenDays.add(scheduleDay)
-      const slots = checkSlots(d.slots, exercisesById)
+      const slots = checkSlots(ids.size ? d.slots.map((s: RoutineSlot) => ({ ...s, exerciseId: ids.get(s.exerciseId) ?? s.exerciseId })) : d.slots, exercisesById)
       created.push({
         id: 'routine_' + crypto.randomUUID(),
         name,

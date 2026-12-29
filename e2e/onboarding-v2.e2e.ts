@@ -216,7 +216,7 @@ test('7-step flow with Showcase B muscle map, mixed lb + cm stats, Plan Preview 
   expect(errors).toEqual([])
 })
 
-test('Mixed kg + ft/in independent units save cleanly, the optional Personalize steps skip, and the name step cannot', async ({ page }) => {
+test('Mixed kg + ft/in independent units save cleanly and optional Personalize steps including name can skip', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -253,16 +253,12 @@ test('Mixed kg + ft/in independent units save cleanly, the optional Personalize 
   await dialog.getByLabel('Height inches').fill('11')
   await dialog.getByRole('button', { name: 'Next' }).click()
 
-  // Step 7 (name) is required: no Skip, and Continue stays off while the name is blank or only spaces.
+  // Step 7 (name) is optional: Skip is available and Continue is enabled even when blank.
   await expect(dialog.getByText('Personalize / 3 of 3')).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'Skip', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Skip', exact: true })).toBeVisible()
   const nameContinue = dialog.getByRole('button', { name: 'Continue' })
-  await expect(nameContinue).toBeDisabled()
+  await expect(nameContinue).toBeEnabled()
   const nameField = dialog.getByPlaceholder('First name')
-  await nameField.fill('   ')
-  await expect(nameContinue).toBeDisabled()
-  await nameField.press('Enter')
-  await expect(dialog.getByText('Personalize / 3 of 3')).toBeVisible()
   await nameField.fill('Sam')
   await nameContinue.click()
   await dialog.getByRole('button', { name: 'See my plan' }).click()

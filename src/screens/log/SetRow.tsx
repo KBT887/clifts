@@ -1,11 +1,13 @@
 import { useState, type CSSProperties } from 'react'
 import { updateLoggedSet } from '../../db/history'
 import { deleteLoggedSetUndoable } from '../../db/undoDelete'
-import type { LoggedSet, SetType } from '../../db'
+import type { Exercise, LoggedSet, SetType } from '../../db'
 import { Button } from '../../components/Button'
 import type { UndoAction } from '../../components/UndoToast'
 import { cleanRepsLeft, EFFORT_OPTIONS, formatRepsLeft, type RepsLeft } from '../../lib/effort'
 import { RECORD_LABEL, type RecordKind } from '../../lib/setRecords'
+import { formatSetScore, isTimedLift } from '../../lib/timed'
+import { REP_STEP, stepScore } from './setStep'
 import { displayWeightIn, type Unit } from '../../lib/units'
 
 const TYPES: readonly [SetType, string][] = [['warmup', 'Warm-up'], ['working', 'Working'], ['drop', 'Drop'], ['failure', 'Failure']]
@@ -16,16 +18,22 @@ export function SetRow({
   set,
   label,
   unit,
+  lift,
   record,
   onDeleted,
 }: {
   set: LoggedSet
   label: string
   unit: Unit
+  /** The lift this set belongs to: timed holds read and edit in seconds. Absent when the lift was deleted. */
+  lift?: Pick<Exercise, 'trackingMode' | 'equipment' | 'loadMode'>
   record?: RecordKind
   onDeleted: (action: UndoAction) => void
 }) {
   const shown = displayWeightIn(set, unit)
+  const timed = isTimedLift(lift)
+  const scoreName = timed ? 'Seconds' : 'Reps'
+  const scoreMax = REP_STEP[timed ? 'seconds' : 'reps'].max
   const [editing, setEditing] = useState(false)
   const [weight, setWeight] = useState(shown)
   const [reps, setReps] = useState(set.reps)
@@ -45,12 +53,12 @@ export function SetRow({
     return (
       <li className="flex min-h-14 items-center justify-between gap-3 border-b border-line py-2">
         <span className="min-w-0 t-body">
-          <span className="t-num-m">{shown} {unit} x {set.reps}</span>
+          <span className="t-num-m">{timed ? formatSetScore(shown, unit, set.reps, true, lift) : `${shown} ${unit} x ${set.reps}`}</span>
           <span className="text-muted"> · {label}{(set.setType === 'drop' || set.setType === 'failure') && ` · ${typeName(set.setType)}`}</span>
           {effortText && (
             <span
               data-testid="log-effort-chip"
-              className="effort-badge ml-2 inline-flex h-5 items-center rounded-full px-2 align-middle text-[11px] font-semibold leading-none whitespace-nowrap"
+              className="effort-badge ml-2 inline-flex h-5 items-center rounded-full px-2 align-middle text-[0.6875rem] font-semibold leading-none whitespace-nowrap"
             >
               {effortText}
             </span>
@@ -120,18 +128,18 @@ export function SetRow({
     <li className="border-b border-line py-3" aria-label={`Editing ${label.toLowerCase()}`}>
       <div data-testid="set-editor-card" className="set-editor-card rounded-2xl p-3.5">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="easy-ink text-[11px] font-bold uppercase tracking-[0.08em]">
+          <span className="easy-ink text-[0.6875rem] font-bold uppercase tracking-[0.08em]">
             Editing {label}
           </span>
-          <span className="text-[11px] font-medium text-muted tabular-nums">
+          <span className="text-[0.6875rem] font-medium text-muted tabular-nums">
             {weightStep} {unit} steps
           </span>
         </div>
 
         {/* Labeled machined WEIGHT & REPS steppers */}
-        <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <div className="mt-3 grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2">
           <div>
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-muted">
+            <span className="block text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-muted">
               Weight ({unit.toUpperCase()})
             </span>
             <div className="recessed-track mt-1.5 flex items-center justify-between rounded-xl p-1">
@@ -140,7 +148,7 @@ export function SetRow({
                 onClick={() => stepWeightBy(-weightStep)}
                 disabled={weight <= 0}
                 aria-label={`Decrease weight (${unit})`}
-                className="press stepper-cap grid size-10 shrink-0 place-items-center rounded-lg disabled:opacity-35"
+                className="press stepper-cap grid size-11 shrink-0 place-items-center rounded-lg disabled:opacity-35"
               >
                 <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
                   <path d="M3.5 8H12.5" />
@@ -159,7 +167,7 @@ export function SetRow({
                 onClick={() => stepWeightBy(weightStep)}
                 disabled={weight >= 2000}
                 aria-label={`Increase weight (${unit})`}
-                className="press stepper-cap grid size-10 shrink-0 place-items-center rounded-lg disabled:opacity-35"
+                className="press stepper-cap grid size-11 shrink-0 place-items-center rounded-lg disabled:opacity-35"
               >
                 <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
                   <path d="M8 3.5V12.5M3.5 8H12.5" />
@@ -169,16 +177,16 @@ export function SetRow({
           </div>
 
           <div>
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-muted">
-              Reps
+            <span className="block text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-muted">
+              {scoreName}{timed ? ' (s)' : ''}
             </span>
             <div className="recessed-track mt-1.5 flex items-center justify-between rounded-xl p-1">
               <button
                 type="button"
-                onClick={() => setReps((r) => Math.max(1, r - 1))}
+                onClick={() => setReps((r) => stepScore(r, -1, timed))}
                 disabled={reps <= 1}
-                aria-label="Decrease reps"
-                className="press stepper-cap grid size-10 shrink-0 place-items-center rounded-lg disabled:opacity-35"
+                aria-label={`Decrease ${scoreName.toLowerCase()}`}
+                className="press stepper-cap grid size-11 shrink-0 place-items-center rounded-lg disabled:opacity-35"
               >
                 <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
                   <path d="M3.5 8H12.5" />
@@ -186,7 +194,7 @@ export function SetRow({
               </button>
               <span
                 className="min-w-0 flex-1 overflow-hidden px-1 text-center t-num-m tabular-nums select-none"
-                aria-label={`Reps: ${reps}`}
+                aria-label={`${scoreName}: ${reps}`}
               >
                 <span key={repsTick.n} className={`block ${repsTick.dir > 0 ? 'tick-up' : repsTick.dir < 0 ? 'tick-down' : ''}`}>
                   {reps}
@@ -194,10 +202,10 @@ export function SetRow({
               </span>
               <button
                 type="button"
-                onClick={() => setReps((r) => Math.min(100, r + 1))}
-                disabled={reps >= 100}
-                aria-label="Increase reps"
-                className="press stepper-cap grid size-10 shrink-0 place-items-center rounded-lg disabled:opacity-35"
+                onClick={() => setReps((r) => stepScore(r, 1, timed))}
+                disabled={reps >= scoreMax}
+                aria-label={`Increase ${scoreName.toLowerCase()}`}
+                className="press stepper-cap grid size-11 shrink-0 place-items-center rounded-lg disabled:opacity-35"
               >
                 <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
                   <path d="M8 3.5V12.5M3.5 8H12.5" />
@@ -226,7 +234,7 @@ export function SetRow({
               type="button"
               aria-pressed={v === type}
               onClick={() => setType(v)}
-              className={`press seg-label relative min-h-10 rounded-[9px] px-1 text-[12px] font-semibold whitespace-nowrap ${
+              className={`press seg-label relative min-h-11 rounded-[9px] px-1 text-[0.75rem] font-semibold whitespace-nowrap ${
                 v === type ? 'text-on-ink font-bold' : 'hover-dim text-muted'
               }`}
             >
@@ -252,7 +260,7 @@ export function SetRow({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setRepsLeft(selected ? null : opt.value)}
-                    className={`press effort-seg min-h-10 rounded-[9px] px-1 t-small tabular-nums ${
+                    className={`press effort-seg min-h-11 rounded-[9px] px-1 t-small tabular-nums ${
                       selected ? 'effort-seg-active font-bold' : 'font-semibold'
                     }`}
                   >
@@ -292,21 +300,21 @@ export function SetRow({
               <button
                 type="button"
                 onClick={() => setConfirming(true)}
-                className="press btn-destructive-muted inline-flex min-h-11 items-center justify-center rounded-full px-3 text-[13px] font-semibold"
+                className="press btn-destructive-muted inline-flex min-h-11 items-center justify-center rounded-full px-3 text-[0.8125rem] font-semibold"
               >
                 Delete
               </button>
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="press glass-pill inline-flex min-h-11 items-center justify-center rounded-full px-3 text-[13px] font-semibold"
+                className="press glass-pill inline-flex min-h-11 items-center justify-center rounded-full px-3 text-[0.8125rem] font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => void save()}
-                className="press btn-primary inline-flex min-h-11 items-center justify-center rounded-full px-4 text-[13px] font-bold"
+                className="press btn-primary inline-flex min-h-11 items-center justify-center rounded-full px-4 text-[0.8125rem] font-bold"
               >
                 Save
               </button>

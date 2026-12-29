@@ -34,7 +34,7 @@ export function NativeCameraButtons({
   if (compact) {
     return (
       <span className="flex flex-col items-end gap-1">
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center justify-end gap-2">
           <Button
             variant="small"
             disabled={busy !== null}

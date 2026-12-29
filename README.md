@@ -25,7 +25,7 @@ Open [clifts.ghostaistudio.dev](https://clifts.ghostaistudio.dev/) while online 
 
 ## Privacy and backups
 
-Your log and progress photos live in this browser on this device. There are no analytics or trackers. The app lock hides the screen from casual view. It does not encrypt the stored files.
+Your log and progress photos live in this browser on this device. There are no accounts, no ads, no cookies and no third-party trackers. To plan server capacity, the app and landing page send at most one anonymous daily count to Cloudflare (no user or device ID, no IP stored, no workout data; you can turn it off in **Settings → Your data → Anonymous user count**). The app lock hides the screen from casual view. It does not encrypt the stored files.
 
 **Before clearing site data or switching phones**, go to **Settings → Export backup (ZIP)**. Keep that file somewhere safe and import it on the new device. You can also export sets as CSV.
 

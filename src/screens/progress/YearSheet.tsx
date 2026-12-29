@@ -43,30 +43,39 @@ function MonthBars({ months, year }: { months: readonly number[]; year: number }
   )
 }
 
-/** The yearly page: plain sentences and one chart. Reads the year's sets once, when the sheet first opens. */
+/** The yearly page: plain sentences and one chart. Reads the year's sets each time the sheet opens, and again when workouts are added or removed. */
 export function YearSheet({ open, onClose, years, dates, lifts, routines, unit }: { open: boolean; onClose: () => void; years: readonly number[]; dates: readonly string[]; lifts: readonly Exercise[]; routines: readonly Routine[]; unit: Unit }) {
-  const [year, setYear] = useState(years[0])
+  const [picked, setYear] = useState<number>()
+  const year = picked !== undefined && years.includes(picked) ? picked : years[0]
   const [byYear, setByYear] = useState<ReadonlyMap<number, LoggedSet[]>>(() => new Map())
+  // The workout list changes whenever a workout is logged, edited or deleted: that is the cue to read the year again.
+  const stamp = `${dates.length}:${dates[0] ?? ''}:${dates.at(-1) ?? ''}`
   useEffect(() => {
-    if (!open || byYear.has(year)) return
+    if (!open || year === undefined) return
     let live = true
     const from = new Date(year, 0, 1).toISOString()
     const to = new Date(year + 1, 0, 1).toISOString()
     listLoggedSetsBetween(from, to).then(
       (rows) => live && setByYear((prev) => new Map(prev).set(year, rows)),
-      () => live && setByYear((prev) => new Map(prev).set(year, [])),
+      () => live && setByYear((prev) => (prev.has(year) ? prev : new Map(prev).set(year, []))),
     )
     return () => {
       live = false
     }
-  }, [open, year, byYear])
-  const sets = byYear.get(year)
+  }, [open, year, stamp])
+  // Last read stays on screen while a fresh one loads, so reopening never flashes empty.
+  const sets = year === undefined ? undefined : byYear.get(year)
   const facts = useMemo(() => (sets ? yearFacts({ year, dates, sets, lifts, unit, planned: plannedPerWeek(routines) }) : null), [sets, year, dates, lifts, unit, routines])
   const lines = useMemo(() => (facts ? yearSentences(facts, unit) : []), [facts, unit])
 
   return (
-    <Sheet open={open} onClose={onClose} title={`Your ${year}`}>
+    <Sheet open={open} onClose={onClose} title={year === undefined ? 'Your year' : `Your ${year}`}>
       {years.length > 1 && <Segmented label="Year" hideLabel value={String(year)} options={years.map((y) => [String(y), String(y)] as [string, string])} onChange={(y) => setYear(Number(y))} className="mt-3" />}
+      {!facts && open && (
+        <p role="status" className="mt-4 t-body text-muted" data-testid="year-loading">
+          Loading your year...
+        </p>
+      )}
       {facts && (
         <div className="mt-3 space-y-3 t-body" data-testid="year-recap">
           {lines.map((line) => (

@@ -4,6 +4,7 @@ import { MUSCLES, type MuscleId } from '../data/muscles'
 import { cleanBodyFigure } from '../lib/bodyFigure'
 import type { MuscleVolume } from '../lib/volume'
 import { BodyMap, type Figure } from './BodyMap'
+import { volumeSpoken, volumeText } from './volumeLevels'
 
 export interface MusclePickerProps {
   selected: readonly MuscleId[]
@@ -13,8 +14,6 @@ export interface MusclePickerProps {
   /** Which body the tiles draw. Undefined while settings load (tiles stay empty boxes). */
   figure: BodyFigure | undefined
 }
-
-const sets = (n: number) => String(Math.round(n * 10) / 10)
 
 const tileFigure = (figure: BodyFigure | undefined, muscle: MuscleId): Figure | undefined => {
   if (figure === undefined) return undefined
@@ -42,8 +41,8 @@ export function MusclePicker({ selected, onToggle, volume, figure }: MusclePicke
               <BodyMap figure={tileFigure(figure, id)} only={id} className="block aspect-[4/3] w-full overflow-hidden rounded-[9px] bg-canvas" />
               <span className={`t-small ${on ? 'font-bold' : ''}`}>{name}</span>
               {v && (
-                <span className="t-num-m" aria-label={`${sets(v.done)} of ${sets(v.target)} sets`}>
-                  {sets(v.done)}/{sets(v.target)}
+                <span className="t-num-m" aria-label={volumeSpoken(v.done, v.target)}>
+                  {volumeText(v.done, v.target)}
                 </span>
               )}
             </button>

@@ -186,4 +186,52 @@ describe('bootstrapNativePlugins', () => {
     expect(close1).not.toHaveBeenCalled()
     expect(close2).toHaveBeenCalledTimes(1)
   })
+
+  const fakeDialog = (onCancel?: (e: Event) => void) => {
+    const target = new EventTarget()
+    const dialog = Object.assign(target, {
+      open: true,
+      close: vi.fn(() => {
+        dialog.open = false
+      }),
+    })
+    if (onCancel) target.addEventListener('cancel', onCancel)
+    return dialog
+  }
+  const docOf = (...dialogs: unknown[]) => ({ querySelectorAll: () => dialogs.filter((d) => (d as { open: boolean }).open) }) as unknown as Document
+
+  it('dismissTopmostDialog sends a cancelable cancel first and closes when nobody prevents it', () => {
+    const seen: Event[] = []
+    const under = fakeDialog()
+    const top = fakeDialog((e) => seen.push(e))
+    expect(dismissTopmostDialog(docOf(under, top))).toBe(true)
+    expect(seen).toHaveLength(1)
+    expect(seen[0].type).toBe('cancel')
+    expect(seen[0].cancelable).toBe(true)
+    expect(top.close).toHaveBeenCalledTimes(1)
+    expect(under.close).not.toHaveBeenCalled()
+  })
+
+  it('dismissTopmostDialog leaves the dialog open when its cancel handler prevents it', () => {
+    let inner = true
+    const top = fakeDialog((e) => {
+      // e.g. the Form Guide closes its details drawer before the guide itself.
+      e.preventDefault()
+      inner = false
+    })
+    expect(dismissTopmostDialog(docOf(top))).toBe(true)
+    expect(inner).toBe(false)
+    expect(top.close).not.toHaveBeenCalled()
+    expect(top.open).toBe(true)
+  })
+
+  it('dismissTopmostDialog does not close twice when the cancel handler already closed it', () => {
+    const top = fakeDialog(() => top.close())
+    expect(dismissTopmostDialog(docOf(top))).toBe(true)
+    expect(top.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('dismissTopmostDialog reports false with no open dialog', () => {
+    expect(dismissTopmostDialog(docOf())).toBe(false)
+  })
 })

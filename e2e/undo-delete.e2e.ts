@@ -132,8 +132,10 @@ test('undo restores a deleted set, a last-set emptied workout, a whole workout, 
   await expect(logToast).toContainText('Workout deleted.')
   // Toast must sit cleanly above the bottom TabBar without overlapping navigation.
   const navBox = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!
-  const toastBox = (await logToast.boundingBox())!
-  expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(navBox.y)
+  await expect.poll(async () => {
+    const toastBox = (await logToast.boundingBox())!
+    return toastBox.y + toastBox.height
+  }).toBeLessThanOrEqual(navBox.y)
 
   await logToast.getByRole('button', { name: 'Undo' }).click()
   await expect(logToast).toBeHidden()
@@ -178,6 +180,11 @@ test('undo restores a deleted set, a last-set emptied workout, a whole workout, 
   const detail = page.getByRole('dialog', { name: 'Viking press' })
   await expect(detail).toBeVisible()
   await detail.getByRole('textbox', { name: 'Your note' }).fill('Neutral handles, pin 3.')
+  // A settings refresh while typing must preserve a single note editor and its draft.
+  const steady = detail.getByRole('button', { name: 'Hold steady' })
+  await steady.click()
+  await expect(steady).toHaveAttribute('aria-pressed', 'true')
+  await expect(detail.getByRole('textbox', { name: 'Your note' })).toHaveValue('Neutral handles, pin 3.')
   await detail.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(detail.getByTestId('lift-note-text')).toHaveText('Neutral handles, pin 3.')
 
