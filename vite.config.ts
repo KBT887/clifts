@@ -187,7 +187,7 @@ export default defineConfig({
             // Optional 3D guide. Cache on first use so the install stays small.
             urlPattern: /\/(gym-guide\/[^/]+|assets\/MuscleGuide-[\w-]+\.js)$/,
             handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'muscle-guide', cacheableResponse: { statuses: [200] } },
+            options: { cacheName: 'muscle-guide', matchOptions: { ignoreVary: true }, cacheableResponse: { statuses: [200] } },
           },
           {
             urlPattern: /\/demos\/.*\.(mp4|webp)$/,
