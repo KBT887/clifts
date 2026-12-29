@@ -4,6 +4,12 @@ C' Lifts by KB is licensed under the GNU Affero General Public License v3.0 only
 
 Inspired by GymMane by InlitX. This is a credit, not a derivation: no code, schemas, texts or images from GymMane (GPL-3.0) are used.
 
+## Gym Guide
+
+The body mesh, front and back textures and exercise catalogue in `public/gym-guide/` are supplied
+with permission from [Gym Guide](https://github.com/thegymguide/thegymguide.github.io/tree/59a9958efe9c041d9a8e34b854a48b3db35bd386).
+The app licence does not grant separate rights to these assets.
+
 ## react-native-body-highlighter 3.2.0
 
 Source: https://github.com/HichamELBSI/react-native-body-highlighter

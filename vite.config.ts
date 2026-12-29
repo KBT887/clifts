@@ -170,6 +170,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        clientsClaim: true,
         // Load the Web Push handler into Workbox's generated sw.js so backgrounded/closed PWAs wake on rest alarms.
         importScripts: ['/sw-push.js'],
         // Keep every JS chunk, CSS, Latin display font, and the 8 coach pose WebPs in install precache so offline
@@ -180,9 +181,15 @@ export default defineConfig({
           ...(coachArt.length > 0 ? ['coach/*-{ready,rest}.webp'] : []),
         ],
         // The static 404 page is served by Cloudflare Pages for missing paths only; never precache it.
-        globIgnores: ['404.html'],
+        globIgnores: ['404.html', 'assets/MuscleGuide-*.js'],
         manifestTransforms: [recordPrecache],
         runtimeCaching: [
+          {
+            // Optional 3D guide. Cache on first use so the install stays small.
+            urlPattern: /\/(gym-guide\/[^/]+|assets\/MuscleGuide-[\w-]+\.js)$/,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'muscle-guide', cacheableResponse: { statuses: [200] } },
+          },
           {
             urlPattern: /\/demos\/.*\.(mp4|webp)$/,
             handler: 'CacheFirst',
