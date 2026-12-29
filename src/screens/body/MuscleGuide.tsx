@@ -7,11 +7,28 @@ import { LiftDetailsSheet } from '../library/LiftDetailsSheet'
 import { draftLift, matchLift, regions, type Move } from './guide'
 import { createModel } from './model'
 
+// On first install the worker only controls the next navigation. Keep this
+// first visit offline-ready without taking over other requests in the app.
+async function guideAsset(path: string, signal?: AbortSignal) {
+  const response = await fetch(path, { signal, cache: 'force-cache' })
+  if (!response.ok) throw Error('Guide asset unavailable')
+  if ('serviceWorker' in navigator && !navigator.serviceWorker.controller && 'caches' in window) {
+    const copy = response.clone()
+    await caches.open('muscle-guide').then(cache => cache.put(path, copy)).catch(() => {})
+  }
+  return response
+}
+
 async function loadArt(view: string) {
   const image = new Image()
-  image.src = '/gym-guide/' + view + '.webp'
-  await image.decode()
-  return image
+  const response = await guideAsset('/gym-guide/' + view + '.webp')
+  image.src = URL.createObjectURL(await response.blob())
+  try {
+    await image.decode()
+    return image
+  } finally {
+    URL.revokeObjectURL(image.src)
+  }
 }
 
 function Figure({ region, select }: { region: number; select: (id: number) => void }) {
@@ -24,7 +41,7 @@ function Figure({ region, select }: { region: number; select: (id: number) => vo
     const controller = new AbortController()
     const { signal } = controller
     Promise.all([
-      fetch('/gym-guide/body.bin', { signal }).then(r => r.arrayBuffer()),
+      guideAsset('/gym-guide/body.bin', signal).then(r => r.arrayBuffer()),
       loadArt('front'), loadArt('back'),
     ]).then(([data, front, back]) => {
       if (signal.aborted) return
@@ -122,7 +139,10 @@ export default function MuscleGuide({ lifts, figure, requireLegal }: Props) {
   const [expanded, setExpanded] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/gym-guide/exercises.json', { signal: controller.signal }).then(r => r.json())
+    if (import.meta.env.PROD && 'serviceWorker' in navigator && !navigator.serviceWorker.controller) {
+      void guideAsset(import.meta.url).catch(() => {})
+    }
+    guideAsset('/gym-guide/exercises.json', controller.signal).then(r => r.json())
       .then(setMoves).catch(() => { if (!controller.signal.aborted) setMoves([]) })
     return () => controller.abort()
   }, [])
