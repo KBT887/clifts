@@ -170,7 +170,6 @@ export default defineConfig({
         ],
       },
       workbox: {
-        clientsClaim: true,
         // Load the Web Push handler into Workbox's generated sw.js so backgrounded/closed PWAs wake on rest alarms.
         importScripts: ['/sw-push.js'],
         // Keep every JS chunk, CSS, Latin display font, and the 8 coach pose WebPs in install precache so offline

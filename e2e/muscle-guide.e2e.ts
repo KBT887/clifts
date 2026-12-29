@@ -4,6 +4,8 @@ import { openApp } from './open-app.js'
 test('3D guide picks muscles, filters exercises and saves a lift for offline use', async ({ page, context }) => {
   await openApp(page)
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  // The first install must leave other requests (including workout videos) alone.
+  expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(false)
   const openGuide = async () => {
     await page.getByRole('button', { name: 'Body', exact: true }).click()
     await page.getByRole('tab', { name: '3D guide' }).click()
