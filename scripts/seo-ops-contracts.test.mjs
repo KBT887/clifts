@@ -128,7 +128,7 @@ describe('vite.config.ts precache exclusions', () => {
   const config = read('vite.config.ts')
 
   it('never precaches the 404 page', () => {
-    expect(config).toContain("globIgnores: ['404.html']")
+    expect(config).toMatch(/globIgnores:\s*\[[^\]]*'404\.html'/)
   })
 
   it('keeps /api/ and /404.html out of the navigation fallback', () => {
