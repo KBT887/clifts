@@ -15,15 +15,18 @@ import { Freshness } from './body/Freshness'
 import { Measurements } from './body/Measurements'
 import { cleanBodyFigure } from '../lib/bodyFigure'
 
+const MuscleGuide = lazy(() => import('./body/MuscleGuide').catch(() => ({
+  default: () => <p role="status" className="mt-4 t-body">Connect to download the guide, then reopen the app.</p>,
+})))
 const LiftLibrary = lazy(() => import('./LiftLibrary').then((m) => ({ default: m.LiftLibrary })))
 
 const weekLabel = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 const LEGEND_STEPS = [0.15, 0.36, 0.58, 0.79, 1] as const
 const HERO_SIZE = 'h-[300px] w-[150px] md:h-[400px] md:w-[200px]'
-const VIEWS = [['muscles', 'Muscles'], ['measurements', 'Measurements']] as const
+const VIEWS = [['muscles', 'Muscles'], ['measurements', 'Measurements'], ['guide', '3D guide']] as const
 type View = (typeof VIEWS)[number][0]
 
-/** Muscles / Measurements switch: a tab list with arrow, Home and End keys, drawn like the Segmented control. */
+/** Body view switch: a tab list with arrow, Home and End keys, drawn like the Segmented control. */
 function ViewTabs({ value, onChange, idBase }: { value: View; onChange: (v: View) => void; idBase: string }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   const index = VIEWS.findIndex(([v]) => v === value)
@@ -46,6 +49,7 @@ function ViewTabs({ value, onChange, idBase }: { value: View; onChange: (v: View
           }}
           type="button"
           role="tab"
+          style={{ fontSize: 'clamp(11px, 3.55vw, 16px)' }}
           id={`${idBase}-${v}`}
           aria-selected={v === value}
           aria-controls={`${idBase}-panel`}
@@ -126,6 +130,10 @@ function BodyContent({ requireLegal, canLock, onLock }: { requireLegal: RequireL
       <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${view}`}>
         {view === 'measurements' ? (
           <Measurements requireLegal={requireLegal} />
+        ) : view === 'guide' ? (
+          <Suspense fallback={<p role="status">Loading exercises...</p>}>
+            <MuscleGuide lifts={lifts ?? []} figure={figure} requireLegal={requireLegal} />
+          </Suspense>
         ) : (
         <div className="pane-2 mt-4">
           <div className="pane-sticky min-w-0">

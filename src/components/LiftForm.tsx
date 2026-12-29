@@ -23,6 +23,7 @@ export interface LiftFormProps {
   requireLegal: RequireLegal
   /** When provided, edits this custom lift instead of creating a new one. */
   lift?: Exercise | null
+  draft?: Partial<CustomLiftInput>
   /** Called with the saved lift after create or update succeeds. */
   onSaved?: (lift: Exercise) => void
 }
@@ -62,7 +63,7 @@ const CATEGORY_LABELS: Record<EquipmentCategory, string> = {
 const EQUIPMENT_NAMES = new Map<EquipmentId, string>(EQUIPMENT.map((e) => [e.id, e.name]))
 
 /** Create or edit a custom lift. Saves locally to IndexedDB behind the legal gate. */
-export function LiftForm({ open, onClose, requireLegal, lift = null, onSaved }: LiftFormProps) {
+export function LiftForm({ open, onClose, requireLegal, lift = null, draft, onSaved }: LiftFormProps) {
   const nameId = useId()
   const muscleId = useId()
   const kindId = useId()
@@ -70,8 +71,8 @@ export function LiftForm({ open, onClose, requireLegal, lift = null, onSaved }: 
   const categoryGroup = useId()
 
   const [name, setName] = useState('')
-  const [primaryMuscle, setPrimaryMuscle] = useState<MuscleId>(MUSCLES[0].id)
-  const [equipment, setEquipment] = useState<EquipmentKind>('barbell')
+  const [primaryMuscle, setPrimaryMuscle] = useState<MuscleId | ''>(MUSCLES[0].id)
+  const [equipment, setEquipment] = useState<EquipmentKind | ''>('barbell')
   const [requiredEquipment, setRequiredEquipment] = useState<EquipmentId[]>([])
   const [loadMode, setLoadMode] = useState<LoadMode>('external')
   const [progressionCategory, setProgressionCategory] = useState<ProgressionCategory>('upper_compound')
@@ -87,20 +88,21 @@ export function LiftForm({ open, onClose, requireLegal, lift = null, onSaved }: 
     const opening = open && !prevOpen.current
     const switchedLift = open && (lift?.id ?? null) !== prevLiftId.current
     if (opening || switchedLift) {
-      setName(lift?.name ?? '')
-      setPrimaryMuscle(lift?.primaryMuscles[0] ?? MUSCLES[0].id)
-      setEquipment(lift?.equipment ?? 'barbell')
-      setRequiredEquipment(lift ? [...lift.requiredEquipment] : [])
-      setLoadMode(lift?.loadMode ?? 'external')
-      setProgressionCategory(lift?.progressionCategory ?? 'upper_compound')
-      setTrackingMode(lift?.trackingMode === 'seconds' ? 'seconds' : 'reps')
-      setEquipOpen(Boolean(lift && lift.requiredEquipment.length > 0))
+      const initial = lift ?? draft
+      setName(initial?.name ?? '')
+      setPrimaryMuscle(initial?.primaryMuscles?.[0] ?? (draft ? '' : MUSCLES[0].id))
+      setEquipment(initial?.equipment ?? (draft ? '' : 'barbell'))
+      setRequiredEquipment(initial?.requiredEquipment ?? [])
+      setLoadMode(initial?.loadMode ?? 'external')
+      setProgressionCategory(initial?.progressionCategory ?? 'upper_compound')
+      setTrackingMode(initial?.trackingMode === 'seconds' ? 'seconds' : 'reps')
+      setEquipOpen(Boolean(initial?.requiredEquipment?.length))
       setError(null)
       setSaving(false)
     }
     prevOpen.current = open
     prevLiftId.current = lift?.id ?? null
-  }, [open, lift])
+  }, [open, lift, draft])
 
   const toggleEquipment = (id: EquipmentId) => {
     setRequiredEquipment((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))
@@ -109,6 +111,7 @@ export function LiftForm({ open, onClose, requireLegal, lift = null, onSaved }: 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (saving) return
+    if (!primaryMuscle || !equipment) return setError('Choose a muscle and equipment type for this lift.')
     setError(null)
 
     const prevTimed = lift?.trackingMode === 'seconds'
@@ -181,6 +184,7 @@ export function LiftForm({ open, onClose, requireLegal, lift = null, onSaved }: 
             onChange={(e) => setPrimaryMuscle(e.target.value as MuscleId)}
             className="mt-2 h-12 w-full rounded-xl border-[1.5px] border-line-strong bg-surface px-3 t-body text-ink"
           >
+            {!primaryMuscle && <option value="">Choose a muscle</option>}
             {MUSCLES.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
@@ -199,6 +203,7 @@ export function LiftForm({ open, onClose, requireLegal, lift = null, onSaved }: 
             onChange={(e) => setEquipment(e.target.value as EquipmentKind)}
             className="mt-2 h-12 w-full rounded-xl border-[1.5px] border-line-strong bg-surface px-3 t-body text-ink"
           >
+            {!equipment && <option value="">Choose equipment</option>}
             {EQUIPMENT_KINDS.map((k) => (
               <option key={k.value} value={k.value}>
                 {k.label}
